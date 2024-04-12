@@ -4,6 +4,9 @@ using OpenTK;
 using OpenTK.Graphics.OpenGL;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
+using System.Linq;
+using System.Text;
 
 namespace TextVisualizer
 {
@@ -99,7 +102,7 @@ namespace TextVisualizer
             };
 
             // Example: Load and display text file content
-            string filePath = "E:\\Documents\\TextInputs\\0008-SE0009.nc1"; // Adjust the path as necessary
+            string filePath = "E:\\Documents\\TextInputs\\0008-SE0004.nc1"; // Adjust the path as necessary
             var parser = new TextParser();
             var lines = parser.ParseFile(filePath);
             foreach (var line in lines)
@@ -108,6 +111,12 @@ namespace TextVisualizer
             }
 
             Application.Run(mainForm);
+            parser.Arrayer(filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+
+            DataDisplayForm displayForm = new DataDisplayForm();
+            displayForm.DisplayData(array1, matrices);
+            displayForm.ShowDialog();
+
         }
 
         static void RenderCube()
@@ -151,6 +160,8 @@ namespace TextVisualizer
             GL.End();
         }
 
+
+
         public class TextParser
         {
             public List<string> ParseFile(string filePath)
@@ -166,6 +177,161 @@ namespace TextVisualizer
                 }
                 return lines;
             }
+
+            public void Arrayer(string filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices)
+            {
+                var lines = ParseFile(filePath);
+                List<string> list1 = new List<string>();
+                Dictionary<string, int> codeCounts = new Dictionary<string, int>();
+                matrices = new Dictionary<string, List<List<NumericAnnotation>>>();
+                List<List<NumericAnnotation>> currentMatrix = null;
+                string currentCode = null;
+
+                int lineCounter = 0;
+                foreach (var line in lines)
+                {
+                    if (lineCounter < 26)  // First 26 lines go to array1
+                    {
+                        list1.Add(line);
+                        lineCounter++;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(line))  // Process lines for matrices
+                    {
+                        Match codeMatch = Regex.Match(line, @"^\s*([A-Z]{2})\s*$");
+                        if (codeMatch.Success)  // Start new matrix block
+                        {
+                            if (currentMatrix != null && currentMatrix.Count > 0 && currentCode != null)
+                            {
+                                string matrixName = $"{currentCode}{codeCounts[currentCode]:D2}";
+                                matrices[matrixName] = currentMatrix;
+                            }
+
+                            currentCode = codeMatch.Groups[1].Value;
+                            if (!codeCounts.ContainsKey(currentCode))
+                            {
+                                codeCounts[currentCode] = 0;
+                            }
+                            else
+                            {
+                                codeCounts[currentCode]++;
+                            }
+
+                            currentMatrix = new List<List<NumericAnnotation>>();
+                        }
+                        else if (currentMatrix != null)  // Add numbers to the current matrix
+                        {
+                            var numbers = Regex.Split(line.Trim(), @"\s+")
+                                               .Select(NumericAnnotation.Parse)
+                                               .Where(x => x != null)
+                                               .ToList();
+                            currentMatrix.Add(numbers);
+                        }
+                    }
+                }
+
+                // Add the last matrix if not already added
+                if (currentMatrix != null && currentMatrix.Count > 0 && currentCode != null)
+                {
+                    string matrixName = $"{currentCode}{codeCounts[currentCode]:D2}";
+                    matrices[matrixName] = currentMatrix;
+                }
+
+                array1 = list1.ToArray();
+            }
+
+        }
+
+
+        public class NumericAnnotation
+        {
+            public decimal Value { get; set; }
+            public string Annotation { get; set; }
+
+            public NumericAnnotation(decimal value, string annotation)
+            {
+                Value = value;
+                Annotation = annotation;
+            }
+
+            public override string ToString()
+            {
+                return $"{Value}{Annotation}";
+            }
+
+            public static NumericAnnotation Parse(string input)
+            {
+                try
+                {
+                    var match = Regex.Match(input, @"(-?\d+\.?\d*)(\D*)");
+                    if (!match.Success)
+                    {
+                        throw new FormatException("The input string is not in a correct format.");
+                    }
+
+                    decimal value = decimal.Parse(match.Groups[1].Value);
+                    string annotation = match.Groups[2].Value.Trim(); // Trim any unnecessary white space
+
+                    return new NumericAnnotation(value, annotation);
+                }
+                catch (Exception ex)
+                {
+                    // You can log the exception or handle it according to your error policy
+                    System.Diagnostics.Debug.WriteLine($"Failed to parse '{input}': {ex.Message}");
+                    return null; // or rethrow the exception if you cannot recover
+                }
+            }
+
+        }
+
+
+        public class DataDisplayForm : Form
+        {
+            private RichTextBox richTextBox;
+
+            public DataDisplayForm()
+            {
+                SetupForm();
+            }
+
+            private void SetupForm()
+            {
+                this.Text = "Data Viewer";
+                this.ClientSize = new System.Drawing.Size(600, 400);
+                this.StartPosition = FormStartPosition.CenterParent;
+
+                richTextBox = new RichTextBox
+                {
+                    Dock = DockStyle.Fill,
+                    Font = new System.Drawing.Font("Consolas", 9.75F),
+                    ReadOnly = true
+                };
+                this.Controls.Add(richTextBox);
+            }
+
+            public void DisplayData(string[] array1, Dictionary<string, List<List<NumericAnnotation>>> matrices)
+            {
+                StringBuilder dataBuilder = new StringBuilder();
+                dataBuilder.AppendLine("Array1:");
+                foreach (var line in array1)
+                {
+                    dataBuilder.AppendLine(line);
+                }
+
+                dataBuilder.AppendLine("\nMatrices:");
+                foreach (var entry in matrices)
+                {
+                    dataBuilder.AppendLine($"{entry.Key}:");  // Use the key which is the matrix name
+                    foreach (var row in entry.Value)
+                    {
+                        dataBuilder.AppendLine(string.Join(", ", row.Select(x => x.ToString())));
+                    }
+                    dataBuilder.AppendLine();
+                }
+
+                richTextBox.Text = dataBuilder.ToString();
+            }
+
+
         }
     }
 }
