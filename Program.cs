@@ -17,12 +17,84 @@ namespace TextVisualizer
         {
             Application.SetCompatibleTextRenderingDefault(false);
             Application.EnableVisualStyles();
+            bool pathCheck = false;
 
             Form mainForm = new Form
             {
                 Text = "Text Visualizer",
                 Size = new System.Drawing.Size(800, 600)
             };
+            // Creating and setting up the MenuStrip
+            MenuStrip menuStrip = new MenuStrip();
+            ToolStripMenuItem fileMenuItem = new ToolStripMenuItem("Open File");
+            ToolStripMenuItem printMenuItem = new ToolStripMenuItem("Print Screen");
+            ToolStripMenuItem settingsMenuItem = new ToolStripMenuItem("Settings");
+            ToolStripMenuItem exitMenuItem = new ToolStripMenuItem("Exit Program");
+
+            // Add menu items to the MenuStrip
+            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenuItem, printMenuItem, settingsMenuItem, exitMenuItem });
+
+            TableLayoutPanel tableLayoutPanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                RowCount = 2,
+                ColumnCount = 1
+            };
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, menuStrip.Height));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            mainForm.Controls.Add(tableLayoutPanel);
+
+            // Add MenuStrip to the first row of the TableLayoutPanel
+            tableLayoutPanel.Controls.Add(menuStrip, 0, 0);
+
+            // Variable to store the selected file path
+            string selectedFilePath = "";
+
+            // Setup the OpenFileDialog
+            OpenFileDialog openFileDialog = new OpenFileDialog
+            {
+                Title = "Open Text File",
+                Filter = "Text files (*.txt;*.nc1)|*.txt;*.nc1|All files (*.*)|*.*",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            };
+
+
+            ListBox listBox = new ListBox
+            {
+                Dock = DockStyle.Fill,
+            };
+
+            // Setup event handler for Open File
+            fileMenuItem.Click += (sender, e) =>
+            {
+                if (openFileDialog.ShowDialog() == DialogResult.OK)
+                {
+                    selectedFilePath = openFileDialog.FileName;
+                    MessageBox.Show("File selected: " + selectedFilePath);  // Optional: show a confirmation
+
+                    // Load file content into the ListBox
+                    //LoadFileToListBox(selectedFilePath, listBox);
+
+                    listBox.Items.Clear();
+                    var parser = new TextParser();
+                    var lines = parser.ParseFile(selectedFilePath);
+                    foreach (var line in lines)
+                    {
+                        listBox.Items.Add(line);
+                    }
+                    parser.Arrayer(selectedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+                    DataDisplayForm displayForm = new DataDisplayForm();
+                    displayForm.DisplayData(array1, matrices);
+                    displayForm.ShowDialog();
+                    pathCheck = true;
+                }
+            };
+
+            // Event handler stubs for menu items
+            //fileMenuItem.Click += (sender, e) => MessageBox.Show("Open File clicked");
+            printMenuItem.Click += (sender, e) => MessageBox.Show("Print Screen clicked");
+            settingsMenuItem.Click += (sender, e) => MessageBox.Show("Settings clicked");
+            exitMenuItem.Click += (sender, e) => Application.Exit();
 
             SplitContainer splitContainer = new SplitContainer
             {
@@ -31,25 +103,26 @@ namespace TextVisualizer
                 Parent = mainForm,
                 SplitterDistance = 550 // Adjust this value as needed
             };
+            mainForm.Controls.Add(splitContainer);
 
             GLControl glControl = new GLControl
             {
                 Dock = DockStyle.Fill,
                 VSync = true,
             };
-            splitContainer.Panel1.Controls.Add(glControl);
-
-            ListBox listBox = new ListBox
-            {
-                Dock = DockStyle.Fill,
-            };
+           
+            
+            
             splitContainer.Panel2.Controls.Add(listBox);
+            splitContainer.Panel1.Controls.Add(glControl);
+            // Add SplitContainer to the second row of the TableLayoutPanel
+            tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
 
             // Camera control variables
             Vector2 lastMousePos = new Vector2();
             float cameraAngleX = 0.0f;
             float cameraAngleY = 0.0f;
-
+            
             glControl.Load += (sender, e) =>
             {
                 GL.ClearColor(0.1f, 0.2f, 0.3f, 1.0f);
@@ -101,22 +174,8 @@ namespace TextVisualizer
                 glControl.SwapBuffers();
             };
 
-            // Example: Load and display text file content
-            string filePath = "E:\\Documents\\TextInputs\\0008-SE0004.nc1"; // Adjust the path as necessary
-            var parser = new TextParser();
-            var lines = parser.ParseFile(filePath);
-            foreach (var line in lines)
-            {
-                listBox.Items.Add(line);
-            }
-
+            // Load
             Application.Run(mainForm);
-            parser.Arrayer(filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
-
-            DataDisplayForm displayForm = new DataDisplayForm();
-            displayForm.DisplayData(array1, matrices);
-            displayForm.ShowDialog();
-
         }
 
         static void RenderCube()
@@ -159,7 +218,6 @@ namespace TextVisualizer
 
             GL.End();
         }
-
 
 
         public class TextParser
