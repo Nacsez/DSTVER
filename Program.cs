@@ -7,6 +7,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Linq;
 using System.Text;
+using static TextVisualizer.Program;
+using System.Diagnostics;
 
 namespace TextVisualizer
 {
@@ -17,8 +19,7 @@ namespace TextVisualizer
         {
             Application.SetCompatibleTextRenderingDefault(false);
             Application.EnableVisualStyles();
-            bool pathCheck = false;
-
+            Headerizer headerizer = new Headerizer();
             Form mainForm = new Form
             {
                 Text = "Text Visualizer",
@@ -83,10 +84,11 @@ namespace TextVisualizer
                         listBox.Items.Add(line);
                     }
                     parser.Arrayer(selectedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+                    headerizer.LoadHeader(array1); // Load header data
                     DataDisplayForm displayForm = new DataDisplayForm();
                     displayForm.DisplayData(array1, matrices);
                     displayForm.ShowDialog();
-                    pathCheck = true;
+                    //pathCheck = true;
                 }
             };
 
@@ -133,7 +135,7 @@ namespace TextVisualizer
             {
                 GL.Viewport(0, 0, glControl.Width, glControl.Height);
 
-                Matrix4 projection = Matrix4.CreatePerspectiveFieldOfView((float)Math.PI / 4, glControl.Width / (float)glControl.Height, 1.0f, 100.0f);
+                Matrix4 projection = Matrix4.CreatePerspectiveFieldOfView((float)Math.PI / 4, glControl.Width / (float)glControl.Height, 1.0f, 10000.0f);
                 GL.MatrixMode(MatrixMode.Projection);
                 GL.LoadMatrix(ref projection);
             };
@@ -161,15 +163,25 @@ namespace TextVisualizer
             {
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-                Matrix4 modelview = Matrix4.LookAt(new Vector3(3, 3, 3), Vector3.Zero, Vector3.UnitY);
+                Matrix4 modelview = Matrix4.LookAt(new Vector3(300, 300, 300), Vector3.Zero, Vector3.UnitY);
                 Matrix4 rotation = Matrix4.CreateRotationX(MathHelper.DegreesToRadians(cameraAngleY)) * Matrix4.CreateRotationY(MathHelper.DegreesToRadians(cameraAngleX));
                 modelview = rotation * modelview; // Apply rotation before applying the LookAt transformation
 
                 GL.MatrixMode(MatrixMode.Modelview);
                 GL.LoadMatrix(ref modelview);
 
-                // Render the cube
-                RenderCube();
+                // Check if CodeProfile is not null and then render the profile
+                if (!string.IsNullOrEmpty(headerizer.StCodeProfile))
+                {
+                    // MessageBox.Show("We are rendering");
+                    RenderProfile(headerizer.StCodeProfile, headerizer.NbWebThickness, headerizer.NbFlangeWidth, headerizer.NbProfileHeight, headerizer.NbFlangeThickness);
+                }
+                else
+                {
+                    MessageBox.Show($"CodeProfile value: '{headerizer.StCodeProfile}'");
+                    MessageBox.Show("CodeProfile is empty or null");
+                    //RenderProfile(headerizer.StCodeProfile, headerizer.NbWebThickness, headerizer.NbFlangeWidth, headerizer.NbProfileHeight, headerizer.NbFlangeThickness);
+                }
 
                 glControl.SwapBuffers();
             };
@@ -177,6 +189,307 @@ namespace TextVisualizer
             // Load
             Application.Run(mainForm);
         }
+
+        static void RenderProfile(string StcodeProfile, float nbwebThickness, float nbflangeWidth, float nbprofileHeight, float nbflangeThickness)
+        {
+            switch (StcodeProfile)
+            {
+                case "I":
+                    Debug.WriteLine("Drawing I-beam with:");
+                    Debug.WriteLine($" - Profile Height: {nbprofileHeight}");
+                    Debug.WriteLine($" - Flange Width: {nbflangeWidth}");
+                    Debug.WriteLine($" - Flange Thickness: {nbflangeThickness}");
+                    Debug.WriteLine($" - Web Thickness: {nbwebThickness}");
+                    DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
+                    break;
+                case "L":
+                    // DrawAngle(webThickness, profileHeight, flangeWidth, flangeThickness);
+                    break;
+                case "U":
+                    // DrawUChannel(webThickness, profileHeight, flangeWidth, flangeThickness);
+                    break;
+                case "B":
+                    // DrawPlate(webThickness, flangeWidth, flangeThickness);
+                    break;
+                case "RU":
+                    // DrawRoundTube(webThickness, flangeWidth); // Assuming width as diameter here
+                    break;
+                case "RO":
+                    // DrawRoundBar(webThickness, flangeWidth); // Assuming width as diameter here
+                    break;
+                case "M":
+                    DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
+                    break;
+                case "C":
+                    // DrawCBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
+                    break;
+                case "T":
+                    // DrawTBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
+                    break;
+                default:
+                    // Handle unknown or unsupported profiles
+                    //RenderCube();
+                    DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
+                    break;
+            }
+        }
+
+        // Define each drawing method based on the typical geometric representation of each profile
+        static void DrawIbeam(float ProfileHeight, float FlangeWidth, float FlangeThickness, float WebThickness)
+        {
+            // Convert decimal values to float for OpenGL
+            float height = ProfileHeight;
+            float width = FlangeWidth;
+            float thickness = FlangeThickness / 2;
+            float webThick = WebThickness;
+            float depth = 254.0f; // Thickness of the I-beam in the Z direction
+
+            // Compute offsets for easy positioning
+            float halfWidth = width / 2;
+            float halfHeight = height / 2;
+            float halfWebThick = webThick / 2;
+            float halfDepth = depth / 2;
+
+            Debug.WriteLine($" - Profile Height: {halfHeight}");
+            Debug.WriteLine($" - Flange Width: {halfWidth}");
+            Debug.WriteLine($" - Flange Thickness: {thickness}");
+            Debug.WriteLine($" - Web Thickness: {halfWebThick}");
+
+            // Define vertices for I-Beam
+            Vector3[] vertices = new Vector3[]
+            {
+                // Top flange front face
+                new Vector3(-halfWidth, halfHeight, halfDepth), // 0
+                new Vector3(halfWidth, halfHeight, halfDepth),  // 1
+                new Vector3(halfWidth, halfHeight - thickness, halfDepth), // 2
+                new Vector3(-halfWidth, halfHeight - thickness, halfDepth), // 3
+
+                // Bottom flange front face
+                new Vector3(-halfWidth, -halfHeight + thickness, halfDepth), // 4
+                new Vector3(halfWidth, -halfHeight + thickness, halfDepth),  // 5
+                new Vector3(halfWidth, -halfHeight, halfDepth),  // 6
+                new Vector3(-halfWidth, -halfHeight, halfDepth), // 7
+
+                // Web front face
+                new Vector3(-halfWebThick, -halfHeight + thickness, halfDepth), // 8
+                new Vector3(halfWebThick, -halfHeight + thickness, halfDepth), // 9
+                new Vector3(halfWebThick, halfHeight - thickness, halfDepth), // 10
+                new Vector3(-halfWebThick, halfHeight - thickness, halfDepth), // 11
+
+                // Duplicate for back face (shifted in Z)
+                new Vector3(-halfWidth, halfHeight, -halfDepth), // 12
+                new Vector3(halfWidth, halfHeight, -halfDepth),  // 13
+                new Vector3(halfWidth, halfHeight - thickness, -halfDepth), // 14
+                new Vector3(-halfWidth, halfHeight - thickness, -halfDepth), // 15
+
+                new Vector3(-halfWidth, -halfHeight + thickness, -halfDepth), // 16
+                new Vector3(halfWidth, -halfHeight + thickness, -halfDepth),  // 17
+                new Vector3(halfWidth, -halfHeight, -halfDepth),  // 18
+                new Vector3(-halfWidth, -halfHeight, -halfDepth), // 19
+
+                new Vector3(-halfWebThick, -halfHeight + thickness, -halfDepth), // 20
+                new Vector3(halfWebThick, -halfHeight + thickness, -halfDepth), // 21
+                new Vector3(halfWebThick, halfHeight - thickness, -halfDepth), // 22
+                new Vector3(-halfWebThick, halfHeight - thickness, -halfDepth)  // 23
+            };
+
+            // Draw faces using quads
+            GL.Begin(PrimitiveType.Quads);
+
+            // Top flange front face
+            GL.Color3(1.0f, 0.0f, 0.0f); // red
+            DrawQuad(vertices[0], vertices[1], vertices[2], vertices[3]);
+
+            // Bottom flange front face
+            GL.Color3(0.0f, 1.0f, 0.0f); // green
+            DrawQuad(vertices[4], vertices[5], vertices[6], vertices[7]);
+
+            // Web front face
+            GL.Color3(0.0f, 0.0f, 1.0f); // blue
+            DrawQuad(vertices[8], vertices[9], vertices[10], vertices[11]);
+
+            // Back faces
+            GL.Color3(1.0f, 0.65f, 0.0f); // orange
+            DrawQuad(vertices[12], vertices[13], vertices[14], vertices[15]); // Top flange
+            GL.Color3(0.0f, 1.0f, 1.0f); // cyan
+            DrawQuad(vertices[16], vertices[17], vertices[18], vertices[19]); // Bottom flange
+            GL.Color3(1.0f, 0.0f, 1.0f); // magenta
+            DrawQuad(vertices[20], vertices[21], vertices[22], vertices[23]); // Web
+
+            // Connect front and back faces
+            GL.Color3(1.0f, 1.0f, 0.0f); //yellow
+            DrawQuad(vertices[0], vertices[1], vertices[13], vertices[12]); // Top flange side
+            DrawQuad(vertices[2], vertices[3], vertices[15], vertices[14]); // Lower top flange side
+
+            GL.Color3(0.5f, 0.0f, 0.5f); // purple
+            DrawQuad(vertices[4], vertices[5], vertices[17], vertices[16]); // Upper bottom flange side
+            DrawQuad(vertices[6], vertices[7], vertices[19], vertices[18]); // Bottom flange side
+
+            GL.Color3(1.0f, 1.0f, 1.0f); // white
+            DrawQuad(vertices[8], vertices[9], vertices[21], vertices[20]); // Web left side
+            DrawQuad(vertices[10], vertices[11], vertices[23], vertices[22]); // Web right side
+
+            GL.End();
+        }
+
+        static void DrawAngle(double length, double height, double width, double thickness)
+        {
+            // Sample logic for Angle/L-Beam
+            // Draw L-shaped beam
+        }
+
+        static void DrawUChannel(double length, double height, double width, double thickness)
+        {
+            // Sample logic for U-Channel
+            // Draw U-shaped channel
+        }
+
+        static void DrawPlate(double length, double width, double thickness)
+        {
+            // Sample logic for Plate
+            // Draw rectangular plate
+        }
+
+        static void DrawRoundTube(double length, double diameter)
+        {
+            // Sample logic for Round Tube
+            // Draw cylindrical tube
+        }
+
+        static void DrawRoundBar(double length, double diameter)
+        {
+            // Sample logic for Round Bar
+            // Draw cylindrical bar
+        }
+
+        static void DrawRectangularTube(float ProfileHeight, float ProfileWidth, float WebThickness)
+        {
+            // Convert values for OpenGL
+            float height = ProfileHeight;
+            float width = ProfileWidth;
+            float thickness = WebThickness;
+            float depth = 254.0f; // Tube depth in the Z direction
+
+            // Compute offsets for easy positioning
+            float halfWidth = width / 2;
+            float halfHeight = height / 2;
+            float halfDepth = depth / 2;
+            float innerHalfWidth = halfWidth - thickness;
+            float innerHalfHeight = halfHeight - thickness;
+
+            // Outer vertices (full rectangular shape)
+            Vector3[] outerVertices = new Vector3[]
+            {
+                // Front face (Outer)
+                new Vector3(-halfWidth, halfHeight, halfDepth), // 0
+                new Vector3(halfWidth, halfHeight, halfDepth),  // 1
+                new Vector3(halfWidth, -halfHeight, halfDepth), // 2
+                new Vector3(-halfWidth, -halfHeight, halfDepth), // 3
+
+                // Back face (Outer)
+                new Vector3(-halfWidth, halfHeight, -halfDepth), // 4
+                new Vector3(halfWidth, halfHeight, -halfDepth),  // 5
+                new Vector3(halfWidth, -halfHeight, -halfDepth), // 6
+                new Vector3(-halfWidth, -halfHeight, -halfDepth) // 7
+            };
+
+            // Inner vertices (the hollow part inside the tube)
+            Vector3[] innerVertices = new Vector3[]
+            {
+                new Vector3(-innerHalfWidth, innerHalfHeight, halfDepth), // 0
+                new Vector3(innerHalfWidth, innerHalfHeight, halfDepth),  // 1
+                new Vector3(innerHalfWidth, -innerHalfHeight, halfDepth), // 2
+                new Vector3(-innerHalfWidth, -innerHalfHeight, halfDepth), // 3
+
+                new Vector3(-innerHalfWidth, innerHalfHeight, -halfDepth), // 4
+                new Vector3(innerHalfWidth, innerHalfHeight, -halfDepth),  // 5
+                new Vector3(innerHalfWidth, -innerHalfHeight, -halfDepth), // 6
+                new Vector3(-innerHalfWidth, -innerHalfHeight, -halfDepth) // 7
+            };
+
+            // Draw outer faces
+            GL.Begin(PrimitiveType.Quads);
+
+            // Front face (outer)
+            GL.Color3(1.0f, 0.0f, 0.0f); // Red
+            DrawQuad(outerVertices[0], outerVertices[1], outerVertices[2], outerVertices[3]);
+
+            // Back face (outer)
+            GL.Color3(0.0f, 1.0f, 0.0f); // Green
+            DrawQuad(outerVertices[4], outerVertices[5], outerVertices[6], outerVertices[7]);
+
+            // Left face (outer)
+            GL.Color3(0.0f, 0.0f, 1.0f); // Blue
+            DrawQuad(outerVertices[0], outerVertices[4], outerVertices[7], outerVertices[3]);
+
+            // Right face (outer)
+            GL.Color3(1.0f, 1.0f, 0.0f); // Yellow
+            DrawQuad(outerVertices[1], outerVertices[5], outerVertices[6], outerVertices[2]);
+
+            // Top face (outer)
+            GL.Color3(1.0f, 0.65f, 0.0f); // Orange
+            DrawQuad(outerVertices[0], outerVertices[1], outerVertices[5], outerVertices[4]);
+
+            // Bottom face (outer)
+            GL.Color3(1.0f, 0.0f, 1.0f); // Magenta
+            DrawQuad(outerVertices[3], outerVertices[2], outerVertices[6], outerVertices[7]);
+
+            GL.End();
+
+            // Draw inner hole faces (cutout)
+            GL.Begin(PrimitiveType.Quads);
+
+            // Front face (inner cutout)
+            GL.Color3(0.5f, 0.5f, 0.5f); // Gray
+            DrawQuad(innerVertices[0], innerVertices[1], innerVertices[2], innerVertices[3]);
+
+            // Back face (inner cutout)
+            GL.Color3(0.3f, 0.3f, 0.3f); // Dark Gray
+            DrawQuad(innerVertices[4], innerVertices[5], innerVertices[6], innerVertices[7]);
+
+            // Left face (inner cutout)
+            GL.Color3(0.0f, 0.5f, 0.5f); // Teal
+            DrawQuad(innerVertices[0], innerVertices[4], innerVertices[7], innerVertices[3]);
+
+            // Right face (inner cutout)
+            GL.Color3(0.5f, 0.0f, 0.5f); // Purple
+            DrawQuad(innerVertices[1], innerVertices[5], innerVertices[6], innerVertices[2]);
+
+            // Top face (inner cutout)
+            GL.Color3(0.5f, 0.5f, 0.0f); // Olive
+            DrawQuad(innerVertices[0], innerVertices[1], innerVertices[5], innerVertices[4]);
+
+            // Bottom face (inner cutout)
+            GL.Color3(0.3f, 0.0f, 0.3f); // Dark Purple
+            DrawQuad(innerVertices[3], innerVertices[2], innerVertices[6], innerVertices[7]);
+
+            GL.End();
+        }
+
+
+        static void DrawCBeam(double length, double height, double width, double thickness)
+        {
+            // Sample logic for C-Beam
+            // Draw C-shaped beam
+        }
+
+        static void DrawTBeam(double length, double height, double width, double thickness)
+        {
+            // Sample logic for T-Beam
+            // Draw T-shaped beam
+        }
+
+        //void DrawSpecialProfile(double length, double height, double width)
+       // {
+            // Sample logic for Special Profile
+            // Maybe call a more complex or customizable drawing function
+       // }
+
+        //void DrawUnknownProfile()
+       // {
+            // Handle unknown profile types
+            // Maybe log an error or draw a default shape like a cube
+       // }
 
         static void RenderCube()
         {
@@ -219,6 +532,24 @@ namespace TextVisualizer
             GL.End();
         }
 
+        static void DrawQuads(Vector3[] vertices)
+        {
+            GL.Begin(PrimitiveType.Quads);
+            foreach (var vertex in vertices)
+            {
+                GL.Vertex3(vertex);
+            }
+            GL.End();
+        }
+
+        // Helper function to draw a quad with four vertices
+        static void DrawQuad(Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4)
+        {
+            GL.Vertex3(v1);
+            GL.Vertex3(v2);
+            GL.Vertex3(v3);
+            GL.Vertex3(v4);
+        }
 
         public class TextParser
         {
@@ -298,8 +629,6 @@ namespace TextVisualizer
             }
 
         }
-
-
         public class NumericAnnotation
         {
             public decimal Value { get; set; }
@@ -340,8 +669,6 @@ namespace TextVisualizer
             }
 
         }
-
-
         public class DataDisplayForm : Form
         {
             private RichTextBox richTextBox;
@@ -389,6 +716,144 @@ namespace TextVisualizer
                 richTextBox.Text = dataBuilder.ToString();
             }
 
+
+        }
+
+        public class Headerizer
+        {
+            public string StStartFile { get; private set; }
+            public string StCommentLine { get; private set; }
+            public string StOrderIdentification { get; private set; }
+            public string StDrawingIdentification { get; private set; }
+            public string StPhaseIdentification { get; private set; }
+            public string StPieceIdentification { get; private set; }
+            public string StSteelQuality { get; private set; }
+
+            public string StQuantityOfPieces { get; private set; }
+            public float NbQuantityOfPieces { get; private set; }
+
+            public string StProfile { get; private set; }
+
+            public string StCodeProfile { get; private set; }
+
+            public string StLength { get; private set; }
+            public float NbLength { get; private set; }
+
+            public string StProfileHeight { get; private set; }
+            public float NbProfileHeight { get; private set; }
+
+            public string StFlangeWidth { get; private set; }
+            public float NbFlangeWidth { get; private set; }
+
+            public string StFlangeThickness { get; private set; }
+            public float NbFlangeThickness { get; private set; }
+
+            public string StWebThickness { get; private set; }
+            public float NbWebThickness { get; private set; }
+
+            public string StRadius { get; private set; }
+            public float NbRadius { get; private set; }
+
+            public string StWeightByMeter { get; private set; }
+            public float NbWeightByMeter { get; private set; }
+
+            public string StPaintingSurfaceByMeter { get; private set; }
+            public float NbPaintingSurfaceByMeter { get; private set; }
+
+            public string StWebStartCut { get; private set; }
+            public float NbWebStartCut { get; private set; }
+
+            public string StWebEndCut { get; private set; }
+            public float NbWebEndCut { get; private set; }
+
+            public string StFlangeStartCut { get; private set; }
+            public float NbFlangeStartCut { get; private set; }
+
+            public string StFlangeEndCut { get; private set; }
+            public float NbFlangeEndCut { get; private set; }
+
+            public string StTextInfoOnPiece1 { get; private set; }
+
+            public string StTextInfoOnPiece2 { get; private set; }
+
+            public string StTextInfoOnPiece3 { get; private set; }
+
+            public string StTextInfoOnPiece4 { get; private set; }
+
+            public void LoadHeader(string[] array1)
+            {
+                if (array1.Length < 26)
+                    throw new ArgumentException("Header array does not contain enough lines.");
+
+                // Debug array contents
+                for (int i = 0; i < array1.Length; i++)
+                {
+                    Debug.WriteLine($"array1[{i}] = '{array1[i]}'");
+                }
+
+                // Direct String Assignments (Trimmed)
+                // upper header
+                StStartFile = array1[0].Trim();
+                StCommentLine = array1[1]; // no trim on comment
+                StOrderIdentification = array1[2].Trim();
+                StDrawingIdentification = array1[3].Trim();
+                StPhaseIdentification = array1[4].Trim();
+                StPieceIdentification = array1[5].Trim();
+                StSteelQuality = array1[6].Trim();
+                StQuantityOfPieces = array1[7].Trim();
+                StProfile = array1[8].Trim();
+                StCodeProfile = array1[9].Trim();
+                // dimensions
+                StLength = array1[10].Trim();
+                StProfileHeight = array1[11].Trim();
+                StFlangeWidth = array1[12].Trim();
+                StFlangeThickness = array1[13].Trim();
+                StWebThickness = array1[14].Trim();
+                StRadius = array1[15].Trim();
+                // properties
+                StWeightByMeter = array1[16].Trim();
+                StPaintingSurfaceByMeter = array1[17].Trim();
+                StWebStartCut = array1[18].Trim();
+                StWebEndCut = array1[19].Trim();
+                StFlangeStartCut = array1[20].Trim();
+                StFlangeEndCut = array1[21].Trim();
+                // misc info
+                StTextInfoOnPiece1 = array1[22];
+                StTextInfoOnPiece2 = array1[23];
+                StTextInfoOnPiece3 = array1[24];
+                StTextInfoOnPiece4 = array1[25];
+
+                // Parse and Assign Floats
+                NbQuantityOfPieces = ParseFloat(array1[7], "NbQuantityOfPieces");
+                // dimensions
+                NbLength = ParseFloat(array1[10], "NbLength");
+                NbProfileHeight = ParseFloat(array1[11], "NbProfileHeight");
+                NbFlangeWidth = ParseFloat(array1[12], "NbFlangeWidth");
+                NbFlangeThickness = ParseFloat(array1[13], "NbFlangeThickness");
+                NbWebThickness = ParseFloat(array1[14], "NbWebThickness");
+                NbRadius = ParseFloat(array1[15], "NbRadius");
+                // properties
+                NbWeightByMeter = ParseFloat(array1[16], "NbWeightByMeter");
+                NbPaintingSurfaceByMeter = ParseFloat(array1[17], "NbPaintingSurfaceByMeter");
+                NbWebStartCut = ParseFloat(array1[18], "NbWebStartCut");
+                NbWebEndCut = ParseFloat(array1[19], "NbWebEndCut");
+                NbFlangeStartCut = ParseFloat(array1[20], "NbFlangeStartCut");
+                NbFlangeEndCut = ParseFloat(array1[21], "NbFlangeEndCut");
+            }
+
+            private float ParseFloat(string input, string variableName)
+            {
+                if (float.TryParse(input.Trim(), out float result))
+                {
+                    Debug.WriteLine($"Parsed {variableName}: {result}");
+                    return result;
+                }
+                else
+                {
+                    Debug.WriteLine($"Failed to parse {variableName}, setting to 0.0f. Input was: '{input}'");
+                    return 0.0f;
+                }
+            }
 
         }
     }
