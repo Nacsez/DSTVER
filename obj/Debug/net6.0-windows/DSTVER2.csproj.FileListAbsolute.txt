@@ -16,3 +16,4 @@ C:\Users\Zephyrus\source\repos\DSTVER2\obj\Debug\net6.0-windows\DSTVER2.pdb
 C:\Users\Zephyrus\source\repos\DSTVER2\obj\Debug\net6.0-windows\DSTVER2.genruntimeconfig.cache
 C:\Users\Zephyrus\source\repos\DSTVER2\obj\Debug\net6.0-windows\ref\DSTVER2.dll
 C:\Users\Zephyrus\source\repos\DSTVER2\bin\Debug\net6.0-windows\OpenTK.dll
+C:\Users\Zephyrus\source\repos\DSTVER2\bin\Debug\net6.0-windows\INIFileParser.dll

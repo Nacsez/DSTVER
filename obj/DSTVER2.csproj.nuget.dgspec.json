@@ -52,6 +52,10 @@
             "OpenTK.GLControl": {
               "target": "Package",
               "version": "[3.3.3, )"
+            },
+            "ini-parser": {
+              "target": "Package",
+              "version": "[2.5.2, )"
             }
           },
           "imports": [
