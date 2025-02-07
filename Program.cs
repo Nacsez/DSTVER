@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Windows.Forms;
 using OpenTK;
 using OpenTK.Graphics.OpenGL;
 using System.IO;
@@ -8,6 +7,11 @@ using System.Text;
 using System.Diagnostics;
 using IniParser;
 using IniParser.Model;
+using OpenTK.Mathematics;
+using OpenTK.GLControl;
+using static TextVisualizer.Program;
+using OpenTK.Windowing.Common;
+using System.Text.Json.Serialization;
 
 namespace TextVisualizer
 {
@@ -250,9 +254,93 @@ namespace TextVisualizer
             }
         }
 
+        public static class MathHelperExtensions
+        {
+            /// <summary>
+            /// Unprojects a screen-space point into world space.
+            /// </summary>
+            /// <param name="screenPos">Screen-space coordinates (X, Y in pixels, Z in [0,1]).</param>
+            /// <param name="view">The view matrix.</param>
+            /// <param name="projection">The projection matrix.</param>
+            /// <param name="viewport">The viewport rectangle.</param>
+            /// <returns>The unprojected world-space coordinate.</returns>
+            public static Vector3 UnProject(Vector3 screenPos, Matrix4 view, Matrix4 projection, Rectangle viewport)
+            {
+                // Convert screen coordinates to normalized device coordinates.
+                Vector4 ndc = new Vector4();
+                ndc.X = (screenPos.X - viewport.X) / viewport.Width * 2.0f - 1.0f;
+                ndc.Y = (screenPos.Y - viewport.Y) / viewport.Height * 2.0f - 1.0f;
+                ndc.Z = 2.0f * screenPos.Z - 1.0f;
+                ndc.W = 1.0f;
+
+                // Compute combined projection-view matrix and invert it.
+                Matrix4 projView = projection * view;
+                Matrix4 invProjView = Matrix4.Invert(projView);
+
+                // Explicitly use the Matrix4 overload.
+                Vector4 world = invProjView * ndc;
+
+                // Perform perspective divide.
+                if (world.W != 0.0f)
+                {
+                    world.X /= world.W;
+                    world.Y /= world.W;
+                    world.Z /= world.W;
+                }
+
+                return new Vector3(world.X, world.Y, world.Z);
+            }
+        }
+
         [STAThread]
         static void Main()
         {
+
+            int shaderProgram = 0;
+            int vao = 0;
+            int vbo = 0;
+            int iBeamVertexCount = 0;
+            float[] iBeamGeometry = null;
+            bool geometryDirty = true;
+
+            int CompileShader(ShaderType type, string source)
+            {
+                int shader = GL.CreateShader(type);
+                GL.ShaderSource(shader, source);
+                GL.CompileShader(shader);
+                GL.GetShader(shader, ShaderParameter.CompileStatus, out int status);
+                if (status == 0)
+                {
+                    string info = GL.GetShaderInfoLog(shader);
+                    throw new Exception($"Error compiling {type}: {info}");
+                }
+                return shader;
+            }
+
+            int CreateShaderProgram(string vertexSource, string fragmentSource)
+            {
+                int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
+                int fragmentShader = CompileShader(ShaderType.FragmentShader, fragmentSource);
+                int program = GL.CreateProgram();
+                GL.AttachShader(program, vertexShader);
+                GL.AttachShader(program, fragmentShader);
+                GL.LinkProgram(program);
+                GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
+                if (status == 0)
+                {
+                    string info = GL.GetProgramInfoLog(program);
+                    throw new Exception($"Error linking program: {info}");
+                }
+                // Shaders can be detached and deleted after linking
+                GL.DetachShader(program, vertexShader);
+                GL.DetachShader(program, fragmentShader);
+                GL.DeleteShader(vertexShader);
+                GL.DeleteShader(fragmentShader);
+                return program;
+            }
+
+
+
             Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
 
             // Handle INI files and settings load
@@ -409,59 +497,148 @@ namespace TextVisualizer
             };
             mainForm.Controls.Add(splitContainer);
 
-            GLControl glControl = new GLControl
+           
+            GLControl glControl = new GLControl()
             {
                 Dock = DockStyle.Fill,
-                VSync = true,
+                // Optionally set VSync, etc.
             };
-
-
 
             splitContainer.Panel2.Controls.Add(listBox);
             splitContainer.Panel1.Controls.Add(glControl);
             // Add SplitContainer to the second row of the TableLayoutPanel
             tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
 
-            // Camera control variables
-            Vector2 lastMousePos = new Vector2();
-            float cameraAngleX = 0.0f;
-            float cameraAngleY = 0.0f;
+            // Orbit camera parameters:
+            float cameraAngleX = 45.0f; // in degrees; adjust default as needed
+            float cameraAngleY = 30.0f; // in degrees; adjust default as needed
+            float cameraZoom = 500.0f;  // distance from target
+
+            // The object’s center (the pivot for rotation)
+            Vector3 targetPosition = new Vector3(0, 0, 0);
+
+            // For ray‐casting panning
+            Vector3 lastIntersection = new Vector3();
+
+            // For tracking mouse movement for each button
+            Vector2 lastLeftMousePos = new Vector2();
+            Vector2 lastRightMousePos = new Vector2();
+
+            // Initialize viewport to a default value (you can update it in the Resize event)
+            Rectangle viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
+
+            // Initialize projectionMatrix to Identity (will be updated on Resize)
+            Matrix4 projectionMatrix = Matrix4.Identity;
 
             glControl.Load += (sender, e) =>
             {
-                GL.ClearColor(0.1f, 0.2f, 0.3f, 1.0f);
+                //GL.ClearColor(0.1f, 0.2f, 0.3f, 1.0f); //weird blue
+                GL.ClearColor(1.0f,1.0f,1.0f,1.0f);
                 GL.Enable(EnableCap.DepthTest);
+
+                // Compile and link shaders.
+                string vertexShaderSource = @"
+                    #version 330 core
+                    layout(location = 0) in vec3 aPosition;
+                    layout(location = 1) in vec3 aColor;
+                    uniform mat4 mvp;
+                    out vec3 vColor;
+                    void main()
+                    {
+                        gl_Position = mvp * vec4(aPosition, 1.0);
+                        vColor = aColor;
+                    }
+                ";
+                string fragmentShaderSource = @"
+                    #version 330 core
+                    in vec3 vColor;
+                    out vec4 fragColor;
+                    void main()
+                    {
+                        fragColor = vec4(vColor, 1.0);
+                    }
+                ";
+                shaderProgram = CreateShaderProgram(vertexShaderSource, fragmentShaderSource);
+
+                // Create VAO and VBO.
+                vao = GL.GenVertexArray();
+                vbo = GL.GenBuffer();
+
             };
 
             glControl.Resize += (sender, e) =>
             {
                 GL.Viewport(0, 0, glControl.Width, glControl.Height);
-
-                Matrix4 projection = Matrix4.CreatePerspectiveFieldOfView((float)Math.PI / 4, glControl.Width / (float)glControl.Height, 1.0f, 10000.0f);
+                viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
+                projectionMatrix = Matrix4.CreatePerspectiveFieldOfView(
+                                       (float)Math.PI / 4,
+                                       glControl.Width / (float)glControl.Height,
+                                       1.0f,
+                                       10000.0f);
                 GL.MatrixMode(MatrixMode.Projection);
-                GL.LoadMatrix(ref projection);
+                GL.LoadMatrix(ref projectionMatrix);
             };
+
+
+            Matrix4 GetViewMatrix()
+            {
+                float radX = MathHelper.DegreesToRadians(cameraAngleX);
+                float radY = MathHelper.DegreesToRadians(cameraAngleY);
+                Vector3 offset = new Vector3(
+                    cameraZoom * (float)(Math.Cos(radY) * Math.Sin(radX)),
+                    cameraZoom * (float)Math.Sin(radY),
+                    cameraZoom * (float)(Math.Cos(radY) * Math.Cos(radX))
+                );
+                Vector3 cameraPosition = targetPosition + offset;
+                return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
+            }
+
+            
 
             glControl.MouseDown += (sender, e) =>
             {
-                lastMousePos = new Vector2(e.X, e.Y);
+                if (e.Button == MouseButtons.Left)
+                {
+                    lastLeftMousePos = new Vector2(e.X, e.Y);
+                }
+                else if (e.Button == MouseButtons.Right)
+                {
+                    // Because OpenTK’s screen coordinates have Y=0 at the top in WinForms,
+                    // convert the mouse Y coordinate as needed.
+                    int mouseX = e.X;
+                    int mouseY = viewport.Height - e.Y; // viewport should be set in your Resize event
+                                                        // For the near-plane, use 0 as Z.
+                    lastIntersection = MathHelperExtensions.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
+                }
             };
 
             glControl.MouseMove += (sender, e) =>
             {
                 if (e.Button == MouseButtons.Left)
                 {
-                    Vector2 delta = new Vector2(e.X - lastMousePos.X, e.Y - lastMousePos.Y);
-                    lastMousePos = new Vector2(e.X, e.Y);
+                    // Left-drag for orbit rotation.
+                    Vector2 delta = new Vector2(e.X - lastLeftMousePos.X, e.Y - lastLeftMousePos.Y);
+                    lastLeftMousePos = new Vector2(e.X, e.Y);
 
-                    cameraAngleX += delta.X;
-                    cameraAngleY -= delta.Y; // Inverted Y for more intuitive up/down rotation
+                    float rotationSensitivity = 0.5f;
+                    cameraAngleX += delta.X * rotationSensitivity;
+                    cameraAngleY -= delta.Y * rotationSensitivity;
+                    cameraAngleY = MathHelper.Clamp(cameraAngleY, -89f, 89f);
 
-                    glControl.Invalidate(); // Force the GLControl to redraw
+                    glControl.Invalidate();
+                }
+                else if (e.Button == MouseButtons.Right)
+                {
+                    int mouseX = e.X;
+                    int mouseY = viewport.Height - e.Y;
+                    Vector3 newIntersection = MathHelperExtensions.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
+                    Vector3 delta = newIntersection - lastIntersection;
+                    targetPosition += delta;
+                    lastIntersection = newIntersection;
+                    glControl.Invalidate();
                 }
             };
 
-            float cameraZoom = 300.0f; // Default zoom distance
 
             glControl.MouseWheel += (sender, e) =>
             {
@@ -469,35 +646,66 @@ namespace TextVisualizer
                 int direction = appSettings.ReverseScrollWheel ? -1 : 1;
 
                 if (e.Delta > 0)
-                {
                     cameraZoom -= zoomFactor * direction;
-                }
                 else
-                {
                     cameraZoom += zoomFactor * direction;
-                }
 
-                cameraZoom = Math.Max(10.0f, Math.Min(1000.0f, cameraZoom)); // Clamp zoom range
-                glControl.Invalidate(); // Redraw the scene
+                cameraZoom = Math.Max(10.0f, Math.Min(1000.0f, cameraZoom));
+                glControl.Invalidate();
             };
 
             glControl.Paint += (sender, e) =>
             {
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-                Vector3 cameraPosition = new Vector3(cameraZoom, cameraZoom, cameraZoom); // Adjusted by zoom level
-                Matrix4 modelview = Matrix4.LookAt(cameraPosition, Vector3.Zero, Vector3.UnitY);
-                Matrix4 rotation = Matrix4.CreateRotationX(MathHelper.DegreesToRadians(cameraAngleY)) *
-                                   Matrix4.CreateRotationY(MathHelper.DegreesToRadians(cameraAngleX));
-                modelview = rotation * modelview;
+                (iBeamGeometry, iBeamVertexCount) = RenderProfile(headerizer.StCodeProfile,
+                        headerizer.NbWebThickness,
+                        headerizer.NbFlangeWidth,
+                        headerizer.NbProfileHeight,
+                        headerizer.NbFlangeThickness);
+                geometryDirty = true;
 
-                GL.MatrixMode(MatrixMode.Modelview);
-                GL.LoadMatrix(ref modelview);
+                // Compute the view matrix (using your GetViewMatrix routine) and the mvp.
+                Matrix4 view = GetViewMatrix();
+                Matrix4 model = Matrix4.Identity; // object in its local space
+                Matrix4 mvp = model * view * projectionMatrix; // note: adjust multiplication order as needed
+                                                               // (If you use column‑major matrices, you typically do mvp = projection * view * model)
+                //mvp = projectionMatrix * view * model;
 
-                if (!string.IsNullOrEmpty(headerizer.StCodeProfile))
+                // Use our shader program.
+                GL.UseProgram(shaderProgram);
+
+                // Set the mvp uniform.
+                int mvpLocation = GL.GetUniformLocation(shaderProgram, "mvp");
+                GL.UniformMatrix4(mvpLocation, false, ref mvp);
+
+                // If we have an I-beam and geometry is dirty, update VBO.
+                if (headerizer.StCodeProfile == "I" && iBeamGeometry != null && geometryDirty)
                 {
-                    RenderProfile(headerizer.StCodeProfile, headerizer.NbWebThickness, headerizer.NbFlangeWidth, headerizer.NbProfileHeight, headerizer.NbFlangeThickness);
+                    GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
+                    GL.BufferData(BufferTarget.ArrayBuffer, iBeamGeometry.Length * sizeof(float), iBeamGeometry, BufferUsageHint.DynamicDraw);
+                    geometryDirty = false;
                 }
+
+                // Bind the VAO and set up attribute pointers.
+                GL.BindVertexArray(vao);
+                GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
+                // Position attribute (location 0)
+                GL.EnableVertexAttribArray(0);
+                GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), 0);
+                // Color attribute (location 1)
+                GL.EnableVertexAttribArray(1);
+                GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), 3 * sizeof(float));
+
+                // Draw the I-beam geometry if available.
+                if (headerizer.StCodeProfile == "I" && iBeamGeometry != null)
+                {
+                    GL.DrawArrays(PrimitiveType.Triangles, 0, iBeamVertexCount);
+                }
+
+                // Unbind VAO and program.
+                GL.BindVertexArray(0);
+                GL.UseProgram(0);
 
                 glControl.SwapBuffers();
             };
@@ -506,8 +714,11 @@ namespace TextVisualizer
             Application.Run(mainForm);
         }
 
-        static void RenderProfile(string StcodeProfile, float nbwebThickness, float nbflangeWidth, float nbprofileHeight, float nbflangeThickness)
-        {
+
+
+
+        static (float[] vertices, int vertexCount) RenderProfile(string StcodeProfile, float nbwebThickness, float nbflangeWidth, float nbprofileHeight, float nbflangeThickness)
+        {            
             switch (StcodeProfile)
             {
                 case "I":
@@ -517,42 +728,56 @@ namespace TextVisualizer
                     //Debug.WriteLine($" - Flange Width: {nbflangeWidth}");
                     //Debug.WriteLine($" - Flange Thickness: {nbflangeThickness}");
                     //Debug.WriteLine($" - Web Thickness: {nbwebThickness}");
-                    DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
-                    break;
-                case "L":
+                    (float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
+                    //Debug.WriteLine($"Rendering IBeam: Height={nbprofileHeight}, FlangeWidth={nbflangeWidth}, FlangeThickness={nbflangeThickness}, WebThickness={nbwebThickness}");
+                    return (iBeamGeometry, iBeamVertexCount);
+                //case "L":
                     // DrawAngle(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    break;
-                case "U":
+                    //break;
+                //case "U":
                     // DrawUChannel(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    break;
-                case "B":
+                    //break;
+                //case "B":
                     // DrawPlate(webThickness, flangeWidth, flangeThickness);
-                    break;
-                case "RU":
+                    //break;
+                //case "RU":
                     // DrawRoundTube(webThickness, flangeWidth); // Assuming width as diameter here
-                    break;
-                case "RO":
+                    //break;
+                //case "RO":
                     // DrawRoundBar(webThickness, flangeWidth); // Assuming width as diameter here
-                    break;
-                case "M":
-                    DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
-                    break;
-                case "C":
+                    //break;
+                //case "M":
+                    //DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
+                    //break;
+                //case "C":
                     // DrawCBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    break;
-                case "T":
+                    //break;
+                //case "T":
                     // DrawTBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    break;
+                    //break;
                 default:
                     // Handle unknown or unsupported profiles
                     //RenderCube();
-                    DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
-                    break;
+                    //(float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
+                    float[] junk2 = new float [5];
+                    return (junk2, 0); //(iBeamGeometry, iBeamVertexCount);
             }
         }
 
+        static void AddQuad(List<float> verts, Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4, Vector3 color)
+        {
+            // Triangle 1: v1, v2, v3
+            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v2.X, v2.Y, v2.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
+            // Triangle 2: v1, v3, v4
+            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v4.X, v4.Y, v4.Z, color.X, color.Y, color.Z });
+        }
+
         // Define each drawing method based on the typical geometric representation of each profile
-        static void DrawIbeam(float ProfileHeight, float FlangeWidth, float FlangeThickness, float WebThickness)
+        static (float[] vertices, int vertexCount) DrawIbeam(float ProfileHeight, float FlangeWidth, float FlangeThickness, float WebThickness)
         {
             // Convert decimal values to float for OpenGL
             float height = ProfileHeight;
@@ -574,7 +799,7 @@ namespace TextVisualizer
             //Debug.WriteLine($" - Web Thickness: {halfWebThick}");
 
             // Define vertices for I-Beam
-            Vector3[] vertices = new Vector3[]
+            Vector3[] v = new Vector3[]
             {
                 // Top flange front face
                 new Vector3(-halfWidth, halfHeight, halfDepth), // 0
@@ -611,43 +836,37 @@ namespace TextVisualizer
                 new Vector3(-halfWebThick, halfHeight - thickness, -halfDepth)  // 23
             };
 
-            // Draw faces using quads
-            GL.Begin(PrimitiveType.Quads);
 
-            // Top flange front face
-            GL.Color3(1.0f, 0.0f, 0.0f); // red
-            DrawQuad(vertices[0], vertices[1], vertices[2], vertices[3]);
+            // Create a list of floats for our vertex data.
+            List<float> verts = new List<float>();
 
-            // Bottom flange front face
-            GL.Color3(0.0f, 1.0f, 0.0f); // green
-            DrawQuad(vertices[4], vertices[5], vertices[6], vertices[7]);
+            // Define colors as Vector3 (RGB)
+            Vector3 red = new Vector3(1, 0, 0);
+            Vector3 green = new Vector3(0, 1, 0);
+            Vector3 blue = new Vector3(0, 0, 1);
+            Vector3 orange = new Vector3(1, 0.65f, 0);
+            Vector3 cyan = new Vector3(0, 1, 1);
+            Vector3 magenta = new Vector3(1, 0, 1);
+            Vector3 yellow = new Vector3(1, 1, 0);
+            Vector3 purple = new Vector3(0.5f, 0, 0.5f);
+            Vector3 white = new Vector3(1, 1, 1);
 
-            // Web front face
-            GL.Color3(0.0f, 0.0f, 1.0f); // blue
-            DrawQuad(vertices[8], vertices[9], vertices[10], vertices[11]);
+            // Add quads (each quad is specified by four vertices)
+            AddQuad(verts, v[0], v[1], v[2], v[3], red);           // Top flange front
+            AddQuad(verts, v[4], v[5], v[6], v[7], green);          // Bottom flange front
+            AddQuad(verts, v[8], v[9], v[10], v[11], blue);          // Web front
+            AddQuad(verts, v[12], v[13], v[14], v[15], orange);       // Top flange back
+            AddQuad(verts, v[16], v[17], v[18], v[19], cyan);         // Bottom flange back
+            AddQuad(verts, v[20], v[21], v[22], v[23], magenta);      // Web back
 
-            // Back faces
-            GL.Color3(1.0f, 0.65f, 0.0f); // orange
-            DrawQuad(vertices[12], vertices[13], vertices[14], vertices[15]); // Top flange
-            GL.Color3(0.0f, 1.0f, 1.0f); // cyan
-            DrawQuad(vertices[16], vertices[17], vertices[18], vertices[19]); // Bottom flange
-            GL.Color3(1.0f, 0.0f, 1.0f); // magenta
-            DrawQuad(vertices[20], vertices[21], vertices[22], vertices[23]); // Web
+            AddQuad(verts, v[0], v[1], v[13], v[12], yellow);        // Top flange side
+            AddQuad(verts, v[2], v[3], v[15], v[14], yellow);         // Lower top flange side
+            AddQuad(verts, v[4], v[5], v[17], v[16], purple);         // Upper bottom flange side
+            AddQuad(verts, v[6], v[7], v[19], v[18], purple);         // Bottom flange side
+            AddQuad(verts, v[8], v[9], v[21], v[20], white);          // Web left side
+            AddQuad(verts, v[10], v[11], v[23], v[22], white);         // Web right side
 
-            // Connect front and back faces
-            GL.Color3(1.0f, 1.0f, 0.0f); //yellow
-            DrawQuad(vertices[0], vertices[1], vertices[13], vertices[12]); // Top flange side
-            DrawQuad(vertices[2], vertices[3], vertices[15], vertices[14]); // Lower top flange side
-
-            GL.Color3(0.5f, 0.0f, 0.5f); // purple
-            DrawQuad(vertices[4], vertices[5], vertices[17], vertices[16]); // Upper bottom flange side
-            DrawQuad(vertices[6], vertices[7], vertices[19], vertices[18]); // Bottom flange side
-
-            GL.Color3(1.0f, 1.0f, 1.0f); // white
-            DrawQuad(vertices[8], vertices[9], vertices[21], vertices[20]); // Web left side
-            DrawQuad(vertices[10], vertices[11], vertices[23], vertices[22]); // Web right side
-
-            GL.End();
+            return (verts.ToArray(), verts.Count / 6);
         }
 
         static void DrawAngle(double length, double height, double width, double thickness)
