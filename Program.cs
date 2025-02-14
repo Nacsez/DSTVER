@@ -299,8 +299,8 @@ namespace TextVisualizer
             int shaderProgram = 0;
             int vao = 0;
             int vbo = 0;
-            int iBeamVertexCount = 0;
-            float[] iBeamGeometry = null;
+            int profileVertexCount = 0;
+            float[] profileGeometry = null;
             bool geometryDirty = true;
 
             int CompileShader(ShaderType type, string source)
@@ -533,7 +533,9 @@ namespace TextVisualizer
             glControl.Load += (sender, e) =>
             {
                 //GL.ClearColor(0.1f, 0.2f, 0.3f, 1.0f); //weird blue
-                GL.ClearColor(1.0f,1.0f,1.0f,1.0f);
+                GL.ClearColor(0.8f, 0.8f, 0.8f, 1.0f); //light grey
+                //GL.ClearColor(0.0f, 0.0f, 0.0f, 1.0f); //black
+                //GL.ClearColor(1.0f, 1.0f, 1.0f, 1.0f); //white
                 GL.Enable(EnableCap.DepthTest);
 
                 // Compile and link shaders.
@@ -658,7 +660,7 @@ namespace TextVisualizer
             {
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-                (iBeamGeometry, iBeamVertexCount) = RenderProfile(headerizer.StCodeProfile,
+                (profileGeometry, profileVertexCount) = RenderProfile(headerizer.StCodeProfile,
                         headerizer.NbWebThickness,
                         headerizer.NbFlangeWidth,
                         headerizer.NbProfileHeight,
@@ -680,10 +682,10 @@ namespace TextVisualizer
                 GL.UniformMatrix4(mvpLocation, false, ref mvp);
 
                 // If we have an I-beam and geometry is dirty, update VBO.
-                if (headerizer.StCodeProfile == "I" && iBeamGeometry != null && geometryDirty)
+                if (profileGeometry != null && geometryDirty)
                 {
                     GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
-                    GL.BufferData(BufferTarget.ArrayBuffer, iBeamGeometry.Length * sizeof(float), iBeamGeometry, BufferUsageHint.DynamicDraw);
+                    GL.BufferData(BufferTarget.ArrayBuffer, profileGeometry.Length * sizeof(float), profileGeometry, BufferUsageHint.DynamicDraw);
                     geometryDirty = false;
                 }
 
@@ -698,9 +700,9 @@ namespace TextVisualizer
                 GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 6 * sizeof(float), 3 * sizeof(float));
 
                 // Draw the I-beam geometry if available.
-                if (headerizer.StCodeProfile == "I" && iBeamGeometry != null)
+                if (profileGeometry != null)
                 {
-                    GL.DrawArrays(PrimitiveType.Triangles, 0, iBeamVertexCount);
+                    GL.DrawArrays(PrimitiveType.Triangles, 0, profileVertexCount);
                 }
 
                 // Unbind VAO and program.
@@ -731,30 +733,30 @@ namespace TextVisualizer
                     (float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
                     //Debug.WriteLine($"Rendering IBeam: Height={nbprofileHeight}, FlangeWidth={nbflangeWidth}, FlangeThickness={nbflangeThickness}, WebThickness={nbwebThickness}");
                     return (iBeamGeometry, iBeamVertexCount);
-                //case "L":
-                    // DrawAngle(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    //break;
+                case "L":
+                    (float[] AngleGeometry, int AngleVertexCount) = DrawAngle(nbprofileHeight, nbflangeWidth, nbflangeThickness);
+                    return (AngleGeometry, AngleVertexCount);
                 //case "U":
                     // DrawUChannel(webThickness, profileHeight, flangeWidth, flangeThickness);
                     //break;
-                //case "B":
-                    // DrawPlate(webThickness, flangeWidth, flangeThickness);
-                    //break;
+                case "B":
+                    (float[] PlateGeometry, int PlateVertexCount) = DrawPlate(nbprofileHeight, nbwebThickness);
+                    return (PlateGeometry, PlateVertexCount);
                 //case "RU":
-                    // DrawRoundTube(webThickness, flangeWidth); // Assuming width as diameter here
-                    //break;
+                // DrawRoundTube(webThickness, flangeWidth); // Assuming width as diameter here
+                //break;
                 //case "RO":
-                    // DrawRoundBar(webThickness, flangeWidth); // Assuming width as diameter here
-                    //break;
+                // DrawRoundBar(webThickness, flangeWidth); // Assuming width as diameter here
+                //break;
                 //case "M":
-                    //DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
-                    //break;
+                //DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
+                //break;
                 //case "C":
-                    // DrawCBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    //break;
+                // DrawCBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
+                //break;
                 //case "T":
-                    // DrawTBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    //break;
+                // DrawTBeam(webThickness, profileHeight, flangeWidth, flangeThickness);
+                //break;
                 default:
                     // Handle unknown or unsupported profiles
                     //RenderCube();
@@ -847,9 +849,16 @@ namespace TextVisualizer
             Vector3 orange = new Vector3(1, 0.65f, 0);
             Vector3 cyan = new Vector3(0, 1, 1);
             Vector3 magenta = new Vector3(1, 0, 1);
+            Vector3 magenta2 = new Vector3(1, 0, 0.5f);
+            Vector3 magenta3 = new Vector3(1, 0, 0.7f);
             Vector3 yellow = new Vector3(1, 1, 0);
+            Vector3 yellow2 = new Vector3(1, 0.88f, 0);
+            Vector3 yellow3 = new Vector3(1, 0.92f, 0);
             Vector3 purple = new Vector3(0.5f, 0, 0.5f);
+            Vector3 purple2 = new Vector3(0.55f, 0, 0.5f);
+            Vector3 purple3 = new Vector3(0.6f, 0, 0.5f);
             Vector3 white = new Vector3(1, 1, 1);
+
 
             // Add quads (each quad is specified by four vertices)
             AddQuad(verts, v[0], v[1], v[2], v[3], red);           // Top flange front
@@ -857,22 +866,105 @@ namespace TextVisualizer
             AddQuad(verts, v[8], v[9], v[10], v[11], blue);          // Web front
             AddQuad(verts, v[12], v[13], v[14], v[15], orange);       // Top flange back
             AddQuad(verts, v[16], v[17], v[18], v[19], cyan);         // Bottom flange back
-            AddQuad(verts, v[20], v[21], v[22], v[23], magenta);      // Web back
+            AddQuad(verts, v[20], v[21], v[22], v[23], magenta3);      // Web back
+            AddQuad(verts, v[8], v[11], v[23], v[20], magenta2);      // Web side R
+            AddQuad(verts, v[9], v[10], v[22], v[21], magenta);      // Web side L
 
-            AddQuad(verts, v[0], v[1], v[13], v[12], yellow);        // Top flange side
-            AddQuad(verts, v[2], v[3], v[15], v[14], yellow);         // Lower top flange side
-            AddQuad(verts, v[4], v[5], v[17], v[16], purple);         // Upper bottom flange side
-            AddQuad(verts, v[6], v[7], v[19], v[18], purple);         // Bottom flange side
+            AddQuad(verts, v[0], v[1], v[13], v[12], yellow);        // Top flange top
+            AddQuad(verts, v[2], v[3], v[15], v[14], yellow2);         // Lower top flange side
+            AddQuad(verts, v[0], v[3], v[15], v[12], yellow3);         // Top flange side R
+            AddQuad(verts, v[1], v[2], v[14], v[13], yellow3);         // Top flange side L
+            AddQuad(verts, v[4], v[5], v[17], v[16], purple);         // Bottom flange top
+            AddQuad(verts, v[6], v[7], v[19], v[18], purple2);         // Bottom flange bottom
+            AddQuad(verts, v[4], v[7], v[19], v[16], purple3);         // Bottom flange side
+            AddQuad(verts, v[5], v[6], v[18], v[17], purple3);         // Bottom flange side
             AddQuad(verts, v[8], v[9], v[21], v[20], white);          // Web left side
             AddQuad(verts, v[10], v[11], v[23], v[22], white);         // Web right side
 
             return (verts.ToArray(), verts.Count / 6);
         }
 
-        static void DrawAngle(double length, double height, double width, double thickness)
+        static (float[] vertices, int vertexCount) DrawAngle(float ProfileHeight, float FlangeWidth, float FlangeThickness)
         {
-            // Sample logic for Angle/L-Beam
-            // Draw L-shaped beam
+            // Convert decimal values to float for OpenGL
+            float height = ProfileHeight;
+            float width = FlangeWidth;
+            float thickness = FlangeThickness;
+            float depth = 254.0f; // Thickness of the L-beam in the Z direction
+
+            // Compute offsets for correct positioning
+            float halfWidth = width / 2;
+            float halfHeight = height / 2;
+            float halfDepth = depth / 2;
+
+            // Compute adjusted edges to position the L shape correctly
+            float verticalFarX = halfWidth;                     // Far edge of vertical flange
+            float verticalNearX = halfWidth - thickness;        // Near edge of vertical flange
+
+            float horizontalFarY = halfHeight;                  // Far face of bottom flange
+            float horizontalNearY = halfHeight - thickness;     // Near face of bottom flange
+
+            // Define vertices for L-Beam (Correctly Positioned)
+            Vector3[] v = new Vector3[]
+            {
+        // Vertical flange front face
+                new Vector3(verticalNearX, halfHeight, halfDepth), // 0
+                new Vector3(verticalFarX, halfHeight, halfDepth),  // 1
+                new Vector3(verticalFarX, -halfHeight, halfDepth), // 2
+                new Vector3(verticalNearX, -halfHeight, halfDepth),// 3
+
+                // Horizontal flange front face
+                new Vector3(-halfWidth, -horizontalNearY, halfDepth), // 4
+                new Vector3(halfWidth, -horizontalNearY, halfDepth),  // 5
+                new Vector3(halfWidth, -horizontalFarY, halfDepth),   // 6
+                new Vector3(-halfWidth, -horizontalFarY, halfDepth),  // 7
+
+                // Duplicate for back face (shifted in Z)
+                new Vector3(verticalNearX, halfHeight, -halfDepth), // 8
+                new Vector3(verticalFarX, halfHeight, -halfDepth),  // 9
+                new Vector3(verticalFarX, -halfHeight, -halfDepth), // 10
+                new Vector3(verticalNearX, -halfHeight, -halfDepth),// 11
+
+                new Vector3(-halfWidth, -horizontalNearY, -halfDepth), // 12
+                new Vector3(halfWidth, -horizontalNearY, -halfDepth),  // 13
+                new Vector3(halfWidth, -horizontalFarY, -halfDepth),   // 14
+                new Vector3(-halfWidth, -horizontalFarY, -halfDepth)   // 15
+            };
+
+            // Create a list of floats for our vertex data.
+            List<float> verts = new List<float>();
+
+            // Define colors as Vector3 (RGB)
+            Vector3 red = new Vector3(1, 0, 0);
+            Vector3 green = new Vector3(0, 1, 0);
+            Vector3 blue = new Vector3(0, 0, 1);
+            Vector3 orange = new Vector3(1, 0.65f, 0);
+            Vector3 cyan = new Vector3(0, 1, 1);
+            Vector3 magenta = new Vector3(1, 0, 1);
+            Vector3 magenta2 = new Vector3(1, 0, 0.5f);
+            Vector3 magenta3 = new Vector3(1, 0, 0.7f);
+            Vector3 yellow = new Vector3(1, 1, 0);
+            Vector3 yellow2 = new Vector3(1, 0.88f, 0);
+            Vector3 yellow3 = new Vector3(1, 0.92f, 0);
+            Vector3 purple = new Vector3(0.5f, 0, 0.5f);
+            Vector3 purple2 = new Vector3(0.55f, 0, 0.5f);
+            Vector3 purple3 = new Vector3(0.6f, 0, 0.5f);
+            Vector3 white = new Vector3(1, 1, 1);
+
+            // Add quads (each quad is specified by four vertices)
+            AddQuad(verts, v[0], v[1], v[2], v[3], red);           // Vertical flange back
+            AddQuad(verts, v[4], v[5], v[6], v[7], green);          // Horizontal flange back
+            AddQuad(verts, v[8], v[9], v[10], v[11], blue);          // Vertical flange front
+            AddQuad(verts, v[12], v[13], v[14], v[15], orange);      // Horizontal flange front
+            AddQuad(verts, v[0], v[1], v[9], v[8], cyan);           // Vertical side (left)
+            AddQuad(verts, v[2], v[3], v[11], v[10], magenta);      // Vertical side (right)
+            AddQuad(verts, v[4], v[5], v[13], v[12], yellow);       // Horizontal side (top)
+            AddQuad(verts, v[6], v[7], v[15], v[14], purple);       // Horizontal side (bottom)
+            AddQuad(verts, v[0], v[3], v[11], v[8], yellow2);        // Inner vertical connection
+            AddQuad(verts, v[1], v[2], v[10], v[9], purple3);        // Inner horizontal connection
+            AddQuad(verts, v[12], v[15], v[7], v[4], yellow3);        // Inner horizontal connection
+
+            return (verts.ToArray(), verts.Count / 6);
         }
 
         static void DrawUChannel(double length, double height, double width, double thickness)
@@ -881,10 +973,81 @@ namespace TextVisualizer
             // Draw U-shaped channel
         }
 
-        static void DrawPlate(double length, double width, double thickness)
+        static (float[] vertices, int vertexCount) DrawPlate(float PlateHeight, float PlateThickness)
         {
-            // Sample logic for Plate
-            // Draw rectangular plate
+            // Convert decimal values to float for OpenGL
+            float height = PlateHeight;
+            float thickness = PlateThickness;
+            float depth = 254.0f; // Depth of the plate steel in the Z direction
+
+            // Compute offsets for correct positioning
+            float halfHeight = height / 2;
+            float halfThickness = thickness / 2;
+            float halfDepth = depth / 2;
+
+            // Define vertices for Plate Steel
+            Vector3[] v = new Vector3[]
+            {
+        // Front face
+                new Vector3(-halfThickness, halfHeight, halfDepth), // 0
+                new Vector3(halfThickness, halfHeight, halfDepth),  // 1
+                new Vector3(halfThickness, -halfHeight, halfDepth), // 2
+                new Vector3(-halfThickness, -halfHeight, halfDepth),// 3
+
+                // Back face
+                new Vector3(-halfThickness, halfHeight, -halfDepth), // 4
+                new Vector3(halfThickness, halfHeight, -halfDepth),  // 5
+                new Vector3(halfThickness, -halfHeight, -halfDepth), // 6
+                new Vector3(-halfThickness, -halfHeight, -halfDepth),// 7
+
+                // Top face
+                new Vector3(-halfThickness, halfHeight, halfDepth), // 8
+                new Vector3(halfThickness, halfHeight, halfDepth),  // 9
+                new Vector3(halfThickness, halfHeight, -halfDepth), // 10
+                new Vector3(-halfThickness, halfHeight, -halfDepth),// 11
+
+                // Bottom face
+                new Vector3(-halfThickness, -halfHeight, halfDepth), // 12
+                new Vector3(halfThickness, -halfHeight, halfDepth),  // 13
+                new Vector3(halfThickness, -halfHeight, -halfDepth), // 14
+                new Vector3(-halfThickness, -halfHeight, -halfDepth),// 15
+
+                // Left face
+                new Vector3(-halfThickness, halfHeight, halfDepth), // 16
+                new Vector3(-halfThickness, halfHeight, -halfDepth), // 17
+                new Vector3(-halfThickness, -halfHeight, -halfDepth), // 18
+                new Vector3(-halfThickness, -halfHeight, halfDepth), // 19
+
+                // Right face
+                new Vector3(halfThickness, halfHeight, halfDepth), // 20
+                new Vector3(halfThickness, halfHeight, -halfDepth), // 21
+                new Vector3(halfThickness, -halfHeight, -halfDepth), // 22
+                new Vector3(halfThickness, -halfHeight, halfDepth) // 23
+            };
+
+            // Create a list of floats for our vertex data.
+            List<float> verts = new List<float>();
+
+            // Define colors as Vector3 (RGB)
+            Vector3 red = new Vector3(1, 0, 0);
+            Vector3 green = new Vector3(0, 1, 0);
+            Vector3 blue = new Vector3(0, 0, 1);
+            Vector3 orange = new Vector3(1, 0.65f, 0);
+            Vector3 cyan = new Vector3(0, 1, 1);
+            Vector3 magenta = new Vector3(1, 0, 1);
+            Vector3 yellow = new Vector3(1, 1, 0);
+            Vector3 purple = new Vector3(0.5f, 0, 0.5f);
+            Vector3 white = new Vector3(1, 1, 1);
+
+            // Add quads (each quad is specified by four vertices)
+            AddQuad(verts, v[0], v[1], v[2], v[3], red);       // Front face
+            AddQuad(verts, v[4], v[5], v[6], v[7], green);     // Back face
+            AddQuad(verts, v[8], v[9], v[10], v[11], blue);    // Top face
+            AddQuad(verts, v[12], v[13], v[14], v[15], orange); // Bottom face
+            AddQuad(verts, v[16], v[17], v[18], v[19], cyan);  // Left face
+            AddQuad(verts, v[20], v[21], v[22], v[23], magenta); // Right face
+
+            return (verts.ToArray(), verts.Count / 6);
         }
 
         static void DrawRoundTube(double length, double diameter)
@@ -1002,7 +1165,6 @@ namespace TextVisualizer
 
             GL.End();
         }
-
 
         static void DrawCBeam(double length, double height, double width, double thickness)
         {
