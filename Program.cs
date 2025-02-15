@@ -24,7 +24,9 @@ namespace TextVisualizer
             public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             public int Units { get; set; } = 1;
             public bool ReverseScrollWheel { get; set; } = false;
+            public string BackgroundColor { get; set; } = "LightGray"; // Default color
         }
+
         static string GetIniFilePath(string fileName)
         {
             string iniFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "IniFiles");
@@ -62,6 +64,10 @@ namespace TextVisualizer
                 ? bool.Parse(data["System Options"]["ReverseScrollWheel"])
                 : settings.ReverseScrollWheel;
 
+            settings.BackgroundColor = data["Appearance"].ContainsKey("BackgroundColor")
+                ? data["Appearance"]["BackgroundColor"]
+                : settings.BackgroundColor;
+
             return settings;
         }
 
@@ -75,6 +81,7 @@ namespace TextVisualizer
             data["Paths"]["ImportPath"] = settings.ImportPath;
             data["System Options"]["Units"] = settings.Units.ToString();
             data["System Options"]["ReverseScrollWheel"] = settings.ReverseScrollWheel.ToString();
+            data["Appearance"]["BackgroundColor"] = settings.BackgroundColor;
 
             parser.WriteFile(savePath, data);
         }
@@ -123,6 +130,7 @@ namespace TextVisualizer
                 // Add items to the list
                 tabList.Items.Add("Paths");
                 tabList.Items.Add("General");
+                tabList.Items.Add("Colors");
 
                 // Custom draw mode for a modern, rectangular look
                 tabList.DrawMode = DrawMode.OwnerDrawFixed;
@@ -177,6 +185,10 @@ namespace TextVisualizer
                 {
                     LoadGeneralTab();
                 }
+                else if (tabList.SelectedItem.ToString() == "Colors")
+                {
+                    LoadColorsTab();
+                }
             }
 
             private void LoadPathsTab()
@@ -230,6 +242,37 @@ namespace TextVisualizer
                 contentPanel.Controls.Add(reverseScrollCheckBox);
             }
 
+            private ComboBox colorDropdown;
+            private void LoadColorsTab()
+            {
+                Label colorLabel = new Label
+                {
+                    Text = "Background Color:",
+                    Location = new Point(130, 10),
+                    Font = new Font("Segoe UI", 10, FontStyle.Regular),
+                    AutoSize = true
+                };
+                contentPanel.Controls.Add(colorLabel);
+
+                colorDropdown = new ComboBox
+                {
+                    Location = new Point(130, 40),
+                    Width = 200,
+                    Font = new Font("Segoe UI", 10),
+                    DropDownStyle = ComboBoxStyle.DropDownList
+                };
+
+                // Add color options
+                colorDropdown.Items.Add("Black");
+                colorDropdown.Items.Add("White");
+                colorDropdown.Items.Add("DarkGray");
+                colorDropdown.Items.Add("LightBlue");
+
+                // Set the current selection to the saved value
+                colorDropdown.SelectedItem = appSettings.BackgroundColor;
+                contentPanel.Controls.Add(colorDropdown);
+            }
+
             private void BrowseImportPathButton_Click(object sender, EventArgs e)
             {
                 using (FolderBrowserDialog folderDialog = new FolderBrowserDialog())
@@ -244,14 +287,33 @@ namespace TextVisualizer
 
             private void SaveButton_Click(object sender, EventArgs e)
             {
-                // Save updated settings
                 appSettings.ImportPath = importPathTextBox.Text;
                 appSettings.ReverseScrollWheel = reverseScrollCheckBox?.Checked ?? appSettings.ReverseScrollWheel;
 
+                // Save selected background color
+                if (colorDropdown?.SelectedItem != null)
+                {
+                    appSettings.BackgroundColor = colorDropdown.SelectedItem.ToString();
+                }
+
                 Program.SaveSettings(appSettings, iniFilePath);
                 MessageBox.Show("Settings saved successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // Close the settings form after saving
                 Close();
             }
+        }
+
+        private static Color GetBackgroundColor(string colorName)
+        {
+            return colorName switch
+            {
+                "Black" => Color.Black,
+                "White" => Color.White,
+                "DarkGray" => Color.DarkGray,
+                "LightBlue" => Color.LightBlue,
+                _ => Color.LightGray // Default if unrecognized
+            };
         }
 
         public static class MathHelperExtensions
@@ -295,13 +357,17 @@ namespace TextVisualizer
         [STAThread]
         static void Main()
         {
-
+            Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
             int shaderProgram = 0;
             int vao = 0;
             int vbo = 0;
             int profileVertexCount = 0;
             float[] profileGeometry = null;
             bool geometryDirty = true;
+
+            string appConfigPath = GetIniFilePath("appConfig.ini"); // set INI path
+            AppSettings appSettings = LoadSettings(appConfigPath); // load INI
+            Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, Units={appSettings.Units}, RSW={appSettings.ReverseScrollWheel}");
 
             int CompileShader(ShaderType type, string source)
             {
@@ -339,24 +405,13 @@ namespace TextVisualizer
                 return program;
             }
 
-
-
-            Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
-
-            // Handle INI files and settings load
-            string appConfigPath = GetIniFilePath("appConfig.ini"); // Ensure INI file is stored properly
-            //Debug.WriteLine(appConfigPath);
-            // Load settings at startup
-            AppSettings appSettings = LoadSettings(appConfigPath);
-            Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, Units={appSettings.Units}, RSW={appSettings.ReverseScrollWheel}");
-
             // Setup main form 
             Application.SetCompatibleTextRenderingDefault(false);
             Application.EnableVisualStyles();
             Form mainForm = new Form
             {
-                Text = "Text Visualizer",
-                Size = new System.Drawing.Size(800, 600)
+                Text = "The Official DSTVER",
+                Size = new System.Drawing.Size(1200, 900)
             };
 
             // Creating and setting up the MenuStrip
@@ -495,9 +550,9 @@ namespace TextVisualizer
                 Parent = mainForm,
                 SplitterDistance = 550 // Adjust this value as needed
             };
+
             mainForm.Controls.Add(splitContainer);
 
-           
             GLControl glControl = new GLControl()
             {
                 Dock = DockStyle.Fill,
@@ -532,10 +587,8 @@ namespace TextVisualizer
 
             glControl.Load += (sender, e) =>
             {
-                //GL.ClearColor(0.1f, 0.2f, 0.3f, 1.0f); //weird blue
-                GL.ClearColor(0.8f, 0.8f, 0.8f, 1.0f); //light grey
-                //GL.ClearColor(0.0f, 0.0f, 0.0f, 1.0f); //black
-                //GL.ClearColor(1.0f, 1.0f, 1.0f, 1.0f); //white
+                Color bgColor = GetBackgroundColor(appSettings.BackgroundColor);
+                GL.ClearColor(bgColor.R / 255f, bgColor.G / 255f, bgColor.B / 255f, 1.0f);
                 GL.Enable(EnableCap.DepthTest);
 
                 // Compile and link shaders.
@@ -581,7 +634,6 @@ namespace TextVisualizer
                 GL.LoadMatrix(ref projectionMatrix);
             };
 
-
             Matrix4 GetViewMatrix()
             {
                 float radX = MathHelper.DegreesToRadians(cameraAngleX);
@@ -594,8 +646,6 @@ namespace TextVisualizer
                 Vector3 cameraPosition = targetPosition + offset;
                 return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
             }
-
-            
 
             glControl.MouseDown += (sender, e) =>
             {
@@ -641,7 +691,6 @@ namespace TextVisualizer
                 }
             };
 
-
             glControl.MouseWheel += (sender, e) =>
             {
                 float zoomFactor = 10.0f; // Adjust sensitivity
@@ -661,6 +710,7 @@ namespace TextVisualizer
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
                 (profileGeometry, profileVertexCount) = RenderProfile(headerizer.StCodeProfile,
+                        headerizer.NbLength,
                         headerizer.NbWebThickness,
                         headerizer.NbFlangeWidth,
                         headerizer.NbProfileHeight,
@@ -672,7 +722,7 @@ namespace TextVisualizer
                 Matrix4 model = Matrix4.Identity; // object in its local space
                 Matrix4 mvp = model * view * projectionMatrix; // note: adjust multiplication order as needed
                                                                // (If you use column‑major matrices, you typically do mvp = projection * view * model)
-                //mvp = projectionMatrix * view * model;
+                                                               //mvp = projectionMatrix * view * model;
 
                 // Use our shader program.
                 GL.UseProgram(shaderProgram);
@@ -716,11 +766,18 @@ namespace TextVisualizer
             Application.Run(mainForm);
         }
 
+        /// <summary>
+        /// Decides which profile we are are rendering and sends the required parameters to the Draw###() functions.
+        /// </summary>
+        /// <param name="headerizer.NbLength">array1[10] = Line 11 in file</param>
+        /// <param name="headerizer.NbProfileHeight">array1[11] = Line 12 in file</param>
+        /// <param name="headerizer.NbFlangeWidth">array1[12] = Line 13 in file</param>
+        /// <param name="headerizer.NbFlangeThickness">array1[13] = Line 14 in file</param>
+        /// <param name="headerizer.NbWebThickness">array1[14] = Line 15 in file</param>
+        /// <param name="headerizer.NbRadius">array1[15] = Line 16 in file</param>
 
-
-
-        static (float[] vertices, int vertexCount) RenderProfile(string StcodeProfile, float nbwebThickness, float nbflangeWidth, float nbprofileHeight, float nbflangeThickness)
-        {            
+        static (float[] vertices, int vertexCount) RenderProfile(string StcodeProfile, float NbLength, float NbWebThickness, float NbFlangeWidth, float NbProfileHeight, float NbFlangeThickness)
+        {
             switch (StcodeProfile)
             {
                 case "I":
@@ -730,24 +787,24 @@ namespace TextVisualizer
                     //Debug.WriteLine($" - Flange Width: {nbflangeWidth}");
                     //Debug.WriteLine($" - Flange Thickness: {nbflangeThickness}");
                     //Debug.WriteLine($" - Web Thickness: {nbwebThickness}");
-                    (float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
+                    (float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(NbLength, NbProfileHeight, NbFlangeWidth, NbFlangeThickness, NbWebThickness);
                     //Debug.WriteLine($"Rendering IBeam: Height={nbprofileHeight}, FlangeWidth={nbflangeWidth}, FlangeThickness={nbflangeThickness}, WebThickness={nbwebThickness}");
                     return (iBeamGeometry, iBeamVertexCount);
                 case "L":
-                    (float[] AngleGeometry, int AngleVertexCount) = DrawAngle(nbprofileHeight, nbflangeWidth, nbflangeThickness);
+                    (float[] AngleGeometry, int AngleVertexCount) = DrawAngle(NbLength, NbProfileHeight, NbFlangeWidth, NbFlangeThickness);
                     return (AngleGeometry, AngleVertexCount);
                 //case "U":
-                    // DrawUChannel(webThickness, profileHeight, flangeWidth, flangeThickness);
-                    //break;
+                // DrawUChannel(webThickness, profileHeight, flangeWidth, flangeThickness);
+                //break;
                 case "B":
-                    (float[] PlateGeometry, int PlateVertexCount) = DrawPlate(nbprofileHeight, nbwebThickness);
+                    (float[] PlateGeometry, int PlateVertexCount) = DrawPlate(NbLength, NbProfileHeight, NbWebThickness);
                     return (PlateGeometry, PlateVertexCount);
-                //case "RU":
-                // DrawRoundTube(webThickness, flangeWidth); // Assuming width as diameter here
-                //break;
-                //case "RO":
-                // DrawRoundBar(webThickness, flangeWidth); // Assuming width as diameter here
-                //break;
+                case "RU":
+                    (float[] RoundTubeGeometry, int RoundTubeVertexCount) = DrawRoundTube(NbLength, NbProfileHeight, NbFlangeThickness);
+                    return (RoundTubeGeometry, RoundTubeVertexCount);
+                case "RO":
+                    (float[] RoundBarGeometry, int RoundBarVertexCount) = DrawRoundBar(NbLength, NbProfileHeight);
+                    return (RoundBarGeometry, RoundBarVertexCount);
                 //case "M":
                 //DrawRectangularTube(nbwebThickness, nbprofileHeight, nbflangeWidth);
                 //break;
@@ -761,32 +818,24 @@ namespace TextVisualizer
                     // Handle unknown or unsupported profiles
                     //RenderCube();
                     //(float[] iBeamGeometry, int iBeamVertexCount) = DrawIbeam(nbprofileHeight, nbflangeWidth, nbflangeThickness, nbwebThickness);
-                    float[] junk2 = new float [5];
+                    float[] junk2 = new float[5];
                     return (junk2, 0); //(iBeamGeometry, iBeamVertexCount);
             }
         }
 
-        static void AddQuad(List<float> verts, Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4, Vector3 color)
-        {
-            // Triangle 1: v1, v2, v3
-            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
-            verts.AddRange(new float[] { v2.X, v2.Y, v2.Z, color.X, color.Y, color.Z });
-            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
-            // Triangle 2: v1, v3, v4
-            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
-            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
-            verts.AddRange(new float[] { v4.X, v4.Y, v4.Z, color.X, color.Y, color.Z });
-        }
+        /// <summary>
+        /// Functions to calculate the vertices and vertex count for each profile type.
+        /// </summary>
+        /// 
 
-        // Define each drawing method based on the typical geometric representation of each profile
-        static (float[] vertices, int vertexCount) DrawIbeam(float ProfileHeight, float FlangeWidth, float FlangeThickness, float WebThickness)
+        static (float[] vertices, int vertexCount) DrawIbeam(float ProfileLength, float ProfileHeight, float FlangeWidth, float FlangeThickness, float WebThickness)
         {
             // Convert decimal values to float for OpenGL
             float height = ProfileHeight;
             float width = FlangeWidth;
             float thickness = FlangeThickness / 2;
             float webThick = WebThickness;
-            float depth = 254.0f; // Thickness of the I-beam in the Z direction
+            float depth = ProfileLength; // Thickness of the I-beam in the Z direction
 
             // Compute offsets for easy positioning
             float halfWidth = width / 2;
@@ -884,7 +933,7 @@ namespace TextVisualizer
             return (verts.ToArray(), verts.Count / 6);
         }
 
-        static (float[] vertices, int vertexCount) DrawAngle(float ProfileHeight, float FlangeWidth, float FlangeThickness)
+        static (float[] vertices, int vertexCount) DrawAngle(float ProfileLength, float ProfileHeight, float FlangeWidth, float FlangeThickness)
         {
             // Convert decimal values to float for OpenGL
             float height = ProfileHeight;
@@ -967,13 +1016,14 @@ namespace TextVisualizer
             return (verts.ToArray(), verts.Count / 6);
         }
 
-        static void DrawUChannel(double length, double height, double width, double thickness)
+        static (float[] vertices, int vertexCount) DrawUChannel(double length, double height, double width, double thickness)
         {
             // Sample logic for U-Channel
-            // Draw U-shaped channel
+            float[] junk2 = new float[5];
+            return (junk2, 0);
         }
 
-        static (float[] vertices, int vertexCount) DrawPlate(float PlateHeight, float PlateThickness)
+        static (float[] vertices, int vertexCount) DrawPlate(float ProfileLength, float PlateHeight, float PlateThickness)
         {
             // Convert decimal values to float for OpenGL
             float height = PlateHeight;
@@ -1050,19 +1100,156 @@ namespace TextVisualizer
             return (verts.ToArray(), verts.Count / 6);
         }
 
-        static void DrawRoundTube(double length, double diameter)
+        static (float[] vertices, int vertexCount) DrawRoundTube(float ProfileLength, float ProfileHeight, float FlangeThickness)
         {
-            // Sample logic for Round Tube
-            // Draw cylindrical tube
+            const int segments = 36; // Number of segments for smoothness
+            float outerRadius = ProfileHeight / 2; // Outer radius from the diameter
+            float innerRadius = outerRadius - FlangeThickness; // Inner radius for the hollow part
+            float halfLength = ProfileLength / 2;
+
+            List<float> verts = new List<float>();
+
+            // Define colors for different faces
+            Vector3 outerColor = new Vector3(0.5f, 0.5f, 0.5f);  // Medium gray
+            Vector3 innerColor = new Vector3(0.3f, 0.3f, 0.3f);  // Dark gray
+            Vector3 capColor = new Vector3(0.7f, 0.7f, 0.7f);    // Light gray
+
+            // Generate outer and inner circle vertices
+            Vector3[] outerFront = new Vector3[segments];
+            Vector3[] outerBack = new Vector3[segments];
+            Vector3[] innerFront = new Vector3[segments];
+            Vector3[] innerBack = new Vector3[segments];
+
+            for (int i = 0; i < segments; i++)
+            {
+                float theta = (float)(i * 2 * Math.PI / segments);
+                float cosTheta = (float)Math.Cos(theta);
+                float sinTheta = (float)Math.Sin(theta);
+
+                // Outer circle
+                outerFront[i] = new Vector3(outerRadius * cosTheta, outerRadius * sinTheta, halfLength);
+                outerBack[i] = new Vector3(outerRadius * cosTheta, outerRadius * sinTheta, -halfLength);
+
+                // Inner circle
+                innerFront[i] = new Vector3(innerRadius * cosTheta, innerRadius * sinTheta, halfLength);
+                innerBack[i] = new Vector3(innerRadius * cosTheta, innerRadius * sinTheta, -halfLength);
+            }
+
+            // Add quads for the cylindrical side surface (outer)
+            for (int i = 0; i < segments; i++)
+            {
+                int next = (i + 1) % segments;
+
+                // Outer surface
+                AddQuad(verts,
+                    outerFront[i], outerFront[next],
+                    outerBack[next], outerBack[i],
+                    outerColor);
+
+                // Inner surface
+                AddQuad(verts,
+                    innerBack[i], innerBack[next],
+                    innerFront[next], innerFront[i],
+                    innerColor);
+
+                // Side walls
+                AddQuad(verts,
+                    outerFront[i], innerFront[i],
+                    innerFront[next], outerFront[next],
+                    capColor); // Front cap wall
+
+                AddQuad(verts,
+                    innerBack[i], outerBack[i],
+                    outerBack[next], innerBack[next],
+                    capColor); // Back cap wall
+            }
+
+            // Front cap
+            for (int i = 0; i < segments; i++)
+            {
+                int next = (i + 1) % segments;
+                AddQuad(verts,
+                    outerFront[i], outerFront[next],
+                    innerFront[next], innerFront[i],
+                    capColor);
+            }
+
+            // Back cap
+            for (int i = 0; i < segments; i++)
+            {
+                int next = (i + 1) % segments;
+                AddQuad(verts,
+                    innerBack[i], innerBack[next],
+                    outerBack[next], outerBack[i],
+                    capColor);
+            }
+
+            return (verts.ToArray(), verts.Count / 6);
         }
 
-        static void DrawRoundBar(double length, double diameter)
+        static (float[] vertices, int vertexCount) DrawRoundBar(float ProfileLength, float ProfileHeight)
         {
-            // Sample logic for Round Bar
-            // Draw cylindrical bar
+            const int segments = 36; // More segments for a smoother circle
+            float radius = ProfileHeight / 2;
+            float halfLength = ProfileLength / 2;
+
+            List<float> verts = new List<float>();
+
+            Vector3 darkGray = new Vector3(0.3f, 0.3f, 0.3f);    // Dark gray
+            Vector3 mediumGray = new Vector3(0.5f, 0.5f, 0.5f);  // Medium gray
+            Vector3 lightGray = new Vector3(0.7f, 0.7f, 0.7f);   // Light gray
+
+
+            Vector3[] frontCircle = new Vector3[segments];
+            Vector3[] backCircle = new Vector3[segments];
+
+            // Generate circle vertices
+            for (int i = 0; i < segments; i++)
+            {
+                float theta = (float)(i * 2 * Math.PI / segments);
+                float x = radius * (float)Math.Cos(theta);
+                float y = radius * (float)Math.Sin(theta);
+
+                frontCircle[i] = new Vector3(x, y, halfLength);
+                backCircle[i] = new Vector3(x, y, -halfLength);
+            }
+
+            // Add quads for the cylindrical side surface
+            for (int i = 0; i < segments; i++)
+            {
+                int next = (i + 1) % segments; // Wrap around at the last segment
+
+                AddQuad(verts,
+                    frontCircle[i], frontCircle[next],
+                    backCircle[next], backCircle[i],
+                    mediumGray);
+            }
+
+            // Add end caps using triangle fans
+            Vector3 centerFront = new Vector3(0, 0, halfLength);
+            Vector3 centerBack = new Vector3(0, 0, -halfLength);
+
+            for (int i = 0; i < segments; i++)
+            {
+                int next = (i + 1) % segments;
+
+                // Front face
+                AddQuad(verts,
+                    centerFront, frontCircle[i],
+                    frontCircle[next], centerFront,
+                    darkGray);
+
+                // Back face
+                AddQuad(verts,
+                    centerBack, backCircle[next],
+                    backCircle[i], centerBack,
+                    darkGray);
+            }
+
+            return (verts.ToArray(), verts.Count / 6);
         }
 
-        static void DrawRectangularTube(float ProfileHeight, float ProfileWidth, float WebThickness)
+        static (float[] vertices, int vertexCount) DrawRectangularTube(float ProfileHeight, float ProfileWidth, float WebThickness)
         {
             // Convert values for OpenGL
             float height = ProfileHeight;
@@ -1164,90 +1351,50 @@ namespace TextVisualizer
             DrawQuad(innerVertices[3], innerVertices[2], innerVertices[6], innerVertices[7]);
 
             GL.End();
+
+            float[] junk2 = new float[5];
+            return (junk2, 0);
         }
 
-        static void DrawCBeam(double length, double height, double width, double thickness)
+        static (float[] vertices, int vertexCount) DrawCBeam(double length, double height, double width, double thickness)
         {
             // Sample logic for C-Beam
             // Draw C-shaped beam
+            float[] junk2 = new float[5];
+            return (junk2, 0);
         }
 
-        static void DrawTBeam(double length, double height, double width, double thickness)
+        static (float[] vertices, int vertexCount) DrawTBeam(double length, double height, double width, double thickness)
         {
             // Sample logic for T-Beam
             // Draw T-shaped beam
+            float[] junk2 = new float[5];
+            return (junk2, 0);
         }
 
-        //void DrawSpecialProfile(double length, double height, double width)
-        // {
-        // Sample logic for Special Profile
-        // Maybe call a more complex or customizable drawing function
-        // }
+        /// <summary>
+        /// Assist functions for calculating and creating quads.
+        /// </summary>
+        ///
 
-        //void DrawUnknownProfile()
-        // {
-        // Handle unknown profile types
-        // Maybe log an error or draw a default shape like a cube
-        // }
-
-        static void RenderCube()
-        {
-            // Define cube vertices A, B, C, D (front face) and E, F, G, H (back face)
-            Vector3 A = new Vector3(-2.0f, -1.0f, 1.0f);
-            Vector3 B = new Vector3(2.0f, -1.0f, 1.0f);
-            Vector3 C = new Vector3(2.0f, 1.0f, 1.0f);
-            Vector3 D = new Vector3(-2.0f, 1.0f, 1.0f);
-            Vector3 E = new Vector3(-1.0f, -1.0f, -1.0f);
-            Vector3 F = new Vector3(1.0f, -1.0f, -1.0f);
-            Vector3 G = new Vector3(1.0f, 1.0f, -1.0f);
-            Vector3 H = new Vector3(-1.0f, 1.0f, -1.0f);
-
-            GL.Begin(PrimitiveType.Quads);
-
-            // Front face (A-D)
-            GL.Color3(Color.Red);
-            GL.Vertex3(A); GL.Vertex3(B); GL.Vertex3(C); GL.Vertex3(D);
-
-            // Back face (E-H)
-            GL.Color3(Color.Green);
-            GL.Vertex3(E); GL.Vertex3(F); GL.Vertex3(G); GL.Vertex3(H);
-
-            // Top face (D-C-G-H)
-            GL.Color3(Color.Blue);
-            GL.Vertex3(D); GL.Vertex3(C); GL.Vertex3(G); GL.Vertex3(H);
-
-            // Bottom face (A-B-F-E)
-            GL.Color3(Color.Yellow);
-            GL.Vertex3(A); GL.Vertex3(B); GL.Vertex3(F); GL.Vertex3(E);
-
-            // Right face (B-C-G-F)
-            GL.Color3(Color.Orange);
-            GL.Vertex3(B); GL.Vertex3(C); GL.Vertex3(G); GL.Vertex3(F);
-
-            // Left face (A-D-H-E)
-            GL.Color3(Color.Purple);
-            GL.Vertex3(A); GL.Vertex3(D); GL.Vertex3(H); GL.Vertex3(E);
-
-            GL.End();
-        }
-
-        static void DrawQuads(Vector3[] vertices)
-        {
-            GL.Begin(PrimitiveType.Quads);
-            foreach (var vertex in vertices)
-            {
-                GL.Vertex3(vertex);
-            }
-            GL.End();
-        }
-
-        // Helper function to draw a quad with four vertices
         static void DrawQuad(Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4)
         {
             GL.Vertex3(v1);
             GL.Vertex3(v2);
             GL.Vertex3(v3);
             GL.Vertex3(v4);
+        }
+
+        static void AddQuad(List<float> verts, Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4, Vector3 color)
+        {
+            // Triangle 1: v1, v2, v3
+            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v2.X, v2.Y, v2.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
+            // Triangle 2: v1, v3, v4
+            verts.AddRange(new float[] { v1.X, v1.Y, v1.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v3.X, v3.Y, v3.Z, color.X, color.Y, color.Z });
+            verts.AddRange(new float[] { v4.X, v4.Y, v4.Z, color.X, color.Y, color.Z });
         }
 
         public class TextParser
@@ -1328,6 +1475,7 @@ namespace TextVisualizer
             }
 
         }
+
         public class NumericAnnotation
         {
             public decimal Value { get; set; }
@@ -1368,6 +1516,7 @@ namespace TextVisualizer
             }
 
         }
+
         public class DataDisplayForm : Form
         {
             private RichTextBox richTextBox;
