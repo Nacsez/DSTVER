@@ -22,68 +22,9 @@ namespace TextVisualizer
             // define variables for loaded/saved settings
             // the below assigned valued are defaults when creating a new file when one does not exist
             public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            public int Units { get; set; } = 1;
+            public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
             public bool ReverseScrollWheel { get; set; } = false;
             public string BackgroundColor { get; set; } = "LightGray"; // Default color
-        }
-
-        static string GetIniFilePath(string fileName)
-        {
-            string iniFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "IniFiles");
-
-            if (!Directory.Exists(iniFolder))
-                Directory.CreateDirectory(iniFolder); // Ensure the folder exists
-
-            return Path.Combine(iniFolder, fileName);
-        }
-
-        static AppSettings LoadSettings(string loadPath)
-        {
-            var parser = new FileIniDataParser();
-            AppSettings settings = new AppSettings();
-
-            if (!File.Exists(loadPath))
-            {
-                // If the file doesn't exist, create it with default settings
-                Debug.WriteLine("INI file not found. Creating a new one with default values.");
-                SaveSettings(settings, loadPath);
-                return settings; // Return defaults since we just created the file
-            }
-
-            IniData data = parser.ReadFile(loadPath);
-
-            settings.ImportPath = data["Paths"].ContainsKey("ImportPath")
-                ? data["Paths"]["ImportPath"]
-                : settings.ImportPath;
-
-            settings.Units = data["System Options"].ContainsKey("Units")
-                ? int.Parse(data["System Options"]["Units"])
-                : settings.Units;
-
-            settings.ReverseScrollWheel = data["System Options"].ContainsKey("ReverseScrollWheel")
-                ? bool.Parse(data["System Options"]["ReverseScrollWheel"])
-                : settings.ReverseScrollWheel;
-
-            settings.BackgroundColor = data["Appearance"].ContainsKey("BackgroundColor")
-                ? data["Appearance"]["BackgroundColor"]
-                : settings.BackgroundColor;
-
-            return settings;
-        }
-
-        static void SaveSettings(AppSettings settings, string savePath)
-        {
-            var parser = new FileIniDataParser();
-            IniData data = new IniData();
-
-            // next steps, create logic to only write defaults when neccessary
-            // right now it is writing this every time save settings is called
-            data["Paths"]["ImportPath"] = settings.ImportPath;
-            data["System Options"]["Units"] = settings.Units.ToString();
-            data["System Options"]["ReverseScrollWheel"] = settings.ReverseScrollWheel.ToString();
-            data["Appearance"]["BackgroundColor"] = settings.BackgroundColor;
-
-            parser.WriteFile(savePath, data);
         }
 
         public class SettingsForm : Form
@@ -91,7 +32,10 @@ namespace TextVisualizer
             private CheckBox reverseScrollCheckBox;
             private TextBox importPathTextBox;
             private Button browseImportPathButton;
+            private TextBox partsPathTextBox;
+            private Button browsePartsPathButton;
             private Button saveButton;
+            private Button closeButton;
             private AppSettings appSettings;
             private string iniFilePath;
             private ListBox tabList;
@@ -103,7 +47,7 @@ namespace TextVisualizer
                 this.iniFilePath = iniPath;
 
                 Text = "Settings";
-                Size = new Size(800, 400);
+                Size = new Size(800, 400); // Ensure form is large enough
                 StartPosition = FormStartPosition.CenterParent;
                 FormBorderStyle = FormBorderStyle.FixedDialog;
                 MaximizeBox = false;
@@ -121,7 +65,7 @@ namespace TextVisualizer
                 {
                     Dock = DockStyle.Left,
                     Width = 120, // Slightly wider for better readability
-                    Font = new Font("Segoe UI", 10, FontStyle.Bold), // Modern font
+                    Font = new Font("Segoe UI", 10, FontStyle.Bold),
                     IntegralHeight = false, // Prevents automatic height resizing
                     ItemHeight = 40, // Makes each item rectangular
                     BorderStyle = BorderStyle.FixedSingle // Removes rounded borders
@@ -157,18 +101,48 @@ namespace TextVisualizer
                 tabList.SelectedIndexChanged += TabList_SelectedIndexChanged;
                 tabList.SelectedIndex = 0; // Default to "Paths"
 
-                // Save Button
+                // Bottom panel to contain Save and Close buttons
+                Panel buttonPanel = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 60,
+                    Padding = new Padding(10, 5, 10, 10)
+                };
+
+                // Save Button (Smaller and aligned bottom right)
                 saveButton = new Button
                 {
                     Text = "Save",
-                    Dock = DockStyle.Bottom,
-                    Height = 30
+                    Size = new Size(80, 30)
                 };
                 saveButton.Click += SaveButton_Click;
 
+                // Close Button (Next to Save, just closes the form)
+                Button closeButton = new Button
+                {
+                    Text = "Cancel",
+                    Size = new Size(80, 30)
+                };
+                closeButton.Click += (s, e) => Close();
+
+                // FlowLayoutPanel to manage button layout
+                FlowLayoutPanel buttonFlow = new FlowLayoutPanel
+                {
+                    Dock = DockStyle.Right,
+                    AutoSize = true,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Padding = new Padding(5),
+                    WrapContents = false
+                };
+
+                buttonFlow.Controls.Add(saveButton);
+                buttonFlow.Controls.Add(closeButton);
+                buttonPanel.Controls.Add(buttonFlow);
+
+                // Add controls to form
                 Controls.Add(tabList);
                 Controls.Add(contentPanel);
-                Controls.Add(saveButton);
+                Controls.Add(buttonPanel); // Add bottom button panel
 
                 // Load the first tab by default
                 LoadPathsTab();
@@ -226,8 +200,46 @@ namespace TextVisualizer
                 browseImportPathButton.MouseEnter += (s, e) => browseImportPathButton.BackColor = Color.DarkGray;
                 browseImportPathButton.MouseLeave += (s, e) => browseImportPathButton.BackColor = Color.LightGray;
                 browseImportPathButton.Click += BrowseImportPathButton_Click;
-
                 contentPanel.Controls.Add(browseImportPathButton);
+
+                // Parts Path Label
+                Label partsPathLabel = new Label
+                {
+                    Text = "Parts Path:",
+                    Location = new Point(130, 80),
+                    Font = new Font("Segoe UI", 10, FontStyle.Regular),
+                    AutoSize = true
+                };
+                contentPanel.Controls.Add(partsPathLabel);
+
+                // Parts Path TextBox
+                partsPathTextBox = new TextBox
+                {
+                    Location = new Point(130, 110),
+                    Width = 370,
+                    Font = new Font("Segoe UI", 10),
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Text = appSettings.PartsPath
+                };
+                contentPanel.Controls.Add(partsPathTextBox);
+
+                // Parts Path Browse Button
+                browsePartsPathButton = new Button
+                {
+                    Text = "Browse...",
+                    Location = new Point(510, 108),
+                    Width = 100,
+                    Height = 27,
+                    Font = new Font("Segoe UI", 9, FontStyle.Regular),
+                    BackColor = Color.LightGray,
+                    FlatStyle = FlatStyle.Flat
+                };
+
+                browsePartsPathButton.FlatAppearance.BorderSize = 0;
+                browsePartsPathButton.MouseEnter += (s, e) => browsePartsPathButton.BackColor = Color.DarkGray;
+                browsePartsPathButton.MouseLeave += (s, e) => browsePartsPathButton.BackColor = Color.LightGray;
+                browsePartsPathButton.Click += BrowsePartsPathButton_Click;
+                contentPanel.Controls.Add(browsePartsPathButton);
             }
 
             private void LoadGeneralTab()
@@ -285,9 +297,22 @@ namespace TextVisualizer
                 }
             }
 
+            private void BrowsePartsPathButton_Click(object sender, EventArgs e)
+            {
+                using (FolderBrowserDialog folderDialog = new FolderBrowserDialog())
+                {
+                    folderDialog.Description = "Select Parts Path";
+                    if (folderDialog.ShowDialog() == DialogResult.OK)
+                    {
+                        partsPathTextBox.Text = folderDialog.SelectedPath;
+                    }
+                }
+            }
+
             private void SaveButton_Click(object sender, EventArgs e)
             {
                 appSettings.ImportPath = importPathTextBox.Text;
+                appSettings.PartsPath = partsPathTextBox.Text;
                 appSettings.ReverseScrollWheel = reverseScrollCheckBox?.Checked ?? appSettings.ReverseScrollWheel;
 
                 // Save selected background color
@@ -302,6 +327,360 @@ namespace TextVisualizer
                 // Close the settings form after saving
                 Close();
             }
+        }
+
+        public class PartsListForm : Form
+        {
+            private DataGridView partsGridView;
+            private ContextMenuStrip columnSelectorMenu;
+            private TableLayoutPanel filterPanel;
+            private Dictionary<DataGridViewColumn, TextBox> filterControls;
+            private string partsPath;
+
+            // ✅ Event for file import
+            public event Action<string> FileImported;
+
+            private readonly Dictionary<string, int> fieldMappings = new Dictionary<string, int>
+            {
+                {"Order Identification", 3},
+                {"Drawing Identification", 4},
+                {"Phase Identification", 5},
+                {"Piece Identification", 6},
+                {"Steel Quality", 7},
+                {"Quantity Of Pieces", 8},
+                {"Profile", 9},
+                {"Code Profile", 10},
+                {"Length", 11},
+                {"Profile Height", 12},
+                {"Flange Width", 13},
+                {"Flange Thickness", 14},
+                {"Web Thickness", 15},
+                {"Radius", 16},
+                {"Weight By Meter", 17},
+                {"Painting Surface By Meter", 18},
+                {"Web Start Cut", 19},
+                {"Web End Cut", 20},
+                {"Flange Start Cut", 21},
+                {"Flange End Cut", 22}
+            };
+
+            public PartsListForm(string partsPath)
+            {
+                this.partsPath = partsPath;
+
+                Text = "Parts List";
+                Size = new Size(1000, 600);
+                StartPosition = FormStartPosition.CenterParent;
+                FormBorderStyle = FormBorderStyle.FixedDialog;
+                MaximizeBox = false;
+                MinimizeBox = false;
+
+                // ✅ Setup DataGridView
+                partsGridView = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    ReadOnly = true,
+                    AllowUserToAddRows = false,
+                    AllowUserToResizeColumns = true,
+                    AllowUserToOrderColumns = true,
+                    SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                    MultiSelect = false,
+                    AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                };
+
+                // ✅ Add Columns
+                partsGridView.Columns.Add("FileName", "File Name");
+                partsGridView.Columns.Add("DateCreated", "Date Created");
+
+                foreach (var field in fieldMappings.Keys)
+                {
+                    var column = new DataGridViewTextBoxColumn
+                    {
+                        Name = field,
+                        HeaderText = field,
+                        Visible = false // Default hidden
+                    };
+                    partsGridView.Columns.Add(column);
+                }
+
+                // ✅ Enable Sorting
+                foreach (DataGridViewColumn column in partsGridView.Columns)
+                {
+                    column.SortMode = DataGridViewColumnSortMode.Automatic;
+                }
+
+                // ✅ Create Filter Panel with Placeholder Text
+                filterPanel = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Top,
+                    AutoSize = true,
+                    ColumnCount = partsGridView.Columns.Count,
+                    Padding = new Padding(5)
+                };
+
+                filterControls = new Dictionary<DataGridViewColumn, TextBox>();
+
+                foreach (DataGridViewColumn column in partsGridView.Columns)
+                {
+                    TextBox filterBox = new TextBox
+                    {
+                        Width = column.Width,
+                        Margin = new Padding(2),
+                        ForeColor = Color.Gray,
+                        Text = column.HeaderText, // Placeholder text
+                        Tag = column
+                    };
+
+                    // ✅ Handle placeholder behavior
+                    filterBox.GotFocus += (s, e) =>
+                    {
+                        if (filterBox.ForeColor == Color.Gray)
+                        {
+                            filterBox.Text = "";
+                            filterBox.ForeColor = Color.Black;
+                        }
+                    };
+
+                    filterBox.LostFocus += (s, e) =>
+                    {
+                        if (string.IsNullOrWhiteSpace(filterBox.Text))
+                        {
+                            filterBox.Text = column.HeaderText;
+                            filterBox.ForeColor = Color.Gray;
+                        }
+                    };
+
+                    filterBox.TextChanged += ApplyFilters;
+                    filterControls[column] = filterBox;
+                }
+
+                UpdateFilterPanel();
+
+                // ✅ Create Column Selector Menu
+                columnSelectorMenu = new ContextMenuStrip();
+                foreach (DataGridViewColumn column in partsGridView.Columns)
+                {
+                    if (column.Name == "FileName" || column.Name == "DateCreated") continue;
+
+                    ToolStripMenuItem menuItem = new ToolStripMenuItem(column.HeaderText)
+                    {
+                        Checked = column.Visible,
+                        CheckOnClick = true
+                    };
+
+                    menuItem.CheckedChanged += (s, e) =>
+                    {
+                        column.Visible = menuItem.Checked;
+                        UpdateFilterPanel();
+                    };
+                    columnSelectorMenu.Items.Add(menuItem);
+                }
+
+                // ✅ Detect Click on Upper Left Corner for Column Selection
+                partsGridView.MouseClick += (s, e) =>
+                {
+                    var hitTest = partsGridView.HitTest(e.X, e.Y);
+                    if (hitTest.Type == DataGridViewHitTestType.TopLeftHeader)
+                    {
+                        columnSelectorMenu.Show(partsGridView, e.Location);
+                    }
+                };
+
+                // ✅ Buttons
+                Button importButton = new Button
+                {
+                    Text = "Import",
+                    Size = new Size(80, 30),
+                    Dock = DockStyle.Bottom
+                };
+                importButton.Click += ImportSelectedFile;
+
+                Button refreshButton = new Button
+                {
+                    Text = "Refresh",
+                    Size = new Size(80, 30),
+                    Dock = DockStyle.Bottom
+                };
+                refreshButton.Click += (s, e) => LoadParts();
+
+                Button closeButton = new Button
+                {
+                    Text = "Close",
+                    Size = new Size(80, 30),
+                    Dock = DockStyle.Bottom
+                };
+                closeButton.Click += (s, e) => Close();
+
+                Controls.Add(partsGridView);
+                Controls.Add(filterPanel);
+                Controls.Add(importButton);
+                Controls.Add(refreshButton);
+                Controls.Add(closeButton);
+
+                LoadParts();
+            }
+
+            private void LoadParts()
+            {
+                partsGridView.Rows.Clear();
+
+                if (!Directory.Exists(partsPath))
+                {
+                    MessageBox.Show("Parts folder does not exist. Please check your settings.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                var files = Directory.GetFiles(partsPath, "*.nc1")
+                    .Select(f => new
+                    {
+                        Name = Path.GetFileName(f),
+                        CreatedDate = File.GetCreationTime(f).ToString("yyyy-MM-dd HH:mm:ss"),
+                        Data = ExtractFileData(f)
+                    })
+                    .OrderBy(f => f.Name)
+                    .ToList();
+
+                foreach (var file in files)
+                {
+                    var row = new List<object> { file.Name, file.CreatedDate };
+                    row.AddRange(file.Data);
+                    partsGridView.Rows.Add(row.ToArray());
+                }
+            }
+
+            private List<string> ExtractFileData(string filePath)
+            {
+                var data = new List<string>();
+
+                try
+                {
+                    var lines = File.ReadAllLines(filePath);
+                    foreach (var field in fieldMappings)
+                    {
+                        int lineIndex = field.Value - 1;
+                        data.Add(lineIndex < lines.Length ? lines[lineIndex].Trim() : "N/A");
+                    }
+                }
+                catch
+                {
+                    data.AddRange(Enumerable.Repeat("Error", fieldMappings.Count));
+                }
+
+                return data;
+            }
+
+            private void ImportSelectedFile(object sender, EventArgs e)
+            {
+                if (partsGridView.SelectedRows.Count == 0)
+                {
+                    MessageBox.Show("Please select a valid file to import.", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                string selectedFileName = partsGridView.SelectedRows[0].Cells["FileName"].Value.ToString();
+                string fullFilePath = Path.Combine(partsPath, selectedFileName);
+
+                // ✅ Trigger the import event
+                FileImported?.Invoke(fullFilePath);
+
+                MessageBox.Show($"File imported: {selectedFileName}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+
+            private void ApplyFilters(object sender, EventArgs e)
+            {
+                foreach (DataGridViewRow row in partsGridView.Rows)
+                {
+                    if (row.IsNewRow) continue;
+
+                    bool visible = true;
+
+                    foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
+                    {
+                        string filterText = filterControls[column].Text.Trim().ToLower();
+                        if (!string.IsNullOrEmpty(filterText) && filterControls[column].ForeColor != Color.Gray)
+                        {
+                            string cellValue = row.Cells[column.Index].Value?.ToString()?.ToLower() ?? "";
+                            if (!cellValue.Contains(filterText))
+                            {
+                                visible = false;
+                                break;
+                            }
+                        }
+                    }
+
+                    row.Visible = visible;
+                }
+            }
+
+            private void UpdateFilterPanel()
+            {
+                filterPanel.Controls.Clear();
+                filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+
+                foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
+                {
+                    filterPanel.Controls.Add(filterControls[column]); // Add TextBox with Placeholder
+                }
+            }
+        }
+
+        static void SaveSettings(AppSettings settings, string savePath)
+        {
+            var parser = new FileIniDataParser();
+            IniData data = new IniData();
+
+            // next steps, create logic to only write defaults when neccessary
+            // right now it is writing this every time save settings is called
+            data["Paths"]["ImportPath"] = settings.ImportPath;
+            data["Paths"]["PartsPath"] = settings.PartsPath;
+            data["System Options"]["ReverseScrollWheel"] = settings.ReverseScrollWheel.ToString();
+            data["Appearance"]["BackgroundColor"] = settings.BackgroundColor;
+
+            parser.WriteFile(savePath, data);
+        }
+
+        static AppSettings LoadSettings(string loadPath)
+        {
+            var parser = new FileIniDataParser();
+            AppSettings settings = new AppSettings();
+
+            if (!File.Exists(loadPath))
+            {
+                // If the file doesn't exist, create it with default settings
+                Debug.WriteLine("INI file not found. Creating a new one with default values.");
+                SaveSettings(settings, loadPath);
+                return settings; // Return defaults since we just created the file
+            }
+
+            IniData data = parser.ReadFile(loadPath);
+
+            settings.ImportPath = data["Paths"].ContainsKey("ImportPath")
+                ? data["Paths"]["ImportPath"]
+                : settings.ImportPath;
+
+            settings.PartsPath = data["Paths"].ContainsKey("PartsPath")
+                ? data["Paths"]["PartsPath"]
+                : settings.PartsPath;
+
+            settings.ReverseScrollWheel = data["System Options"].ContainsKey("ReverseScrollWheel")
+                ? bool.Parse(data["System Options"]["ReverseScrollWheel"])
+                : settings.ReverseScrollWheel;
+
+            settings.BackgroundColor = data["Appearance"].ContainsKey("BackgroundColor")
+                ? data["Appearance"]["BackgroundColor"]
+                : settings.BackgroundColor;
+
+            return settings;
+        }
+
+        static string GetIniFilePath(string fileName)
+        {
+            string iniFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "IniFiles");
+
+            if (!Directory.Exists(iniFolder))
+                Directory.CreateDirectory(iniFolder); // Ensure the folder exists
+
+            return Path.Combine(iniFolder, fileName);
         }
 
         private static Color GetBackgroundColor(string colorName)
@@ -357,6 +736,8 @@ namespace TextVisualizer
         [STAThread]
         static void Main()
         {
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.EnableVisualStyles();
             Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
             int shaderProgram = 0;
             int vao = 0;
@@ -367,7 +748,13 @@ namespace TextVisualizer
 
             string appConfigPath = GetIniFilePath("appConfig.ini"); // set INI path
             AppSettings appSettings = LoadSettings(appConfigPath); // load INI
-            Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, Units={appSettings.Units}, RSW={appSettings.ReverseScrollWheel}");
+            Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, RSW={appSettings.ReverseScrollWheel}, BackgroundColor={appSettings.BackgroundColor}");
+
+            GLControl glControl = new GLControl()
+            {
+                Dock = DockStyle.Fill,
+                // Optionally set VSync, etc.
+            };
 
             int CompileShader(ShaderType type, string source)
             {
@@ -406,8 +793,6 @@ namespace TextVisualizer
             }
 
             // Setup main form 
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.EnableVisualStyles();
             Form mainForm = new Form
             {
                 Text = "The Official DSTVER",
@@ -418,11 +803,12 @@ namespace TextVisualizer
             MenuStrip menuStrip = new MenuStrip();
             ToolStripMenuItem fileMenuItem = new ToolStripMenuItem("Open File");
             ToolStripMenuItem printMenuItem = new ToolStripMenuItem("Print Screen");
+            ToolStripMenuItem partsListMenuItem = new ToolStripMenuItem("Parts List");
             ToolStripMenuItem settingsMenuItem = new ToolStripMenuItem("Settings");
             ToolStripMenuItem exitMenuItem = new ToolStripMenuItem("Exit Program");
 
             // Add menu items to the MenuStrip
-            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenuItem, printMenuItem, settingsMenuItem, exitMenuItem });
+            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenuItem, printMenuItem, partsListMenuItem, settingsMenuItem, exitMenuItem });
 
             TableLayoutPanel tableLayoutPanel = new TableLayoutPanel
             {
@@ -524,6 +910,10 @@ namespace TextVisualizer
                 parser.Arrayer(draggedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
                 headerizer.LoadHeader(array1); // Load header data
 
+                // refresh the grid
+                glControl.SwapBuffers();
+                glControl.Refresh();
+
                 // Optional form to debug imported data
                 //
                 // DataDisplayForm displayForm = new DataDisplayForm();
@@ -531,14 +921,49 @@ namespace TextVisualizer
                 // displayForm.ShowDialog();
             };
 
-            // Event handler stubs for menu items
-            //fileMenuItem.Click += (sender, e) => MessageBox.Show("Open File clicked");
+            void HandleFileImport(string filePath)
+            {
+                Debug.WriteLine($"Importing file from Parts List: {filePath}");
+
+                listBox.Items.Clear();
+                var parser = new TextParser();
+                var lines = parser.ParseFile(filePath);
+
+                foreach (var line in lines)
+                {
+                    listBox.Items.Add(line);
+                }
+
+                parser.Arrayer(filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+                headerizer.LoadHeader(array1); // Load header data
+
+                // refresh the grid
+                glControl.SwapBuffers();
+                glControl.Refresh();
+            }
+
+            // Event handler stubs for menu items;
             printMenuItem.Click += (sender, e) => MessageBox.Show("Print Screen clicked");
+
+            partsListMenuItem.Click += (sender, e) =>
+            {
+                PartsListForm partsList = new PartsListForm(appSettings.PartsPath);
+                partsList.FileImported += HandleFileImport; // handle any imported parts
+                partsList.ShowDialog();
+            };
 
             settingsMenuItem.Click += (sender, e) =>
             {
                 SettingsForm settingsForm = new SettingsForm(appSettings, appConfigPath);
                 settingsForm.ShowDialog();
+
+                // Update import path dynamically after closing the settings form
+                openFileDialog.InitialDirectory = appSettings.ImportPath;
+                // Update background color and refresh the grid
+                GL.ClearColor(GetBackgroundColor(appSettings.BackgroundColor));
+                GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+                glControl.SwapBuffers();
+                glControl.Refresh();
             };
 
             exitMenuItem.Click += (sender, e) => Application.Exit();
@@ -552,12 +977,6 @@ namespace TextVisualizer
             };
 
             mainForm.Controls.Add(splitContainer);
-
-            GLControl glControl = new GLControl()
-            {
-                Dock = DockStyle.Fill,
-                // Optionally set VSync, etc.
-            };
 
             splitContainer.Panel2.Controls.Add(listBox);
             splitContainer.Panel1.Controls.Add(glControl);
