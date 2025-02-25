@@ -736,25 +736,34 @@ namespace TextVisualizer
         [STAThread]
         static void Main()
         {
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.EnableVisualStyles();
-            Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
+            // Initialize variables
             int shaderProgram = 0;
             int vao = 0;
             int vbo = 0;
             int profileVertexCount = 0;
             float[] profileGeometry = null;
             bool geometryDirty = true;
-
+            string selectedFilePath = "";
             string appConfigPath = GetIniFilePath("appConfig.ini"); // set INI path
-            AppSettings appSettings = LoadSettings(appConfigPath); // load INI
-            Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, RSW={appSettings.ReverseScrollWheel}, BackgroundColor={appSettings.BackgroundColor}");
 
-            GLControl glControl = new GLControl()
-            {
-                Dock = DockStyle.Fill,
-                // Optionally set VSync, etc.
-            };
+            Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
+
+            AppSettings appSettings = LoadSettings(appConfigPath); // load INI
+
+            // Do some more initializing
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.EnableVisualStyles();
+
+            // uncomment to debug load settings
+            //Debug.WriteLine($"Loaded settings: ImportPath={appSettings.ImportPath}, RSW={appSettings.ReverseScrollWheel}, BackgroundColor={appSettings.BackgroundColor}");
+
+            // Orbit camera parameters:
+            float cameraAngleX = 45.0f; // in degrees; adjust default as needed
+            float cameraAngleY = 30.0f; // in degrees; adjust default as needed
+            float cameraZoom = 500.0f;  // distance from target
+
+            // The object’s center (the pivot for rotation)
+            Vector3 targetPosition = new Vector3(0, 0, 0);
 
             int CompileShader(ShaderType type, string source)
             {
@@ -799,16 +808,52 @@ namespace TextVisualizer
                 Size = new System.Drawing.Size(1200, 900)
             };
 
-            // Creating and setting up the MenuStrip
-            MenuStrip menuStrip = new MenuStrip();
-            ToolStripMenuItem fileMenuItem = new ToolStripMenuItem("Open File");
-            ToolStripMenuItem printMenuItem = new ToolStripMenuItem("Print Screen");
-            ToolStripMenuItem partsListMenuItem = new ToolStripMenuItem("Parts List");
-            ToolStripMenuItem settingsMenuItem = new ToolStripMenuItem("Settings");
-            ToolStripMenuItem exitMenuItem = new ToolStripMenuItem("Exit Program");
+            // Creating and setting up the ToolStrip
+            ToolStrip toolStrip = new ToolStrip
+            {
+                Dock = DockStyle.Top,
+                ImageScalingSize = new System.Drawing.Size(32, 32), // Set icon size
+                TextDirection = ToolStripTextDirection.Horizontal
+            };
 
-            // Add menu items to the MenuStrip
-            menuStrip.Items.AddRange(new ToolStripItem[] { fileMenuItem, printMenuItem, partsListMenuItem, settingsMenuItem, exitMenuItem });
+            // Load icons (Ensure these image files exist)
+            Image openFileIcon = Image.FromFile("icons/open.png");
+            Image redrawIcon = Image.FromFile("icons/redraw.png");
+            Image closePartIcon = Image.FromFile("icons/close.png");
+            Image partsListIcon = Image.FromFile("icons/parts.png");
+            Image exportSTPIcon = Image.FromFile("icons/exportstep.png");
+            Image printScreenIcon = Image.FromFile("icons/print.png");
+            Image settingsIcon = Image.FromFile("icons/settings.png");
+            Image helpIcon = Image.FromFile("icons/help.png");
+
+            // Create buttons with icons and text
+            ToolStripButton openFileButton = new ToolStripButton("Open File", openFileIcon);
+            ToolStripButton redrawButton = new ToolStripButton("Redraw", redrawIcon);
+            ToolStripButton closePartButton = new ToolStripButton("Close Part", closePartIcon);
+            ToolStripButton partsListButton = new ToolStripButton("Parts List", partsListIcon);
+            ToolStripButton exportSTPButton = new ToolStripButton("Export STEP", exportSTPIcon);
+            ToolStripButton printScreenButton = new ToolStripButton("Print Screen", printScreenIcon);
+            ToolStripButton settingsButton = new ToolStripButton("Settings", settingsIcon);
+            ToolStripButton helpButton = new ToolStripButton("Help", helpIcon);
+
+            // Align text below the icons
+            foreach (ToolStripButton button in new[] { openFileButton, redrawButton, closePartButton, partsListButton, exportSTPButton, printScreenButton, settingsButton, helpButton })
+            {
+                button.TextImageRelation = TextImageRelation.ImageAboveText;
+            }
+
+            // Add buttons to ToolStrip (In the correct order)
+            toolStrip.Items.AddRange(new ToolStripItem[]
+            {
+                openFileButton,
+                redrawButton,
+                closePartButton,
+                partsListButton,
+                exportSTPButton,
+                printScreenButton,
+                settingsButton,
+                helpButton
+            });
 
             TableLayoutPanel tableLayoutPanel = new TableLayoutPanel
             {
@@ -816,18 +861,47 @@ namespace TextVisualizer
                 RowCount = 2,
                 ColumnCount = 1
             };
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, menuStrip.Height));
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            mainForm.Controls.Add(tableLayoutPanel);
 
-            // Add MenuStrip to the first row of the TableLayoutPanel
-            tableLayoutPanel.Controls.Add(menuStrip, 0, 0);
+            // Define row sizes (ToolStrip takes minimal space, SplitContainer takes remaining)
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));  // ToolStrip row (minimal size)
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // SplitContainer row (fills remaining space)
+
+            // Add ToolStrip to the first row of the TableLayoutPanel
+            tableLayoutPanel.Controls.Add(toolStrip, 0, 0);
+
+            // Create the SplitContainer to divide render area and text list
+            SplitContainer splitContainer = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Vertical,
+                SplitterDistance = (int)(mainForm.ClientSize.Width * 0.75), // Adjust: 75% GLControl, 25% ListBox
+                FixedPanel = FixedPanel.Panel2 // Keep ListBox panel fixed if resizing
+            };
+
+            GLControl glControl = new GLControl()
+            {
+                Dock = DockStyle.Fill,
+                // Optionally set VSync, etc.
+            };
+
+            // Create ListBox for text display
+            ListBox listBox = new ListBox
+            {
+                Dock = DockStyle.Fill
+            };
+
+            // Add GLControl to left panel, ListBox to right panel
+            splitContainer.Panel1.Controls.Add(glControl);
+            splitContainer.Panel2.Controls.Add(listBox);
+
+            // Add SplitContainer to second row of the TableLayoutPanel
+            tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
+
+            // Finally, add the TableLayoutPanel to the form
+            mainForm.Controls.Add(tableLayoutPanel);
 
             // Allow drag and drop functionality
             mainForm.AllowDrop = true;
-
-            // Variable to store the selected file path
-            string selectedFilePath = "";
 
             // Setup the OpenFileDialog
             OpenFileDialog openFileDialog = new OpenFileDialog
@@ -838,14 +912,60 @@ namespace TextVisualizer
 
             };
 
-            // Setup listbox
-            ListBox listBox = new ListBox
+            // Redraw button event
+            redrawButton.Click += (sender, e) =>
             {
-                Dock = DockStyle.Fill,
+                Debug.WriteLine("Redraw clicked - Resetting camera");
+
+                // Reset camera angles to default
+                cameraAngleX = 45.0f; // Default X-axis angle
+                cameraAngleY = 30.0f; // Default Y-axis angle
+                cameraZoom = 500.0f;  // Default zoom level
+
+                // Reset target position (pivot point for rotation)
+                targetPosition = new Vector3(0, 0, 0);
+
+                // Refresh the OpenGL render
+                glControl.Invalidate();
+            };
+
+            // Export STEP button event
+            exportSTPButton.Click += (sender, e) =>
+            {
+                MessageBox.Show("Exporting STEP file... OOps?");
+            };
+
+            closePartButton.Click += (sender, e) =>
+            {
+                // Clear the ListBox
+                listBox.Items.Clear();
+
+                // Reset all Headerizer values to default (empty)
+                headerizer.StCodeProfile = "";
+                headerizer.NbLength = 0;
+                headerizer.NbWebThickness = 0;
+                headerizer.NbFlangeWidth = 0;
+                headerizer.NbProfileHeight = 0;
+                headerizer.NbFlangeThickness = 0;
+
+                // Mark geometry as needing an update (forces the Paint event to run)
+                geometryDirty = true;
+
+                // Trigger the Paint event (this will clear the renderer if there are no values)
+                glControl.Invalidate();
+
+                Debug.WriteLine("Close Part completed.");
+            };
+
+
+            // Help button event
+            helpButton.Click += (sender, e) =>
+            {
+                MessageBox.Show("Help is not yet implemented. Oh no...", "Help");
             };
 
             // Setup event handler for Open File
-            fileMenuItem.Click += (sender, e) =>
+            openFileButton.Click += (sender, e) =>
             {
                 if (openFileDialog.ShowDialog() == DialogResult.OK)
                 {
@@ -861,6 +981,9 @@ namespace TextVisualizer
                     }
                     parser.Arrayer(selectedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
                     headerizer.LoadHeader(array1); // Load header data
+
+                    // refresh the grid
+                    glControl.Invalidate();
 
                     // uncomment the below to debug the input data
                     //DataDisplayForm displayForm = new DataDisplayForm();
@@ -911,8 +1034,7 @@ namespace TextVisualizer
                 headerizer.LoadHeader(array1); // Load header data
 
                 // refresh the grid
-                glControl.SwapBuffers();
-                glControl.Refresh();
+                glControl.Invalidate();
 
                 // Optional form to debug imported data
                 //
@@ -943,16 +1065,16 @@ namespace TextVisualizer
             }
 
             // Event handler stubs for menu items;
-            printMenuItem.Click += (sender, e) => MessageBox.Show("Print Screen clicked");
+            printScreenButton.Click += (sender, e) => MessageBox.Show("Print Screen clicked");
 
-            partsListMenuItem.Click += (sender, e) =>
+            partsListButton.Click += (sender, e) =>
             {
                 PartsListForm partsList = new PartsListForm(appSettings.PartsPath);
                 partsList.FileImported += HandleFileImport; // handle any imported parts
                 partsList.ShowDialog();
             };
 
-            settingsMenuItem.Click += (sender, e) =>
+            settingsButton.Click += (sender, e) =>
             {
                 SettingsForm settingsForm = new SettingsForm(appSettings, appConfigPath);
                 settingsForm.ShowDialog();
@@ -962,18 +1084,7 @@ namespace TextVisualizer
                 // Update background color and refresh the grid
                 GL.ClearColor(GetBackgroundColor(appSettings.BackgroundColor));
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                glControl.SwapBuffers();
-                glControl.Refresh();
-            };
-
-            exitMenuItem.Click += (sender, e) => Application.Exit();
-
-            SplitContainer splitContainer = new SplitContainer
-            {
-                Dock = DockStyle.Fill,
-                Orientation = Orientation.Vertical,
-                Parent = mainForm,
-                SplitterDistance = 550 // Adjust this value as needed
+                glControl.Invalidate();
             };
 
             mainForm.Controls.Add(splitContainer);
@@ -982,14 +1093,6 @@ namespace TextVisualizer
             splitContainer.Panel1.Controls.Add(glControl);
             // Add SplitContainer to the second row of the TableLayoutPanel
             tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
-
-            // Orbit camera parameters:
-            float cameraAngleX = 45.0f; // in degrees; adjust default as needed
-            float cameraAngleY = 30.0f; // in degrees; adjust default as needed
-            float cameraZoom = 500.0f;  // distance from target
-
-            // The object’s center (the pivot for rotation)
-            Vector3 targetPosition = new Vector3(0, 0, 0);
 
             // For ray‐casting panning
             Vector3 lastIntersection = new Vector3();
@@ -1988,64 +2091,61 @@ namespace TextVisualizer
 
         public class Headerizer
         {
-            public string StStartFile { get; private set; }
-            public string StCommentLine { get; private set; }
-            public string StOrderIdentification { get; private set; }
-            public string StDrawingIdentification { get; private set; }
-            public string StPhaseIdentification { get; private set; }
-            public string StPieceIdentification { get; private set; }
-            public string StSteelQuality { get; private set; }
+            public string StStartFile { get; set; }
+            public string StCommentLine { get; set; }
+            public string StOrderIdentification { get; set; }
+            public string StDrawingIdentification { get; set; }
+            public string StPhaseIdentification { get; set; }
+            public string StPieceIdentification { get; set; }
+            public string StSteelQuality { get; set; }
 
-            public string StQuantityOfPieces { get; private set; }
-            public float NbQuantityOfPieces { get; private set; }
+            public string StQuantityOfPieces { get; set; }
+            public float NbQuantityOfPieces { get; set; }
 
-            public string StProfile { get; private set; }
+            public string StProfile { get; set; }
 
-            public string StCodeProfile { get; private set; }
+            public string StCodeProfile { get; set; }
 
-            public string StLength { get; private set; }
-            public float NbLength { get; private set; }
+            public string StLength { get; set; }
+            public float NbLength { get; set; }
 
-            public string StProfileHeight { get; private set; }
-            public float NbProfileHeight { get; private set; }
+            public string StProfileHeight { get; set; }
+            public float NbProfileHeight { get; set; }
 
-            public string StFlangeWidth { get; private set; }
-            public float NbFlangeWidth { get; private set; }
+            public string StFlangeWidth { get; set; }
+            public float NbFlangeWidth { get; set; }
 
-            public string StFlangeThickness { get; private set; }
-            public float NbFlangeThickness { get; private set; }
+            public string StFlangeThickness { get; set; }
+            public float NbFlangeThickness { get; set; }
 
-            public string StWebThickness { get; private set; }
-            public float NbWebThickness { get; private set; }
+            public string StWebThickness { get; set; }
+            public float NbWebThickness { get; set; }
 
-            public string StRadius { get; private set; }
-            public float NbRadius { get; private set; }
+            public string StRadius { get; set; }
+            public float NbRadius { get; set; }
 
-            public string StWeightByMeter { get; private set; }
-            public float NbWeightByMeter { get; private set; }
+            public string StWeightByMeter { get; set; }
+            public float NbWeightByMeter { get; set; }
 
-            public string StPaintingSurfaceByMeter { get; private set; }
-            public float NbPaintingSurfaceByMeter { get; private set; }
+            public string StPaintingSurfaceByMeter { get; set; }
+            public float NbPaintingSurfaceByMeter { get; set; }
 
-            public string StWebStartCut { get; private set; }
-            public float NbWebStartCut { get; private set; }
+            public string StWebStartCut { get; set; }
+            public float NbWebStartCut { get; set; }
 
-            public string StWebEndCut { get; private set; }
-            public float NbWebEndCut { get; private set; }
+            public string StWebEndCut { get; set; }
+            public float NbWebEndCut { get; set; }
 
-            public string StFlangeStartCut { get; private set; }
-            public float NbFlangeStartCut { get; private set; }
+            public string StFlangeStartCut { get; set; }
+            public float NbFlangeStartCut { get; set; }
 
-            public string StFlangeEndCut { get; private set; }
-            public float NbFlangeEndCut { get; private set; }
+            public string StFlangeEndCut { get; set; }
+            public float NbFlangeEndCut { get; set; }
 
-            public string StTextInfoOnPiece1 { get; private set; }
-
-            public string StTextInfoOnPiece2 { get; private set; }
-
-            public string StTextInfoOnPiece3 { get; private set; }
-
-            public string StTextInfoOnPiece4 { get; private set; }
+            public string StTextInfoOnPiece1 { get; set; }
+            public string StTextInfoOnPiece2 { get; set; }
+            public string StTextInfoOnPiece3 { get; set; }
+            public string StTextInfoOnPiece4 { get; set; }
 
             public void LoadHeader(string[] array1)
             {
