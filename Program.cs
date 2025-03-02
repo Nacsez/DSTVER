@@ -12,6 +12,9 @@ using OpenTK.GLControl;
 using static TextVisualizer.Program;
 using OpenTK.Windowing.Common;
 using System.Text.Json.Serialization;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows.Forms;
 
 namespace TextVisualizer
 {
@@ -1101,6 +1104,11 @@ namespace TextVisualizer
             Vector2 lastLeftMousePos = new Vector2();
             Vector2 lastRightMousePos = new Vector2();
 
+            // NEW: Variables for viewport drag (in pixel units)
+            Vector2 viewportDragOffset = new Vector2(0, 0);
+            Vector2 lastMiddleMousePos = new Vector2();
+
+
             // Initialize viewport to a default value (you can update it in the Resize event)
             Rectangle viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
 
@@ -1119,10 +1127,12 @@ namespace TextVisualizer
                     layout(location = 0) in vec3 aPosition;
                     layout(location = 1) in vec3 aColor;
                     uniform mat4 mvp;
+                    uniform vec2 viewportDrag;
                     out vec3 vColor;
                     void main()
                     {
                         gl_Position = mvp * vec4(aPosition, 1.0);
+                        gl_Position.xy += viewportDrag;
                         vColor = aColor;
                     }
                 ";
@@ -1184,21 +1194,24 @@ namespace TextVisualizer
                                                         // For the near-plane, use 0 as Z.
                     lastIntersection = MathHelperExtensions.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
                 }
+                else if (e.Button == MouseButtons.Middle)
+                {
+                    // NEW: Start tracking viewport drag
+                    lastMiddleMousePos = new Vector2(e.X, e.Y);
+                }
             };
 
             glControl.MouseMove += (sender, e) =>
             {
                 if (e.Button == MouseButtons.Left)
                 {
-                    // Left-drag for orbit rotation.
+                    // Orbit rotation
                     Vector2 delta = new Vector2(e.X - lastLeftMousePos.X, e.Y - lastLeftMousePos.Y);
                     lastLeftMousePos = new Vector2(e.X, e.Y);
-
                     float rotationSensitivity = 0.5f;
                     cameraAngleX += delta.X * rotationSensitivity;
                     cameraAngleY -= delta.Y * rotationSensitivity;
                     cameraAngleY = MathHelper.Clamp(cameraAngleY, -89f, 89f);
-
                     glControl.Invalidate();
                 }
                 else if (e.Button == MouseButtons.Right)
@@ -1209,6 +1222,15 @@ namespace TextVisualizer
                     Vector3 delta = newIntersection - lastIntersection;
                     targetPosition += delta;
                     lastIntersection = newIntersection;
+                    glControl.Invalidate();
+                }
+                else if (e.Button == MouseButtons.Middle)
+                {
+                    // NEW: Handle viewport drag (shift rendered image in screen space)
+                    Vector2 currentMiddlePos = new Vector2(e.X, e.Y);
+                    Vector2 delta = currentMiddlePos - lastMiddleMousePos;
+                    viewportDragOffset += delta*1000f;
+                    lastMiddleMousePos = currentMiddlePos;
                     glControl.Invalidate();
                 }
             };
@@ -1252,6 +1274,11 @@ namespace TextVisualizer
                 // Set the mvp uniform.
                 int mvpLocation = GL.GetUniformLocation(shaderProgram, "mvp");
                 GL.UniformMatrix4(mvpLocation, false, ref mvp);
+
+                // Convert pixel offset to normalized device coordinates:
+                Vector2 normalizedDrag = new Vector2(2f * viewportDragOffset.X / glControl.Width, -2f * viewportDragOffset.Y / glControl.Height);
+                int viewportDragLocation = GL.GetUniformLocation(shaderProgram, "viewportDrag");
+                GL.Uniform2(viewportDragLocation, normalizedDrag);
 
                 // If we have an I-beam and geometry is dirty, update VBO.
                 if (profileGeometry != null && geometryDirty)
