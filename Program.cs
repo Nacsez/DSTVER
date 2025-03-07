@@ -767,6 +767,7 @@ namespace TextVisualizer
 
             // The object’s center (the pivot for rotation)
             Vector3 targetPosition = new Vector3(0, 0, 0);
+            Vector2 viewportDragOffset = new Vector2(0, 0);
 
             int CompileShader(ShaderType type, string source)
             {
@@ -927,6 +928,9 @@ namespace TextVisualizer
 
                 // Reset target position (pivot point for rotation)
                 targetPosition = new Vector3(0, 0, 0);
+
+                // Reset drag offset
+                viewportDragOffset = new Vector2(0, 0);
 
                 // Refresh the OpenGL render
                 glControl.Invalidate();
@@ -1104,8 +1108,7 @@ namespace TextVisualizer
             Vector2 lastLeftMousePos = new Vector2();
             Vector2 lastRightMousePos = new Vector2();
 
-            // NEW: Variables for viewport drag (in pixel units)
-            Vector2 viewportDragOffset = new Vector2(0, 0);
+            // Variables for viewport drag (in pixel units)
             Vector2 lastMiddleMousePos = new Vector2();
 
 
