@@ -1585,43 +1585,43 @@ namespace TextVisualizer
             // Define vertices for U-Channel
             Vector3[] v = new Vector3[]
             {
-                // Front face vertices
-                // Left flange
-                new Vector3(-halfWidth, halfHeight, halfDepth),          // 0
-                new Vector3(-halfWidth + thickness, halfHeight, halfDepth), // 1
-                new Vector3(-halfWidth + thickness, -halfHeight, halfDepth), // 2
-                new Vector3(-halfWidth, -halfHeight, halfDepth),         // 3
+        // Front face vertices
+        // Left flange
+        new Vector3(-halfWidth, halfHeight, halfDepth),             // 0
+        new Vector3(-halfWidth + thickness, halfHeight, halfDepth), // 1
+        new Vector3(-halfWidth + thickness, -halfHeight, halfDepth),// 2
+        new Vector3(-halfWidth, -halfHeight, halfDepth),            // 3
 
-                // Right flange
-                new Vector3(halfWidth - thickness, halfHeight, halfDepth), // 4
-                new Vector3(halfWidth, halfHeight, halfDepth),           // 5
-                new Vector3(halfWidth, -halfHeight, halfDepth),          // 6
-                new Vector3(halfWidth - thickness, -halfHeight, halfDepth), // 7
+        // Right flange
+        new Vector3(halfWidth - thickness, halfHeight, halfDepth),  // 4
+        new Vector3(halfWidth, halfHeight, halfDepth),              // 5
+        new Vector3(halfWidth, -halfHeight, halfDepth),             // 6
+        new Vector3(halfWidth - thickness, -halfHeight, halfDepth), // 7
 
-                // Web (bottom)
-                new Vector3(-halfWidth + thickness, -halfHeight + thickness, halfDepth), // 8
-                new Vector3(halfWidth - thickness, -halfHeight + thickness, halfDepth),  // 9
-                new Vector3(halfWidth - thickness, -halfHeight, halfDepth),             // 10
-                new Vector3(-halfWidth + thickness, -halfHeight, halfDepth),            // 11
+        // Web (bottom)
+        new Vector3(-halfWidth + thickness, -halfHeight + thickness, halfDepth), // 8
+        new Vector3(halfWidth - thickness, -halfHeight + thickness, halfDepth),  // 9
+        new Vector3(halfWidth - thickness, -halfHeight, halfDepth),             // 10
+        new Vector3(-halfWidth + thickness, -halfHeight, halfDepth),            // 11
 
-                // Back face vertices (same pattern, different Z)
-                // Left flange
-                new Vector3(-halfWidth, halfHeight, -halfDepth),          // 12
-                new Vector3(-halfWidth + thickness, halfHeight, -halfDepth), // 13
-                new Vector3(-halfWidth + thickness, -halfHeight, -halfDepth), // 14
-                new Vector3(-halfWidth, -halfHeight, -halfDepth),         // 15
+        // Back face vertices (same pattern, different Z)
+        // Left flange
+        new Vector3(-halfWidth, halfHeight, -halfDepth),             // 12
+        new Vector3(-halfWidth + thickness, halfHeight, -halfDepth), // 13
+        new Vector3(-halfWidth + thickness, -halfHeight, -halfDepth),// 14
+        new Vector3(-halfWidth, -halfHeight, -halfDepth),            // 15
 
-                // Right flange
-                new Vector3(halfWidth - thickness, halfHeight, -halfDepth), // 16
-                new Vector3(halfWidth, halfHeight, -halfDepth),           // 17
-                new Vector3(halfWidth, -halfHeight, -halfDepth),          // 18
-                new Vector3(halfWidth - thickness, -halfHeight, -halfDepth), // 19
+        // Right flange
+        new Vector3(halfWidth - thickness, halfHeight, -halfDepth),  // 16
+        new Vector3(halfWidth, halfHeight, -halfDepth),              // 17
+        new Vector3(halfWidth, -halfHeight, -halfDepth),             // 18
+        new Vector3(halfWidth - thickness, -halfHeight, -halfDepth), // 19
 
-                // Web (bottom)
-                new Vector3(-halfWidth + thickness, -halfHeight + thickness, -halfDepth), // 20
-                new Vector3(halfWidth - thickness, -halfHeight + thickness, -halfDepth),  // 21
-                new Vector3(halfWidth - thickness, -halfHeight, -halfDepth),             // 22
-                new Vector3(-halfWidth + thickness, -halfHeight, -halfDepth)             // 23
+        // Web (bottom)
+        new Vector3(-halfWidth + thickness, -halfHeight + thickness, -halfDepth), // 20
+        new Vector3(halfWidth - thickness, -halfHeight + thickness, -halfDepth),  // 21
+        new Vector3(halfWidth - thickness, -halfHeight, -halfDepth),             // 22
+        new Vector3(-halfWidth + thickness, -halfHeight, -halfDepth)             // 23
             };
 
             // Create a list of floats for our vertex data
@@ -1629,38 +1629,41 @@ namespace TextVisualizer
 
             // Define colors as Vector3 (RGB)
             Vector3 red = new Vector3(1, 0, 0);         // Front faces
-            Vector3 green = new Vector3(0, 1, 0);       // Back faces
-            Vector3 blue = new Vector3(0, 0, 1);        // Top faces
-            Vector3 yellow = new Vector3(1, 1, 0);      // Inner faces
-            Vector3 orange = new Vector3(1, 0.65f, 0);  // Side faces
-            Vector3 purple = new Vector3(0.5f, 0, 0.5f); // Bottom faces
+            Vector3 green = new Vector3(0, 1, 0);         // Back faces
+            Vector3 blue = new Vector3(0, 0, 1);         // Top faces
+            Vector3 yellow = new Vector3(1, 1, 0);         // Inner faces
+            Vector3 orange = new Vector3(1, 0.65f, 0);     // Outer faces
+            Vector3 purple = new Vector3(0.5f, 0, 0.5f);   // Bottom faces
 
-            // Add quads for all faces
             // Front faces
             AddQuad(verts, v[0], v[1], v[2], v[3], red);     // Left flange front
             AddQuad(verts, v[4], v[5], v[6], v[7], red);     // Right flange front
             AddQuad(verts, v[8], v[9], v[10], v[11], red);   // Web front
 
             // Back faces
-            AddQuad(verts, v[12], v[13], v[14], v[15], green);   // Left flange back
-            AddQuad(verts, v[16], v[17], v[18], v[19], green);   // Right flange back
-            AddQuad(verts, v[20], v[21], v[22], v[23], green);   // Web back
+            AddQuad(verts, v[12], v[13], v[14], v[15], green); // Left flange back
+            AddQuad(verts, v[16], v[17], v[18], v[19], green); // Right flange back
+            AddQuad(verts, v[20], v[21], v[22], v[23], green); // Web back
 
             // Top faces
-            AddQuad(verts, v[0], v[1], v[13], v[12], blue);    // Left flange top
-            AddQuad(verts, v[4], v[5], v[17], v[16], blue);    // Right flange top
+            AddQuad(verts, v[0], v[1], v[13], v[12], blue);   // Left flange top
+            AddQuad(verts, v[4], v[5], v[17], v[16], blue);   // Right flange top
 
             // Inner faces
-            AddQuad(verts, v[2], v[7], v[19], v[14], yellow);   // Bottom inner face
+            AddQuad(verts, v[2], v[7], v[19], v[14], yellow); // Bottom inner face
+
+            // *** Newly added: inner vertical flange walls ***
+            AddQuad(verts, v[1], v[2], v[14], v[13], yellow); // Left flange inner face
+            AddQuad(verts, v[4], v[7], v[19], v[16], yellow); // Right flange inner face
 
             // Outer faces
-            AddQuad(verts, v[0], v[3], v[15], v[12], orange);   // Left flange outer
-            AddQuad(verts, v[5], v[6], v[18], v[17], orange);   // Right flange outer
+            AddQuad(verts, v[0], v[3], v[15], v[12], orange); // Left flange outer
+            AddQuad(verts, v[5], v[6], v[18], v[17], orange); // Right flange outer
 
             // Bottom faces
-            AddQuad(verts, v[3], v[2], v[14], v[15], purple);   // Left flange bottom
-            AddQuad(verts, v[7], v[6], v[18], v[19], purple);   // Right flange bottom
-            AddQuad(verts, v[8], v[9], v[21], v[20], purple);   // Web bottom
+            AddQuad(verts, v[3], v[2], v[14], v[15], purple); // Left flange bottom
+            AddQuad(verts, v[7], v[6], v[18], v[19], purple); // Right flange bottom
+            AddQuad(verts, v[8], v[9], v[21], v[20], purple); // Web bottom
 
             return (verts.ToArray(), verts.Count / 6);
         }
@@ -1891,78 +1894,76 @@ namespace TextVisualizer
             return (verts.ToArray(), verts.Count / 6);
         }
 
-        static (float[] vertices, int vertexCount) DrawRectangularTube(float ProfileLength, float ProfileHeight, float FlangeWidth, float WebThickness)
+        static (float[] vertices, int vertexCount) DrawRectangularTube(float ProfileLength, float ProfileHeight, float FlangeWidth, float WallThickness)
         {
-            // ---- dimensions ------------------------------------------------------
-            float halfLen = ProfileLength * 0.5f;          // Z
-            float halfH = ProfileHeight * 0.5f;          // Y
-            float halfW = FlangeWidth * 0.5f;          // X
-            float innerHalfH = halfH - WebThickness;         // Y (inner)
-            float innerHalfW = halfW - WebThickness;         // X (inner)
+            // half‑dimensions
+            float halfLen = ProfileLength * 0.5f;     // Z extents
+            float halfH = ProfileHeight * 0.5f;     // Y extents
+            float halfW = FlangeWidth * 0.5f;     // X extents
+            float t = WallThickness;            // wall thickness
 
-            // ---- vertex grid -----------------------------------------------------
-            // Naming:  o = outer,  i = inner
-            // 0‑3 : front (+Z)  – anticlockwise
-            // 4‑7 : back  (‑Z)  – anticlockwise
-            Vector3[] o = new Vector3[8];
-            Vector3[] i = new Vector3[8];
+            // inner half‑dims
+            float iH = halfH - t;
+            float iW = halfW - t;
 
-            // ▸ OUTER
-            o[0] = new Vector3(-halfW, halfH, halfLen);   // top‑left‑front
-            o[1] = new Vector3(halfW, halfH, halfLen);   // top‑right‑front
-            o[2] = new Vector3(halfW, -halfH, halfLen);   // bot‑right‑front
-            o[3] = new Vector3(-halfW, -halfH, halfLen);   // bot‑left‑front
+            // Outer corners (front 0–3, back 4–7), CCW
+            Vector3[] o = new Vector3[8] {
+        new Vector3(-halfW,  halfH,  halfLen),  // 0
+        new Vector3( halfW,  halfH,  halfLen),  // 1
+        new Vector3( halfW, -halfH,  halfLen),  // 2
+        new Vector3(-halfW, -halfH,  halfLen),  // 3
+        new Vector3(-halfW,  halfH, -halfLen),  // 4
+        new Vector3( halfW,  halfH, -halfLen),  // 5
+        new Vector3( halfW, -halfH, -halfLen),  // 6
+        new Vector3(-halfW, -halfH, -halfLen)   // 7
+    };
 
-            o[4] = new Vector3(-halfW, halfH, -halfLen);   // top‑left‑back
-            o[5] = new Vector3(halfW, halfH, -halfLen);   // top‑right‑back
-            o[6] = new Vector3(halfW, -halfH, -halfLen);   // bot‑right‑back
-            o[7] = new Vector3(-halfW, -halfH, -halfLen);   // bot‑left‑back
+            // Inner corners (front 0–3, back 4–7)
+            Vector3[] i = new Vector3[8] {
+        new Vector3(-iW,  iH,  halfLen),  // 0
+        new Vector3( iW,  iH,  halfLen),  // 1
+        new Vector3( iW, -iH,  halfLen),  // 2
+        new Vector3(-iW, -iH,  halfLen),  // 3
+        new Vector3(-iW,  iH, -halfLen),  // 4
+        new Vector3( iW,  iH, -halfLen),  // 5
+        new Vector3( iW, -iH, -halfLen),  // 6
+        new Vector3(-iW, -iH, -halfLen)   // 7
+    };
 
-            // ▸ INNER  (hole)
-            i[0] = new Vector3(-innerHalfW, innerHalfH, halfLen);
-            i[1] = new Vector3(innerHalfW, innerHalfH, halfLen);
-            i[2] = new Vector3(innerHalfW, -innerHalfH, halfLen);
-            i[3] = new Vector3(-innerHalfW, -innerHalfH, halfLen);
+            // Colors (reuse your U‑Channel palette)
+            Vector3 red = new Vector3(1, 0, 0);
+            Vector3 green = new Vector3(0, 1, 0);
+            Vector3 blue = new Vector3(0, 0, 1);
+            Vector3 orange = new Vector3(1, 0.65f, 0);
+            Vector3 yellow = new Vector3(1, 1, 0);
+            Vector3 purple = new Vector3(0.5f, 0, 0.5f);
+            Vector3 white = new Vector3(1, 1, 1);
 
-            i[4] = new Vector3(-innerHalfW, innerHalfH, -halfLen);
-            i[5] = new Vector3(innerHalfW, innerHalfH, -halfLen);
-            i[6] = new Vector3(innerHalfW, -innerHalfH, -halfLen);
-            i[7] = new Vector3(-innerHalfW, -innerHalfH, -halfLen);
+            var verts = new List<float>();
 
-            // ---- colours (match your existing palette) ---------------------------
-            Vector3 outerClr = new Vector3(0.8f, 0.8f, 0.8f);
-            Vector3 innerClr = new Vector3(0.3f, 0.3f, 0.3f);
-            Vector3 rimClr = new Vector3(0.6f, 0.6f, 0.6f);
+            // 1) Long faces of the tube
+            AddQuad(verts, o[0], o[4], o[7], o[3], blue);    // left
+            AddQuad(verts, o[1], o[5], o[6], o[2], orange);  // right
+            AddQuad(verts, o[0], o[1], o[5], o[4], yellow);  // top
+            AddQuad(verts, o[3], o[2], o[6], o[7], purple);  // bottom
 
-            List<float> verts = new List<float>();
+            // 2) Front “ring” (four quads) instead of a solid face
+            AddQuad(verts, o[0], o[1], i[1], i[0], red);  // front‑top
+            AddQuad(verts, o[1], o[2], i[2], i[1], orange);  // front‑right
+            AddQuad(verts, o[2], o[3], i[3], i[2], yellow);  // front‑bottom
+            AddQuad(verts, o[3], o[0], i[0], i[3], blue);  // front‑left
 
-            // ---- 1) outer shell ---------------------------------------------------
-            AddQuad(verts, o[0], o[1], o[2], o[3], outerClr);   // front
-            AddQuad(verts, o[4], o[5], o[6], o[7], outerClr);   // back
-            AddQuad(verts, o[0], o[4], o[7], o[3], outerClr);   // left
-            AddQuad(verts, o[1], o[5], o[6], o[2], outerClr);   // right
-            AddQuad(verts, o[0], o[1], o[5], o[4], outerClr);   // top
-            AddQuad(verts, o[3], o[2], o[6], o[7], outerClr);   // bottom
+            // 3) Back “ring” (four quads)
+            AddQuad(verts, o[4], o[5], i[5], i[4], green);  // back‑top
+            AddQuad(verts, o[5], o[6], i[6], i[5], red);  // back‑right
+            AddQuad(verts, o[6], o[7], i[7], i[6], purple);  // back‑bottom
+            AddQuad(verts, o[7], o[4], i[4], i[7], blue);  // back‑left
 
-            // ---- 2) inner cavity (reverse winding for inward normals) ------------
-            AddQuad(verts, i[3], i[2], i[1], i[0], innerClr);   // front hole
-            AddQuad(verts, i[7], i[6], i[5], i[4], innerClr);   // back  hole
-            AddQuad(verts, i[3], i[7], i[4], i[0], innerClr);   // left  hole
-            AddQuad(verts, i[2], i[6], i[5], i[1], innerClr);   // right hole
-            AddQuad(verts, i[0], i[1], i[5], i[4], innerClr);   // top   hole
-            AddQuad(verts, i[3], i[2], i[6], i[7], innerClr);   // bot   hole
-
-            // ---- 3) rim connecting outer ⇆ inner (8 quads) -----------------------
-            // Front rim
-            AddQuad(verts, o[0], o[1], i[1], i[0], rimClr);     // front‑top
-            AddQuad(verts, o[1], o[2], i[2], i[1], rimClr);     // front‑right
-            AddQuad(verts, o[2], o[3], i[3], i[2], rimClr);     // front‑bottom
-            AddQuad(verts, o[3], o[0], i[0], i[3], rimClr);     // front‑left
-                                                                // Back rim
-            AddQuad(verts, o[4], o[5], i[5], i[4], rimClr);     // back‑top
-            AddQuad(verts, o[5], o[6], i[6], i[5], rimClr);     // back‑right
-            AddQuad(verts, o[6], o[7], i[7], i[6], rimClr);     // back‑bottom
-            AddQuad(verts, o[7], o[4], i[4], i[7], rimClr);     // back‑left
+            // 4) Inner side walls to show the hollow interior
+            AddQuad(verts, i[3], i[7], i[4], i[0], red);  // inner left
+            AddQuad(verts, i[2], i[6], i[5], i[1], purple);  // inner right
+            AddQuad(verts, i[0], i[1], i[5], i[4], orange);  // inner top
+            AddQuad(verts, i[3], i[2], i[6], i[7], yellow);  // inner bottom
 
             return (verts.ToArray(), verts.Count / 6);
         }
