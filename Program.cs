@@ -488,7 +488,7 @@ namespace TextVisualizer
                         columnSelectorMenu.Show(partsGridView, e.Location);
                     }
                 };
-
+                partsGridView.CellDoubleClick += PartsGridView_CellDoubleClick;
                 // ✅ Buttons
                 Button importButton = new Button
                 {
@@ -521,6 +521,18 @@ namespace TextVisualizer
                 Controls.Add(closeButton);
 
                 LoadParts();
+            }
+            private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+            {
+                // ignore header or no‐row clicks
+                if (e.RowIndex < 0)
+                    return;
+
+                // reuse your import code
+                ImportSelectedFile(sender, EventArgs.Empty);
+
+                // then close the dialog
+                this.Close();
             }
 
             private void LoadParts()
@@ -878,7 +890,6 @@ namespace TextVisualizer
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Vertical,
-                SplitterDistance = (int)(mainForm.ClientSize.Width * 0.75), // Adjust: 75% GLControl, 25% ListBox
                 FixedPanel = FixedPanel.Panel2 // Keep ListBox panel fixed if resizing
             };
 
@@ -897,15 +908,23 @@ namespace TextVisualizer
             // Add GLControl to left panel, ListBox to right panel
             splitContainer.Panel1.Controls.Add(glControl);
             splitContainer.Panel2.Controls.Add(listBox);
+            splitContainer.FixedPanel = FixedPanel.Panel2;
+
+            // Allow drag and drop functionality
+            mainForm.AllowDrop = true;
+
+            mainForm.Load += (s, e) =>
+            {
+                // now the form has its true ClientSize
+                int totalWidth = mainForm.ClientSize.Width;
+                splitContainer.SplitterDistance = (int)(totalWidth * 0.70);
+            };
 
             // Add SplitContainer to second row of the TableLayoutPanel
             tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
 
             // Finally, add the TableLayoutPanel to the form
             mainForm.Controls.Add(tableLayoutPanel);
-
-            // Allow drag and drop functionality
-            mainForm.AllowDrop = true;
 
             // Setup the OpenFileDialog
             OpenFileDialog openFileDialog = new OpenFileDialog
@@ -1093,13 +1112,6 @@ namespace TextVisualizer
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                 glControl.Invalidate();
             };
-
-            mainForm.Controls.Add(splitContainer);
-
-            splitContainer.Panel2.Controls.Add(listBox);
-            splitContainer.Panel1.Controls.Add(glControl);
-            // Add SplitContainer to the second row of the TableLayoutPanel
-            tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
 
             // For ray‐casting panning
             Vector3 lastIntersection = new Vector3();
@@ -1635,7 +1647,8 @@ namespace TextVisualizer
             Vector3 orange = new Vector3(1, 0.65f, 0);     // Outer faces
             Vector3 purple = new Vector3(0.5f, 0, 0.5f);   // Bottom faces
 
-            // Front faces
+                                                           // Add quads for all faces
+                                                           // Front faces
             AddQuad(verts, v[0], v[1], v[2], v[3], red);     // Left flange front
             AddQuad(verts, v[4], v[5], v[6], v[7], red);     // Right flange front
             AddQuad(verts, v[8], v[9], v[10], v[11], red);   // Web front
