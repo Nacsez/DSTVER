@@ -28,6 +28,8 @@ namespace TextVisualizer
             public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
             public bool ReverseScrollWheel { get; set; } = false;
             public string BackgroundColor { get; set; } = "LightGray"; // Default color
+            public string WindowColor { get; set; } = "LightGray";    // WinForms back‑color
+            public int FontSize { get; set; } = 10;                    // default 10pt
         }
 
         public class SettingsForm : Form
@@ -50,12 +52,11 @@ namespace TextVisualizer
                 this.iniFilePath = iniPath;
 
                 Text = "Settings";
-                Size = new Size(800, 400); // Ensure form is large enough
+                Size = new Size(900, 460); // Ensure form is large enough
                 StartPosition = FormStartPosition.CenterParent;
                 FormBorderStyle = FormBorderStyle.FixedDialog;
                 MaximizeBox = false;
                 MinimizeBox = false;
-
                 // Content panel
                 contentPanel = new Panel
                 {
@@ -67,10 +68,9 @@ namespace TextVisualizer
                 tabList = new ListBox
                 {
                     Dock = DockStyle.Left,
-                    Width = 120, // Slightly wider for better readability
-                    Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                    Width = 125, // Slightly wider for better readability
                     IntegralHeight = false, // Prevents automatic height resizing
-                    ItemHeight = 40, // Makes each item rectangular
+                    ItemHeight = 50, // Makes each item rectangular
                     BorderStyle = BorderStyle.FixedSingle // Removes rounded borders
                 };
 
@@ -78,7 +78,7 @@ namespace TextVisualizer
                 tabList.Items.Add("Paths");
                 tabList.Items.Add("General");
                 tabList.Items.Add("Colors");
-
+                
                 // Custom draw mode for a modern, rectangular look
                 tabList.DrawMode = DrawMode.OwnerDrawFixed;
                 tabList.DrawItem += (sender, e) =>
@@ -95,7 +95,7 @@ namespace TextVisualizer
 
                     // Draw text
                     using (SolidBrush textBrush = new SolidBrush(textColor))
-                        e.Graphics.DrawString(tabList.Items[e.Index].ToString(), tabList.Font, textBrush, e.Bounds.X + 10, e.Bounds.Y + 10);
+                        e.Graphics.DrawString(tabList.Items[e.Index].ToString(), tabList.Font, textBrush, e.Bounds.X + 15, e.Bounds.Y + 15);
 
                     e.DrawFocusRectangle();
                 };
@@ -109,24 +109,29 @@ namespace TextVisualizer
                 {
                     Dock = DockStyle.Bottom,
                     Height = 60,
-                    Padding = new Padding(10, 5, 10, 10)
+                    Padding = new Padding(0, 0, 0, 0)
                 };
 
                 // Save Button (Smaller and aligned bottom right)
                 saveButton = new Button
                 {
                     Text = "Save",
-                    Size = new Size(80, 30)
+                    Size = new Size(100, 40),
+                    Padding = new Padding(0, 0, 0, 0),
+                    DialogResult = DialogResult.OK    // ←
                 };
                 saveButton.Click += SaveButton_Click;
+                this.AcceptButton = saveButton;      // pressing Enter will also Save
 
                 // Close Button (Next to Save, just closes the form)
-                Button closeButton = new Button
+                closeButton = new Button
                 {
                     Text = "Cancel",
-                    Size = new Size(80, 30)
+                    Size = new Size(100, 40),
+                    Padding = new Padding(0, 0, 0, 0),
+                    DialogResult = DialogResult.Cancel // ←
                 };
-                closeButton.Click += (s, e) => Close();
+                this.CancelButton = closeButton;     // pressing Esc will Cancel
 
                 // FlowLayoutPanel to manage button layout
                 FlowLayoutPanel buttonFlow = new FlowLayoutPanel
@@ -134,7 +139,7 @@ namespace TextVisualizer
                     Dock = DockStyle.Right,
                     AutoSize = true,
                     FlowDirection = FlowDirection.RightToLeft,
-                    Padding = new Padding(5),
+                    Padding = new Padding(10),
                     WrapContents = false
                 };
 
@@ -146,7 +151,12 @@ namespace TextVisualizer
                 Controls.Add(tabList);
                 Controls.Add(contentPanel);
                 Controls.Add(buttonPanel); // Add bottom button panel
+                                           // once everything is built, pull the global size from your settings…
+                var globalFont = new Font("Segoe UI", Program.LoadSettings(iniFilePath).FontSize);
 
+                // apply it to *this* form and all its children & menus:
+                this.Font = globalFont;
+                Program.ApplyGlobalFont(this, globalFont);
                 // Load the first tab by default
                 LoadPathsTab();
             }
@@ -174,16 +184,14 @@ namespace TextVisualizer
                 {
                     Text = "Import Path:",
                     Location = new Point(130, 10),
-                    Font = new Font("Segoe UI", 10, FontStyle.Regular),
                     AutoSize = true
                 };
                 contentPanel.Controls.Add(importPathLabel);
 
                 importPathTextBox = new TextBox
                 {
-                    Location = new Point(130, 40),
+                    Location = new Point(140, 50),
                     Width = 370,
-                    Font = new Font("Segoe UI", 10),
                     BorderStyle = BorderStyle.FixedSingle,
                     Text = appSettings.ImportPath // ✅ Ensure the text box loads the saved path
                 };
@@ -192,10 +200,9 @@ namespace TextVisualizer
                 browseImportPathButton = new Button
                 {
                     Text = "Browse...",
-                    Location = new Point(510, 38),
-                    Width = 100,
-                    Height = 27,
-                    Font = new Font("Segoe UI", 9, FontStyle.Regular),
+                    Location = new Point(530, 50),
+                    Width = 120,
+                    Height = 40,
                     BackColor = Color.LightGray,
                     FlatStyle = FlatStyle.Flat
                 };
@@ -209,8 +216,7 @@ namespace TextVisualizer
                 Label partsPathLabel = new Label
                 {
                     Text = "Parts Path:",
-                    Location = new Point(130, 80),
-                    Font = new Font("Segoe UI", 10, FontStyle.Regular),
+                    Location = new Point(130, 90),
                     AutoSize = true
                 };
                 contentPanel.Controls.Add(partsPathLabel);
@@ -218,9 +224,8 @@ namespace TextVisualizer
                 // Parts Path TextBox
                 partsPathTextBox = new TextBox
                 {
-                    Location = new Point(130, 110),
+                    Location = new Point(140, 130),
                     Width = 370,
-                    Font = new Font("Segoe UI", 10),
                     BorderStyle = BorderStyle.FixedSingle,
                     Text = appSettings.PartsPath
                 };
@@ -230,10 +235,9 @@ namespace TextVisualizer
                 browsePartsPathButton = new Button
                 {
                     Text = "Browse...",
-                    Location = new Point(510, 108),
-                    Width = 100,
-                    Height = 27,
-                    Font = new Font("Segoe UI", 9, FontStyle.Regular),
+                    Location = new Point(530, 130),
+                    Width = 120,
+                    Height = 40,
                     BackColor = Color.LightGray,
                     FlatStyle = FlatStyle.Flat
                 };
@@ -258,34 +262,79 @@ namespace TextVisualizer
             }
 
             private ComboBox colorDropdown;
+            private ComboBox windowColorDropdown, fontSizeDropdown;
             private void LoadColorsTab()
             {
+                int y = 10;
+
+                // Window background
+                Label winColorLbl = new Label
+                {
+                    Text = "Window Color:",
+                    Location = new Point(130, 10),
+                    AutoSize = true
+                };
+                contentPanel.Controls.Add(winColorLbl);
+
+                windowColorDropdown = new ComboBox
+                {
+                    Location = new Point(400, 10),
+                    Width = 150,
+                    DropDownStyle = ComboBoxStyle.DropDownList
+                };
+                foreach (var c in new[] { "White", "LightGray", "DarkGray", "LightBlue" })
+                    windowColorDropdown.Items.Add(c);
+                windowColorDropdown.SelectedItem = appSettings.WindowColor;
+                contentPanel.Controls.Add(windowColorDropdown);
+
                 Label colorLabel = new Label
                 {
                     Text = "Background Color:",
-                    Location = new Point(130, 10),
-                    Font = new Font("Segoe UI", 10, FontStyle.Regular),
+                    Location = new Point(130, 60),
+                    //Font = new Font("Segoe UI", 10, FontStyle.Regular),
                     AutoSize = true
                 };
                 contentPanel.Controls.Add(colorLabel);
 
                 colorDropdown = new ComboBox
                 {
-                    Location = new Point(130, 40),
+                    Location = new Point(400, 60),
                     Width = 200,
-                    Font = new Font("Segoe UI", 10),
+                    //Font = new Font("Segoe UI", 10),
                     DropDownStyle = ComboBoxStyle.DropDownList
                 };
 
                 // Add color options
                 colorDropdown.Items.Add("Black");
                 colorDropdown.Items.Add("White");
+                colorDropdown.Items.Add("LightGray");
                 colorDropdown.Items.Add("DarkGray");
                 colorDropdown.Items.Add("LightBlue");
 
                 // Set the current selection to the saved value
                 colorDropdown.SelectedItem = appSettings.BackgroundColor;
                 contentPanel.Controls.Add(colorDropdown);
+
+                // Font size
+                y += 40;
+                Label fontSizeLbl = new Label
+                {
+                    Text = "Font Size:",
+                    Location = new Point(130, 110),
+                    AutoSize = true
+                };
+                contentPanel.Controls.Add(fontSizeLbl);
+
+                fontSizeDropdown = new ComboBox
+                {
+                    Location = new Point(400, 110),
+                    Width = 80,
+                    DropDownStyle = ComboBoxStyle.DropDownList
+                };
+                for (int pt = 8; pt <= 18; pt += 2)
+                    fontSizeDropdown.Items.Add(pt.ToString());
+                fontSizeDropdown.SelectedItem = appSettings.FontSize.ToString();
+                contentPanel.Controls.Add(fontSizeDropdown);
             }
 
             private void BrowseImportPathButton_Click(object sender, EventArgs e)
@@ -323,10 +372,18 @@ namespace TextVisualizer
                 {
                     appSettings.BackgroundColor = colorDropdown.SelectedItem.ToString();
                 }
+                if (windowColorDropdown?.SelectedItem != null)
+                {
+                    appSettings.WindowColor = windowColorDropdown.SelectedItem.ToString();
+                }
+                if (fontSizeDropdown?.SelectedItem != null)
+                {
+                    appSettings.FontSize = int.Parse(fontSizeDropdown.SelectedItem.ToString());
+                }
 
                 Program.SaveSettings(appSettings, iniFilePath);
                 MessageBox.Show("Settings saved successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
+                Program.LoadSettings(iniFilePath);
                 // Close the settings form after saving
                 Close();
             }
@@ -339,7 +396,8 @@ namespace TextVisualizer
             private TableLayoutPanel filterPanel;
             private Dictionary<DataGridViewColumn, TextBox> filterControls;
             private string partsPath;
-
+            private string iniFilePath;
+            private AppSettings appSettings;
             // ✅ Event for file import
             public event Action<string> FileImported;
 
@@ -367,17 +425,18 @@ namespace TextVisualizer
                 {"Flange End Cut", 22}
             };
 
-            public PartsListForm(string partsPath)
+            public PartsListForm(AppSettings settings, string partsPath)
             {
                 this.partsPath = partsPath;
+                this.appSettings = settings;
 
                 Text = "Parts List";
                 Size = new Size(1000, 600);
                 StartPosition = FormStartPosition.CenterParent;
-                FormBorderStyle = FormBorderStyle.FixedDialog;
-                MaximizeBox = false;
-                MinimizeBox = false;
-
+                FormBorderStyle = FormBorderStyle.SizableToolWindow;
+                MaximizeBox = true;
+                MinimizeBox = true;
+                MinimumSize = new Size(650, 350);
                 // ✅ Setup DataGridView
                 partsGridView = new DataGridView
                 {
@@ -390,7 +449,12 @@ namespace TextVisualizer
                     MultiSelect = false,
                     AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
                 };
-
+                partsGridView.DefaultCellStyle.Font = this.Font;
+                partsGridView.ColumnHeadersDefaultCellStyle.Font = this.Font;
+                partsGridView.RowTemplate.Height = this.Font.Height + 20;
+                partsGridView.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+                partsGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing;
+                partsGridView.ColumnHeadersHeight = this.Font.Height + 30;
                 // ✅ Add Columns
                 partsGridView.Columns.Add("FileName", "File Name");
                 partsGridView.Columns.Add("DateCreated", "Date Created");
@@ -418,7 +482,7 @@ namespace TextVisualizer
                     Dock = DockStyle.Top,
                     AutoSize = true,
                     ColumnCount = partsGridView.Columns.Count,
-                    Padding = new Padding(5)
+                    Padding = new Padding(8)
                 };
 
                 filterControls = new Dictionary<DataGridViewColumn, TextBox>();
@@ -428,7 +492,7 @@ namespace TextVisualizer
                     TextBox filterBox = new TextBox
                     {
                         Width = column.Width,
-                        Margin = new Padding(2),
+                        Margin = new Padding(10),
                         ForeColor = Color.Gray,
                         Text = column.HeaderText, // Placeholder text
                         Tag = column
@@ -452,7 +516,13 @@ namespace TextVisualizer
                             filterBox.ForeColor = Color.Gray;
                         }
                     };
-
+                    // make its font and height match your global setting
+                    filterBox.Font = this.Font;
+                    filterBox.AutoSize = false;
+                    filterBox.Height = this.Font.Height + 20;
+                    filterBox.Width = this.Font.Height *10;
+                    filterBox.GotFocus += (s, e) => { /* … */ };
+                    filterBox.LostFocus += (s, e) => { /* … */ };
                     filterBox.TextChanged += ApplyFilters;
                     filterControls[column] = filterBox;
                 }
@@ -493,7 +563,7 @@ namespace TextVisualizer
                 Button importButton = new Button
                 {
                     Text = "Import",
-                    Size = new Size(80, 30),
+                    Size = new Size(80, 35),
                     Dock = DockStyle.Bottom
                 };
                 importButton.Click += ImportSelectedFile;
@@ -501,7 +571,7 @@ namespace TextVisualizer
                 Button refreshButton = new Button
                 {
                     Text = "Refresh",
-                    Size = new Size(80, 30),
+                    Size = new Size(80, 35),
                     Dock = DockStyle.Bottom
                 };
                 refreshButton.Click += (s, e) => LoadParts();
@@ -509,7 +579,7 @@ namespace TextVisualizer
                 Button closeButton = new Button
                 {
                     Text = "Close",
-                    Size = new Size(80, 30),
+                    Size = new Size(80, 35),
                     Dock = DockStyle.Bottom
                 };
                 closeButton.Click += (s, e) => Close();
@@ -519,7 +589,11 @@ namespace TextVisualizer
                 Controls.Add(importButton);
                 Controls.Add(refreshButton);
                 Controls.Add(closeButton);
-
+                var ini = Program.GetIniFilePath("appConfig.ini");
+                var settings2 = Program.LoadSettings(ini);
+                var f = new Font("Segoe UI", settings2.FontSize);
+                this.Font = f;
+                Program.ApplyGlobalFont(this, f);
                 LoadParts();
             }
             private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -538,6 +612,10 @@ namespace TextVisualizer
             private void LoadParts()
             {
                 partsGridView.Rows.Clear();
+                // re‐pull the latest saved settings
+                var ini = Program.GetIniFilePath("appConfig.ini");
+                var conf = Program.LoadSettings(ini);
+                partsPath = conf.PartsPath;
 
                 if (!Directory.Exists(partsPath))
                 {
@@ -650,6 +728,8 @@ namespace TextVisualizer
             data["Paths"]["PartsPath"] = settings.PartsPath;
             data["System Options"]["ReverseScrollWheel"] = settings.ReverseScrollWheel.ToString();
             data["Appearance"]["BackgroundColor"] = settings.BackgroundColor;
+            data["Appearance"]["WindowColor"] = settings.WindowColor;
+            data["Appearance"]["FontSize"] = settings.FontSize.ToString();
 
             parser.WriteFile(savePath, data);
         }
@@ -685,6 +765,15 @@ namespace TextVisualizer
                 ? data["Appearance"]["BackgroundColor"]
                 : settings.BackgroundColor;
 
+            settings.WindowColor = data["Appearance"].ContainsKey("WindowColor")
+                ? data["Appearance"]["WindowColor"]
+                : settings.WindowColor;
+            
+            settings.FontSize = data["Appearance"].ContainsKey("FontSize")
+                ? int.Parse(data["Appearance"]["FontSize"])
+                : settings.FontSize;
+
+
             return settings;
         }
 
@@ -704,6 +793,7 @@ namespace TextVisualizer
             {
                 "Black" => Color.Black,
                 "White" => Color.White,
+                "LightGray" => Color.LightGray,
                 "DarkGray" => Color.DarkGray,
                 "LightBlue" => Color.LightBlue,
                 _ => Color.LightGray // Default if unrecognized
@@ -748,6 +838,45 @@ namespace TextVisualizer
             }
         }
 
+        /// <summary>
+        /// Recursively applies the given Font to every Control
+        /// and to every ToolStrip/MenuStrip/ContextMenuStrip and their items.
+        /// </summary>
+        public static void ApplyGlobalFont(Control parent, Font font)
+        {
+            // 1) apply to the Control itself
+            parent.Font = font;
+
+            // 2) recurse into WinForms children
+            foreach (Control c in parent.Controls)
+                ApplyGlobalFont(c, font);
+
+            // 3) if this Control *is* a ToolStrip (includes MenuStrip, ContextMenuStrip)
+            if (parent is ToolStrip ts)
+                ApplyToToolStrip(ts, font);
+
+            // 4) if it has a ContextMenuStrip attached
+            if (parent.ContextMenuStrip != null)
+                ApplyToToolStrip(parent.ContextMenuStrip, font);
+        }
+
+        static void ApplyToToolStrip(ToolStrip strip, Font font)
+        {
+            strip.Font = font;
+            foreach (ToolStripItem item in strip.Items)
+                ApplyToItemAndChildren(item, font);
+        }
+
+        static void ApplyToItemAndChildren(ToolStripItem item, Font font)
+        {
+            item.Font = font;
+            if (item is ToolStripDropDownItem dd)
+            {
+                foreach (ToolStripItem child in dd.DropDownItems)
+                    ApplyToItemAndChildren(child, font);
+            }
+        }
+
         [STAThread]
         static void Main()
         {
@@ -763,7 +892,7 @@ namespace TextVisualizer
 
             Headerizer headerizer = new Headerizer(); // instantiate Headerizer public class
 
-            AppSettings appSettings = LoadSettings(appConfigPath); // load INI
+            var appSettings = LoadSettings(appConfigPath); // load INI
 
             // Do some more initializing
             Application.SetCompatibleTextRenderingDefault(false);
@@ -817,19 +946,31 @@ namespace TextVisualizer
                 return program;
             }
 
+            var newFont = new Font("Segoe UI", appSettings.FontSize);
+
             // Setup main form 
             Form mainForm = new Form
             {
-                Text = "The Official DSTVER",
-                Size = new System.Drawing.Size(1200, 900)
+                Text = "DSTVER",
+                Size = new System.Drawing.Size(1200, 900),
+                // load "app.ico" from your <exeFolder>\icons\app.ico
+                Icon = new Icon(Path.Combine(Application.StartupPath,"icons","DSTVER.ico"))
             };
 
+            mainForm.BackColor = GetBackgroundColor(appSettings.BackgroundColor);
+            mainForm.Font = new Font("Segoe UI", appSettings.FontSize);
+            // apply everywhere on your main form:
+            mainForm.Font = newFont;   // ensures inheritance
+
+            // mainForm.Font = new Font("Segoe UI", appSettings.FontSize);
             // Creating and setting up the ToolStrip
             ToolStrip toolStrip = new ToolStrip
             {
                 Dock = DockStyle.Top,
                 ImageScalingSize = new System.Drawing.Size(32, 32), // Set icon size
-                TextDirection = ToolStripTextDirection.Horizontal
+                TextDirection = ToolStripTextDirection.Horizontal,
+                BackColor = GetBackgroundColor(appSettings.WindowColor),
+                GripStyle = ToolStripGripStyle.Hidden
             };
 
             // Load icons (Ensure these image files exist)
@@ -1095,22 +1236,42 @@ namespace TextVisualizer
 
             partsListButton.Click += (sender, e) =>
             {
-                PartsListForm partsList = new PartsListForm(appSettings.PartsPath);
+                var partsList = new PartsListForm(appSettings, appConfigPath);
                 partsList.FileImported += HandleFileImport; // handle any imported parts
+                                                            // stamp on your global font before you show it:
+                var globalFont = new Font("Segoe UI", appSettings.FontSize);
+                partsList.Font = globalFont;
+                ApplyGlobalFont(partsList, globalFont);
+
                 partsList.ShowDialog();
             };
 
             settingsButton.Click += (sender, e) =>
             {
-                SettingsForm settingsForm = new SettingsForm(appSettings, appConfigPath);
-                settingsForm.ShowDialog();
+                using (var settingsForm = new SettingsForm(appSettings, appConfigPath))
+                {
+                    if (settingsForm.ShowDialog() == DialogResult.OK)
+                    {
+                        // 1) Pull in your new paths
+                        //openFileDialog.InitialDirectory = appSettings.ImportPath;
+                        LoadSettings(appConfigPath);
+                        // 2) Re-apply window & control back‑colors
+                        mainForm.BackColor = GetBackgroundColor(appSettings.WindowColor);
+                        toolStrip.BackColor = GetBackgroundColor(appSettings.WindowColor);
 
-                // Update import path dynamically after closing the settings form
-                openFileDialog.InitialDirectory = appSettings.ImportPath;
-                // Update background color and refresh the grid
-                GL.ClearColor(GetBackgroundColor(appSettings.BackgroundColor));
-                GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                glControl.Invalidate();
+                        // 2) re‑apply GL clear‑color…
+                        var bg = GetBackgroundColor(appSettings.BackgroundColor);
+                        GL.ClearColor(bg.R / 255f, bg.G / 255f, bg.B / 255f, 1f);
+                        glControl.Invalidate();
+
+                        // 3) re‑apply global font:
+                        var f = new Font("Segoe UI", appSettings.FontSize);
+                        // sets the Font on the form itself (so newly created child controls inherit)
+                        mainForm.Font = f;
+                        // *and* walk every existing control + strip:
+                        ApplyGlobalFont(mainForm, f);
+                    }
+                }
             };
 
             // For ray‐casting panning
@@ -1129,13 +1290,13 @@ namespace TextVisualizer
 
             // Initialize projectionMatrix to Identity (will be updated on Resize)
             Matrix4 projectionMatrix = Matrix4.Identity;
-
+            
             glControl.Load += (sender, e) =>
             {
                 Color bgColor = GetBackgroundColor(appSettings.BackgroundColor);
                 GL.ClearColor(bgColor.R / 255f, bgColor.G / 255f, bgColor.B / 255f, 1.0f);
                 GL.Enable(EnableCap.DepthTest);
-
+                ApplyGlobalFont(mainForm, newFont);
                 // Compile and link shaders.
                 string vertexShaderSource = @"
                     #version 330 core
@@ -2286,7 +2447,7 @@ namespace TextVisualizer
                 richTextBox = new RichTextBox
                 {
                     Dock = DockStyle.Fill,
-                    Font = new System.Drawing.Font("Consolas", 9.75F),
+                    //Font = new System.Drawing.Font("Consolas", 9.75F),
                     ReadOnly = true
                 };
                 this.Controls.Add(richTextBox);
