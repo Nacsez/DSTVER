@@ -10,7 +10,7 @@ namespace DSTVER
     public class PartsListForm : Form
     {
         private DataGridView partsGridView;
-        private ContextMenuStrip columnSelectorMenu;
+        private ToolStripDropDown columnSelectorMenu;
         private TableLayoutPanel filterPanel;
         private Dictionary<DataGridViewColumn, TextBox> filterControls;
         private string partsPath;
@@ -147,13 +147,17 @@ namespace DSTVER
 
             UpdateFilterPanel();
 
-            // ✅ Create Column Selector Menu
-            columnSelectorMenu = new ContextMenuStrip();
+            // Create Column Selector Menu
+            columnSelectorMenu = new ToolStripDropDown();
+            columnSelectorMenu.AutoClose = false;  // Prevent automatic closing
+            var menuPanel = new ToolStripPanel();
+            menuPanel.Dock = DockStyle.Fill;
+
             foreach (DataGridViewColumn column in partsGridView.Columns)
             {
                 if (column.Name == "FileName" || column.Name == "DateCreated") continue;
 
-                ToolStripMenuItem menuItem = new ToolStripMenuItem(column.HeaderText)
+                var menuItem = new ToolStripMenuItem(column.HeaderText)
                 {
                     Checked = column.Visible,
                     CheckOnClick = true
@@ -162,21 +166,47 @@ namespace DSTVER
                 menuItem.CheckedChanged += (s, e) =>
                 {
                     column.Visible = menuItem.Checked;
-                    UpdateFilterPanel();
                 };
+
                 columnSelectorMenu.Items.Add(menuItem);
             }
 
-            // ✅ Detect Click on Upper Left Corner for Column Selection
+            // Add a separator and close button
+            columnSelectorMenu.Items.Add(new ToolStripSeparator());
+            var closeButton = new ToolStripMenuItem("Close");
+            closeButton.Click += (s, e) =>
+            {
+                columnSelectorMenu.Close();
+                UpdateFilterPanel();
+            };
+            columnSelectorMenu.Items.Add(closeButton);
+
+            // Handle menu closing
+            columnSelectorMenu.Closed += (s, e) =>
+            {
+                UpdateFilterPanel();
+            };
+
+            // Handle upper left corner click
             partsGridView.MouseClick += (s, e) =>
             {
                 var hitTest = partsGridView.HitTest(e.X, e.Y);
                 if (hitTest.Type == DataGridViewHitTestType.TopLeftHeader)
                 {
-                    columnSelectorMenu.Show(partsGridView, e.Location);
+                    if (columnSelectorMenu.Visible)
+                    {
+                        columnSelectorMenu.Close();
+                    }
+                    else
+                    {
+                        Point screenPoint = partsGridView.PointToScreen(new Point(0, partsGridView.ColumnHeadersHeight));
+                        columnSelectorMenu.Show(screenPoint);
+                    }
                 }
             };
+
             partsGridView.CellDoubleClick += PartsGridView_CellDoubleClick;
+            
             // ✅ Buttons
             Button importButton = new Button
             {
@@ -194,19 +224,12 @@ namespace DSTVER
             };
             refreshButton.Click += (s, e) => LoadParts();
 
-            Button closeButton = new Button
-            {
-                Text = "Close",
-                Size = new Size(80, 35),
-                Dock = DockStyle.Bottom
-            };
             closeButton.Click += (s, e) => Close();
 
             Controls.Add(partsGridView);
             Controls.Add(filterPanel);
             Controls.Add(importButton);
             Controls.Add(refreshButton);
-            Controls.Add(closeButton);
             var ini = SettingsManager.GetIniFilePath("appConfig.ini");
             var settings2 = SettingsManager.LoadSettings(ini);
             var f = new Font("Segoe UI", settings2.FontSize);
@@ -215,19 +238,7 @@ namespace DSTVER
             LoadParts();
         }
 
-        private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-        {
-            // ignore header or no‐row clicks
-            if (e.RowIndex < 0)
-                return;
-
-            // reuse your import code
-            ImportSelectedFile(sender, EventArgs.Empty);
-
-            // then close the dialog
-            this.Close();
-        }
-
+        // Assist functions
         private void LoadParts()
         {
             partsGridView.Rows.Clear();
@@ -281,6 +292,18 @@ namespace DSTVER
             return data;
         }
 
+        private void UpdateFilterPanel()
+        {
+            filterPanel.Controls.Clear();
+            filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+
+            foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
+            {
+                filterPanel.Controls.Add(filterControls[column]); // Add TextBox with Placeholder
+            }
+        }
+
+        // Event handlers
         private void ImportSelectedFile(object sender, EventArgs e)
         {
             if (partsGridView.SelectedRows.Count == 0)
@@ -324,15 +347,17 @@ namespace DSTVER
             }
         }
 
-        private void UpdateFilterPanel()
+        private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            filterPanel.Controls.Clear();
-            filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+            // ignore header or no‐row clicks
+            if (e.RowIndex < 0)
+                return;
 
-            foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
-            {
-                filterPanel.Controls.Add(filterControls[column]); // Add TextBox with Placeholder
-            }
+            // reuse your import code
+            ImportSelectedFile(sender, EventArgs.Empty);
+
+            // then close the dialog
+            this.Close();
         }
     }
 } 
