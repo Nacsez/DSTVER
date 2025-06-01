@@ -58,7 +58,28 @@ namespace DSTVER
         {
             // Form setup
             this.Text = "DSTVER";
-            this.Size = new Size(1200, 900);
+            // Load saved window size or use default
+            var windowSettings = SettingsManager.LoadDialogIntSettings("MainForm:main");
+            if (windowSettings.ContainsKey("Width") && windowSettings.ContainsKey("Height"))
+            {
+                Size = new Size(windowSettings["Width"], windowSettings["Height"]);
+            }
+            else
+            {
+                Size = new Size(1200, 900);
+            }
+
+            // Load saved window state
+            var stateSettings = SettingsManager.LoadDialogSettings("MainForm:main");
+            if (stateSettings.ContainsKey("Maximized") && stateSettings["Maximized"])
+            {
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                WindowState = FormWindowState.Normal;
+            }
+
             this.Icon = new Icon(Path.Combine(Application.StartupPath, "icons", "DSTVER.ico"));
             this.AllowDrop = true;
 
@@ -77,6 +98,9 @@ namespace DSTVER
             InitializeOpenGL();
             InitializeOpenFileDialog();
             SetupEventHandlers();
+
+            // Add form closing event handler
+            this.FormClosing += MainForm_FormClosing;
         }
 
         private void InitializeLayout()
@@ -150,7 +174,8 @@ namespace DSTVER
             Image redrawIcon = Image.FromFile("icons/redraw.png");
             Image closePartIcon = Image.FromFile("icons/close.png");
             Image partsListIcon = Image.FromFile("icons/parts.png");
-            Image exportSTPIcon = Image.FromFile("icons/exportstep.png");
+            Image exportSTLIcon = Image.FromFile("icons/exportstl.png");
+            Image exportSTEPIcon = Image.FromFile("icons/exportstep.png");
             Image printScreenIcon = Image.FromFile("icons/print.png");
             Image settingsIcon = Image.FromFile("icons/settings.png");
             Image helpIcon = Image.FromFile("icons/help.png");
@@ -160,13 +185,14 @@ namespace DSTVER
             ToolStripButton redrawButton = new ToolStripButton("Redraw", redrawIcon);
             ToolStripButton closePartButton = new ToolStripButton("Close Part", closePartIcon);
             ToolStripButton partsListButton = new ToolStripButton("Parts List", partsListIcon);
-            ToolStripButton exportSTPButton = new ToolStripButton("Export STEP", exportSTPIcon);
+            ToolStripButton exportSTLButton = new ToolStripButton("Export STL", exportSTLIcon);
+            ToolStripButton exportSTEPButton = new ToolStripButton("Export STEP", exportSTEPIcon);
             ToolStripButton printScreenButton = new ToolStripButton("Print Screen", printScreenIcon);
             ToolStripButton settingsButton = new ToolStripButton("Settings", settingsIcon);
             ToolStripButton helpButton = new ToolStripButton("Help", helpIcon);
 
             // Align text below the icons
-            foreach (ToolStripButton button in new[] { openFileButton, redrawButton, closePartButton, partsListButton, exportSTPButton, printScreenButton, settingsButton, helpButton })
+            foreach (ToolStripButton button in new[] { openFileButton, redrawButton, closePartButton, partsListButton, exportSTLButton, exportSTEPButton, printScreenButton, settingsButton, helpButton })
             {
                 button.TextImageRelation = TextImageRelation.ImageAboveText;
             }
@@ -178,7 +204,8 @@ namespace DSTVER
                 redrawButton,
                 closePartButton,
                 partsListButton,
-                exportSTPButton,
+                exportSTLButton,
+                exportSTEPButton,
                 printScreenButton,
                 settingsButton,
                 helpButton
@@ -242,8 +269,11 @@ namespace DSTVER
                         case "Parts List":
                             button.Click += PartsListButton_Click;
                             break;
+                        case "Export STL":
+                            button.Click += ExportSTLButton_Click;
+                            break;
                         case "Export STEP":
-                            button.Click += ExportSTPButton_Click;
+                            button.Click += ExportSTEPButton_Click;
                             break;
                         case "Print Screen":
                             button.Click += PrintScreenButton_Click;
@@ -574,10 +604,10 @@ namespace DSTVER
             partsList.ShowDialog();
         }
 
-        private void ExportSTPButton_Click(object sender, EventArgs e)
+        private void ExportSTLButton_Click(object sender, EventArgs e)
         {
             using var dlg = new SaveFileDialog();
-            dlg.Filter = "STL files (*.stl)|*.stl|STEP files (*.step;*.stp)|*.step;*.stp";
+            dlg.Filter = "STL files (*.stl)|*.stl";
             if (dlg.ShowDialog() != DialogResult.OK) return;
 
             // 1) Re-generate your mesh data from the current headerizer
@@ -609,26 +639,15 @@ namespace DSTVER
             // 3) Build your Mesh container
             var mesh = BuildMesh.CompileFromData(positions, indices);
 
-            // 4) Dispatch to STL or STEP
+            // 4) Export as STL
             string path = dlg.FileName;
             try
             {
-                if (path.EndsWith(".stl", StringComparison.OrdinalIgnoreCase))
-                    MeshIO.ExportAsStl(mesh, path);
-                else
-                    MeshIO.ExportAsStep(mesh, path);
-
+                MeshIO.ExportAsStl(mesh, path);
                 MessageBox.Show($"Successfully exported to:\n{path}",
                                 "Export Complete",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Information);
-            }
-            catch (NotImplementedException)
-            {
-                MessageBox.Show("STEP export isn’t implemented yet. Try STL.",
-                                "Not Implemented",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -639,6 +658,13 @@ namespace DSTVER
             }
         }
 
+        private void ExportSTEPButton_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("STEP export functionality is not yet implemented.", 
+                            "Coming Soon", 
+                            MessageBoxButtons.OK, 
+                            MessageBoxIcon.Information);
+        }
 
         private void PrintScreenButton_Click(object sender, EventArgs e)
         {
@@ -689,6 +715,33 @@ namespace DSTVER
 
             glControl.SwapBuffers();
             glControl.Refresh();
+        }
+
+        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            // Save window size and state
+            var settings = new Dictionary<string, int>();
+            var stateSettings = new Dictionary<string, bool>();
+
+            // Only save size if not maximized
+            if (WindowState != FormWindowState.Maximized)
+            {
+                settings["Width"] = Size.Width;
+                settings["Height"] = Size.Height;
+            }
+            else
+            {
+                // If maximized, save the restored size
+                settings["Width"] = RestoreBounds.Width;
+                settings["Height"] = RestoreBounds.Height;
+            }
+
+            // Save the maximized state
+            stateSettings["Maximized"] = WindowState == FormWindowState.Maximized;
+
+            // Save both settings
+            SettingsManager.SaveDialogIntSettings("MainForm:main", settings);
+            SettingsManager.SaveDialogSettings("MainForm:main", stateSettings);
         }
     }
 } 
