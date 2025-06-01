@@ -19,6 +19,7 @@ namespace DSTVER
         private GLControl glControl;
         private int shaderProgram;
         private RenderMesh meshRenderer;
+        private RenderCube renderCube;
         private int profileVertexCount;
         private float[] profileGeometry;
         private bool geometryDirty = true;
@@ -224,6 +225,7 @@ namespace DSTVER
             glControl.MouseDown += GLControl_MouseDown;
             glControl.MouseMove += GLControl_MouseMove;
             glControl.MouseWheel += GLControl_MouseWheel;
+            glControl.MouseUp += GLControl_MouseUp;
         }
 
         private void InitializeOpenFileDialog()
@@ -375,6 +377,7 @@ namespace DSTVER
 
             // Instantiate our mesh‐wrapper
             meshRenderer = new RenderMesh();
+            renderCube = new RenderCube(glControl.Width, glControl.Height);
         }
 
         private void GLControl_Resize(object sender, EventArgs e)
@@ -386,6 +389,9 @@ namespace DSTVER
                 glControl.Width / (float)glControl.Height,
                 1.0f,
                 10000.0f);
+
+            // Update render cube with new control size
+            renderCube?.UpdateControlSize(glControl.Width, glControl.Height);
         }
 
         private void GLControl_MouseDown(object sender, MouseEventArgs e)
@@ -470,6 +476,7 @@ namespace DSTVER
             Matrix4 model = Matrix4.Identity;
             Matrix4 mvp = model * view * projectionMatrix;
 
+            // Draw the main scene
             GL.UseProgram(shaderProgram);
 
             int mvpLocation = GL.GetUniformLocation(shaderProgram, "mvp");
@@ -495,11 +502,96 @@ namespace DSTVER
 
             // Draw the mesh
             meshRenderer.Draw();
+            GL.BindVertexArray(0);
+
+            // Now draw the view-cube in a separate small viewport
+            // Save old viewport
+            int[] oldVp = new int[4];
+            GL.GetInteger(GetPName.Viewport, oldVp);
+
+            // Compute new viewport rectangle - scale with window size
+            int minDimension = Math.Min(glControl.Width, glControl.Height);
+            int cubeSize = (int)(minDimension * 0.2f);  // Reduced from 0.5f to 0.3f
+            int margin = (int)(minDimension * 0.02f);   // % margin
+            int x0 = glControl.Width - cubeSize - margin;
+            int y0 = glControl.Height - cubeSize - margin;
+            GL.Viewport(x0, y0, cubeSize, cubeSize);
+
+            // Clear only depth (so cube draws on top)
+            GL.Clear(ClearBufferMask.DepthBufferBit);
+
+            // Build cube-only view/proj (ignore pan, only use rotation)
+            float radX = MathHelper.DegreesToRadians(cameraAngleX);
+            float radY = MathHelper.DegreesToRadians(cameraAngleY);
+            Vector3 camDir = new Vector3(
+                (float)(Math.Cos(radY) * Math.Sin(radX)),
+                (float)(Math.Sin(radY)),
+                (float)(Math.Cos(radY) * Math.Cos(radX))
+            );
+            Vector3 camUp = Vector3.UnitY;
+            Vector3 cubeCam = camDir * 2.0f;
+
+            Matrix4 viewCube = Matrix4.LookAt(cubeCam, Vector3.Zero, camUp);
+            Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(
+                MathHelper.DegreesToRadians(45f),
+                1f,        // square aspect
+                0.1f,
+                100f
+            );
+
+            // Draw cube with its own view/proj
+            Matrix4 modelCube = Matrix4.CreateScale(0.8f);  // Increased from 0.25f to 0.4f
+            Matrix4 mvpCube = modelCube * viewCube * projCube;
+
+            GL.UniformMatrix4(mvpLocation, false, ref mvpCube);
+
+            // Cube should not be dragged by viewportDragOffset
+            Vector2 zeroDrag = Vector2.Zero;
+            GL.Uniform2(viewportDragLocation, zeroDrag);
+
+            renderCube.Draw();
 
             GL.BindVertexArray(0);
             GL.UseProgram(0);
 
+            // Restore the old viewport
+            GL.Viewport(oldVp[0], oldVp[1], oldVp[2], oldVp[3]);
+
             glControl.SwapBuffers();
+        }
+
+        private void GLControl_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                // Check if click was on the render cube
+                Vector2 normalizedPoint = new Vector2(
+                    (float)e.X / glControl.Width * 2 - 1,
+                    -((float)e.Y / glControl.Height * 2 - 1)
+                );
+
+                if (renderCube.IsPointInside(normalizedPoint))
+                {
+                    int face = renderCube.GetFaceAtPoint(normalizedPoint);
+                    if (face != -1)
+                    {
+                        // Get the orientation for the selected face
+                        var (angleX, angleY) = renderCube.GetFaceOrientation(face);
+                        
+                        // Update camera angles
+                        cameraAngleX = angleX;
+                        cameraAngleY = angleY;
+                        
+                        // Reset camera zoom and position
+                        cameraZoom = 500.0f;
+                        targetPosition = new Vector3(0, 0, 0);
+                        viewportDragOffset = new Vector2(0, 0);
+                        
+                        // Redraw the scene
+                        glControl.Invalidate();
+                    }
+                }
+            }
         }
 
         private void MainForm_DragEnter(object sender, DragEventArgs e)
@@ -742,6 +834,9 @@ namespace DSTVER
             // Save both settings
             SettingsManager.SaveDialogIntSettings("MainForm:main", settings);
             SettingsManager.SaveDialogSettings("MainForm:main", stateSettings);
+
+            // Dispose of OpenGL resources
+            renderCube?.Dispose();
         }
     }
 } 
