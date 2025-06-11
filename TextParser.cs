@@ -125,50 +125,50 @@ namespace DSTVER
 
             // DEBUG FEATURE: Write matrix data to file
             // Comment out the block below when not needed
-            try
-            {
-                string debugFilePath = Path.Combine(Path.GetDirectoryName(filePath),
-                    Path.GetFileNameWithoutExtension(filePath) + "_matrix_debug.txt");
-
-                using (StreamWriter writer = new StreamWriter(debugFilePath))
-                {
-                    writer.WriteLine($"Debug file for: {Path.GetFileName(filePath)}");
-                    writer.WriteLine($"Created: {DateTime.Now}");
-                    writer.WriteLine("-------------------------------------");
-
-                    // Write header data
-                    writer.WriteLine("\nHEADER DATA:");
-                    for (int i = 0; i < array1.Length; i++)
-                    {
-                        writer.WriteLine($"[{i}] {array1[i]}");
-                    }
-
-                    // Write matrix data
-                    writer.WriteLine("\nMATRIX DATA:");
-                    foreach (var entry in matrices)
-                    {
-                        writer.WriteLine($"\nMatrix: {entry.Key}");
-                        writer.WriteLine("-------------------------------------");
-
-                        for (int rowIndex = 0; rowIndex < entry.Value.Count; rowIndex++)
-                        {
-                            var row = entry.Value[rowIndex];
-                            writer.Write($"Row {rowIndex}: ");
-                            for (int colIndex = 0; colIndex < row.Count; colIndex++)
-                            {
-                                writer.Write($"{row[colIndex].Value}{row[colIndex].Annotation} ");
-                            }
-                            writer.WriteLine();
-                        }
-                    }
-                }
-
-                Debug.WriteLine($"Matrix debug file written to: {debugFilePath}");
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error writing debug file: {ex.Message}");
-            }
+            //try
+            //{
+            //   string debugFilePath = Path.Combine(Path.GetDirectoryName(filePath),
+            //        Path.GetFileNameWithoutExtension(filePath) + "_matrix_debug.txt");
+            //
+            //    using (StreamWriter writer = new StreamWriter(debugFilePath))
+            //    {
+            //        writer.WriteLine($"Debug file for: {Path.GetFileName(filePath)}");
+            //        writer.WriteLine($"Created: {DateTime.Now}");
+            //       writer.WriteLine("-------------------------------------");
+            //
+            //        // Write header data
+            //        writer.WriteLine("\nHEADER DATA:");
+            //        for (int i = 0; i < array1.Length; i++)
+            //        {
+            //            writer.WriteLine($"[{i}] {array1[i]}");
+            //        }
+            //
+            //        // Write matrix data
+            //        writer.WriteLine("\nMATRIX DATA:");
+            //        foreach (var entry in matrices)
+            //        {
+            //            writer.WriteLine($"\nMatrix: {entry.Key}");
+            //            writer.WriteLine("-------------------------------------");
+            //
+            //            for (int rowIndex = 0; rowIndex < entry.Value.Count; rowIndex++)
+            //            {
+            //                var row = entry.Value[rowIndex];
+            //                writer.Write($"Row {rowIndex}: ");
+            //                for (int colIndex = 0; colIndex < row.Count; colIndex++)
+            //                {
+            //                    writer.Write($"{row[colIndex].Value}{row[colIndex].Annotation} ");
+            //                }
+            //                writer.WriteLine();
+            //            }
+            //        }
+            //    }
+            //
+            //    Debug.WriteLine($"Matrix debug file written to: {debugFilePath}");
+            //}
+            //catch (Exception ex)
+            //{
+            //    Debug.WriteLine($"Error writing debug file: {ex.Message}");
+            //}
             // END DEBUG FEATURE
         }
     }

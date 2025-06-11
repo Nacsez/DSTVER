@@ -1,24 +1,16 @@
-﻿using DSTVER.Utilities;
-using OpenTK;
-using OpenTK.GLControl;
-using OpenTK.Graphics.OpenGL;
+﻿using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
-
 
 namespace DSTVER
 {
-    public class MainForm : Form
+    public partial class MainForm : Form
     {
         // OpenGL related fields
-        private GLControl glControl;
         private int shaderProgram;
         private RenderMesh meshRenderer;
+        private RenderCube renderCube;
         private int profileVertexCount;
         private float[] profileGeometry;
         private bool geometryDirty = true;
@@ -36,279 +28,43 @@ namespace DSTVER
         private Vector2 lastRightMousePos = new Vector2();
         private Vector2 lastMiddleMousePos = new Vector2();
 
-        // UI Components
-        private ToolStrip toolStrip;
-        private ListBox listBox;
-        private SplitContainer splitContainer;
-        private TableLayoutPanel tableLayoutPanel;
-        private OpenFileDialog openFileDialog;
-
         // Application state
         private string selectedFilePath = "";
         private string appConfigPath;
         private AppSettings appSettings;
         private Headerizer headerizer;
 
+
         public MainForm()
         {
             InitializeComponent();
-        }
-
-        private void InitializeComponent()
-        {
-            // Form setup
-            this.Text = "DSTVER";
-            this.Size = new Size(1200, 900);
-            this.Icon = new Icon(Path.Combine(Application.StartupPath, "icons", "DSTVER.ico"));
-            this.AllowDrop = true;
-
-            // Load settings
-            appConfigPath = SettingsManager.GetIniFilePath("appConfig.ini");
-            appSettings = SettingsManager.LoadSettings(appConfigPath);
             headerizer = new Headerizer();
+            appSettings = new AppSettings();
 
-            // Set form properties based on settings
-            this.BackColor = ThemeManager.GetBackgroundColor(appSettings.BackgroundColor);
-            this.Font = new Font("Segoe UI", appSettings.FontSize);
-
-            // Initialize UI components
-            InitializeToolStrip();
-            InitializeLayout();
-            InitializeOpenGL();
-            InitializeOpenFileDialog();
-            SetupEventHandlers();
+            // Wire up TreeView event
+            dstvFileReader.FileSelected += fileTreeView_AfterSelect;
         }
 
-        private void InitializeLayout()
+        /// <summary>
+        /// Event Handlers
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+
+        //MainForm
+        private void MainForm_Load(object sender, EventArgs e)
         {
-            // Create TableLayoutPanel
-            tableLayoutPanel = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                RowCount = 2,
-                ColumnCount = 1
-            };
-
-            // Define row sizes
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));  // ToolStrip row
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // SplitContainer row
-
-            // Add ToolStrip to the first row
-            tableLayoutPanel.Controls.Add(toolStrip, 0, 0);
-
-            // Create SplitContainer
-            splitContainer = new SplitContainer
-            {
-                Dock = DockStyle.Fill,
-                Orientation = Orientation.Vertical,
-                FixedPanel = FixedPanel.Panel2
-            };
-
-            // Create GLControl
-            glControl = new GLControl()
-            {
-                Dock = DockStyle.Fill
-            };
-
-            // Create ListBox
-            listBox = new ListBox
-            {
-                Dock = DockStyle.Fill
-            };
-
-            // Add controls to SplitContainer
-            splitContainer.Panel1.Controls.Add(glControl);
-            splitContainer.Panel2.Controls.Add(listBox);
-
-            // Add SplitContainer to second row of TableLayoutPanel
-            tableLayoutPanel.Controls.Add(splitContainer, 0, 1);
-
-            // Add TableLayoutPanel to form
-            this.Controls.Add(tableLayoutPanel);
-
-            // Set initial splitter distance
-            this.Load += (s, e) =>
-            {
-                int totalWidth = this.ClientSize.Width;
-                splitContainer.SplitterDistance = (int)(totalWidth * 0.70);
-            };
+            LoadSettingsOnLaunch();
         }
 
-        private void InitializeToolStrip()
+        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            toolStrip = new ToolStrip
-            {
-                Dock = DockStyle.Top,
-                ImageScalingSize = new Size(32, 32),
-                TextDirection = ToolStripTextDirection.Horizontal,
-                BackColor = ThemeManager.GetBackgroundColor(appSettings.WindowColor),
-                GripStyle = ToolStripGripStyle.Hidden
-            };
-
-            // Load icons
-            Image openFileIcon = Image.FromFile("icons/open.png");
-            Image redrawIcon = Image.FromFile("icons/redraw.png");
-            Image closePartIcon = Image.FromFile("icons/close.png");
-            Image partsListIcon = Image.FromFile("icons/parts.png");
-            Image exportSTPIcon = Image.FromFile("icons/exportstep.png");
-            Image printScreenIcon = Image.FromFile("icons/print.png");
-            Image settingsIcon = Image.FromFile("icons/settings.png");
-            Image helpIcon = Image.FromFile("icons/help.png");
-
-            // Create buttons with icons and text
-            ToolStripButton openFileButton = new ToolStripButton("Open File", openFileIcon);
-            ToolStripButton redrawButton = new ToolStripButton("Redraw", redrawIcon);
-            ToolStripButton closePartButton = new ToolStripButton("Close Part", closePartIcon);
-            ToolStripButton partsListButton = new ToolStripButton("Parts List", partsListIcon);
-            ToolStripButton exportSTPButton = new ToolStripButton("Export STEP", exportSTPIcon);
-            ToolStripButton printScreenButton = new ToolStripButton("Print Screen", printScreenIcon);
-            ToolStripButton settingsButton = new ToolStripButton("Settings", settingsIcon);
-            ToolStripButton helpButton = new ToolStripButton("Help", helpIcon);
-
-            // Align text below the icons
-            foreach (ToolStripButton button in new[] { openFileButton, redrawButton, closePartButton, partsListButton, exportSTPButton, printScreenButton, settingsButton, helpButton })
-            {
-                button.TextImageRelation = TextImageRelation.ImageAboveText;
-            }
-
-            // Add buttons to ToolStrip
-            toolStrip.Items.AddRange(new ToolStripItem[]
-            {
-                openFileButton,
-                redrawButton,
-                closePartButton,
-                partsListButton,
-                exportSTPButton,
-                printScreenButton,
-                settingsButton,
-                helpButton
-            });
-
-            // Add ToolStrip to form
-            this.Controls.Add(toolStrip);
+            SaveSettingsOnClose();
+            renderCube?.Dispose();
         }
 
-        private void InitializeOpenGL()
-        {
-            // Set up event handlers
-            glControl.Load += GLControl_Load;
-            glControl.Resize += GLControl_Resize;
-            glControl.Paint += GLControl_Paint;
-            glControl.MouseDown += GLControl_MouseDown;
-            glControl.MouseMove += GLControl_MouseMove;
-            glControl.MouseWheel += GLControl_MouseWheel;
-        }
-
-        private void InitializeOpenFileDialog()
-        {
-            openFileDialog = new OpenFileDialog
-            {
-                Title = "Open Text File",
-                Filter = "Text files (*.txt;*.nc1)|*.txt;*.nc1|All files (*.*)|*.*",
-                InitialDirectory = appSettings.ImportPath
-            };
-        }
-
-        private void SetupEventHandlers()
-        {
-            // Form events
-            this.DragEnter += MainForm_DragEnter;
-            this.DragDrop += MainForm_DragDrop;
-
-            // GLControl events
-            glControl.Load += GLControl_Load;
-            glControl.Resize += GLControl_Resize;
-            glControl.MouseDown += GLControl_MouseDown;
-            glControl.MouseMove += GLControl_MouseMove;
-            glControl.MouseWheel += GLControl_MouseWheel;
-            glControl.Paint += GLControl_Paint;
-
-            // ToolStrip button events
-            foreach (ToolStripItem item in toolStrip.Items)
-            {
-                if (item is ToolStripButton button)
-                {
-                    switch (button.Text)
-                    {
-                        case "Open File":
-                            button.Click += OpenFileButton_Click;
-                            break;
-                        case "Redraw":
-                            button.Click += RedrawButton_Click;
-                            break;
-                        case "Close Part":
-                            button.Click += ClosePartButton_Click;
-                            break;
-                        case "Parts List":
-                            button.Click += PartsListButton_Click;
-                            break;
-                        case "Export STEP":
-                            button.Click += ExportSTPButton_Click;
-                            break;
-                        case "Print Screen":
-                            button.Click += PrintScreenButton_Click;
-                            break;
-                        case "Settings":
-                            button.Click += SettingsButton_Click;
-                            break;
-                        case "Help":
-                            button.Click += HelpButton_Click;
-                            break;
-                    }
-                }
-            }
-        }
-
-        private int CompileShader(ShaderType type, string source)
-        {
-            int shader = GL.CreateShader(type);
-            GL.ShaderSource(shader, source);
-            GL.CompileShader(shader);
-            GL.GetShader(shader, ShaderParameter.CompileStatus, out int status);
-            if (status == 0)
-            {
-                string info = GL.GetShaderInfoLog(shader);
-                throw new Exception($"Error compiling {type}: {info}");
-            }
-            return shader;
-        }
-
-        private int CreateShaderProgram(string vertexSource, string fragmentSource)
-        {
-            int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
-            int fragmentShader = CompileShader(ShaderType.FragmentShader, fragmentSource);
-            int program = GL.CreateProgram();
-            GL.AttachShader(program, vertexShader);
-            GL.AttachShader(program, fragmentShader);
-            GL.LinkProgram(program);
-            GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
-            if (status == 0)
-            {
-                string info = GL.GetProgramInfoLog(program);
-                throw new Exception($"Error linking program: {info}");
-            }
-            GL.DetachShader(program, vertexShader);
-            GL.DetachShader(program, fragmentShader);
-            GL.DeleteShader(vertexShader);
-            GL.DeleteShader(fragmentShader);
-            return program;
-        }
-
-        private Matrix4 GetViewMatrix()
-        {
-            float radX = MathHelper.DegreesToRadians(cameraAngleX);
-            float radY = MathHelper.DegreesToRadians(cameraAngleY);
-            Vector3 offset = new Vector3(
-                cameraZoom * (float)(Math.Cos(radY) * Math.Sin(radX)),
-                cameraZoom * (float)Math.Sin(radY),
-                cameraZoom * (float)(Math.Cos(radY) * Math.Cos(radX))
-            );
-            Vector3 cameraPosition = targetPosition + offset;
-            return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
-        }
-
-        // Event handlers
-        private void GLControl_Load(object sender, EventArgs e)
+        //glControl
+        private void glControl_Load(object sender, EventArgs e)
         {
             // Set up OpenGL clear color
             Color bgColor = ThemeManager.GetBackgroundColor(appSettings.BackgroundColor);
@@ -345,9 +101,12 @@ namespace DSTVER
 
             // Instantiate our mesh‐wrapper
             meshRenderer = new RenderMesh();
+            renderCube = new RenderCube(glControl.Width, glControl.Height);
         }
 
-        private void GLControl_Resize(object sender, EventArgs e)
+        private void glControl_Resize(object sender, EventArgs e)
+
+
         {
             GL.Viewport(0, 0, glControl.Width, glControl.Height);
             viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
@@ -356,9 +115,12 @@ namespace DSTVER
                 glControl.Width / (float)glControl.Height,
                 1.0f,
                 10000.0f);
+
+            // Update render cube with new control size
+            renderCube?.UpdateControlSize(glControl.Width, glControl.Height);
         }
 
-        private void GLControl_MouseDown(object sender, MouseEventArgs e)
+        private void glControl_MouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
@@ -376,7 +138,7 @@ namespace DSTVER
             }
         }
 
-        private void GLControl_MouseMove(object sender, MouseEventArgs e)
+        private void glControl_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
@@ -408,21 +170,7 @@ namespace DSTVER
             }
         }
 
-        private void GLControl_MouseWheel(object sender, MouseEventArgs e)
-        {
-            float zoomFactor = 10.0f;
-            int direction = appSettings.ReverseScrollWheel ? -1 : 1;
-
-            if (e.Delta > 0)
-                cameraZoom -= zoomFactor * direction;
-            else
-                cameraZoom += zoomFactor * direction;
-
-            cameraZoom = Math.Max(10.0f, Math.Min(1000.0f, cameraZoom));
-            glControl.Invalidate();
-        }
-
-        private void GLControl_Paint(object sender, PaintEventArgs e)
+        private void glControl_Paint(object sender, PaintEventArgs e)
         {
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
@@ -440,6 +188,7 @@ namespace DSTVER
             Matrix4 model = Matrix4.Identity;
             Matrix4 mvp = model * view * projectionMatrix;
 
+            // Draw the main scene
             GL.UseProgram(shaderProgram);
 
             int mvpLocation = GL.GetUniformLocation(shaderProgram, "mvp");
@@ -465,19 +214,131 @@ namespace DSTVER
 
             // Draw the mesh
             meshRenderer.Draw();
+            GL.BindVertexArray(0);
+
+            // Now draw the view-cube in a separate small viewport
+            // Save old viewport
+            int[] oldVp = new int[4];
+            GL.GetInteger(GetPName.Viewport, oldVp);
+
+            // Compute new viewport rectangle - scale with window size
+            int minDimension = Math.Min(glControl.Width, glControl.Height);
+            int cubeSize = (int)(minDimension * 0.2f);  // Reduced from 0.5f to 0.3f
+            int margin = (int)(minDimension * 0.02f);   // % margin
+            int x0 = glControl.Width - cubeSize - margin;
+            int y0 = glControl.Height - cubeSize - margin;
+            GL.Viewport(x0, y0, cubeSize, cubeSize);
+
+            // Clear only depth (so cube draws on top)
+            GL.Clear(ClearBufferMask.DepthBufferBit);
+
+            // Build cube-only view/proj (ignore pan, only use rotation)
+            float radX = MathHelper.DegreesToRadians(cameraAngleX);
+            float radY = MathHelper.DegreesToRadians(cameraAngleY);
+            Vector3 camDir = new Vector3(
+                (float)(Math.Cos(radY) * Math.Sin(radX)),
+                (float)(Math.Sin(radY)),
+                (float)(Math.Cos(radY) * Math.Cos(radX))
+            );
+            Vector3 camUp = Vector3.UnitY;
+            Vector3 cubeCam = camDir * 2.0f;
+
+            Matrix4 viewCube = Matrix4.LookAt(cubeCam, Vector3.Zero, camUp);
+            Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(
+                MathHelper.DegreesToRadians(45f),
+                1f,        // square aspect
+                0.1f,
+                100f
+            );
+
+            // Draw cube with its own view/proj
+            Matrix4 modelCube = Matrix4.CreateScale(0.8f);  // Increased from 0.25f to 0.4f
+            Matrix4 mvpCube = modelCube * viewCube * projCube;
+
+            GL.UniformMatrix4(mvpLocation, false, ref mvpCube);
+
+            // Cube should not be dragged by viewportDragOffset
+            Vector2 zeroDrag = Vector2.Zero;
+            GL.Uniform2(viewportDragLocation, zeroDrag);
+
+            renderCube.Draw();
 
             GL.BindVertexArray(0);
             GL.UseProgram(0);
 
+            // Restore the old viewport
+            GL.Viewport(oldVp[0], oldVp[1], oldVp[2], oldVp[3]);
+
             glControl.SwapBuffers();
         }
 
-        private void MainForm_DragEnter(object sender, DragEventArgs e)
+        private void glControl_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                // Check if click was on the render cube
+                Vector2 normalizedPoint = new Vector2(
+                    (float)e.X / glControl.Width * 2 - 1,
+                    -((float)e.Y / glControl.Height * 2 - 1)
+                );
+
+                if (renderCube.IsPointInside(normalizedPoint))
+                {
+                    int face = renderCube.GetFaceAtPoint(normalizedPoint);
+                    if (face != -1)
+                    {
+                        // Get the orientation for the selected face
+                        var (angleX, angleY) = renderCube.GetFaceOrientation(face);
+
+                        // Update camera angles
+                        cameraAngleX = angleX;
+                        cameraAngleY = angleY;
+
+                        // Reset camera zoom and position
+                        cameraZoom = 500.0f;
+                        targetPosition = new Vector3(0, 0, 0);
+                        viewportDragOffset = new Vector2(0, 0);
+
+                        // Redraw the scene
+                        glControl.Invalidate();
+                    }
+                }
+            }
+        }
+
+        private void glControl_MouseWheel(object sender, MouseEventArgs e)
+        {
+            float zoomFactor = 10.0f;
+            int direction = appSettings.ReverseScrollWheel ? -1 : 1;
+
+            if (e.Delta > 0)
+                cameraZoom -= zoomFactor * direction;
+            else
+                cameraZoom += zoomFactor * direction;
+
+            cameraZoom = Math.Max(10.0f, Math.Min(1000.0f, cameraZoom));
+            glControl.Invalidate();
+        }
+
+        private void glControl_DragDrop(object sender, DragEventArgs e)
+        {
+            string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
+            foreach (string filePath in files)
+            {
+                if (filePath.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase))
+                {
+                    ImportFile(filePath);
+                }
+            }
+        }
+
+        private void glControl_DragEnter(object sender, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
-                if (files.Length == 1 && (files[0].EndsWith(".nc1", StringComparison.OrdinalIgnoreCase)))
+                // Accept if at least one file ends with .nc1
+                if (files.Any(f => f.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase)))
                 {
                     e.Effect = DragDropEffects.Copy;
                 }
@@ -492,48 +353,29 @@ namespace DSTVER
             }
         }
 
-        private void MainForm_DragDrop(object sender, DragEventArgs e)
+        private void openFileButton_Click(object sender, EventArgs e)
         {
-            string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
-            string draggedFilePath = files[0];
-
-            Debug.WriteLine("File imported: " + draggedFilePath);
-
-            listBox.Items.Clear();
-            var parser = new TextParser();
-            var lines = parser.ParseFile(draggedFilePath);
-            foreach (var line in lines)
+            if (importFileDialog.ShowDialog() == DialogResult.OK)
             {
-                listBox.Items.Add(line);
-            }
-            parser.Arrayer(draggedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
-            headerizer.LoadHeader(array1);
-
-            glControl.Invalidate();
-        }
-
-        private void OpenFileButton_Click(object sender, EventArgs e)
-        {
-            if (openFileDialog.ShowDialog() == DialogResult.OK)
-            {
-                selectedFilePath = openFileDialog.FileName;
-                Debug.WriteLine("File selected: " + selectedFilePath);
-
-                listBox.Items.Clear();
-                var parser = new TextParser();
-                var lines = parser.ParseFile(selectedFilePath);
-                foreach (var line in lines)
+                foreach (string filePath in importFileDialog.FileNames)
                 {
-                    listBox.Items.Add(line);
+                    ImportFile(filePath);
                 }
-                parser.Arrayer(selectedFilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
-                headerizer.LoadHeader(array1);
-
-                glControl.Invalidate();
             }
         }
 
-        private void RedrawButton_Click(object sender, EventArgs e)
+        private void openPartsListFormButton_Click(object sender, EventArgs e)
+        {
+            var partsList = new PartsListForm(appSettings, appConfigPath);
+            partsList.FileImported += HandleFileImport;
+            var globalFont = new Font("Segoe UI", appSettings.FontSize);
+            partsList.Font = globalFont;
+            FontManager.ApplyGlobalFont(partsList, globalFont);
+
+            partsList.ShowDialog();
+        }
+
+        private void redrawButton_Click(object sender, EventArgs e)
         {
             Debug.WriteLine("Redraw clicked - Resetting camera");
 
@@ -546,10 +388,61 @@ namespace DSTVER
             glControl.Invalidate();
         }
 
-        private void ClosePartButton_Click(object sender, EventArgs e)
+        private void clearPartButton_Click(object sender, EventArgs e)
         {
-            listBox.Items.Clear();
+            // Get the currently selected node
+            var selectedNode = dstvFileReader.FileTreeView.SelectedNode;
+            if (selectedNode != null)
+            {
+                // Get both next and previous nodes before removing the current one
+                var nextNode = selectedNode.NextNode;
+                var prevNode = selectedNode.PrevNode;
 
+                // Remove the current node from the TreeView
+                dstvFileReader.FileTreeView.Nodes.Remove(selectedNode);
+
+                // Try to select next node first, if not available try previous node
+                var nodeToSelect = nextNode ?? prevNode;
+
+                if (nodeToSelect != null)
+                {
+                    dstvFileReader.FileTreeView.SelectedNode = nodeToSelect;
+                    if (nodeToSelect.Tag is FileNode fileNode)
+                    {
+                        LoadFileData(fileNode);
+                    }
+                }
+                else
+                {
+                    // No nodes left, clear everything as normal
+                    dstvFileReader.DSTVFileListBox.Items.Clear();
+                    headerizer.StCodeProfile = "";
+                    headerizer.NbLength = 0;
+                    headerizer.NbWebThickness = 0;
+                    headerizer.NbFlangeWidth = 0;
+                    headerizer.NbProfileHeight = 0;
+                    headerizer.NbFlangeThickness = 0;
+                    geometryDirty = true;
+                    glControl.Invalidate();
+                }
+
+                Debug.WriteLine("Part cleared successfully.");
+            }
+            else
+            {
+                Debug.WriteLine("No part selected to clear.");
+            }
+        }
+
+        private void clearAllPartsButton_Click(object sender, EventArgs e)
+        {
+            // Clear all nodes from the TreeView
+            dstvFileReader.FileTreeView.Nodes.Clear();
+
+            // Clear the DSTVFileListBox
+            dstvFileReader.DSTVFileListBox.Items.Clear();
+
+            // Reset headerizer values
             headerizer.StCodeProfile = "";
             headerizer.NbLength = 0;
             headerizer.NbWebThickness = 0;
@@ -557,27 +450,17 @@ namespace DSTVER
             headerizer.NbProfileHeight = 0;
             headerizer.NbFlangeThickness = 0;
 
+            // Mark geometry as dirty and redraw
             geometryDirty = true;
             glControl.Invalidate();
 
-            Debug.WriteLine("Close Part completed.");
+            Debug.WriteLine("All parts cleared successfully.");
         }
 
-        private void PartsListButton_Click(object sender, EventArgs e)
-        {
-            var partsList = new PartsListForm(appSettings, appConfigPath);
-            partsList.FileImported += HandleFileImport;
-            var globalFont = new Font("Segoe UI", appSettings.FontSize);
-            partsList.Font = globalFont;
-            FontManager.ApplyGlobalFont(partsList, globalFont);
-
-            partsList.ShowDialog();
-        }
-
-        private void ExportSTPButton_Click(object sender, EventArgs e)
+        private void exportSTLButton_Click(object sender, EventArgs e)
         {
             using var dlg = new SaveFileDialog();
-            dlg.Filter = "STL files (*.stl)|*.stl|STEP files (*.step;*.stp)|*.step;*.stp";
+            dlg.Filter = "STL files (*.stl)|*.stl";
             if (dlg.ShowDialog() != DialogResult.OK) return;
 
             // 1) Re-generate your mesh data from the current headerizer
@@ -609,26 +492,15 @@ namespace DSTVER
             // 3) Build your Mesh container
             var mesh = BuildMesh.CompileFromData(positions, indices);
 
-            // 4) Dispatch to STL or STEP
+            // 4) Export as STL
             string path = dlg.FileName;
             try
             {
-                if (path.EndsWith(".stl", StringComparison.OrdinalIgnoreCase))
-                    MeshIO.ExportAsStl(mesh, path);
-                else
-                    MeshIO.ExportAsStep(mesh, path);
-
+                MeshIO.ExportAsStl(mesh, path);
                 MessageBox.Show($"Successfully exported to:\n{path}",
                                 "Export Complete",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Information);
-            }
-            catch (NotImplementedException)
-            {
-                MessageBox.Show("STEP export isn’t implemented yet. Try STL.",
-                                "Not Implemented",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -639,21 +511,34 @@ namespace DSTVER
             }
         }
 
-
-        private void PrintScreenButton_Click(object sender, EventArgs e)
+        private void exportSTEPButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Print Screen clicked");
+            MessageBox.Show("STEP export functionality is not yet implemented.",
+                            "Coming Soon",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
         }
 
-        private void SettingsButton_Click(object sender, EventArgs e)
+        private void printScreenButton_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Print screen functionality is not yet implemented.",
+                            "Coming Soon",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
+        }
+
+        private void openSettingsFormButton_Click(object sender, EventArgs e)
         {
             using (var settingsForm = new SettingsForm(appSettings, appConfigPath))
             {
                 if (settingsForm.ShowDialog() == DialogResult.OK)
                 {
+                    // Store current form size and state
+                    Size currentSize = this.Size;
+                    FormWindowState currentState = this.WindowState;
+
                     appSettings = SettingsManager.LoadSettings(appConfigPath);
-                    this.BackColor = ThemeManager.GetBackgroundColor(appSettings.BackgroundColor);
-                    toolStrip.BackColor = ThemeManager.GetBackgroundColor(appSettings.WindowColor);
+                    mainFormToolStrip.BackColor = ThemeManager.GetBackgroundColor(appSettings.WindowColor);
 
                     var bg = ThemeManager.GetBackgroundColor(appSettings.BackgroundColor);
                     GL.ClearColor(bg.R / 255f, bg.G / 255f, bg.B / 255f, 1f);
@@ -662,33 +547,214 @@ namespace DSTVER
                     var f = new Font("Segoe UI", appSettings.FontSize);
                     this.Font = f;
                     FontManager.ApplyGlobalFont(this, f);
+
+                    // Restore form size and state
+                    this.Size = currentSize;
+                    this.WindowState = currentState;
                 }
             }
         }
 
-        private void HelpButton_Click(object sender, EventArgs e)
+        private void openHelpFormButton_Click(object sender, EventArgs e)
         {
             MessageBox.Show("Help is not yet implemented. Oh no...", "Help");
+        }
+
+        /// <summary>
+        /// Helper Function and Methods
+        /// </summary>
+        /// <param name="filePath"></param>
+        /// 
+
+        private Matrix4 GetViewMatrix()
+        {
+            float radX = MathHelper.DegreesToRadians(cameraAngleX);
+            float radY = MathHelper.DegreesToRadians(cameraAngleY);
+            Vector3 offset = new Vector3(
+                cameraZoom * (float)(Math.Cos(radY) * Math.Sin(radX)),
+                cameraZoom * (float)Math.Sin(radY),
+                cameraZoom * (float)(Math.Cos(radY) * Math.Cos(radX))
+            );
+            Vector3 cameraPosition = targetPosition + offset;
+            return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
+        }
+
+        private int CreateShaderProgram(string vertexSource, string fragmentSource)
+        {
+            int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
+            int fragmentShader = CompileShader(ShaderType.FragmentShader, fragmentSource);
+            int program = GL.CreateProgram();
+            GL.AttachShader(program, vertexShader);
+            GL.AttachShader(program, fragmentShader);
+            GL.LinkProgram(program);
+            GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
+            if (status == 0)
+            {
+                string info = GL.GetProgramInfoLog(program);
+                throw new Exception($"Error linking program: {info}");
+            }
+            GL.DetachShader(program, vertexShader);
+            GL.DetachShader(program, fragmentShader);
+            GL.DeleteShader(vertexShader);
+            GL.DeleteShader(fragmentShader);
+            return program;
+        }
+
+        private int CompileShader(ShaderType type, string source)
+        {
+            int shader = GL.CreateShader(type);
+            GL.ShaderSource(shader, source);
+            GL.CompileShader(shader);
+            GL.GetShader(shader, ShaderParameter.CompileStatus, out int status);
+            if (status == 0)
+            {
+                string info = GL.GetShaderInfoLog(shader);
+                throw new Exception($"Error compiling {type}: {info}");
+            }
+            return shader;
+        }
+
+        // Add TreeView selection changed handler
+        private void fileTreeView_AfterSelect(object sender, TreeViewEventArgs e)
+        {
+            if (e.Node?.Tag is FileNode fileNode)
+            {
+                LoadFileData(fileNode);
+            }
+        }
+
+        private void LoadSettingsOnLaunch()
+        {
+            // Load settings first
+            appConfigPath = SettingsManager.GetIniFilePath("appConfig.ini");
+            appSettings = SettingsManager.LoadSettings(appConfigPath);
+
+            // Apply loaded settings
+            mainFormToolStrip.BackColor = ThemeManager.GetBackgroundColor(appSettings.WindowColor);
+            
+            var bg = ThemeManager.GetBackgroundColor(appSettings.BackgroundColor);
+            GL.ClearColor(bg.R / 255f, bg.G / 255f, bg.B / 255f, 1f);
+            glControl.Invalidate();
+
+            var f = new Font("Segoe UI", appSettings.FontSize);
+            this.Font = f;
+            FontManager.ApplyGlobalFont(this, f);
+
+            // Load saved window size or use default
+            var windowSettings = SettingsManager.LoadDialogIntSettings("MainForm:main");
+            if (windowSettings.ContainsKey("Width") && windowSettings.ContainsKey("Height"))
+            {
+                // Set minimum size to prevent form from becoming too small
+                MinimumSize = new Size(800, 600);
+                
+                // Set the size after layout is initialized
+                BeginInvoke(new Action(() =>
+                {
+                    Size = new Size(windowSettings["Width"], windowSettings["Height"]);
+                }));
+            }
+            else
+            {
+                Size = new Size(1200, 900);
+            }
+
+            // Load saved window state
+            var stateSettings = SettingsManager.LoadDialogSettings("MainForm:main");
+            if (stateSettings.ContainsKey("Maximized") && stateSettings["Maximized"])
+            {
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                WindowState = FormWindowState.Normal;
+            }
+        }
+
+        private void SaveSettingsOnClose()
+        {
+            // Save window size and state
+            var settings = new Dictionary<string, int>();
+            var stateSettings = new Dictionary<string, bool>();
+
+            // Save the maximized state
+            stateSettings["Maximized"] = WindowState == FormWindowState.Maximized;
+
+            // Save size based on current state
+            if (WindowState == FormWindowState.Maximized)
+            {
+                // When maximized, save the size that would be restored to
+                settings["Width"] = RestoreBounds.Width;
+                settings["Height"] = RestoreBounds.Height;
+            }
+            else
+            {
+                // When not maximized, save the current size
+                settings["Width"] = Size.Width;
+                settings["Height"] = Size.Height;
+            }
+
+            // Save both settings
+            SettingsManager.SaveDialogIntSettings("MainForm:main", settings);
+            SettingsManager.SaveDialogSettings("MainForm:main", stateSettings);
+        }
+
+        private void ImportFile(string filePath)
+        {
+            Debug.WriteLine("File imported: " + filePath);
+
+            // Create a new FileNode
+            var fileNode = new FileNode(filePath);
+
+            // Parse the file
+            var parser = new TextParser();
+            var lines = parser.ParseFile(filePath);
+            parser.Arrayer(filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+
+            // Store the file data
+            fileNode.FileData["lines"] = string.Join("\n", lines);
+            fileNode.FileData["array"] = string.Join("\n", array1);
+
+            // Add to TreeView
+            var node = new TreeNode(fileNode.FileName)
+            {
+                Tag = fileNode
+            };
+            dstvFileReader.FileTreeView.Nodes.Add(node);
+
+            // If this is the first file, select it
+            if (dstvFileReader.FileTreeView.Nodes.Count == 1)
+            {
+                dstvFileReader.FileTreeView.SelectedNode = node;
+                LoadFileData(fileNode);
+            }
+        }
+
+        public void LoadFileData(FileNode fileNode)
+        {
+            // Clear existing items
+            dstvFileReader.DSTVFileListBox.Items.Clear();
+
+            // Load the file data
+            var lines = fileNode.FileData["lines"].Split('\n');
+            foreach (var line in lines)
+            {
+                dstvFileReader.DSTVFileListBox.Items.Add(line);
+            }
+
+            // Parse and load header data
+            var parser = new TextParser();
+            parser.Arrayer(fileNode.FilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
+            headerizer.LoadHeader(array1);
+
+            // Redraw the scene
+            glControl.Invalidate();
         }
 
         private void HandleFileImport(string filePath)
         {
             Debug.WriteLine($"Importing file from Parts List: {filePath}");
-
-            listBox.Items.Clear();
-            var parser = new TextParser();
-            var lines = parser.ParseFile(filePath);
-
-            foreach (var line in lines)
-            {
-                listBox.Items.Add(line);
-            }
-
-            parser.Arrayer(filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
-            headerizer.LoadHeader(array1);
-
-            glControl.SwapBuffers();
-            glControl.Refresh();
+            ImportFile(filePath);
         }
+
     }
-} 
+}

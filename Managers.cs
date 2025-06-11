@@ -1,7 +1,3 @@
-using System;
-using System.Windows.Forms;
-using System.Drawing;
-using System.IO;
 using System.Diagnostics;
 using IniParser;
 using IniParser.Model;
@@ -74,6 +70,190 @@ namespace DSTVER
                 Directory.CreateDirectory(iniFolder);
 
             return Path.Combine(iniFolder, fileName);
+        }
+
+        public static void SaveDialogSettings(string dialogName, Dictionary<string, bool> settings)
+        {
+            var parser = new FileIniDataParser();
+            string iniPath = GetIniFilePath("dlgs.ini");
+            IniData data;
+
+            if (File.Exists(iniPath))
+            {
+                data = parser.ReadFile(iniPath);
+            }
+            else
+            {
+                data = new IniData();
+            }
+
+            // Create section for this dialog if it doesn't exist
+            if (!data.Sections.ContainsSection(dialogName))
+            {
+                data.Sections.AddSection(dialogName);
+            }
+
+            // Save each setting
+            foreach (var setting in settings)
+            {
+                data[dialogName][setting.Key] = setting.Value.ToString();
+            }
+
+            parser.WriteFile(iniPath, data);
+        }
+
+        public static void SaveDialogIntSettings(string dialogName, Dictionary<string, int> settings)
+        {
+            var parser = new FileIniDataParser();
+            string iniPath = GetIniFilePath("dlgs.ini");
+            IniData data;
+
+            if (File.Exists(iniPath))
+            {
+                data = parser.ReadFile(iniPath);
+            }
+            else
+            {
+                data = new IniData();
+            }
+
+            // Create section for this dialog if it doesn't exist
+            if (!data.Sections.ContainsSection(dialogName))
+            {
+                data.Sections.AddSection(dialogName);
+            }
+
+            // Save each setting
+            foreach (var setting in settings)
+            {
+                data[dialogName][setting.Key] = setting.Value.ToString();
+            }
+
+            parser.WriteFile(iniPath, data);
+        }
+
+        public static Dictionary<string, bool> LoadDialogSettings(string dialogName)
+        {
+            var settings = new Dictionary<string, bool>();
+            string iniPath = GetIniFilePath("dlgs.ini");
+
+            if (!File.Exists(iniPath))
+            {
+                return settings;
+            }
+
+            var parser = new FileIniDataParser();
+            IniData data = parser.ReadFile(iniPath);
+
+            if (data.Sections.ContainsSection(dialogName))
+            {
+                foreach (var key in data[dialogName])
+                {
+                    if (bool.TryParse(key.Value, out bool value))
+                    {
+                        settings[key.KeyName] = value;
+                    }
+                }
+            }
+
+            return settings;
+        }
+
+        public static Dictionary<string, int> LoadDialogIntSettings(string dialogName)
+        {
+            var settings = new Dictionary<string, int>();
+            string iniPath = GetIniFilePath("dlgs.ini");
+
+            if (!File.Exists(iniPath))
+            {
+                return settings;
+            }
+
+            var parser = new FileIniDataParser();
+            IniData data = parser.ReadFile(iniPath);
+
+            if (data.Sections.ContainsSection(dialogName))
+            {
+                foreach (var key in data[dialogName])
+                {
+                    if (int.TryParse(key.Value, out int value))
+                    {
+                        settings[key.KeyName] = value;
+                    }
+                }
+            }
+
+            return settings;
+        }
+
+        public static void SaveDialogColumnSettings(string dialogName, Dictionary<string, (int DisplayIndex, int Width)> settings)
+        {
+            var parser = new FileIniDataParser();
+            string iniPath = GetIniFilePath("dlgs.ini");
+            IniData data;
+
+            if (File.Exists(iniPath))
+            {
+                data = parser.ReadFile(iniPath);
+            }
+            else
+            {
+                data = new IniData();
+            }
+
+            // Create section for this dialog if it doesn't exist
+            if (!data.Sections.ContainsSection(dialogName))
+            {
+                data.Sections.AddSection(dialogName);
+            }
+
+            // Save each setting
+            foreach (var setting in settings)
+            {
+                data[dialogName][$"{setting.Key}:DisplayIndex"] = setting.Value.DisplayIndex.ToString();
+                data[dialogName][$"{setting.Key}:Width"] = setting.Value.Width.ToString();
+            }
+
+            parser.WriteFile(iniPath, data);
+        }
+
+        public static Dictionary<string, (int DisplayIndex, int Width)> LoadDialogColumnSettings(string dialogName)
+        {
+            var settings = new Dictionary<string, (int DisplayIndex, int Width)>();
+            string iniPath = GetIniFilePath("dlgs.ini");
+
+            if (!File.Exists(iniPath))
+            {
+                return settings;
+            }
+
+            var parser = new FileIniDataParser();
+            IniData data = parser.ReadFile(iniPath);
+
+            if (data.Sections.ContainsSection(dialogName))
+            {
+                // Get unique column names from the keys
+                var columnNames = data[dialogName]
+                    .Select(k => k.KeyName.Split(':')[0])
+                    .Distinct()
+                    .ToList();
+
+                foreach (var columnName in columnNames)
+                {
+                    string displayIndexKey = $"{columnName}:DisplayIndex";
+                    string widthKey = $"{columnName}:Width";
+
+                    if (data[dialogName].ContainsKey(displayIndexKey) && 
+                        data[dialogName].ContainsKey(widthKey) &&
+                        int.TryParse(data[dialogName][displayIndexKey], out int displayIndex) &&
+                        int.TryParse(data[dialogName][widthKey], out int width))
+                    {
+                        settings[columnName] = (displayIndex, width);
+                    }
+                }
+            }
+
+            return settings;
         }
     }
 
