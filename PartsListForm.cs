@@ -10,7 +10,7 @@ namespace DSTVER
     public class PartsListForm : Form
     {
         private DataGridView partsGridView;
-        private ContextMenuStrip columnSelectorMenu;
+        private ToolStripDropDown columnSelectorMenu;
         private TableLayoutPanel filterPanel;
         private Dictionary<DataGridViewColumn, TextBox> filterControls;
         private string partsPath;
@@ -19,6 +19,7 @@ namespace DSTVER
         // ✅ Event for file import
         public event Action<string> FileImported;
 
+        private readonly Size DEFAULT_FORM_SIZE = new Size(1000, 600);
         private readonly Dictionary<string, int> fieldMappings = new Dictionary<string, int>
         {
             {"Order Identification", 3},
@@ -49,7 +50,17 @@ namespace DSTVER
             this.appSettings = settings;
 
             Text = "Parts List";
-            Size = new Size(1000, 600);
+            // Load saved window size or use default
+            var windowSettings = SettingsManager.LoadDialogIntSettings("PartsListForm:main");
+            if (windowSettings.ContainsKey("Width") && windowSettings.ContainsKey("Height"))
+            {
+                Size = new Size(windowSettings["Width"], windowSettings["Height"]);
+            }
+            else
+            {
+                Size = DEFAULT_FORM_SIZE;
+            }
+
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             MaximizeBox = true;
@@ -64,8 +75,8 @@ namespace DSTVER
                 AllowUserToResizeColumns = true,
                 AllowUserToOrderColumns = true,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                MultiSelect = true,  // Enable multi-select
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill // Default to fill mode
             };
             partsGridView.DefaultCellStyle.Font = this.Font;
             partsGridView.ColumnHeadersDefaultCellStyle.Font = this.Font;
@@ -73,6 +84,7 @@ namespace DSTVER
             partsGridView.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
             partsGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing;
             partsGridView.ColumnHeadersHeight = this.Font.Height + 30;
+
             // ✅ Add Columns
             partsGridView.Columns.Add("FileName", "File Name");
             partsGridView.Columns.Add("DateCreated", "Date Created");
@@ -94,7 +106,7 @@ namespace DSTVER
                 column.SortMode = DataGridViewColumnSortMode.Automatic;
             }
 
-            // ✅ Create Filter Panel with Placeholder Text
+            // Create filter panel first
             filterPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
@@ -103,8 +115,8 @@ namespace DSTVER
                 Padding = new Padding(8)
             };
 
+            // Create filter controls
             filterControls = new Dictionary<DataGridViewColumn, TextBox>();
-
             foreach (DataGridViewColumn column in partsGridView.Columns)
             {
                 TextBox filterBox = new TextBox
@@ -134,49 +146,113 @@ namespace DSTVER
                         filterBox.ForeColor = Color.Gray;
                     }
                 };
-                // make its font and height match your global setting
+
                 filterBox.Font = this.Font;
                 filterBox.AutoSize = false;
                 filterBox.Height = this.Font.Height + 20;
-                filterBox.Width = this.Font.Height *10;
-                filterBox.GotFocus += (s, e) => { /* … */ };
-                filterBox.LostFocus += (s, e) => { /* … */ };
+                filterBox.Width = this.Font.Height * 10;
                 filterBox.TextChanged += ApplyFilters;
                 filterControls[column] = filterBox;
             }
 
-            UpdateFilterPanel();
+            // Now load saved column settings
+            var columnSettings = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
+            if (columnSettings.Count > 0)
+            {
+                // If we have saved settings, switch to manual column sizing
+                partsGridView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+                
+                foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>())
+                {
+                    if (columnSettings.ContainsKey(column.Name))
+                    {
+                        var (displayIndex, width) = columnSettings[column.Name];
+                        column.DisplayIndex = displayIndex;
+                        column.Width = width;
+                    }
+                }
+            }
 
-            // ✅ Create Column Selector Menu
-            columnSelectorMenu = new ContextMenuStrip();
+            // Add column reordering event handler after settings are loaded
+            partsGridView.ColumnDisplayIndexChanged += (s, e) => UpdateFilterPanel();
+            partsGridView.ColumnWidthChanged += (s, e) => SaveColumnSettings();
+
+            // Load saved column visibility settings
+            var columnVisibilitySettings = SettingsManager.LoadDialogSettings("PartsListForm:columnSelectorMenu");
+            
             foreach (DataGridViewColumn column in partsGridView.Columns)
             {
                 if (column.Name == "FileName" || column.Name == "DateCreated") continue;
 
-                ToolStripMenuItem menuItem = new ToolStripMenuItem(column.HeaderText)
+                // Use saved setting if available, otherwise default to false
+                bool isVisible = columnVisibilitySettings.ContainsKey(column.Name) ? columnVisibilitySettings[column.Name] : false;
+                column.Visible = isVisible;
+            }
+
+            // Create Column Selector Menu
+            columnSelectorMenu = new ToolStripDropDown();
+            columnSelectorMenu.AutoClose = false;  // Prevent automatic closing
+            var menuPanel = new ToolStripPanel();
+            menuPanel.Dock = DockStyle.Fill;
+
+            foreach (DataGridViewColumn column in partsGridView.Columns)
+            {
+                if (column.Name == "FileName" || column.Name == "DateCreated") continue;
+
+                var menuItem = new ToolStripMenuItem(column.HeaderText)
                 {
                     Checked = column.Visible,
-                    CheckOnClick = true
+                    CheckOnClick = true,
+                    BackColor = column.Visible ? Color.LightBlue : Color.White
                 };
 
                 menuItem.CheckedChanged += (s, e) =>
                 {
                     column.Visible = menuItem.Checked;
+                    menuItem.BackColor = menuItem.Checked ? Color.LightBlue : Color.White;
+                    SaveColumnVisibilitySettings();
                     UpdateFilterPanel();
                 };
+
                 columnSelectorMenu.Items.Add(menuItem);
             }
 
-            // ✅ Detect Click on Upper Left Corner for Column Selection
+            // Add a separator and close button
+            columnSelectorMenu.Items.Add(new ToolStripSeparator());
+            var closeButton = new ToolStripMenuItem("Close");
+            closeButton.Click += (s, e) =>
+            {
+                columnSelectorMenu.Close();
+                UpdateFilterPanel();
+            };
+            columnSelectorMenu.Items.Add(closeButton);
+
+            // Handle menu closing
+            columnSelectorMenu.Closed += (s, e) =>
+            {
+                UpdateFilterPanel();
+            };
+
+            // Handle upper left corner click
             partsGridView.MouseClick += (s, e) =>
             {
                 var hitTest = partsGridView.HitTest(e.X, e.Y);
                 if (hitTest.Type == DataGridViewHitTestType.TopLeftHeader)
                 {
-                    columnSelectorMenu.Show(partsGridView, e.Location);
+                    if (columnSelectorMenu.Visible)
+                    {
+                        columnSelectorMenu.Close();
+                    }
+                    else
+                    {
+                        Point screenPoint = partsGridView.PointToScreen(new Point(0, partsGridView.ColumnHeadersHeight));
+                        columnSelectorMenu.Show(screenPoint);
+                    }
                 }
             };
+
             partsGridView.CellDoubleClick += PartsGridView_CellDoubleClick;
+            
             // ✅ Buttons
             Button importButton = new Button
             {
@@ -192,42 +268,55 @@ namespace DSTVER
                 Size = new Size(80, 35),
                 Dock = DockStyle.Bottom
             };
-            refreshButton.Click += (s, e) => LoadParts();
-
-            Button closeButton = new Button
+            refreshButton.Click += (s, e) => 
             {
-                Text = "Close",
-                Size = new Size(80, 35),
-                Dock = DockStyle.Bottom
+                // Clear all filter textboxes
+                foreach (var kvp in filterControls)
+                {
+                    var column = kvp.Key;
+                    var filterBox = kvp.Value;
+                    filterBox.Text = column.HeaderText; // Use the column's header text
+                    filterBox.ForeColor = Color.Gray; // Reset to placeholder color
+                }
+                LoadParts();
             };
-            closeButton.Click += (s, e) => Close();
 
             Controls.Add(partsGridView);
             Controls.Add(filterPanel);
             Controls.Add(importButton);
             Controls.Add(refreshButton);
-            Controls.Add(closeButton);
             var ini = SettingsManager.GetIniFilePath("appConfig.ini");
             var settings2 = SettingsManager.LoadSettings(ini);
             var f = new Font("Segoe UI", settings2.FontSize);
             this.Font = f;
             FontManager.ApplyGlobalFont(this, f);
+            
+            // Update filter panel after all initialization is complete
+            UpdateFilterPanel();
             LoadParts();
+
+            // Add form closing event handler
+            this.FormClosing += PartsListForm_FormClosing;
         }
 
-        private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        private void PartsListForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            // ignore header or no‐row clicks
-            if (e.RowIndex < 0)
-                return;
+            // Save window size if changed
+            if (Size != DEFAULT_FORM_SIZE)
+            {
+                var settings = new Dictionary<string, int>
+                {
+                    { "Width", Size.Width },
+                    { "Height", Size.Height }
+                };
+                SettingsManager.SaveDialogIntSettings("PartsListForm:main", settings);
+            }
 
-            // reuse your import code
-            ImportSelectedFile(sender, EventArgs.Empty);
-
-            // then close the dialog
-            this.Close();
+            // Save column settings
+            SaveColumnSettings();
         }
 
+        // Assist functions
         private void LoadParts()
         {
             partsGridView.Rows.Clear();
@@ -281,21 +370,48 @@ namespace DSTVER
             return data;
         }
 
+        private void UpdateFilterPanel()
+        {
+            filterPanel.Controls.Clear();
+            filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+
+            // Get visible columns ordered by their display index
+            var orderedColumns = partsGridView.Columns.Cast<DataGridViewColumn>()
+                .Where(c => c.Visible)
+                .OrderBy(c => c.DisplayIndex);
+
+            foreach (var column in orderedColumns)
+            {
+                TextBox filterBox = filterControls[column];
+                // Ensure the filter box uses the global font
+                filterBox.Font = this.Font;
+                filterBox.AutoSize = false;
+                filterBox.Height = this.Font.Height + 20;
+                filterBox.Width = this.Font.Height * 10;
+                filterPanel.Controls.Add(filterBox);
+            }
+        }
+
+        // Event handlers
         private void ImportSelectedFile(object sender, EventArgs e)
         {
             if (partsGridView.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Please select a valid file to import.", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Please select at least one file to import.", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string selectedFileName = partsGridView.SelectedRows[0].Cells["FileName"].Value.ToString();
-            string fullFilePath = Path.Combine(partsPath, selectedFileName);
+            // Import all selected files
+            foreach (DataGridViewRow row in partsGridView.SelectedRows)
+            {
+                string selectedFileName = row.Cells["FileName"].Value.ToString();
+                string fullFilePath = Path.Combine(partsPath, selectedFileName);
 
-            // ✅ Trigger the import event
-            FileImported?.Invoke(fullFilePath);
+                // Trigger the import event for each file
+                FileImported?.Invoke(fullFilePath);
+            }
 
-            Debug.WriteLine($"File imported: {selectedFileName}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Debug.WriteLine($"Imported {partsGridView.SelectedRows.Count} files");
         }
 
         private void ApplyFilters(object sender, EventArgs e)
@@ -308,15 +424,25 @@ namespace DSTVER
 
                 foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
                 {
-                    string filterText = filterControls[column].Text.Trim().ToLower();
-                    if (!string.IsNullOrEmpty(filterText) && filterControls[column].ForeColor != Color.Gray)
+                    TextBox filterBox = filterControls[column];
+                    string filterText = filterBox.Text.Trim().ToLower();
+                    
+                    // Skip filtering if:
+                    // 1. The textbox is empty OR
+                    // 2. The textbox contains placeholder text (gray color) OR
+                    // 3. The textbox text matches the column header (placeholder state)
+                    if (string.IsNullOrEmpty(filterText) || 
+                        filterBox.ForeColor == Color.Gray || 
+                        filterText == column.HeaderText.ToLower())
                     {
-                        string cellValue = row.Cells[column.Index].Value?.ToString()?.ToLower() ?? "";
-                        if (!cellValue.Contains(filterText))
-                        {
-                            visible = false;
-                            break;
-                        }
+                        continue;
+                    }
+
+                    string cellValue = row.Cells[column.Index].Value?.ToString()?.ToLower() ?? "";
+                    if (!cellValue.Contains(filterText))
+                    {
+                        visible = false;
+                        break;
                     }
                 }
 
@@ -324,15 +450,44 @@ namespace DSTVER
             }
         }
 
-        private void UpdateFilterPanel()
+        private void PartsGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            filterPanel.Controls.Clear();
-            filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+            // ignore header or no‐row clicks
+            if (e.RowIndex < 0)
+                return;
 
-            foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible))
+            // Select only the double-clicked row
+            partsGridView.ClearSelection();
+            partsGridView.Rows[e.RowIndex].Selected = true;
+
+            // reuse your import code
+            ImportSelectedFile(sender, EventArgs.Empty);
+
+            // then close the dialog
+            this.Close();
+        }
+
+        private void SaveColumnVisibilitySettings()
+        {
+            var settings = new Dictionary<string, bool>();
+            foreach (DataGridViewColumn column in partsGridView.Columns)
             {
-                filterPanel.Controls.Add(filterControls[column]); // Add TextBox with Placeholder
+                if (column.Name != "FileName" && column.Name != "DateCreated")
+                {
+                    settings[column.Name] = column.Visible;
+                }
             }
+            SettingsManager.SaveDialogSettings("PartsListForm:columnSelectorMenu", settings);
+        }
+
+        private void SaveColumnSettings()
+        {
+            var settings = new Dictionary<string, (int DisplayIndex, int Width)>();
+            foreach (DataGridViewColumn column in partsGridView.Columns)
+            {
+                settings[column.Name] = (column.DisplayIndex, column.Width);
+            }
+            SettingsManager.SaveDialogColumnSettings("PartsListForm:partsGridView", settings);
         }
     }
 } 
