@@ -263,8 +263,6 @@ namespace DSTVER
 
             renderCube.Draw();
 
-            renderCube.Draw();
-
             GL.BindVertexArray(0);
             GL.UseProgram(0);
 
