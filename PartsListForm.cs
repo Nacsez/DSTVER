@@ -173,6 +173,24 @@ namespace DSTVER
                 }
             }
 
+            // Now load saved column settings
+            var columnSettings = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
+            if (columnSettings.Count > 0)
+            {
+                // If we have saved settings, switch to manual column sizing
+                partsGridView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+                
+                foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>())
+                {
+                    if (columnSettings.ContainsKey(column.Name))
+                    {
+                        var (displayIndex, width) = columnSettings[column.Name];
+                        column.DisplayIndex = displayIndex;
+                        column.Width = width;
+                    }
+                }
+            }
+
             // Add column reordering event handler after settings are loaded
             partsGridView.ColumnDisplayIndexChanged += (s, e) => UpdateFilterPanel();
             partsGridView.ColumnWidthChanged += (s, e) => SaveColumnSettings();
@@ -368,6 +386,28 @@ namespace DSTVER
             }
 
             return data;
+        }
+
+        private void UpdateFilterPanel()
+        {
+            filterPanel.Controls.Clear();
+            filterPanel.ColumnCount = partsGridView.Columns.Cast<DataGridViewColumn>().Count(c => c.Visible);
+
+            // Get visible columns ordered by their display index
+            var orderedColumns = partsGridView.Columns.Cast<DataGridViewColumn>()
+                .Where(c => c.Visible)
+                .OrderBy(c => c.DisplayIndex);
+
+            foreach (var column in orderedColumns)
+            {
+                TextBox filterBox = filterControls[column];
+                // Ensure the filter box uses the global font
+                filterBox.Font = this.Font;
+                filterBox.AutoSize = false;
+                filterBox.Height = this.Font.Height + 20;
+                filterBox.Width = this.Font.Height * 10;
+                filterPanel.Controls.Add(filterBox);
+            }
         }
 
         private void UpdateFilterPanel()
