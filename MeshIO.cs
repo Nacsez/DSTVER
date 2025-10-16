@@ -43,7 +43,7 @@ namespace DSTVER
         /// </summary>
         public static void ExportAsStep(Mesh mesh, string filePath)
         {
-            Step.Export(mesh, filePath);
+            MeshIO.Step.StepExporter.Export(mesh, filePath);
         }
     }
 }
