@@ -545,13 +545,13 @@ namespace DSTVER
                 GL.ReadBuffer(ReadBufferMode.Front);
 
                 byte[] pixelData = new byte[width * height * 4];
-                GL.ReadPixels(0, 0, width, height, PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
 
                 byte[] flipped = new byte[pixelData.Length];
                 int stride = width * 4;
                 for (int y = 0; y < height; y++)
                 {
-                    Buffer.BlockCopy(pixelData, y * stride, flipped, (height - 1 - y) * stride, stride);
+                    System.Buffer.BlockCopy(pixelData, y * stride, flipped, (height - 1 - y) * stride, stride);
                 }
 
                 using (var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
