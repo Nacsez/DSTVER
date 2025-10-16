@@ -6,7 +6,7 @@ using System.Numerics;            // or OpenTK.Mathematics.Vector3 if you switch
 
 namespace DSTVER
 {
-    public static class MeshIO
+    public static partial class MeshIO
     {
         /// <summary>
         /// Exports the given mesh as an ASCII STL file.
