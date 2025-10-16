@@ -15,9 +15,8 @@ namespace DSTVER
         private int shaderProgram;
         private RenderMesh meshRenderer;
         private RenderCube renderCube;
-        private int profileVertexCount;
-        private float[] profileGeometry;
         private bool geometryDirty = true;
+        private int lastBuiltHeaderSignature = int.MinValue;
         private Rectangle viewport;
         private Matrix4 projectionMatrix;
 
@@ -178,15 +177,11 @@ namespace DSTVER
         {
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-            // Always mark dirty whenever header changes
-            (profileGeometry, profileVertexCount) = ProfileRender.CalculateVerticesCount.RenderProfile(
-                headerizer.StCodeProfile,
-                headerizer.NbLength,
-                headerizer.NbWebThickness,
-                headerizer.NbFlangeWidth,
-                headerizer.NbProfileHeight,
-                headerizer.NbFlangeThickness);
-            geometryDirty = true;
+            int headerSignature = CalculateHeaderSignature();
+            if (headerSignature != lastBuiltHeaderSignature)
+            {
+                geometryDirty = true;
+            }
 
             Matrix4 view = GetViewMatrix();
             Matrix4 model = Matrix4.Identity;
@@ -213,7 +208,16 @@ namespace DSTVER
                     headerizer.NbProfileHeight,
                     headerizer.NbFlangeThickness
                 );
+                lastBuiltHeaderSignature = headerSignature;
+                if (Debugger.IsAttached)
+                {
+                    Debug.WriteLine($"Mesh rebuilt for signature {headerSignature}.");
+                }
                 geometryDirty = false;
+            }
+            else if (Debugger.IsAttached && headerSignature == lastBuiltHeaderSignature)
+            {
+                Debug.WriteLine($"Mesh up-to-date for signature {headerSignature}.");
             }
 
             // Draw the mesh
@@ -389,6 +393,7 @@ namespace DSTVER
             targetPosition = new Vector3(0, 0, 0);
             viewportDragOffset = new Vector2(0, 0);
 
+            InvalidateGeometryCache();
             glControl.Invalidate();
         }
 
@@ -426,7 +431,7 @@ namespace DSTVER
                     headerizer.NbFlangeWidth = 0;
                     headerizer.NbProfileHeight = 0;
                     headerizer.NbFlangeThickness = 0;
-                    geometryDirty = true;
+                    InvalidateGeometryCache();
                     glControl.Invalidate();
                 }
 
@@ -455,7 +460,7 @@ namespace DSTVER
             headerizer.NbFlangeThickness = 0;
 
             // Mark geometry as dirty and redraw
-            geometryDirty = true;
+            InvalidateGeometryCache();
             glControl.Invalidate();
 
             Debug.WriteLine("All parts cleared successfully.");
@@ -705,6 +710,31 @@ namespace DSTVER
             return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
         }
 
+        private int CalculateHeaderSignature()
+        {
+            unchecked
+            {
+                int hash = 17;
+                hash = hash * 23 + (headerizer?.StCodeProfile?.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbLength.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbWebThickness.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbFlangeWidth.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbProfileHeight.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbFlangeThickness.GetHashCode() ?? 0);
+                return hash;
+            }
+        }
+
+        private void InvalidateGeometryCache()
+        {
+            geometryDirty = true;
+            lastBuiltHeaderSignature = int.MinValue;
+            if (Debugger.IsAttached)
+            {
+                Debug.WriteLine("Geometry cache invalidated.");
+            }
+        }
+
         private int CreateShaderProgram(string vertexSource, string fragmentSource)
         {
             int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
@@ -872,6 +902,7 @@ namespace DSTVER
             parser.Arrayer(fileNode.FilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
             headerizer.LoadHeader(array1);
 
+            InvalidateGeometryCache();
             // Redraw the scene
             glControl.Invalidate();
         }
