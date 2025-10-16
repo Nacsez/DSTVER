@@ -39,12 +39,11 @@ namespace DSTVER
         }
 
         /// <summary>
-        /// Stub for STEP export.  Implement STEP writing here or plug in a library.
+        /// Exports the given mesh as a simplified STEP AP203 file.
         /// </summary>
         public static void ExportAsStep(Mesh mesh, string filePath)
         {
-            // TODO: implement STEP (ISO 10303) export.
-            throw new NotImplementedException("STEP export not yet implemented.");
+            MeshIO.Step.StepExporter.Export(mesh, filePath);
         }
     }
 }
