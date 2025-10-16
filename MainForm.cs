@@ -522,10 +522,53 @@ namespace DSTVER
 
         private void exportSTEPButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("STEP export functionality is not yet implemented.",
-                            "Coming Soon",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+            using var dlg = new SaveFileDialog();
+            dlg.Filter = "STEP files (*.step;*.stp)|*.step;*.stp";
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            (float[] rawVerts, int vertCount) =
+                ProfileRender.CalculateVerticesCount.RenderProfile(
+                    headerizer.StCodeProfile,
+                    headerizer.NbLength,
+                    headerizer.NbWebThickness,
+                    headerizer.NbFlangeWidth,
+                    headerizer.NbProfileHeight,
+                    headerizer.NbFlangeThickness
+                );
+
+            var positions = new List<System.Numerics.Vector3>(vertCount);
+            for (int i = 0; i < vertCount; i++)
+            {
+                int o = 6 * i;
+                positions.Add(new System.Numerics.Vector3(
+                    rawVerts[o + 0],
+                    rawVerts[o + 1],
+                    rawVerts[o + 2]
+                ));
+            }
+
+            var indices = new List<int>(vertCount);
+            for (int i = 0; i < vertCount; i++)
+                indices.Add(i);
+
+            var mesh = BuildMesh.CompileFromData(positions, indices);
+
+            string path = dlg.FileName;
+            try
+            {
+                MeshIO.ExportAsStep(mesh, path);
+                MessageBox.Show($"Successfully exported to:\n{path}",
+                                "Export Complete",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Export failed:\n{ex.Message}",
+                                "Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
         }
 
         private void printScreenButton_Click(object sender, EventArgs e)
