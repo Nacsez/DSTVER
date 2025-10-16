@@ -6,7 +6,7 @@ using System.Numerics;            // or OpenTK.Mathematics.Vector3 if you switch
 
 namespace DSTVER
 {
-    public static class MeshIO
+    public static partial class MeshIO
     {
         /// <summary>
         /// Exports the given mesh as an ASCII STL file.
@@ -39,12 +39,11 @@ namespace DSTVER
         }
 
         /// <summary>
-        /// Stub for STEP export.  Implement STEP writing here or plug in a library.
+        /// Exports the given mesh as a simplified STEP AP203 file.
         /// </summary>
         public static void ExportAsStep(Mesh mesh, string filePath)
         {
-            // TODO: implement STEP (ISO 10303) export.
-            throw new NotImplementedException("STEP export not yet implemented.");
+            Step.Export(mesh, filePath);
         }
     }
 }
