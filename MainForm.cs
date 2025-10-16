@@ -1,6 +1,10 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace DSTVER
@@ -521,10 +525,132 @@ namespace DSTVER
 
         private void printScreenButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Print screen functionality is not yet implemented.",
-                            "Coming Soon",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+            try
+            {
+                glControl.MakeCurrent();
+
+                int width = glControl.Width;
+                int height = glControl.Height;
+
+                if (width <= 0 || height <= 0)
+                {
+                    MessageBox.Show("Unable to capture the viewport because it has no size.",
+                                    "Screenshot Error",
+                                    MessageBoxButtons.OK,
+                                    MessageBoxIcon.Warning);
+                    return;
+                }
+
+                GL.Finish();
+                GL.ReadBuffer(ReadBufferMode.Front);
+
+                byte[] pixelData = new byte[width * height * 4];
+                GL.ReadPixels(0, 0, width, height, PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+
+                byte[] flipped = new byte[pixelData.Length];
+                int stride = width * 4;
+                for (int y = 0; y < height; y++)
+                {
+                    Buffer.BlockCopy(pixelData, y * stride, flipped, (height - 1 - y) * stride, stride);
+                }
+
+                using (var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    var rect = new Rectangle(0, 0, width, height);
+                    var data = bitmap.LockBits(rect, ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    try
+                    {
+                        Marshal.Copy(flipped, 0, data.Scan0, flipped.Length);
+                    }
+                    finally
+                    {
+                        bitmap.UnlockBits(data);
+                    }
+
+                    var promptResult = MessageBox.Show(
+                        "Would you like to save the screenshot to disk?\nChoose Yes to save, No to copy to the clipboard.",
+                        "Capture Screenshot",
+                        MessageBoxButtons.YesNoCancel,
+                        MessageBoxIcon.Question);
+
+                    if (promptResult == DialogResult.Cancel)
+                    {
+                        return;
+                    }
+
+                    if (promptResult == DialogResult.No)
+                    {
+                        Clipboard.SetImage((Bitmap)bitmap.Clone());
+                        MessageBox.Show("Screenshot copied to the clipboard.",
+                                        "Screenshot Captured",
+                                        MessageBoxButtons.OK,
+                                        MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    using (var saveDialog = new SaveFileDialog())
+                    {
+                        saveDialog.Title = "Save Screenshot";
+                        saveDialog.Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|Bitmap Image (*.bmp)|*.bmp";
+                        saveDialog.FileName = $"DSTVER_Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+
+                        if (saveDialog.ShowDialog() != DialogResult.OK)
+                        {
+                            return;
+                        }
+
+                        ImageFormat format = ImageFormat.Png;
+                        string extension = Path.GetExtension(saveDialog.FileName)?.ToLowerInvariant() ?? string.Empty;
+                        switch (extension)
+                        {
+                            case ".jpg":
+                            case ".jpeg":
+                                format = ImageFormat.Jpeg;
+                                break;
+                            case ".bmp":
+                                format = ImageFormat.Bmp;
+                                break;
+                        }
+
+                        bitmap.Save(saveDialog.FileName, format);
+
+                        MessageBox.Show($"Screenshot saved to:\n{saveDialog.FileName}",
+                                        "Screenshot Saved",
+                                        MessageBoxButtons.OK,
+                                        MessageBoxIcon.Information);
+
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo
+                            {
+                                FileName = "explorer.exe",
+                                Arguments = $"/select,\"{saveDialog.FileName}\"",
+                                UseShellExecute = true
+                            });
+                        }
+                        catch (Exception openEx)
+                        {
+                            Debug.WriteLine($"Unable to open file explorer: {openEx.Message}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to capture screenshot:\n{ex.Message}",
+                                "Screenshot Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
+        }
+
+        private void MainForm_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F12 || (e.Control && e.Shift && e.KeyCode == Keys.S))
+            {
+                e.Handled = true;
+                printScreenButton.PerformClick();
+            }
         }
 
         private void openSettingsFormButton_Click(object sender, EventArgs e)
