@@ -731,7 +731,8 @@ namespace DSTVER
 
         private void openHelpFormButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Help is not yet implemented. Oh no...", "Help");
+            using var helpForm = new HelpForm(appSettings);
+            helpForm.ShowDialog(this);
         }
 
         /// <summary>
