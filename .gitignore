@@ -1,2 +1,41 @@
-/bin
-/.vs
+# Build outputs
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE settings
+.vscode/
+.idea/
+*.code-workspace
+_ReSharper*/
+*.DotSettings.user
+
+# Package management artifacts
+packages/
+*.nupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Build and diagnostic caches
+*.cache
+*.tlog
+*.log
+*.pdb
+*.ilk
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+~$*
+
+# System files
+[Tt]humbs.db
+[Dd]esktop.ini
