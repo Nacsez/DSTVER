@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>DSTVER Help</title>
+</head>
+<body>
+    <h1>Welcome to DSTVER</h1>
+    <p>This quick reference highlights the essential workflows for exploring DSTV models.</p>
+
+    <h2>Importing DSTV Files</h2>
+    <ol>
+        <li>Select <strong>Open DSTV</strong> from the toolbar to choose one or more DSTV (.nc1) files.</li>
+        <li>Use the folder browser on the left to switch between recent import locations.</li>
+        <li>The selected file appears immediately in the viewport and the parts list after parsing.</li>
+    </ol>
+
+    <h2>Manipulating the Viewport</h2>
+    <ul>
+        <li><strong>Rotate</strong>: Drag with the left mouse button to orbit around the current target.</li>
+        <li><strong>Pan</strong>: Drag with the right mouse button to move the target point along the model plane.</li>
+        <li><strong>Re-center</strong>: Middle-mouse drag shifts the viewport offset for quick inspections.</li>
+        <li><strong>Zoom</strong>: Use the mouse wheel (direction is configurable in Settings) to move the camera closer or farther away.</li>
+        <li>Tap <strong>Redraw</strong> if the scene appears out of sync after major changes.</li>
+    </ul>
+
+    <h2>Working with the Parts List</h2>
+    <ul>
+        <li>Open the <strong>Parts List</strong> window from the toolbar to review the parsed members.</li>
+        <li>Use column filters and sorting to locate specific profiles, marks, or quantities.</li>
+        <li>Select a row to highlight that element in the viewport and inspect its metadata.</li>
+        <li>Right-click the header row to customize visible columns. The layout is remembered between sessions.</li>
+    </ul>
+
+    <h2>Exporting Models</h2>
+    <ol>
+        <li>Choose <strong>Export STL</strong> or <strong>Export STEP</strong> on the toolbar.</li>
+        <li>Pick a destination folder. The exporter reuses your last location by default.</li>
+        <li>Only the currently loaded model is exported; reopen a different file to create additional outputs.</li>
+        <li>STEP exports provide tessellated shells suitable for downstream CAD review.</li>
+    </ol>
+
+    <h2>More Help</h2>
+    <p>
+        Explore the latest project notes in the <a href="https://github.com/TrimbleSolutionsTekla/faq-dstv">DSTV FAQ collection</a>
+        or revisit the bundled <a href="https://github.com/search?q=DSTVER+README">project README</a> for feature updates and shortcuts.
+    </p>
+</body>
+</html>
