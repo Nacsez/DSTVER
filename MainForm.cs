@@ -1,6 +1,10 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace DSTVER
@@ -11,9 +15,8 @@ namespace DSTVER
         private int shaderProgram;
         private RenderMesh meshRenderer;
         private RenderCube renderCube;
-        private int profileVertexCount;
-        private float[] profileGeometry;
         private bool geometryDirty = true;
+        private int lastBuiltHeaderSignature = int.MinValue;
         private Rectangle viewport;
         private Matrix4 projectionMatrix;
 
@@ -174,15 +177,11 @@ namespace DSTVER
         {
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-            // Always mark dirty whenever header changes
-            (profileGeometry, profileVertexCount) = ProfileRender.CalculateVerticesCount.RenderProfile(
-                headerizer.StCodeProfile,
-                headerizer.NbLength,
-                headerizer.NbWebThickness,
-                headerizer.NbFlangeWidth,
-                headerizer.NbProfileHeight,
-                headerizer.NbFlangeThickness);
-            geometryDirty = true;
+            int headerSignature = CalculateHeaderSignature();
+            if (headerSignature != lastBuiltHeaderSignature)
+            {
+                geometryDirty = true;
+            }
 
             Matrix4 view = GetViewMatrix();
             Matrix4 model = Matrix4.Identity;
@@ -209,7 +208,16 @@ namespace DSTVER
                     headerizer.NbProfileHeight,
                     headerizer.NbFlangeThickness
                 );
+                lastBuiltHeaderSignature = headerSignature;
+                if (Debugger.IsAttached)
+                {
+                    Debug.WriteLine($"Mesh rebuilt for signature {headerSignature}.");
+                }
                 geometryDirty = false;
+            }
+            else if (Debugger.IsAttached && headerSignature == lastBuiltHeaderSignature)
+            {
+                Debug.WriteLine($"Mesh up-to-date for signature {headerSignature}.");
             }
 
             // Draw the mesh
@@ -385,6 +393,7 @@ namespace DSTVER
             targetPosition = new Vector3(0, 0, 0);
             viewportDragOffset = new Vector2(0, 0);
 
+            InvalidateGeometryCache();
             glControl.Invalidate();
         }
 
@@ -422,7 +431,7 @@ namespace DSTVER
                     headerizer.NbFlangeWidth = 0;
                     headerizer.NbProfileHeight = 0;
                     headerizer.NbFlangeThickness = 0;
-                    geometryDirty = true;
+                    InvalidateGeometryCache();
                     glControl.Invalidate();
                 }
 
@@ -451,7 +460,7 @@ namespace DSTVER
             headerizer.NbFlangeThickness = 0;
 
             // Mark geometry as dirty and redraw
-            geometryDirty = true;
+            InvalidateGeometryCache();
             glControl.Invalidate();
 
             Debug.WriteLine("All parts cleared successfully.");
@@ -513,18 +522,183 @@ namespace DSTVER
 
         private void exportSTEPButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("STEP export functionality is not yet implemented.",
-                            "Coming Soon",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+            using var dlg = new SaveFileDialog();
+            dlg.Filter = "STEP files (*.step;*.stp)|*.step;*.stp";
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            (float[] rawVerts, int vertCount) =
+                ProfileRender.CalculateVerticesCount.RenderProfile(
+                    headerizer.StCodeProfile,
+                    headerizer.NbLength,
+                    headerizer.NbWebThickness,
+                    headerizer.NbFlangeWidth,
+                    headerizer.NbProfileHeight,
+                    headerizer.NbFlangeThickness
+                );
+
+            var positions = new List<System.Numerics.Vector3>(vertCount);
+            for (int i = 0; i < vertCount; i++)
+            {
+                int o = 6 * i;
+                positions.Add(new System.Numerics.Vector3(
+                    rawVerts[o + 0],
+                    rawVerts[o + 1],
+                    rawVerts[o + 2]
+                ));
+            }
+
+            var indices = new List<int>(vertCount);
+            for (int i = 0; i < vertCount; i++)
+                indices.Add(i);
+
+            var mesh = BuildMesh.CompileFromData(positions, indices);
+
+            string path = dlg.FileName;
+            try
+            {
+                MeshIO.ExportAsStep(mesh, path);
+                MessageBox.Show($"Successfully exported to:\n{path}",
+                                "Export Complete",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Export failed:\n{ex.Message}",
+                                "Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
         }
 
         private void printScreenButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Print screen functionality is not yet implemented.",
-                            "Coming Soon",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+            try
+            {
+                glControl.MakeCurrent();
+
+                int width = glControl.Width;
+                int height = glControl.Height;
+
+                if (width <= 0 || height <= 0)
+                {
+                    MessageBox.Show("Unable to capture the viewport because it has no size.",
+                                    "Screenshot Error",
+                                    MessageBoxButtons.OK,
+                                    MessageBoxIcon.Warning);
+                    return;
+                }
+
+                GL.Finish();
+                GL.ReadBuffer(ReadBufferMode.Front);
+
+                byte[] pixelData = new byte[width * height * 4];
+                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+
+                byte[] flipped = new byte[pixelData.Length];
+                int stride = width * 4;
+                for (int y = 0; y < height; y++)
+                {
+                    System.Buffer.BlockCopy(pixelData, y * stride, flipped, (height - 1 - y) * stride, stride);
+                }
+
+                using (var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    var rect = new Rectangle(0, 0, width, height);
+                    var data = bitmap.LockBits(rect, ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    try
+                    {
+                        Marshal.Copy(flipped, 0, data.Scan0, flipped.Length);
+                    }
+                    finally
+                    {
+                        bitmap.UnlockBits(data);
+                    }
+
+                    var promptResult = MessageBox.Show(
+                        "Would you like to save the screenshot to disk?\nChoose Yes to save, No to copy to the clipboard.",
+                        "Capture Screenshot",
+                        MessageBoxButtons.YesNoCancel,
+                        MessageBoxIcon.Question);
+
+                    if (promptResult == DialogResult.Cancel)
+                    {
+                        return;
+                    }
+
+                    if (promptResult == DialogResult.No)
+                    {
+                        Clipboard.SetImage((Bitmap)bitmap.Clone());
+                        MessageBox.Show("Screenshot copied to the clipboard.",
+                                        "Screenshot Captured",
+                                        MessageBoxButtons.OK,
+                                        MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    using (var saveDialog = new SaveFileDialog())
+                    {
+                        saveDialog.Title = "Save Screenshot";
+                        saveDialog.Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|Bitmap Image (*.bmp)|*.bmp";
+                        saveDialog.FileName = $"DSTVER_Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+
+                        if (saveDialog.ShowDialog() != DialogResult.OK)
+                        {
+                            return;
+                        }
+
+                        ImageFormat format = ImageFormat.Png;
+                        string extension = Path.GetExtension(saveDialog.FileName)?.ToLowerInvariant() ?? string.Empty;
+                        switch (extension)
+                        {
+                            case ".jpg":
+                            case ".jpeg":
+                                format = ImageFormat.Jpeg;
+                                break;
+                            case ".bmp":
+                                format = ImageFormat.Bmp;
+                                break;
+                        }
+
+                        bitmap.Save(saveDialog.FileName, format);
+
+                        MessageBox.Show($"Screenshot saved to:\n{saveDialog.FileName}",
+                                        "Screenshot Saved",
+                                        MessageBoxButtons.OK,
+                                        MessageBoxIcon.Information);
+
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo
+                            {
+                                FileName = "explorer.exe",
+                                Arguments = $"/select,\"{saveDialog.FileName}\"",
+                                UseShellExecute = true
+                            });
+                        }
+                        catch (Exception openEx)
+                        {
+                            Debug.WriteLine($"Unable to open file explorer: {openEx.Message}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to capture screenshot:\n{ex.Message}",
+                                "Screenshot Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
+        }
+
+        private void MainForm_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F12 || (e.Control && e.Shift && e.KeyCode == Keys.S))
+            {
+                e.Handled = true;
+                printScreenButton.PerformClick();
+            }
         }
 
         private void openSettingsFormButton_Click(object sender, EventArgs e)
@@ -557,7 +731,8 @@ namespace DSTVER
 
         private void openHelpFormButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Help is not yet implemented. Oh no...", "Help");
+            using var helpForm = new HelpForm(appSettings);
+            helpForm.ShowDialog(this);
         }
 
         /// <summary>
@@ -577,6 +752,31 @@ namespace DSTVER
             );
             Vector3 cameraPosition = targetPosition + offset;
             return Matrix4.LookAt(cameraPosition, targetPosition, Vector3.UnitY);
+        }
+
+        private int CalculateHeaderSignature()
+        {
+            unchecked
+            {
+                int hash = 17;
+                hash = hash * 23 + (headerizer?.StCodeProfile?.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbLength.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbWebThickness.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbFlangeWidth.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbProfileHeight.GetHashCode() ?? 0);
+                hash = hash * 23 + (headerizer?.NbFlangeThickness.GetHashCode() ?? 0);
+                return hash;
+            }
+        }
+
+        private void InvalidateGeometryCache()
+        {
+            geometryDirty = true;
+            lastBuiltHeaderSignature = int.MinValue;
+            if (Debugger.IsAttached)
+            {
+                Debug.WriteLine("Geometry cache invalidated.");
+            }
         }
 
         private int CreateShaderProgram(string vertexSource, string fragmentSource)
@@ -746,6 +946,7 @@ namespace DSTVER
             parser.Arrayer(fileNode.FilePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices);
             headerizer.LoadHeader(array1);
 
+            InvalidateGeometryCache();
             // Redraw the scene
             glControl.Invalidate();
         }

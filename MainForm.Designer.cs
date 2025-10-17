@@ -166,7 +166,8 @@
             printScreenButton.ImageTransparentColor = Color.Magenta;
             printScreenButton.Name = "printScreenButton";
             printScreenButton.Size = new Size(68, 73);
-            printScreenButton.Text = "toolStripButton7";
+            printScreenButton.Text = "Screenshot";
+            printScreenButton.ToolTipText = "Save screenshot (F12 or Ctrl+Shift+S)";
             printScreenButton.Click += printScreenButton_Click;
             // 
             // openHelpFormButton
@@ -293,10 +294,12 @@
             ClientSize = new Size(1184, 761);
             Controls.Add(tableLayoutPanel1);
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            KeyPreview = true;
             Name = "MainForm";
             Text = "The Official DSTVER";
             FormClosing += MainForm_FormClosing;
             Load += MainForm_Load;
+            KeyDown += MainForm_KeyDown;
             mainFormToolStrip.ResumeLayout(false);
             mainFormToolStrip.PerformLayout();
             tableLayoutPanel1.ResumeLayout(false);
