@@ -68,6 +68,7 @@
             mainFormToolStrip.Size = new Size(1184, 76);
             mainFormToolStrip.TabIndex = 0;
             mainFormToolStrip.Text = "mainFormToolStrip";
+            mainFormToolStrip.ShowItemToolTips = true;
             // 
             // openFileButton
             // 
@@ -78,6 +79,7 @@
             openFileButton.Name = "openFileButton";
             openFileButton.Size = new Size(68, 73);
             openFileButton.Text = "Open File";
+            openFileButton.ToolTipText = "Open DSTV files (TXT/NC1)";
             openFileButton.TextAlign = ContentAlignment.BottomCenter;
             openFileButton.TextImageRelation = TextImageRelation.ImageAboveText;
             openFileButton.Click += openFileButton_Click;
@@ -90,7 +92,8 @@
             openPartsListFormButton.ImageTransparentColor = Color.Magenta;
             openPartsListFormButton.Name = "openPartsListFormButton";
             openPartsListFormButton.Size = new Size(68, 73);
-            openPartsListFormButton.Text = "toolStripButton4";
+            openPartsListFormButton.Text = "Parts List";
+            openPartsListFormButton.ToolTipText = "Open Parts List (import from folder)";
             openPartsListFormButton.Click += openPartsListFormButton_Click;
             // 
             // toolStripSeparator1
@@ -106,7 +109,8 @@
             redrawButton.ImageTransparentColor = Color.Magenta;
             redrawButton.Name = "redrawButton";
             redrawButton.Size = new Size(68, 73);
-            redrawButton.Text = "toolStripButton2";
+            redrawButton.Text = "Reset View";
+            redrawButton.ToolTipText = "Reset camera and view";
             redrawButton.Click += redrawButton_Click;
             // 
             // clearPartButton
@@ -117,7 +121,8 @@
             clearPartButton.ImageTransparentColor = Color.Magenta;
             clearPartButton.Name = "clearPartButton";
             clearPartButton.Size = new Size(68, 73);
-            clearPartButton.Text = "toolStripButton3";
+            clearPartButton.Text = "Remove Part";
+            clearPartButton.ToolTipText = "Remove selected part";
             clearPartButton.Click += clearPartButton_Click;
             // 
             // clearAllPartsButton
@@ -128,7 +133,8 @@
             clearAllPartsButton.ImageTransparentColor = Color.Magenta;
             clearAllPartsButton.Name = "clearAllPartsButton";
             clearAllPartsButton.Size = new Size(68, 73);
-            clearAllPartsButton.Text = "toolStripButton1";
+            clearAllPartsButton.Text = "Clear All";
+            clearAllPartsButton.ToolTipText = "Remove all parts";
             clearAllPartsButton.Click += clearAllPartsButton_Click;
             // 
             // toolStripSeparator2
@@ -144,7 +150,8 @@
             exportSTLButton.ImageTransparentColor = Color.Magenta;
             exportSTLButton.Name = "exportSTLButton";
             exportSTLButton.Size = new Size(68, 73);
-            exportSTLButton.Text = "toolStripButton5";
+            exportSTLButton.Text = "Export STL";
+            exportSTLButton.ToolTipText = "Export current part as STL";
             exportSTLButton.Click += exportSTLButton_Click;
             // 
             // exportSTEPButton
@@ -155,7 +162,8 @@
             exportSTEPButton.ImageTransparentColor = Color.Magenta;
             exportSTEPButton.Name = "exportSTEPButton";
             exportSTEPButton.Size = new Size(68, 73);
-            exportSTEPButton.Text = "toolStripButton6";
+            exportSTEPButton.Text = "Export STEP";
+            exportSTEPButton.ToolTipText = "Export current part as STEP";
             exportSTEPButton.Click += exportSTEPButton_Click;
             // 
             // printScreenButton
@@ -179,7 +187,8 @@
             openHelpFormButton.ImageTransparentColor = Color.Magenta;
             openHelpFormButton.Name = "openHelpFormButton";
             openHelpFormButton.Size = new Size(68, 73);
-            openHelpFormButton.Text = "toolStripButton9";
+            openHelpFormButton.Text = "Help";
+            openHelpFormButton.ToolTipText = "Open Help";
             openHelpFormButton.Click += openHelpFormButton_Click;
             // 
             // openSettingsFormButton
@@ -191,7 +200,8 @@
             openSettingsFormButton.ImageTransparentColor = Color.Magenta;
             openSettingsFormButton.Name = "openSettingsFormButton";
             openSettingsFormButton.Size = new Size(68, 73);
-            openSettingsFormButton.Text = "toolStripButton8";
+            openSettingsFormButton.Text = "Settings";
+            openSettingsFormButton.ToolTipText = "Open Settings";
             openSettingsFormButton.Click += openSettingsFormButton_Click;
             // 
             // tableLayoutPanel1
