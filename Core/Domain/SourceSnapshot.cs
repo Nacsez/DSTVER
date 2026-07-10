@@ -205,27 +205,27 @@ namespace DSTVER.Core.Domain
 
         private static DecodedSource Decode(ReadOnlySpan<byte> bytes)
         {
-            if (bytes.StartsWith([0x00, 0x00, 0xFE, 0xFF]))
+            if (HasPrefix(bytes, 0x00, 0x00, 0xFE, 0xFF))
             {
                 return DecodeKnownEncoding(bytes, new UTF32Encoding(true, false, true), 4);
             }
 
-            if (bytes.StartsWith([0xFF, 0xFE, 0x00, 0x00]))
+            if (HasPrefix(bytes, 0xFF, 0xFE, 0x00, 0x00))
             {
                 return DecodeKnownEncoding(bytes, new UTF32Encoding(false, false, true), 4);
             }
 
-            if (bytes.StartsWith([0xEF, 0xBB, 0xBF]))
+            if (HasPrefix(bytes, 0xEF, 0xBB, 0xBF))
             {
                 return DecodeKnownEncoding(bytes, new UTF8Encoding(false, true), 3);
             }
 
-            if (bytes.StartsWith([0xFE, 0xFF]))
+            if (HasPrefix(bytes, 0xFE, 0xFF))
             {
                 return DecodeKnownEncoding(bytes, new UnicodeEncoding(true, false, true), 2);
             }
 
-            if (bytes.StartsWith([0xFF, 0xFE]))
+            if (HasPrefix(bytes, 0xFF, 0xFE))
             {
                 return DecodeKnownEncoding(bytes, new UnicodeEncoding(false, false, true), 2);
             }
@@ -240,11 +240,16 @@ namespace DSTVER.Core.Domain
             }
             catch (DecoderFallbackException)
             {
-                string text = Encoding.Latin1.GetString(bytes);
+                string text = global::System.Text.Encoding.Latin1.GetString(bytes);
                 return new DecodedSource(
                     text,
-                    CreateEncodingMetadata(Encoding.Latin1, false, 0, SourceEncodingDetection.Latin1Fallback, false));
+                    CreateEncodingMetadata(global::System.Text.Encoding.Latin1, false, 0, SourceEncodingDetection.Latin1Fallback, false));
             }
+        }
+
+        private static bool HasPrefix(ReadOnlySpan<byte> bytes, params byte[] prefix)
+        {
+            return bytes.Length >= prefix.Length && bytes[..prefix.Length].SequenceEqual(prefix);
         }
 
         private static DecodedSource DecodeKnownEncoding(
@@ -289,7 +294,7 @@ namespace DSTVER.Core.Domain
                 1201 => new UnicodeEncoding(true, false, false),
                 12000 => new UTF32Encoding(false, false, false),
                 12001 => new UTF32Encoding(true, false, false),
-                _ => Encoding.Latin1
+                _ => global::System.Text.Encoding.Latin1
             };
         }
 
@@ -369,7 +374,7 @@ namespace DSTVER.Core.Domain
                 lfCount,
                 crCount,
                 endsWithNewline);
-            return (metadata, lines.MoveToImmutable());
+            return (metadata, lines.ToImmutable());
         }
 
         private sealed record DecodedSource(string Text, SourceEncodingMetadata Metadata);
