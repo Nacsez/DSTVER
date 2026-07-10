@@ -2,6 +2,7 @@ using System.Numerics;
 using LibTessDotNet;
 using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Geometry.Topology;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
 using System.Collections.Immutable;
@@ -429,7 +430,7 @@ namespace DSTVER.Core.Geometry
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Geometry,
                     $"Operation {operation.SourceFeatureId} is displayed only as preview intent and was not applied to canonical topology.",
-                    "The nominal preview may omit or approximate this manufacturing operation and cannot be measured or exported.",
+                    "The nominal preview may omit or approximate this manufacturing operation and cannot be measured or exported as certified manufacturing geometry.",
                     "Use a certified canonical profile/feature implementation before relying on this operation.",
                     operation.SourceSpans[0],
                     operation.SourceFeatureId,
@@ -3081,7 +3082,15 @@ namespace DSTVER.Core.Geometry
             }
 
             AppendTextMarkingOverlays(overlays, part.Markings, header, coordinateMode, triangles, warnings);
-            AppendContourMarkingOverlays(overlays, part.ContourMarkings, header, coordinateMode, triangles, options, warnings);
+            AppendContourMarkingOverlays(
+                overlays,
+                part.ContourMarkings,
+                part.OuterBorders,
+                header,
+                coordinateMode,
+                triangles,
+                options,
+                warnings);
             return overlays;
         }
 
@@ -3101,7 +3110,6 @@ namespace DSTVER.Core.Geometry
                 Vector3 center;
                 Vector3 axisX;
                 Vector3 axisY;
-                bool mirrorLegacyText = coordinateMode == HoleCoordinateMode.LegacyProfile && marking.ReferencePlane is null;
 
                 if (marking.ReferencePlane is not null)
                 {
@@ -3184,20 +3192,14 @@ namespace DSTVER.Core.Geometry
 
                 float minX = float.MaxValue;
                 float minY = float.MaxValue;
-                float maxX = float.MinValue;
-                float maxY = float.MinValue;
                 foreach (StrokeSegment2 segment in textSegments)
                 {
                     minX = Math.Min(minX, Math.Min(segment.Start.X, segment.End.X));
                     minY = Math.Min(minY, Math.Min(segment.Start.Y, segment.End.Y));
-                    maxX = Math.Max(maxX, Math.Max(segment.Start.X, segment.End.X));
-                    maxY = Math.Max(maxY, Math.Max(segment.Start.Y, segment.End.Y));
                 }
 
                 float xOffset = float.IsFinite(minX) ? -minX : 0f;
                 float yOffset = float.IsFinite(minY) ? -minY : 0f;
-                float textWidth = float.IsFinite(maxX) && float.IsFinite(minX) ? Math.Max(0f, (maxX - minX) * scale) : 0f;
-                float textHeight = float.IsFinite(maxY) && float.IsFinite(minY) ? Math.Max(0f, (maxY - minY) * scale) : 0f;
 
                 foreach (StrokeSegment2 segment in textSegments)
                 {
@@ -3205,14 +3207,6 @@ namespace DSTVER.Core.Geometry
                     float ay = (segment.Start.Y + yOffset) * scale;
                     float bx = (segment.End.X + xOffset) * scale;
                     float by = (segment.End.Y + yOffset) * scale;
-
-                    if (mirrorLegacyText)
-                    {
-                        ax = textWidth - ax;
-                        ay = textHeight - ay;
-                        bx = textWidth - bx;
-                        by = textHeight - by;
-                    }
 
                     Vector3 a = center + axisX * ax + axisY * ay;
                     Vector3 b = center + axisX * bx + axisY * by;
@@ -3229,6 +3223,7 @@ namespace DSTVER.Core.Geometry
         private static void AppendContourMarkingOverlays(
             List<Polyline3> overlays,
             IReadOnlyList<DstvContourBlock> contourMarkings,
+            IReadOnlyList<DstvContourBlock> outerBorders,
             Headerizer header,
             HoleCoordinateMode coordinateMode,
             IReadOnlyList<TriangleFace> triangles,
@@ -3279,19 +3274,254 @@ namespace DSTVER.Core.Geometry
                     }
                 }
 
-                var points = new List<Vector3>(ring.Count);
-                foreach (Vector2 point in ring)
+                bool sourceClosed = IsClosedContourBlock(block);
+                if (!sourceClosed && block.ReferencePlane is null && block.Points.Count == 2)
                 {
-                    points.Add(placement.PointAt(point.X, point.Y, MarkingSurfaceOffset));
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = block.StartLine,
+                        Code = "MARKING-OPEN-CONTOUR-DIALECT",
+                        Message = "Two-point KO/PU construction geometry is accepted only as a compatible open-marking preview dialect."
+                    });
                 }
 
-                overlays.Add(new Polyline3
+                List<List<Vector2>> localPaths = new() { ring };
+                bool wasClipped = false;
+                if (block.ReferencePlane is null &&
+                    block.Points.FirstOrDefault(point => point.Face != DstvFace.Unknown) is { } facePoint &&
+                    TryBuildFaceMaterialDomain(
+                        facePoint.Face,
+                        outerBorders,
+                        header,
+                        options,
+                        warnings,
+                        out List<Vector2> materialDomain) &&
+                    !IsPolylineInsideMaterialDomain(ring, sourceClosed, materialDomain))
                 {
-                    Closed = IsClosedContourBlock(block),
-                    Points = points
-                });
+                    wasClipped = true;
+                    localPaths = ClipPolylineToMaterialDomain(ring, sourceClosed, materialDomain);
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = block.StartLine,
+                        Code = "MARKING-CLIPPED-TO-MATERIAL",
+                        Message = localPaths.Count > 0
+                            ? "Open or out-of-domain KO/PU construction geometry was clipped to the mapped face material domain for preview."
+                            : "KO/PU geometry did not intersect the mapped face material domain and was omitted from preview."
+                    });
+                }
+
+                foreach (List<Vector2> localPath in localPaths)
+                {
+                    if (localPath.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    var points = new List<Vector3>(localPath.Count);
+                    foreach (Vector2 point in localPath)
+                    {
+                        points.Add(placement.PointAt(point.X, point.Y, MarkingSurfaceOffset));
+                    }
+
+                    overlays.Add(new Polyline3
+                    {
+                        Closed = sourceClosed && !wasClipped,
+                        Points = points
+                    });
+                }
             }
         }
+
+        private static bool TryBuildFaceMaterialDomain(
+            DstvFace face,
+            IReadOnlyList<DstvContourBlock> outerBorders,
+            Headerizer header,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings,
+            out List<Vector2> materialDomain)
+        {
+            DstvContourBlock? matching = outerBorders.FirstOrDefault(block =>
+                block.ReferencePlane is null && block.Points.Any(point => point.Face == face));
+            if (matching is not null)
+            {
+                var proxy = new DstvContourBlock
+                {
+                    Code = "KO",
+                    StartLine = matching.StartLine,
+                    Points = matching.Points
+                        .Where(point => point.Face == face)
+                        .ToList()
+                };
+                materialDomain = ExpandContour(proxy, options.ArcSegments, warnings);
+                if (materialDomain.Count >= 3)
+                {
+                    return true;
+                }
+            }
+
+            float length = header.NbLength > 0 ? header.NbLength : 0f;
+            float faceSpan = face is DstvFace.Front or DstvFace.Behind
+                ? header.NbProfileHeight
+                : header.NbFlangeWidth > 0
+                    ? header.NbFlangeWidth
+                    : header.NbProfileHeight;
+            if (length <= Epsilon || faceSpan <= Epsilon)
+            {
+                materialDomain = new List<Vector2>();
+                return false;
+            }
+
+            materialDomain = BuildDefaultOuter(length, faceSpan);
+            return true;
+        }
+
+        private static bool IsPolylineInsideMaterialDomain(
+            IReadOnlyList<Vector2> points,
+            bool closed,
+            IReadOnlyList<Vector2> domain)
+        {
+            if (points.Count < 2 || domain.Count < 3 ||
+                points.Any(point => !IsPointInPolygonInclusive(point, domain)))
+            {
+                return false;
+            }
+
+            int segmentCount = closed ? points.Count : points.Count - 1;
+            for (int i = 0; i < segmentCount; i++)
+            {
+                Vector2 start = points[i];
+                Vector2 end = points[(i + 1) % points.Count];
+                float sourceLength = Vector2.Distance(start, end);
+                float retainedLength = ClipSegmentToMaterialDomain(start, end, domain)
+                    .Sum(segment => Vector2.Distance(segment.Start, segment.End));
+                if (retainedLength + 0.05f < sourceLength)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static List<List<Vector2>> ClipPolylineToMaterialDomain(
+            IReadOnlyList<Vector2> points,
+            bool closed,
+            IReadOnlyList<Vector2> domain)
+        {
+            var fragments = new List<List<Vector2>>();
+            if (points.Count < 2 || domain.Count < 3)
+            {
+                return fragments;
+            }
+
+            int segmentCount = closed ? points.Count : points.Count - 1;
+            for (int i = 0; i < segmentCount; i++)
+            {
+                Vector2 start = points[i];
+                Vector2 end = points[(i + 1) % points.Count];
+                foreach ((Vector2 clippedStart, Vector2 clippedEnd) in
+                         ClipSegmentToMaterialDomain(start, end, domain))
+                {
+                    if (Vector2.DistanceSquared(clippedStart, clippedEnd) <= 1e-8f)
+                    {
+                        continue;
+                    }
+
+                    if (fragments.Count > 0 &&
+                        Vector2.DistanceSquared(fragments[^1][^1], clippedStart) <= 0.0025f)
+                    {
+                        fragments[^1].Add(clippedEnd);
+                    }
+                    else
+                    {
+                        fragments.Add(new List<Vector2> { clippedStart, clippedEnd });
+                    }
+                }
+            }
+
+            return fragments;
+        }
+
+        private static List<(Vector2 Start, Vector2 End)> ClipSegmentToMaterialDomain(
+            Vector2 start,
+            Vector2 end,
+            IReadOnlyList<Vector2> domain)
+        {
+            var parameters = new List<float> { 0f, 1f };
+            Vector2 direction = end - start;
+            for (int i = 0; i < domain.Count; i++)
+            {
+                Vector2 edgeStart = domain[i];
+                Vector2 edgeEnd = domain[(i + 1) % domain.Count];
+                Vector2 edgeDirection = edgeEnd - edgeStart;
+                float denominator = Cross2D(direction, edgeDirection);
+                if (Math.Abs(denominator) <= Epsilon)
+                {
+                    continue;
+                }
+
+                Vector2 offset = edgeStart - start;
+                float t = Cross2D(offset, edgeDirection) / denominator;
+                float u = Cross2D(offset, direction) / denominator;
+                if (t >= -Epsilon && t <= 1f + Epsilon &&
+                    u >= -Epsilon && u <= 1f + Epsilon)
+                {
+                    parameters.Add(Math.Clamp(t, 0f, 1f));
+                }
+            }
+
+            float[] ordered = parameters
+                .OrderBy(value => value)
+                .DistinctBy(value => MathF.Round(value, 6))
+                .ToArray();
+            var retained = new List<(Vector2 Start, Vector2 End)>();
+            for (int i = 0; i + 1 < ordered.Length; i++)
+            {
+                float startT = ordered[i];
+                float endT = ordered[i + 1];
+                if (endT - startT <= Epsilon)
+                {
+                    continue;
+                }
+
+                float midpointT = (startT + endT) * 0.5f;
+                if (!IsPointInPolygonInclusive(start + direction * midpointT, domain))
+                {
+                    continue;
+                }
+
+                retained.Add((start + direction * startT, start + direction * endT));
+            }
+
+            return retained;
+        }
+
+        private static bool IsPointInPolygonInclusive(Vector2 point, IReadOnlyList<Vector2> polygon)
+        {
+            const float boundaryTolerance = 0.05f;
+            float boundaryToleranceSq = boundaryTolerance * boundaryTolerance;
+            bool inside = false;
+            for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+            {
+                Vector2 a = polygon[j];
+                Vector2 b = polygon[i];
+                if (DistanceSquaredPointToSegment2D(point, a, b) <= boundaryToleranceSq)
+                {
+                    return true;
+                }
+
+                bool crosses = (a.Y > point.Y) != (b.Y > point.Y) &&
+                    point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X;
+                if (crosses)
+                {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
+        }
+
+        private static float Cross2D(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
         private static bool TryResolveContourMarkingPlacement(
             DstvContourBlock block,
@@ -3372,7 +3602,11 @@ namespace DSTVER.Core.Geometry
 
             float spanX = float.IsFinite(minX) && float.IsFinite(maxX) ? maxX - minX : 0f;
             float spanY = float.IsFinite(minY) && float.IsFinite(maxY) ? maxY - minY : 0f;
-            return Math.Max(6f, Math.Max(spanX, spanY) * 0.35f);
+            // Placement needs only a local surface probe at the first marking point. Raw
+            // KO/PU construction lines can span an entire member (or extend far outside it),
+            // so their length must never expand the probe far enough to select another
+            // parallel section face.
+            return Math.Clamp(Math.Max(spanX, spanY) * 0.35f, 6f, 50f);
         }
 
         private static bool IsClosedContourBlock(DstvContourBlock block)
@@ -3607,7 +3841,20 @@ namespace DSTVER.Core.Geometry
 
             float entryCoord = coordinateMode == HoleCoordinateMode.BProfile
                 ? ResolveNominalFaceEntryCoordinate(header, axis, entrySign)
-                : ResolveFaceEntryCoordinate(triangles, coordinateMode, axis, entrySign, centerA, centerB, searchRadius);
+                : ResolveFaceEntryCoordinate(
+                    triangles,
+                    header,
+                    coordinateMode,
+                    axis,
+                    entrySign,
+                    centerA,
+                    centerB,
+                    searchRadius);
+
+            if (!float.IsFinite(entryCoord))
+            {
+                return false;
+            }
 
             point = ComposePointFromMapping(coordinateMode, axis, entryCoord, centerA, centerB);
             return true;
@@ -3615,6 +3862,7 @@ namespace DSTVER.Core.Geometry
 
         private static float ResolveFaceEntryCoordinate(
             IReadOnlyList<TriangleFace> triangles,
+            Headerizer header,
             HoleCoordinateMode coordinateMode,
             HoleAxis axis,
             int entrySign,
@@ -3622,113 +3870,139 @@ namespace DSTVER.Core.Geometry
             float centerB,
             float searchRadius)
         {
-            float searchRadiusSq = searchRadius * searchRadius;
-            float nearOuterAxisCoord = entrySign > 0 ? float.MinValue : float.MaxValue;
-            float nearOuterDistanceSq = float.MaxValue;
-            bool foundNearOuter = false;
+            float? preferredPlane = TryResolvePreferredLegacyFacePlane(
+                header,
+                axis,
+                entrySign,
+                out float semanticPlane)
+                ? semanticPlane
+                : null;
+            return TryResolveProjectedFacePlane(
+                triangles,
+                coordinateMode,
+                axis,
+                entrySign,
+                centerA,
+                centerB,
+                searchRadius,
+                preferredPlane,
+                out float projectedPlane)
+                ? projectedPlane
+                : float.NaN;
+        }
 
-            float nearAxisCoord = entrySign > 0 ? float.MinValue : float.MaxValue;
-            float nearDistanceSq = float.MaxValue;
-            bool foundNear = false;
+        private static bool TryResolvePreferredLegacyFacePlane(
+            Headerizer header,
+            HoleAxis axis,
+            int entrySign,
+            out float planeCoordinate)
+        {
+            planeCoordinate = 0f;
+            string profileCode = header.StCodeProfile?.Trim() ?? string.Empty;
+            float halfDimension = profileCode.ToUpperInvariant() switch
+            {
+                "I" => axis switch
+                {
+                    HoleAxis.X when header.NbWebThickness > Epsilon => header.NbWebThickness * 0.5f,
+                    HoleAxis.Y when header.NbProfileHeight > Epsilon => header.NbProfileHeight * 0.5f,
+                    _ => 0f
+                },
+                "M" => axis switch
+                {
+                    HoleAxis.X when header.NbFlangeWidth > Epsilon => header.NbFlangeWidth * 0.5f,
+                    HoleAxis.Y when header.NbProfileHeight > Epsilon => header.NbProfileHeight * 0.5f,
+                    _ => 0f
+                },
+                _ => 0f
+            };
+            if (halfDimension <= Epsilon)
+            {
+                return false;
+            }
 
-            float fallbackOuterAxisCoord = entrySign > 0 ? float.MinValue : float.MaxValue;
-            float fallbackOuterDistanceSq = float.MaxValue;
-            bool foundFallbackOuter = false;
+            planeCoordinate = entrySign > 0 ? halfDimension : -halfDimension;
+            return true;
+        }
 
-            float fallbackAxisCoord = entrySign > 0 ? float.MinValue : float.MaxValue;
-            float fallbackDistanceSq = float.MaxValue;
-            bool foundFallback = false;
+        private static bool TryResolveProjectedFacePlane(
+            IReadOnlyList<TriangleFace> triangles,
+            HoleCoordinateMode coordinateMode,
+            HoleAxis axis,
+            int entrySign,
+            float centerA,
+            float centerB,
+            float searchRadius,
+            float? preferredPlane,
+            out float planeCoordinate)
+        {
+            planeCoordinate = 0f;
+            bool found = false;
+            float bestProjectedDistanceSq = float.MaxValue;
+            Vector2 center = new(centerA, centerB);
+            Vector3 axisVector = GetAxisVector(axis);
+            // The modified legacy characterization mesh may already contain the hole
+            // opening, so the BO center can legitimately sit one feature radius away
+            // from the nearest surviving surface triangle. Normal alignment still
+            // prevents end caps and unrelated section faces from becoming anchors.
+            float edgeTolerance = Math.Max(0.75f, searchRadius);
+            float edgeToleranceSq = edgeTolerance * edgeTolerance;
 
             foreach (TriangleFace triangle in triangles)
             {
-                Vector3 centroid = GetTriangleCentroid(triangle);
-                Vector2 footprint = GetFootprintCoordinates(centroid, coordinateMode, axis);
-                float da = footprint.X - centerA;
-                float db = footprint.Y - centerB;
-                float distanceSq = da * da + db * db;
-
-                if (distanceSq > searchRadiusSq * 9f)
+                if (!TryGetTriangleNormal(triangle, out Vector3 normal) ||
+                    Math.Abs(Vector3.Dot(normal, axisVector)) < 0.90f)
                 {
                     continue;
                 }
 
-                float axisCoord = GetAxisValue(centroid, axis);
-                bool betterFallback = !foundFallback
-                    || distanceSq < fallbackDistanceSq - Epsilon
-                    || (Math.Abs(distanceSq - fallbackDistanceSq) <= Epsilon &&
-                        IsMoreOuterAxisCoordinate(axisCoord, fallbackAxisCoord, entrySign));
-
-                if (betterFallback)
+                Vector2 a = GetFootprintCoordinates(triangle.A, coordinateMode, axis);
+                Vector2 b = GetFootprintCoordinates(triangle.B, coordinateMode, axis);
+                Vector2 c = GetFootprintCoordinates(triangle.C, coordinateMode, axis);
+                float distanceSq = 0f;
+                if (!PointInTriangle2D(center, a, b, c))
                 {
-                    foundFallback = true;
-                    fallbackDistanceSq = distanceSq;
-                    fallbackAxisCoord = axisCoord;
+                    distanceSq = Math.Min(
+                        DistanceSquaredPointToSegment2D(center, a, b),
+                        Math.Min(
+                            DistanceSquaredPointToSegment2D(center, b, c),
+                            DistanceSquaredPointToSegment2D(center, c, a)));
+                    if (distanceSq > edgeToleranceSq)
+                    {
+                        continue;
+                    }
                 }
 
-                bool betterFallbackOuter = !foundFallbackOuter
-                    || IsMoreOuterAxisCoordinate(axisCoord, fallbackOuterAxisCoord, entrySign)
-                    || (Math.Abs(axisCoord - fallbackOuterAxisCoord) <= Epsilon &&
-                        distanceSq < fallbackOuterDistanceSq - Epsilon);
-
-                if (betterFallbackOuter)
-                {
-                    foundFallbackOuter = true;
-                    fallbackOuterAxisCoord = axisCoord;
-                    fallbackOuterDistanceSq = distanceSq;
-                }
-
-                if (distanceSq > searchRadiusSq)
+                float candidate = (
+                    GetAxisValue(triangle.A, axis) +
+                    GetAxisValue(triangle.B, axis) +
+                    GetAxisValue(triangle.C, axis)) / 3f;
+                if (!float.IsFinite(candidate))
                 {
                     continue;
                 }
 
-                bool betterNear = !foundNear
-                    || distanceSq < nearDistanceSq - Epsilon
-                    || (Math.Abs(distanceSq - nearDistanceSq) <= Epsilon &&
-                        IsMoreOuterAxisCoordinate(axisCoord, nearAxisCoord, entrySign));
-
-                if (betterNear)
+                const float semanticPlaneTolerance =
+                    (float)(GeometryToleranceContext.DefaultDimensionalToleranceMillimetres * 2d);
+                if (preferredPlane.HasValue &&
+                    Math.Abs(candidate - preferredPlane.Value) > semanticPlaneTolerance)
                 {
-                    foundNear = true;
-                    nearAxisCoord = axisCoord;
-                    nearDistanceSq = distanceSq;
+                    continue;
                 }
 
-                bool betterNearOuter = !foundNearOuter
-                    || IsMoreOuterAxisCoordinate(axisCoord, nearOuterAxisCoord, entrySign)
-                    || (Math.Abs(axisCoord - nearOuterAxisCoord) <= Epsilon &&
-                        distanceSq < nearOuterDistanceSq - Epsilon);
-
-                if (betterNearOuter)
+                const float distanceTieToleranceSq = 0.0025f;
+                bool better = !found ||
+                    distanceSq < bestProjectedDistanceSq - distanceTieToleranceSq ||
+                    (Math.Abs(distanceSq - bestProjectedDistanceSq) <= distanceTieToleranceSq &&
+                     IsMoreOuterAxisCoordinate(candidate, planeCoordinate, entrySign));
+                if (better)
                 {
-                    foundNearOuter = true;
-                    nearOuterAxisCoord = axisCoord;
-                    nearOuterDistanceSq = distanceSq;
+                    found = true;
+                    bestProjectedDistanceSq = distanceSq;
+                    planeCoordinate = candidate;
                 }
             }
 
-            if (foundNearOuter)
-            {
-                return nearOuterAxisCoord;
-            }
-
-            if (foundNear)
-            {
-                return nearAxisCoord;
-            }
-
-            if (foundFallbackOuter)
-            {
-                return fallbackOuterAxisCoord;
-            }
-
-            if (foundFallback)
-            {
-                return fallbackAxisCoord;
-            }
-
-            (float axisMin, float axisMax) = GetAxisRange(triangles, axis);
-            return entrySign > 0 ? axisMax : axisMin;
+            return found;
         }
 
         private static bool IsMoreOuterAxisCoordinate(float candidate, float current, int entrySign)
@@ -4626,6 +4900,12 @@ namespace DSTVER.Core.Geometry
                 out float entryCoord,
                 out float depth);
 
+            if (!float.IsFinite(entryCoord) || !float.IsFinite(depth) || depth <= Epsilon)
+            {
+                warningMessage = "Directional BO row skipped because no local material surface/depth could be resolved at its face coordinates.";
+                return false;
+            }
+
             bool isCountersink = hole.IsCountersink && !isSlot && depth > Epsilon;
             float countersinkEndRadius = radius;
             if (isCountersink)
@@ -4774,6 +5054,7 @@ namespace DSTVER.Core.Geometry
             {
                 float sampledEntry = ResolveFaceEntryCoordinate(
                     triangles,
+                    header,
                     coordinateMode,
                     axis,
                     entrySign,

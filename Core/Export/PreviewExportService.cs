@@ -39,7 +39,10 @@ public sealed class PreviewExportService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(displayMesh);
 
-        PreviewMeshCapture capture = PreviewMeshCapture.TryCreate(displayMesh, request.Fidelity);
+        PreviewMeshCapture capture = PreviewMeshCapture.TryCreate(
+            displayMesh,
+            request.Fidelity,
+            request.SemanticCompleteness);
         if (capture.Snapshot is null)
         {
             return new PreviewExportReport(
@@ -348,7 +351,10 @@ public sealed class PreviewExportService
         int VertexCount,
         int TriangleCount)
     {
-        public static PreviewMeshCapture TryCreate(Mesh mesh, GeometryFidelity fidelity)
+        public static PreviewMeshCapture TryCreate(
+            Mesh mesh,
+            GeometryFidelity fidelity,
+            SemanticCompleteness semanticCompleteness)
         {
             var issues = ImmutableArray.CreateBuilder<PreviewExportIssue>();
             // Capture the mutable presentation boundary once, then validate and serialize only
@@ -365,6 +371,13 @@ public sealed class PreviewExportService
                 issues.Add(new PreviewExportIssue(
                     PreviewExportCodes.FidelityUnavailable,
                     $"Geometry fidelity '{fidelity}' does not identify a usable display preview."));
+            }
+
+            if (semanticCompleteness == SemanticCompleteness.Invalid)
+            {
+                issues.Add(new PreviewExportIssue(
+                    PreviewExportCodes.SemanticsInvalid,
+                    "Invalid source semantics cannot produce a preview export, even when display stock is available."));
             }
 
             if (vertexCount == 0)

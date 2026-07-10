@@ -18,7 +18,11 @@ public sealed class HelpSafetyContentTests
             "Exports the active part to STEP AP203",
             "Export a triangulated review mesh to STL or STEP",
             "writes a tessellated shell",
-            "Use STEP when the recipient expects"
+            "Use STEP when the recipient expects",
+            "Requests certified STL export",
+            "STEP remains disabled in normal builds",
+            "STEP is also disabled in normal builds",
+            "do not treat the preview as completed manufacturing geometry or export it"
         ];
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
@@ -31,11 +35,34 @@ public sealed class HelpSafetyContentTests
         }
 
         string exporting = File.ReadAllText(Path.Combine(HelpDirectory, "exporting.html"));
-        Assert.Contains("Current audit state: geometry export is blocked", exporting, StringComparison.Ordinal);
-        Assert.Contains("STEP</strong> is disabled in normal builds", exporting, StringComparison.Ordinal);
+        Assert.Contains("Current audit state: certified manufacturing export is blocked", exporting, StringComparison.Ordinal);
+        Assert.Contains("PROCESSED &middot; APPROXIMATE is a completed result", exporting, StringComparison.Ordinal);
+        Assert.Contains("Reprocessing unchanged source is not an upgrade", exporting, StringComparison.Ordinal);
+        Assert.Contains("Preview STL", exporting, StringComparison.Ordinal);
+        Assert.Contains("millimetres assumed", exporting, StringComparison.Ordinal);
+        Assert.Contains("display line overlays and unapplied operations are excluded", exporting, StringComparison.Ordinal);
+        Assert.Contains("Experimental Wire STEP", exporting, StringComparison.Ordinal);
+        Assert.Contains("triangle-wire only", exporting, StringComparison.Ordinal);
+        Assert.Contains("NOT FOR MANUFACTURING", exporting, StringComparison.Ordinal);
+        Assert.Contains("usable processed preview geometry", exporting, StringComparison.Ordinal);
+        Assert.DoesNotContain("Production STEP is available", exporting, StringComparison.OrdinalIgnoreCase);
+
+        string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
+        Assert.Contains("PROCESSED &middot; APPROXIMATE", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Reference export versus certified export", gettingStarted, StringComparison.Ordinal);
+
+        string commands = File.ReadAllText(Path.Combine(HelpDirectory, "commands-and-shortcuts.html"));
+        Assert.Contains("Preview STL", commands, StringComparison.Ordinal);
+        Assert.Contains("Experimental Wire STEP", commands, StringComparison.Ordinal);
+        Assert.Contains("triangle-wire only", commands, StringComparison.Ordinal);
+
+        string troubleshooting = File.ReadAllText(Path.Combine(HelpDirectory, "troubleshooting.html"));
+        Assert.Contains("Processing completed with a usable preview", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("does not upgrade the document", troubleshooting, StringComparison.Ordinal);
 
         string support = File.ReadAllText(Path.Combine(HelpDirectory, "dstv-content-support.html"));
         Assert.Contains("id=\"dstver-capability-matrix\"", support, StringComparison.Ordinal);
+        Assert.Contains("UNSUPPORTED</strong> is reserved for documents without usable geometry", support, StringComparison.Ordinal);
     }
 
     [Fact]

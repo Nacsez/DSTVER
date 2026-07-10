@@ -215,6 +215,7 @@ public sealed class DocumentStatusEvaluatorTests
 
         Assert.Equal(DocumentStatusBadge.Approximate, result.Badge);
         Assert.Equal("APPROXIMATE", result.BadgeText);
+        Assert.Equal("PROCESSED · APPROXIMATE", result.ProcessedBadgeText);
         Assert.Equal(
             [
                 DocumentStatusDiagnosticCodes.GeometryPreview,

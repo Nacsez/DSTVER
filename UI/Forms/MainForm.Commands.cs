@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
@@ -189,21 +190,21 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-stl",
-                Text = "Export STL",
+                Text = "Preview STL",
                 IconKey = "exportSTLButton.Image",
                 Group = "Export",
                 Shortcut = Keys.Control | Keys.Shift | Keys.S,
-                CanExecute = CanExportCurrentPart,
+                CanExecute = CanPreviewExportCurrentPart,
                 Execute = () => exportSTLButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
             {
                 Id = "export-step",
-                Text = "STEP (Disabled)",
+                Text = "Experimental Wire STEP",
                 IconKey = "exportSTEPButton.Image",
                 Group = "Export",
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
-                CanExecute = () => false,
+                CanExecute = CanPreviewExportCurrentPart,
                 Execute = () => exportSTEPButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -349,12 +350,14 @@ namespace DSTVER.UI.Forms
                     button.Enabled = command.IsEnabled;
             }
 
-            exportSTLInlineButton.Enabled = CanExportCurrentPart();
-            exportSTEPInlineButton.Enabled = false;
+            exportSTLInlineButton.Enabled = CanPreviewExportCurrentPart();
+            exportSTEPInlineButton.Enabled = CanPreviewExportCurrentPart();
             exportSTLInlineButton.Text = exportSTLInlineButton.Enabled
-                ? "Export Certified STL (millimetres assumed)"
-                : "Certified STL (blocked by document status)";
-            exportSTEPInlineButton.Text = "STEP (experimental / disabled)";
+                ? "Export Preview STL (mm assumed)"
+                : "Preview STL (no usable geometry)";
+            exportSTEPInlineButton.Text = exportSTEPInlineButton.Enabled
+                ? "Export Experimental Wire STEP"
+                : "Experimental Wire STEP (no usable geometry)";
         }
 
         private void ShowCommandSearch()
@@ -454,10 +457,20 @@ namespace DSTVER.UI.Forms
         }
 
         private bool HasSelectedPart() => projectTreeView.SelectedNode?.Tag is FileNode;
-        private bool CanExportCurrentPart() =>
+        private bool CanPreviewExportCurrentPart() =>
+            !previewExportInProgress &&
             HasSelectedPart() &&
             hasValidPartData &&
-            currentDocumentStatus?.Commands.CanExport == true;
+            loadedPart?.SemanticCompleteness != SemanticCompleteness.Invalid &&
+            currentDocumentStatus?.Badge is
+                DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated &&
+            currentGeometryResult is
+            {
+                Fidelity: not GeometryFidelity.Unsupported and not GeometryFidelity.Failed,
+                SolidMesh.Vertices.Count: > 0
+            } &&
+            (currentGeometryResult.SolidMesh.Triangles.Count > 0 ||
+             currentGeometryResult.SolidMesh.Indices.Count > 0);
 
         private static Size GetCommandButtonSize(bool compact, float fontScale)
         {

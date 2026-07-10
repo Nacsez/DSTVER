@@ -9,8 +9,8 @@ This file records the decisions used to turn the QA audit into implementation wo
 - Target milestone: public beta with certified `B`, `I`, and `L` capability cells and certified STL.
 - `U`, `M`, `T`, `RU`, `RO`, and unknown profiles remain preview-only until individually certified.
 - Legacy or fallback geometry is never eligible for certified export.
-- End-user approximate export is disabled. Developer-only reference export may be enabled explicitly and must identify itself as approximate.
-- The current STEP curve-set writer is experimental and is not a production STEP representation.
+- Certified end-user export remains disabled for approximate geometry. A separate acknowledged reference route may export a usable processed display mesh only when the file, UI, and report identify it as `APPROXIMATE PREVIEW - NOT FOR MANUFACTURING`.
+- Experimental Wire STEP is a product-rooted triangle-wire curve set, not faces, a shell, B-rep solid, analytic feature model, or production STEP representation.
 
 ## Geometry and semantic policy
 
@@ -31,11 +31,21 @@ This file records the decisions used to turn the QA audit into implementation wo
 
 - Normal legacy preview never runs the historical global subdivision/sample-deletion path. That path remains available only to frozen characterization tests and explicit developer diagnostics.
 - Preview profiles display bounded nominal stock with bounded entry/exit, slot, and countersink contours for recognized BO rows. The contours are not applied topology and retain blocking operation accounting.
+- Directional BO intent is anchored only to a locally intersecting surface whose normal matches the requested face axis. Whole-stock extrema and unrelated end caps are not valid fallbacks; unresolved local faces skip the overlay with a diagnostic.
+- Compatible open KO/PU construction geometry is clipped in the source face frame against the corresponding expanded AK material domain. Clipped fragments remain open and generate a visible dialect/clipping warning.
 - Profile outlines may be inferred only from the untouched nominal preview stock. For `B`, the bounded source is captured after AK/IK/SC work and before directional-hole refinement. Edges from a modified dense triangle soup are not shown as manufacturing lines.
 - Normal hidden preview lines use a distinct muted style; X-Ray intentionally uses a stronger amber through-model overlay. Render passes reset depth, blend, mask, polygon, and line state, and the translucent pass explicitly accepts the depth pre-pass result so output cannot depend on the previous frame.
 - Bulk import does not pretend every row was processed. Nodes transition from `NOT PROCESSED` through `PROCESSING` to their own completed state.
 - `Reload & Reprocess` rereads disk bytes into a new immutable snapshot. An I/O failure preserves the prior snapshot; unchanged bytes still force a deterministic rebuild.
-- An incomplete semantic document with usable `ApproximatePreview` geometry is labeled `APPROXIMATE`; its source-linked blockers remain visible and measurement/export remain disabled. `UNSUPPORTED` is reserved for documents without usable geometry, while structurally malformed semantics remain `INVALID`.
+- An incomplete semantic document with usable `ApproximatePreview` geometry is labeled `PROCESSED · APPROXIMATE`; its source-linked blockers remain visible and certified measurement/export remain disabled. `PROCESSED` means parsing/build evaluation completed, not that every operation was applied. `UNSUPPORTED` is reserved for documents without usable geometry, while structurally malformed semantics remain `INVALID`.
+
+## Reference-export policy
+
+- Preview STL serializes only immutable-captured display triangles as deterministic invariant-culture ASCII, assumes millimetres, validates mesh structure before writing, and atomically replaces the destination while reporting geometry/output hashes.
+- Experimental Wire STEP serializes each display triangle as a closed polyline in a millimetre geometric curve set. It carries permanent wire-only and not-for-manufacturing labels.
+- Display line overlays, marking overlays, source-intent rings, and every unresolved or unapplied source operation are excluded from both reference formats and counted in the export warning/report.
+- `Unsupported`, `Failed`, empty, non-finite, invalid-index, incomplete-triangle, or degenerate display meshes cannot use the reference route.
+- Production STEP and certified STL remain governed by their independent canonical, operation-accounting, topology, round-trip, and interoperability gates.
 
 ## Camera defaults
 

@@ -3,6 +3,7 @@ using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Export;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
@@ -48,8 +49,10 @@ namespace DSTVER.UI.Forms
         private GeometryBuildResult? currentGeometryResult;
         private DocumentStatusResult? currentDocumentStatus;
         private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
+        private readonly PreviewExportService previewExportService = new();
         private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;
         private bool hasValidPartData;
+        private bool previewExportInProgress;
         private RenderViewMode renderViewMode = RenderViewMode.XRay;
         private bool showOverlayLines = true;
 

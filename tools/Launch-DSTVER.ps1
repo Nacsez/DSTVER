@@ -12,6 +12,8 @@ $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $repositoryRoot 'DSTVER.csproj'
+$packageLockPath = Join-Path $repositoryRoot 'packages.lock.json'
+$assetsPath = Join-Path $repositoryRoot 'obj\project.assets.json'
 $localDotnet = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
 
 if (Test-Path -LiteralPath $localDotnet) {
@@ -35,15 +37,34 @@ $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 
 Push-Location $repositoryRoot
 try {
+    $restoreInputs = @($projectPath, $packageLockPath) |
+        Where-Object { Test-Path -LiteralPath $_ }
+    $needsRestore = -not (Test-Path -LiteralPath $assetsPath)
+    if (-not $needsRestore) {
+        $assetsTimestamp = (Get-Item -LiteralPath $assetsPath).LastWriteTimeUtc
+        $needsRestore = $restoreInputs |
+            Where-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc -gt $assetsTimestamp } |
+            Select-Object -First 1
+    }
+
+    if ($needsRestore) {
+        Write-Host 'Dependency inputs changed; restoring locked packages once...' -ForegroundColor Cyan
+        & $dotnet restore $projectPath --locked-mode --nologo
+        if ($LASTEXITCODE -ne 0) {
+            throw "DSTVER locked restore exited with code $LASTEXITCODE."
+        }
+    }
+
     if ($BuildOnly) {
         Write-Host "Building DSTVER application only ($Configuration)..." -ForegroundColor Cyan
-        & $dotnet build $projectPath --configuration $Configuration --nologo
+        & $dotnet build $projectPath --configuration $Configuration --no-restore --nologo
     }
     else {
         $runArguments = @(
             'run',
             '--project', $projectPath,
-            '--configuration', $Configuration
+            '--configuration', $Configuration,
+            '--no-restore'
         )
         if ($NoBuild) {
             $runArguments += '--no-build'

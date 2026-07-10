@@ -184,6 +184,13 @@ public sealed class DocumentStatusResult
 
     public string BadgeText => Badge.ToString().ToUpperInvariant();
 
+    /// <summary>
+    /// Presentation text used after parsing and geometry evaluation have completed.
+    /// Processing completion and geometry fidelity are deliberately separate concepts:
+    /// a processed document can still be an approximate, unsupported, or invalid result.
+    /// </summary>
+    public string ProcessedBadgeText => $"PROCESSED · {BadgeText}";
+
     public ImmutableArray<DocumentStatusReason> Reasons { get; }
 
     public DocumentCommandEligibility Commands { get; }

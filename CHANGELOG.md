@@ -20,25 +20,34 @@ published; audit-integration commits do not by themselves constitute a release.
   settings, and cancellable generation/cache foundations.
 - Responsive safe-preview policy, explicit reload/reprocess command, per-node processing labels,
   direct X-Ray command, and capability-registry-generated help table.
+- Explicitly non-manufacturing Preview STL and Experimental Wire STEP reference output with
+  immutable display-mesh capture, preflight, deterministic serialization, atomic replacement,
+  hashes, and permanent safety metadata.
 - Pinned SDK/dependency locks, bounded validation runner, hardened CI, QA documentation, and
   architecture decision records.
 
 ### Changed
 
-- All UI export routes now fail closed before choosing/writing a destination unless the
-  complete certification chain is available.
+- Certified UI export remains fail-closed unless the complete certification chain is available.
+  Separate acknowledged reference routes accept only usable processed display geometry and
+  never claim manufacturing fitness.
 - Legacy geometry and adjacency-derived edges are restricted to preview paths.
 - Normal interactive legacy viewing now uses bounded nominal stock plus entry/exit, slot, and
   countersink preview contours instead of global sampled triangle deletion; unapplied operations
-  remain explicitly approximate and export-blocked.
+  remain explicitly approximate and certification-blocked.
 - X-Ray once again renders translucent surfaces and stronger through-model overlays without
   depending on leaked GL state. Other hidden lines retain a distinct muted style. Front-face KO
   marking coordinates now share the positive face-local Y mapping used by hole placement.
+- Directional BO overlays now anchor to the requested local material surface rather than an
+  unrelated stock extremum. Compatible KO/PU construction geometry is clipped to its face's AK
+  material domain, and completed preview status reads `PROCESSED · APPROXIMATE`.
 - Overlay diagnostics default off and write outside the repository when explicitly enabled.
+- The workbook-level application launcher reuses restored packages and performs a locked
+  restore only when dependency inputs change; it remains independent of tests and smoke runs.
 
 ### Removed
 
-- Normal end-user access to the experimental STEP command.
+- Any production-solid or manufacturing claim from the experimental wire STEP command.
 - Stale serialized WinForms `ImageList` data that triggered BinaryFormatter build warnings.
 
 ### Known incomplete gates
