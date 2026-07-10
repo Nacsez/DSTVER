@@ -1,6 +1,14 @@
 # DSTVER
 DSTV File Reader, Parser and Visualizer
 
+## Project Layout
+
+- `App/`: Application entrypoint and startup wiring.
+- `UI/`: WinForms forms, controls, and UI command models.
+- `Core/`: Domain, parsing, geometry, rendering, export, and diagnostics logic.
+- `Infrastructure/`: Settings persistence, theming, and UI styling helpers.
+- `testdata/`: Sample DSTV files and local diagnostics artifacts used for testing.
+
 ## Export formats
 
 The application can export meshes to both STL and STEP (AP203) files. The

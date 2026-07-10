@@ -1,0 +1,598 @@
+﻿using OpenTK.Graphics.OpenGL;
+using OpenTK.Mathematics;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using DSTVER.Core.Geometry;
+using DSTVER.Core.Rendering;
+
+namespace DSTVER.UI.Forms
+{
+    public partial class MainForm : Form
+    {
+        private void glControl_Load(object sender, EventArgs e)
+        {
+            var bg = palette.ViewportBackground;
+            GL.ClearColor(bg.R / 255f, bg.G / 255f, bg.B / 255f, 1f);
+            GL.Enable(EnableCap.DepthTest);
+
+            string vs = @"
+                #version 330 core
+                layout(location = 0) in vec3 aPosition;
+                layout(location = 1) in vec3 aColor;
+                uniform mat4 mvp;
+                uniform vec2 viewportDrag;
+                out vec3 vColor;
+                out vec3 vPosition;
+                void main(){ gl_Position = mvp * vec4(aPosition, 1.0); gl_Position.xy += viewportDrag; vColor = aColor; vPosition = aPosition; }
+            ";
+
+            string fs = @"
+                #version 330 core
+                in vec3 vColor;
+                in vec3 vPosition;
+                uniform int renderMode;
+                uniform vec3 lightDirection;
+                uniform float ambientStrength;
+                uniform float baseAlpha;
+                uniform int useForcedColor;
+                uniform vec3 forcedColor;
+                out vec4 fragColor;
+                void main(){
+                    vec3 baseColor = useForcedColor == 1 ? forcedColor : vColor;
+                    if (renderMode == 2)
+                    {
+                        vec3 p = normalize(abs(vPosition) + vec3(0.001));
+                        baseColor = 0.25 + 0.75 * vec3(p.z, p.y, p.x);
+                    }
+
+                    if (renderMode == 1)
+                    {
+                        vec3 dx = dFdx(vPosition);
+                        vec3 dy = dFdy(vPosition);
+                        vec3 n = normalize(cross(dx, dy));
+                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
+                        float light = clamp(ambientStrength + (1.0 - ambientStrength) * diffuse, 0.0, 1.0);
+                        fragColor = vec4(baseColor * light, 1.0);
+                    }
+                    else if (renderMode == 3)
+                    {
+                        vec3 dx = dFdx(vPosition);
+                        vec3 dy = dFdy(vPosition);
+                        vec3 n = normalize(cross(dx, dy));
+                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
+                        float stepped = floor(diffuse * 4.0) / 3.0;
+                        float rim = pow(1.0 - abs(n.z), 2.0) * 0.18;
+                        float light = clamp(ambientStrength + (1.0 - ambientStrength) * stepped + rim, 0.0, 1.0);
+                        vec3 studioColor = vec3(0.88, 0.9, 0.94) * light;
+                        fragColor = vec4(studioColor, 1.0);
+                    }
+                    else if (renderMode == 4)
+                    {
+                        vec3 dx = dFdx(vPosition);
+                        vec3 dy = dFdy(vPosition);
+                        vec3 n = normalize(cross(dx, dy));
+                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
+                        float light = clamp((ambientStrength * 0.7) + (1.0 - ambientStrength) * diffuse, 0.0, 1.0);
+                        vec3 xrayTint = vec3(0.38, 0.88, 0.95);
+                        fragColor = vec4(mix(baseColor, xrayTint, 0.75) * light, baseAlpha);
+                    }
+                    else
+                    {
+                        fragColor = vec4(baseColor, baseAlpha);
+                    }
+                }
+            ";
+
+            shaderProgram = CreateShaderProgram(vs, fs);
+            mvpUniformLocation = GL.GetUniformLocation(shaderProgram, "mvp");
+            viewportDragUniformLocation = GL.GetUniformLocation(shaderProgram, "viewportDrag");
+            renderModeUniformLocation = GL.GetUniformLocation(shaderProgram, "renderMode");
+            lightDirectionUniformLocation = GL.GetUniformLocation(shaderProgram, "lightDirection");
+            ambientUniformLocation = GL.GetUniformLocation(shaderProgram, "ambientStrength");
+            baseAlphaUniformLocation = GL.GetUniformLocation(shaderProgram, "baseAlpha");
+            useForcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "useForcedColor");
+            forcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "forcedColor");
+            meshRenderer = new RenderMesh();
+            renderCube = new RenderCube(glControl.Width, glControl.Height);
+            GL.Enable(EnableCap.LineSmooth);
+            glInitialized = true;
+        }
+
+        private void glControl_Resize(object sender, EventArgs e)
+        {
+            if (glControl.Width <= 0 || glControl.Height <= 0) return;
+            GL.Viewport(0, 0, glControl.Width, glControl.Height);
+            viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
+            projectionMatrix = Matrix4.CreatePerspectiveFieldOfView((float)Math.PI / 4, glControl.Width / (float)glControl.Height, 1.0f, 10000.0f);
+            renderCube?.UpdateControlSize(glControl.Width, glControl.Height);
+        }
+
+        private void glControl_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left) lastLeftMousePos = new Vector2(e.X, e.Y);
+            else if (e.Button == MouseButtons.Right)
+            {
+                int mouseX = e.X;
+                int mouseY = viewport.Height - e.Y;
+                lastIntersection = ProfileRender.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
+            }
+            else if (e.Button == MouseButtons.Middle) lastMiddleMousePos = new Vector2(e.X, e.Y);
+        }
+
+        private void glControl_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                Vector2 delta = new(e.X - lastLeftMousePos.X, e.Y - lastLeftMousePos.Y);
+                lastLeftMousePos = new Vector2(e.X, e.Y);
+                cameraAngleX += delta.X * 0.5f;
+                cameraAngleY = MathHelper.Clamp(cameraAngleY - delta.Y * 0.5f, -89f, 89f);
+                UpdateHud();
+                glControl.Invalidate();
+            }
+            else if (e.Button == MouseButtons.Right)
+            {
+                int mouseX = e.X;
+                int mouseY = viewport.Height - e.Y;
+                Vector3 newIntersection = ProfileRender.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
+                targetPosition += newIntersection - lastIntersection;
+                lastIntersection = newIntersection;
+                UpdateHud();
+                glControl.Invalidate();
+            }
+            else if (e.Button == MouseButtons.Middle)
+            {
+                Vector2 currentMiddlePos = new(e.X, e.Y);
+                viewportDragOffset += (currentMiddlePos - lastMiddleMousePos) * 1000f;
+                lastMiddleMousePos = currentMiddlePos;
+                UpdateHud();
+                glControl.Invalidate();
+            }
+        }
+
+        private void glControl_Paint(object sender, PaintEventArgs e)
+        {
+            if (!glInitialized) return;
+            if (meshRenderer is null || renderCube is null) return;
+            GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+
+            int headerSignature = CalculateHeaderSignature();
+            if (headerSignature != lastBuiltHeaderSignature) geometryDirty = true;
+
+            Matrix4 view = GetViewMatrix();
+            Matrix4 mvp = Matrix4.Identity * view * projectionMatrix;
+            GL.UseProgram(shaderProgram);
+            GL.UniformMatrix4(mvpUniformLocation, false, ref mvp);
+            RenderModeVisualProfile modeProfile = GetRenderModeVisualProfile(renderViewMode);
+            GL.Uniform3(lightDirectionUniformLocation, modeProfile.LightDirection);
+            GL.Uniform1(ambientUniformLocation, modeProfile.AmbientStrength);
+            GL.Uniform1(useForcedColorUniformLocation, 0);
+
+            Vector2 drag = new(2f * viewportDragOffset.X / Math.Max(1, glControl.Width), -2f * viewportDragOffset.Y / Math.Max(1, glControl.Height));
+            GL.Uniform2(viewportDragUniformLocation, drag);
+
+            if (geometryDirty)
+            {
+                if (loadedPart is not null)
+                {
+                    currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
+                    meshRenderer.BuildFromMesh(
+                        currentGeometryResult.SolidMesh,
+                        currentGeometryResult.ContourOverlays,
+                        currentGeometryResult.MarkingOverlays,
+                        loadedPart.Header.StCodeProfile);
+
+                    int additionalWarnings = Math.Max(0, currentGeometryResult.BuildWarnings.Count - loadedPart.Warnings.Count);
+                    if (additionalWarnings > 0)
+                    {
+                        SetStatus($"Geometry built with {additionalWarnings} build warning(s).", true);
+                    }
+                }
+                else
+                {
+                    meshRenderer.BuildProfileMesh(headerizer.StCodeProfile, headerizer.NbLength, headerizer.NbWebThickness, headerizer.NbFlangeWidth, headerizer.NbProfileHeight, headerizer.NbFlangeThickness);
+                    currentGeometryResult = null;
+                }
+
+                lastBuiltHeaderSignature = headerSignature;
+                geometryDirty = false;
+            }
+
+            GL.Enable(EnableCap.PolygonOffsetFill);
+            GL.PolygonOffset(1.2f, 1.2f);
+            GL.PolygonMode(TriangleFace.FrontAndBack, modeProfile.WireframeTriangles ? PolygonMode.Line : PolygonMode.Fill);
+            GL.Uniform1(renderModeUniformLocation, GetTriangleShaderMode(renderViewMode));
+            GL.Uniform1(baseAlphaUniformLocation, modeProfile.SurfaceAlpha);
+
+            if (modeProfile.EnableSurfaceBlend)
+            {
+                // Depth pre-pass so overlay hidden-line dimming can reliably detect occlusion.
+                GL.ColorMask(false, false, false, false);
+                GL.Disable(EnableCap.Blend);
+                GL.DepthMask(true);
+                meshRenderer.DrawTriangles();
+                GL.ColorMask(true, true, true, true);
+
+                GL.Enable(EnableCap.Blend);
+                GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                GL.DepthMask(false);
+            }
+
+            meshRenderer.DrawTriangles();
+
+            if (modeProfile.EnableSurfaceBlend)
+            {
+                GL.DepthMask(true);
+                GL.Disable(EnableCap.Blend);
+            }
+
+            GL.Disable(EnableCap.PolygonOffsetFill);
+            GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+            GL.Uniform1(renderModeUniformLocation, 0);
+            if (showOverlayLines)
+            {
+                DrawOverlayPasses(meshRenderer, modeProfile);
+            }
+            DrawMarkingPass(meshRenderer);
+            GL.Uniform1(useForcedColorUniformLocation, 0);
+            GL.Uniform1(baseAlphaUniformLocation, 1f);
+            GL.BindVertexArray(0);
+
+            GL.GetInteger(GetPName.Viewport, savedViewport);
+            int minDimension = Math.Min(glControl.Width, glControl.Height);
+            int cubeSize = Math.Max(80, (int)(minDimension * 0.20f));
+            int margin = Math.Max(8, (int)(minDimension * 0.02f));
+            GL.Viewport(glControl.Width - cubeSize - margin, glControl.Height - cubeSize - margin, cubeSize, cubeSize);
+            GL.Clear(ClearBufferMask.DepthBufferBit);
+
+            float radX = MathHelper.DegreesToRadians(cameraAngleX);
+            float radY = MathHelper.DegreesToRadians(cameraAngleY);
+            Vector3 camDir = new((float)(Math.Cos(radY) * Math.Sin(radX)), (float)Math.Sin(radY), (float)(Math.Cos(radY) * Math.Cos(radX)));
+            Matrix4 viewCube = Matrix4.LookAt(camDir * 2.0f, Vector3.Zero, Vector3.UnitY);
+            Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(45f), 1f, 0.1f, 100f);
+            Matrix4 mvpCube = Matrix4.CreateScale(0.8f) * viewCube * projCube;
+            GL.UniformMatrix4(mvpUniformLocation, false, ref mvpCube);
+            GL.Uniform2(viewportDragUniformLocation, Vector2.Zero);
+            GL.Uniform1(renderModeUniformLocation, 0);
+            GL.Uniform1(useForcedColorUniformLocation, 0);
+            GL.Uniform1(baseAlphaUniformLocation, 1f);
+            renderCube.Draw();
+            GL.BindVertexArray(0);
+            GL.UseProgram(0);
+            GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+            glControl.SwapBuffers();
+        }
+
+        private void DrawOverlayPasses(RenderMesh renderer, RenderModeVisualProfile modeProfile)
+        {
+            GL.Uniform1(renderModeUniformLocation, 0);
+            GL.Uniform1(useForcedColorUniformLocation, 1);
+            GL.DepthFunc(DepthFunction.Lequal);
+            float obscuredAlpha = modeProfile.VisibleOverlayAlpha * 0.5f;
+            if (obscuredAlpha > 0f)
+            {
+                GL.Enable(EnableCap.Blend);
+                GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                GL.Disable(EnableCap.DepthTest);
+                GL.Uniform3(forcedColorUniformLocation, modeProfile.VisibleOverlayColor);
+                GL.Uniform1(baseAlphaUniformLocation, obscuredAlpha);
+                renderer.DrawLineOverlays(modeProfile.HiddenOverlayWidth);
+                GL.Enable(EnableCap.DepthTest);
+                GL.Disable(EnableCap.Blend);
+            }
+
+            GL.Uniform3(forcedColorUniformLocation, modeProfile.VisibleOverlayColor);
+            GL.Uniform1(baseAlphaUniformLocation, modeProfile.VisibleOverlayAlpha);
+            renderer.DrawLineOverlays(modeProfile.VisibleOverlayWidth);
+        }
+
+        private void DrawMarkingPass(RenderMesh renderer)
+        {
+            GL.Uniform1(renderModeUniformLocation, 0);
+            GL.Uniform1(useForcedColorUniformLocation, 1);
+            GL.Uniform3(forcedColorUniformLocation, new Vector3(0.95f, 0.78f, 0.22f));
+            GL.Uniform1(baseAlphaUniformLocation, 1f);
+            renderer.DrawMarkingOverlays(2.2f);
+        }
+
+        private static RenderModeVisualProfile GetRenderModeVisualProfile(RenderViewMode mode)
+        {
+            Vector3 defaultLight = new(0.45f, 0.8f, 0.35f);
+            return mode switch
+            {
+                RenderViewMode.Shaded => new RenderModeVisualProfile(
+                    lightDirection: defaultLight,
+                    ambientStrength: 0.32f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.3f,
+                    visibleOverlayAlpha: 1f,
+                    hiddenOverlayWidth: 1.4f,
+                    hiddenOverlayAlpha: 0.16f,
+                    visibleOverlayColor: new Vector3(1.0f, 0.93f, 0.36f),
+                    hiddenOverlayColor: new Vector3(0.35f, 0.64f, 0.84f)),
+                RenderViewMode.Flat => new RenderModeVisualProfile(
+                    lightDirection: defaultLight,
+                    ambientStrength: 0.34f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.5f,
+                    visibleOverlayAlpha: 1f,
+                    hiddenOverlayWidth: 1.5f,
+                    hiddenOverlayAlpha: 0.24f,
+                    visibleOverlayColor: new Vector3(1.0f, 0.90f, 0.24f),
+                    hiddenOverlayColor: new Vector3(0.29f, 0.56f, 0.75f)),
+                RenderViewMode.Colorful => new RenderModeVisualProfile(
+                    lightDirection: new Vector3(0.36f, 0.92f, 0.28f),
+                    ambientStrength: 0.40f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.4f,
+                    visibleOverlayAlpha: 0.98f,
+                    hiddenOverlayWidth: 1.4f,
+                    hiddenOverlayAlpha: 0.18f,
+                    visibleOverlayColor: new Vector3(1.0f, 0.97f, 0.72f),
+                    hiddenOverlayColor: new Vector3(0.40f, 0.58f, 0.69f)),
+                RenderViewMode.Wireframe => new RenderModeVisualProfile(
+                    lightDirection: defaultLight,
+                    ambientStrength: 0.30f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: true,
+                    visibleOverlayWidth: 1.9f,
+                    visibleOverlayAlpha: 0.9f,
+                    hiddenOverlayWidth: 1.0f,
+                    hiddenOverlayAlpha: 0.07f,
+                    visibleOverlayColor: new Vector3(0.30f, 0.92f, 1.0f),
+                    hiddenOverlayColor: new Vector3(0.24f, 0.52f, 0.67f)),
+                RenderViewMode.XRay => new RenderModeVisualProfile(
+                    lightDirection: new Vector3(0.28f, 0.95f, 0.22f),
+                    ambientStrength: 0.38f,
+                    surfaceAlpha: 0.34f,
+                    enableSurfaceBlend: true,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.8f,
+                    visibleOverlayAlpha: 1f,
+                    hiddenOverlayWidth: 2.2f,
+                    hiddenOverlayAlpha: 0.42f,
+                    visibleOverlayColor: new Vector3(1.0f, 0.95f, 0.35f),
+                    hiddenOverlayColor: new Vector3(0.36f, 0.75f, 0.90f)),
+                RenderViewMode.Studio => new RenderModeVisualProfile(
+                    lightDirection: new Vector3(0.62f, 0.74f, 0.18f),
+                    ambientStrength: 0.28f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.2f,
+                    visibleOverlayAlpha: 1f,
+                    hiddenOverlayWidth: 1.3f,
+                    hiddenOverlayAlpha: 0.18f,
+                    visibleOverlayColor: new Vector3(0.98f, 0.84f, 0.28f),
+                    hiddenOverlayColor: new Vector3(0.33f, 0.61f, 0.80f)),
+                _ => new RenderModeVisualProfile(
+                    lightDirection: defaultLight,
+                    ambientStrength: 0.34f,
+                    surfaceAlpha: 1f,
+                    enableSurfaceBlend: false,
+                    wireframeTriangles: false,
+                    visibleOverlayWidth: 2.2f,
+                    visibleOverlayAlpha: 1f,
+                    hiddenOverlayWidth: 1.2f,
+                    hiddenOverlayAlpha: 0.15f,
+                    visibleOverlayColor: new Vector3(1.0f, 0.93f, 0.36f),
+                    hiddenOverlayColor: new Vector3(0.35f, 0.64f, 0.84f))
+            };
+        }
+
+        private readonly struct RenderModeVisualProfile
+        {
+            public RenderModeVisualProfile(
+                Vector3 lightDirection,
+                float ambientStrength,
+                float surfaceAlpha,
+                bool enableSurfaceBlend,
+                bool wireframeTriangles,
+                float visibleOverlayWidth,
+                float visibleOverlayAlpha,
+                float hiddenOverlayWidth,
+                float hiddenOverlayAlpha,
+                Vector3 visibleOverlayColor,
+                Vector3 hiddenOverlayColor)
+            {
+                LightDirection = lightDirection;
+                AmbientStrength = ambientStrength;
+                SurfaceAlpha = surfaceAlpha;
+                EnableSurfaceBlend = enableSurfaceBlend;
+                WireframeTriangles = wireframeTriangles;
+                VisibleOverlayWidth = visibleOverlayWidth;
+                VisibleOverlayAlpha = visibleOverlayAlpha;
+                HiddenOverlayWidth = hiddenOverlayWidth;
+                HiddenOverlayAlpha = hiddenOverlayAlpha;
+                VisibleOverlayColor = visibleOverlayColor;
+                HiddenOverlayColor = hiddenOverlayColor;
+            }
+
+            public Vector3 LightDirection { get; }
+            public float AmbientStrength { get; }
+            public float SurfaceAlpha { get; }
+            public bool EnableSurfaceBlend { get; }
+            public bool WireframeTriangles { get; }
+            public float VisibleOverlayWidth { get; }
+            public float VisibleOverlayAlpha { get; }
+            public float HiddenOverlayWidth { get; }
+            public float HiddenOverlayAlpha { get; }
+            public Vector3 VisibleOverlayColor { get; }
+            public Vector3 HiddenOverlayColor { get; }
+        }
+
+        private void glControl_MouseUp(object sender, MouseEventArgs e)
+        {
+            if (renderCube is null) return;
+            if (e.Button != MouseButtons.Left) return;
+            Vector2 mousePoint = new(e.X, e.Y);
+            if (!renderCube.IsPointInside(mousePoint)) return;
+            int face = renderCube.GetFaceAtPoint(mousePoint);
+            if (face == -1) return;
+            (cameraAngleX, cameraAngleY) = renderCube.GetFaceOrientation(face);
+            cameraZoom = DefaultCameraZoom;
+            targetPosition = new Vector3(0, 0, 0);
+            viewportDragOffset = new Vector2(0, 0);
+            UpdateHud();
+            glControl.Invalidate();
+        }
+
+        private void glControl_MouseWheel(object sender, MouseEventArgs e)
+        {
+            float zoomFactor = ComputeZoomStep(cameraZoom);
+            int direction = appSettings.ReverseScrollWheel ? -1 : 1;
+            cameraZoom += e.Delta > 0 ? -zoomFactor * direction : zoomFactor * direction;
+            cameraZoom = Math.Clamp(cameraZoom, MinCameraZoom, MaxCameraZoom);
+            UpdateHud();
+            glControl.Invalidate();
+        }
+
+        private static float ComputeZoomStep(float currentZoom)
+        {
+            float normalized = Math.Max(currentZoom, DefaultCameraZoom) / DefaultCameraZoom;
+            float cubicScale = MathF.Pow(normalized, 3f);
+            float baseStep = 10.0f;
+            float scaledStep = baseStep * cubicScale;
+            float cappedStep = Math.Max(baseStep, currentZoom * 0.35f);
+            return MathF.Min(scaledStep, cappedStep);
+        }
+
+        private void redrawButton_Click(object? sender, EventArgs e)
+        {
+            cameraAngleX = 45.0f;
+            cameraAngleY = 30.0f;
+            cameraZoom = DefaultCameraZoom;
+            targetPosition = new Vector3(0, 0, 0);
+            viewportDragOffset = new Vector2(0, 0);
+            InvalidateGeometryCache();
+            UpdateHud();
+            glControl.Invalidate();
+            SetStatus("View reset.");
+        }
+
+        private void printScreenButton_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                glControl.MakeCurrent();
+                int width = glControl.Width;
+                int height = glControl.Height;
+                if (width <= 0 || height <= 0)
+                {
+                    MessageBox.Show("Unable to capture the viewport because it has no size.", "Screenshot Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                GL.Finish();
+                GL.ReadBuffer(ReadBufferMode.Front);
+
+                byte[] pixelData = new byte[width * height * 4];
+                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+
+                byte[] flipped = new byte[pixelData.Length];
+                int stride = width * 4;
+                for (int y = 0; y < height; y++)
+                    System.Buffer.BlockCopy(pixelData, y * stride, flipped, (height - 1 - y) * stride, stride);
+
+                using var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                BitmapData data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                try { Marshal.Copy(flipped, 0, data.Scan0, flipped.Length); }
+                finally { bitmap.UnlockBits(data); }
+
+                using var saveDialog = new SaveFileDialog
+                {
+                    Title = "Save Screenshot",
+                    Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|Bitmap Image (*.bmp)|*.bmp",
+                    FileName = $"DSTVER_Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png"
+                };
+
+                if (saveDialog.ShowDialog() != DialogResult.OK) return;
+
+                ImageFormat format = ImageFormat.Png;
+                string ext = Path.GetExtension(saveDialog.FileName)?.ToLowerInvariant() ?? string.Empty;
+                if (ext is ".jpg" or ".jpeg") format = ImageFormat.Jpeg;
+                else if (ext == ".bmp") format = ImageFormat.Bmp;
+
+                bitmap.Save(saveDialog.FileName, format);
+                SetStatus($"Screenshot saved: {saveDialog.FileName}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to capture screenshot:\n{ex.Message}", "Screenshot Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private Matrix4 GetViewMatrix()
+        {
+            float radX = MathHelper.DegreesToRadians(cameraAngleX);
+            float radY = MathHelper.DegreesToRadians(cameraAngleY);
+            Vector3 offset = new(
+                cameraZoom * (float)(Math.Cos(radY) * Math.Sin(radX)),
+                cameraZoom * (float)Math.Sin(radY),
+                cameraZoom * (float)(Math.Cos(radY) * Math.Cos(radX)));
+            return Matrix4.LookAt(targetPosition + offset, targetPosition, Vector3.UnitY);
+        }
+
+        private int CalculateHeaderSignature()
+        {
+            unchecked
+            {
+                if (loadedPart is not null)
+                {
+                    int featureHash = loadedPart.ContentHash;
+                    featureHash = featureHash * 23 + Math.Max(8, appSettings.FeatureArcSegments).GetHashCode();
+                    return featureHash;
+                }
+
+                int hash = 17;
+                hash = hash * 23 + headerizer.StCodeProfile.GetHashCode();
+                hash = hash * 23 + headerizer.NbLength.GetHashCode();
+                hash = hash * 23 + headerizer.NbWebThickness.GetHashCode();
+                hash = hash * 23 + headerizer.NbFlangeWidth.GetHashCode();
+                hash = hash * 23 + headerizer.NbProfileHeight.GetHashCode();
+                hash = hash * 23 + headerizer.NbFlangeThickness.GetHashCode();
+                return hash;
+            }
+        }
+
+        private void InvalidateGeometryCache()
+        {
+            geometryDirty = true;
+            lastBuiltHeaderSignature = int.MinValue;
+        }
+
+        private int CreateShaderProgram(string vertexSource, string fragmentSource)
+        {
+            int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
+            int fragmentShader = CompileShader(ShaderType.FragmentShader, fragmentSource);
+            int program = GL.CreateProgram();
+            GL.AttachShader(program, vertexShader);
+            GL.AttachShader(program, fragmentShader);
+            GL.LinkProgram(program);
+            GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
+            if (status == 0) throw new Exception($"Error linking program: {GL.GetProgramInfoLog(program)}");
+            GL.DetachShader(program, vertexShader);
+            GL.DetachShader(program, fragmentShader);
+            GL.DeleteShader(vertexShader);
+            GL.DeleteShader(fragmentShader);
+            return program;
+        }
+
+        private int CompileShader(ShaderType type, string source)
+        {
+            int shader = GL.CreateShader(type);
+            GL.ShaderSource(shader, source);
+            GL.CompileShader(shader);
+            GL.GetShader(shader, ShaderParameter.CompileStatus, out int status);
+            if (status == 0) throw new Exception($"Error compiling {type}: {GL.GetShaderInfoLog(shader)}");
+            return shader;
+        }
+    }
+}
