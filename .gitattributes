@@ -1,0 +1,14 @@
+* text=auto
+
+# NC1 is fixed-field manufacturing input. Preserve bytes and whitespace exactly.
+*.nc1 -text
+*.NC1 -text
+
+# Binary/reference artifacts must never receive line-ending conversion.
+*.png binary
+*.ico binary
+*.pdf binary
+*.dll binary
+*.exe binary
+*.stl -text
+*.step -text

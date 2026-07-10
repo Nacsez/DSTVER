@@ -1,0 +1,159 @@
+using System.Numerics;
+using DSTVER.Core.Geometry;
+using DSTVER.Core.Parsing;
+
+namespace DSTVER.Core.Domain
+{
+    public enum DstvFace
+    {
+        Front,
+        Top,
+        Bottom,
+        Behind,
+        Unknown
+    }
+
+    public static class DstvFaceParser
+    {
+        public static bool TryParse(string? token, out DstvFace face)
+        {
+            switch (token?.Trim().ToLowerInvariant())
+            {
+                case "v":
+                    face = DstvFace.Front;
+                    return true;
+                case "o":
+                    face = DstvFace.Top;
+                    return true;
+                case "u":
+                    face = DstvFace.Bottom;
+                    return true;
+                case "h":
+                    face = DstvFace.Behind;
+                    return true;
+                default:
+                    face = DstvFace.Unknown;
+                    return false;
+            }
+        }
+    }
+
+    public sealed class DstvParseWarning
+    {
+        public int LineNumber { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string Message { get; init; } = string.Empty;
+
+        public override string ToString()
+        {
+            string line = LineNumber > 0 ? $"L{LineNumber}: " : string.Empty;
+            string code = string.IsNullOrWhiteSpace(Code) ? string.Empty : $"[{Code}] ";
+            return $"{line}{code}{Message}";
+        }
+    }
+
+    public sealed class DstvContourPoint
+    {
+        public DstvFace Face { get; init; } = DstvFace.Front;
+        public double X { get; init; }
+        public double Y { get; init; }
+        public double Radius { get; init; }
+        public double Bevel { get; init; }
+        public double BevelPrimaryAngleDeg { get; init; }
+        public double BevelPrimaryDepth { get; init; }
+        public double BevelSecondaryAngleDeg { get; init; }
+        public double BevelSecondaryDepth { get; init; }
+        public int LineNumber { get; init; }
+        public List<double> ExtraValues { get; init; } = new();
+    }
+
+    public sealed class DstvContourBlock
+    {
+        public string Code { get; init; } = string.Empty;
+        public int StartLine { get; init; }
+        public DstvReferencePlaneDefinition? ReferencePlane { get; init; }
+        public List<DstvContourPoint> Points { get; init; } = new();
+    }
+
+    public sealed class DstvReferencePlaneDefinition
+    {
+        public int PlaneNumber { get; init; }
+        public int StartLine { get; init; }
+        public Vector3 Origin { get; init; }
+        public Vector3 XAxisPoint { get; init; }
+        public Vector3 YAxisPoint { get; init; }
+    }
+
+    public sealed class DstvHoleOperation
+    {
+        public int LineNumber { get; init; }
+        public DstvFace Face { get; init; } = DstvFace.Front;
+        public double X { get; init; }
+        public double Y { get; init; }
+        public double Diameter { get; init; }
+        public double Depth { get; init; }
+        public double? SlotLength { get; init; }
+        public double? SlotWidth { get; init; }
+        public double? Angle { get; init; }
+        public bool IsCountersink { get; init; }
+        public double? CountersinkAngleDeg { get; init; }
+    }
+
+    public sealed class DstvCutPlaneOperation
+    {
+        public int LineNumber { get; init; }
+        public double PointX { get; init; }
+        public double PointY { get; init; }
+        public double PointZ { get; init; }
+        public double NormalX { get; init; }
+        public double NormalY { get; init; }
+        public double NormalZ { get; init; }
+    }
+
+    public sealed class DstvMarkingOperation
+    {
+        public string Code { get; init; } = string.Empty;
+        public int LineNumber { get; init; }
+        public DstvFace Face { get; init; } = DstvFace.Front;
+        public DstvReferencePlaneDefinition? ReferencePlane { get; init; }
+        public double X { get; init; }
+        public double Y { get; init; }
+        public double AngleDeg { get; init; }
+        public double LetterHeight { get; init; }
+        public string Text { get; init; } = string.Empty;
+    }
+
+    public sealed class Polyline3
+    {
+        public List<Vector3> Points { get; init; } = new();
+        public bool Closed { get; init; }
+    }
+
+    public sealed class DstvPartModel
+    {
+        public string FilePath { get; init; } = string.Empty;
+        public int ContentHash { get; init; }
+        public Headerizer Header { get; init; } = new();
+        public List<DstvContourBlock> OuterBorders { get; init; } = new();
+        public List<DstvContourBlock> InnerBorders { get; init; } = new();
+        public List<DstvHoleOperation> Holes { get; init; } = new();
+        public List<DstvCutPlaneOperation> Cuts { get; init; } = new();
+        public List<DstvMarkingOperation> Markings { get; init; } = new();
+        public List<DstvContourBlock> ContourMarkings { get; init; } = new();
+        public List<DstvReferencePlaneDefinition> ReferencePlanes { get; init; } = new();
+        public List<DstvParseWarning> Warnings { get; init; } = new();
+    }
+
+    public sealed class GeometryBuildOptions
+    {
+        public int ArcSegments { get; init; } = 24;
+    }
+
+    public sealed class GeometryBuildResult
+    {
+        public Mesh SolidMesh { get; init; } = new();
+        public List<Polyline3> ContourOverlays { get; init; } = new();
+        public List<Polyline3> MarkingOverlays { get; init; } = new();
+        public List<DstvParseWarning> BuildWarnings { get; init; } = new();
+    }
+}

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Troubleshooting</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>Troubleshooting</h1>
+        <p class="kb-subtitle">Practical checks for blank help content, empty parts libraries, parse warnings, disabled export commands, and workspace restoration issues.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav">
+                <h2>Browse Articles</h2>
+                <ul>
+                    <li><a href="index.html">Help Home</a></li>
+                    <li><a href="getting-started.html">Getting Started</a></li>
+                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                    <li><a href="parts-list.html">Parts List</a></li>
+                    <li><a href="exporting.html">Exporting</a></li>
+                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    <li><a class="active" href="troubleshooting.html">Troubleshooting</a></li>
+                </ul>
+
+                <div class="kb-note">
+                    <strong>Quick Recovery</strong>
+                    <p>For layout issues, use the workspace reset option in Settings. For command issues, confirm a valid part is selected before retrying the action.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Troubleshooting</div>
+
+            <h2>Common Symptoms</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Symptom</th>
+                            <th>Likely Cause</th>
+                            <th>What To Check</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>The help window reports that content is unavailable.</td>
+                            <td>The bundled help files are missing from the application output.</td>
+                            <td>Confirm the deployment includes the <span class="kbd">Resources\Help</span> folder beside the application.</td>
+                        </tr>
+                        <tr>
+                            <td>The Parts List opens but shows no rows.</td>
+                            <td>The configured parts folder does not exist or contains no <span class="kbd">.nc1</span> files.</td>
+                            <td>Verify <strong>Parts Path</strong> in Settings and confirm the folder contains files.</td>
+                        </tr>
+                        <tr>
+                            <td>You import a file but do not see a duplicate row.</td>
+                            <td>The file is already loaded in the session.</td>
+                            <td>Look in the Project Explorer; DSTVER selects the existing node instead of adding a second copy.</td>
+                        </tr>
+                        <tr>
+                            <td>Export STL or STEP is disabled.</td>
+                            <td>No valid part is selected, or parsing did not produce a valid active part.</td>
+                            <td>Select a loaded node in the Project Explorer and confirm the file parsed successfully.</td>
+                        </tr>
+                        <tr>
+                            <td>The model orientation feels wrong while zooming.</td>
+                            <td>Scroll direction is not set to your preference.</td>
+                            <td>Toggle <strong>Reverse scroll wheel for zoom</strong> in the Interaction tab.</td>
+                        </tr>
+                        <tr>
+                            <td>Status hints are missing.</td>
+                            <td>Status hints were disabled in settings.</td>
+                            <td>Re-enable <strong>Show status hints in status bar</strong>.</td>
+                        </tr>
+                        <tr>
+                            <td>A window reopens off the expected screen layout.</td>
+                            <td>Saved monitor geometry no longer matches the current display configuration.</td>
+                            <td>Reset workspace layout on save, then reopen the relevant window.</td>
+                        </tr>
+                        <tr>
+                            <td>Rendered geometry appears incomplete or unexpected.</td>
+                            <td>The file may contain unsupported or partially supported DSTV content.</td>
+                            <td>Review source lines in the DSTV tab and compare the block types with <a href="dstv-content-support.html">DSTV Content Support</a>.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Recommended Investigation Order</h2>
+            <ol>
+                <li>Confirm the correct part is selected in the Project Explorer.</li>
+                <li>Check the status bar for import or geometry-warning messages.</li>
+                <li>Open the DSTV tab and inspect the relevant source rows.</li>
+                <li>Compare the file structure with the supported block list.</li>
+                <li>Retry the action after resetting the view or workspace layout if the issue is visual rather than data-related.</li>
+            </ol>
+
+            <h2>Configuration Location</h2>
+            <p>DSTVER stores its settings and dialog state in INI files under your local application data area. That location is used so preferences survive application restarts and do not depend on the executable folder being writable.</p>
+
+            <div class="kb-callout">
+                <strong>When Resetting Helps</strong>
+                <p>Use <span class="kbd">Ctrl+R</span> to recover the camera, and use the workspace reset option in Settings when splitter positions or saved panes no longer suit the current display setup.</p>
+            </div>
+
+            <h2>See Also</h2>
+            <ul class="kb-link-list">
+                <li><a href="getting-started.html">Getting Started</a> for session behavior after import.</li>
+                <li><a href="settings-and-workspace.html">Settings and Workspace</a> for layout reset and path configuration.</li>
+                <li><a href="dstv-content-support.html">DSTV Content Support</a> for interpreting warnings and missing features.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

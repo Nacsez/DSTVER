@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DSTVER Knowledge Base</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>DSTVER Help Home</h1>
+        <p class="kb-subtitle">Professional guidance for opening DSTV files, reviewing fabricated geometry, inspecting raw data, managing a parts library, exporting review models, and tuning the workspace for day-to-day steel detailing review.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav">
+                <h2>Browse Articles</h2>
+                <ul>
+                    <li><a class="active" href="index.html">Help Home</a></li>
+                    <li><a href="getting-started.html">Getting Started</a></li>
+                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                    <li><a href="parts-list.html">Parts List</a></li>
+                    <li><a href="exporting.html">Exporting</a></li>
+                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                </ul>
+
+                <div class="kb-note">
+                    <strong>Open Help Quickly</strong>
+                    <p>Select the help icon on the command bar or press <span class="kbd">F1</span> anywhere in the main window to open this suite.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Home</div>
+
+            <div class="kb-stat-grid">
+                <div class="kb-stat">
+                    <span class="kb-stat-value">3</span>
+                    <h3>Main Work Areas</h3>
+                    <p>Project Explorer, 3D viewer, and the inspector tabs work together as the primary review surface.</p>
+                </div>
+                <div class="kb-stat">
+                    <span class="kb-stat-value">6</span>
+                    <h3>Render Modes</h3>
+                    <p>Cycle visual styles to move between presentation review, detail checks, and edge-first inspection.</p>
+                </div>
+                <div class="kb-stat">
+                    <span class="kb-stat-value">3</span>
+                    <h3>Export Outputs</h3>
+                    <p>Generate STL, STEP, or a viewport screenshot from the currently selected part.</p>
+                </div>
+                <div class="kb-stat">
+                    <span class="kb-stat-value">1</span>
+                    <h3>Command Search</h3>
+                    <p>Use <span class="kbd">Ctrl+K</span> to search commands by name, group, or internal id.</p>
+                </div>
+            </div>
+
+            <h2>What DSTVER Is Built For</h2>
+            <div class="kb-card-grid">
+                <div class="kb-card">
+                    <h3>Open and Review Files</h3>
+                    <p>Load one or more local DSTV files, switch between them in the Project Explorer, and inspect their geometry in the OpenGL viewport.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Inspect Raw and Parsed Data</h3>
+                    <p>Compare the rendered part with header fields and searchable source lines without leaving the application.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Prepare Downstream Deliverables</h3>
+                    <p>Export a triangulated review mesh to STL or STEP, or capture the viewport as a presentation-ready screenshot.</p>
+                </div>
+            </div>
+
+            <h2>Workspace Map</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Area</th>
+                            <th>What It Does</th>
+                            <th>Common Use Case</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Command Bar</td>
+                            <td>Holds file, inspect, view, export, and help actions, including the help icon and command search.</td>
+                            <td>Open files, switch render modes, export output, or jump to help with one click.</td>
+                        </tr>
+                        <tr>
+                            <td>Project Explorer</td>
+                            <td>Lists every loaded file for the current session and controls which part is active.</td>
+                            <td>Load several members, then hop between them without reopening the source files.</td>
+                        </tr>
+                        <tr>
+                            <td>Import Queue</td>
+                            <td>Shows a timestamped recent import history for the current session.</td>
+                            <td>Confirm the last files brought into the workspace during a review session.</td>
+                        </tr>
+                        <tr>
+                            <td>Viewport and HUD</td>
+                            <td>Displays 3D geometry, overlays, current view direction, zoom level, and selected file name.</td>
+                            <td>Orbit, pan, zoom, and visually confirm cuts, holes, and markings.</td>
+                        </tr>
+                        <tr>
+                            <td>Header Info Tab</td>
+                            <td>Shows labeled rows from the first 26 header lines of the active file.</td>
+                            <td>Verify piece marks, profile, length, and fabrication metadata against the source file.</td>
+                        </tr>
+                        <tr>
+                            <td>DSTV Tab</td>
+                            <td>Provides searchable line-by-line source inspection with optional line numbers and a detail pane.</td>
+                            <td>Trace a displayed feature back to a source row during troubleshooting.</td>
+                        </tr>
+                        <tr>
+                            <td>Export Tab</td>
+                            <td>Offers inline buttons for STL, STEP, and screenshot output for the active part.</td>
+                            <td>Save a review model or image without leaving the main form.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Typical Workflows</h2>
+            <div class="kb-panel">
+                <h3>Single-Part Review</h3>
+                <ol>
+                    <li>Open one or more <span class="kbd">.nc1</span> or <span class="kbd">.txt</span> files with <span class="kbd">Ctrl+O</span>.</li>
+                    <li>Select a part in the Project Explorer to load its geometry and metadata.</li>
+                    <li>Use the viewport, Header Info, and DSTV tabs together to validate the member.</li>
+                    <li>Export STL, STEP, or a screenshot if the review needs to move downstream.</li>
+                </ol>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Parts Library Review</h3>
+                <ol>
+                    <li>Set the parts folder in <a href="settings-and-workspace.html">Settings and Workspace</a>.</li>
+                    <li>Open <a href="parts-list.html">Parts List</a> with <span class="kbd">Ctrl+L</span>.</li>
+                    <li>Filter the grid to locate the member by mark, profile, length, or order data.</li>
+                    <li>Import the selected rows back into the main window for visual review.</li>
+                </ol>
+            </div>
+
+            <div class="kb-callout kb-callout-success">
+                <strong>Common Use Cases</strong>
+                <p>DSTVER is best suited for fast validation of DSTV fabrication data, visual review of hole and cut placement, quick issue triage using raw lines, and generation of lightweight review exports for collaborators.</p>
+            </div>
+
+            <h2>Where To Go Next</h2>
+            <ul class="kb-link-list">
+                <li><a href="getting-started.html">Getting Started</a> for input methods, duplicate-file behavior, and session management.</li>
+                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for mouse controls, render modes, overlays, and tab behavior.</li>
+                <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a> for the full command reference, including hidden direct render-mode shortcuts.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
