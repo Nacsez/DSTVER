@@ -217,8 +217,17 @@ namespace DSTVER.UI.Forms
 
             try
             {
+                SourceSnapshot snapshot = fileNode.SourceSnapshot ?? SourceSnapshot.Load(fileNode.FilePath);
+                if (fileNode.SourceSnapshot is null)
+                {
+                    fileNode.AttachSourceSnapshot(snapshot);
+                }
+
                 var parser = new TextParser();
-                loadedPart = parser.ParsePart(fileNode.FilePath);
+                currentParseResult = parser.ParsePart(
+                    snapshot,
+                    new DstvParserOptions { Mode = ParserMode.CompatibleKnownDialects });
+                loadedPart = currentParseResult.Part;
                 headerizer = loadedPart.Header;
                 hasValidPartData = true;
                 currentGeometryResult = null;
@@ -230,6 +239,7 @@ namespace DSTVER.UI.Forms
             }
             catch (Exception ex)
             {
+                currentParseResult = null;
                 loadedPart = null;
                 currentGeometryResult = null;
                 hasValidPartData = false;
@@ -286,6 +296,7 @@ namespace DSTVER.UI.Forms
         private void ClearLoadedData()
         {
             selectedFilePath = string.Empty;
+            currentParseResult = null;
             loadedPart = null;
             currentGeometryResult = null;
             currentDocumentStatus = null;
@@ -300,6 +311,7 @@ namespace DSTVER.UI.Forms
 
         private void ResetHeaderizer()
         {
+            currentParseResult = null;
             loadedPart = null;
             currentGeometryResult = null;
             headerizer.StCodeProfile = string.Empty;
