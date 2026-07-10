@@ -9,8 +9,9 @@ namespace DSTVER.Core.Export
     public static partial class MeshIO
     {
         /// <summary>
-        /// Exports the given mesh as an ASCII STL file.
+        /// Legacy direct ASCII STL writer. This API bypasses canonical export preflight.
         /// </summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public static void ExportAsStl(Mesh mesh, string filePath)
         {
             ArgumentNullException.ThrowIfNull(mesh);
@@ -51,8 +52,9 @@ namespace DSTVER.Core.Export
         }
 
         /// <summary>
-        /// Exports the given mesh as a simplified STEP AP203 file.
+        /// Developer-experimental wire-only STEP writer. This is not a solid CAD export.
         /// </summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public static void ExportAsStep(Mesh mesh, string filePath)
         {
             MeshIO.Step.Export(mesh, filePath);
