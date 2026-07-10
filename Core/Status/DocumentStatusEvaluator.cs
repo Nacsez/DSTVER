@@ -445,9 +445,7 @@ public sealed class DocumentStatusEvaluator
                 ? DocumentStatusBadge.Unsupported
                 : approximate
                     ? DocumentStatusBadge.Approximate
-                    : lifecycle.ExportEligibility.IsEligible
-                        ? DocumentStatusBadge.Validated
-                        : DocumentStatusBadge.Unsupported;
+                    : DocumentStatusBadge.Validated;
 
         ImmutableArray<DocumentStatusReason> orderedReasons = reasons
             .OrderBy(item => item.Rank)

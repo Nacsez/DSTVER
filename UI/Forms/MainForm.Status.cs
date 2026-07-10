@@ -43,25 +43,59 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            GeometryFidelity fidelity = currentGeometryResult?.Fidelity ?? GeometryFidelity.ApproximatePreview;
-            var lifecycle = new PartLifecycleStatus(
-                snapshot.Sha256,
-                loadedPart.SemanticCompleteness,
-                fidelity,
-                ExportEligibility.Blocked(new ExportBlockReason(
-                    "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
-                    "A validated canonical export snapshot is not connected to this document.")));
+            if (currentCanonicalResult is not null)
+            {
+                PartLifecycleStatus canonicalLifecycle = currentCanonicalResult.LifecycleStatus;
+                ExportEligibility consumerEligibility = canonicalLifecycle.ExportEligibility.IsEligible
+                    ? ExportEligibility.Blocked(
+                        new ExportBlockReason(
+                            "DSTV-STL-EXTERNAL-VALIDATION-PENDING",
+                            "Canonical geometry is validated, but the separately pinned STL reader gate is incomplete."),
+                        new ExportBlockReason(
+                            "DSTV-STL-FEATURE-DIMENSIONS-PENDING",
+                            "Independent per-feature STL dimension validation is not implemented."))
+                    : canonicalLifecycle.ExportEligibility;
+                bool isCanonicalDisplay = currentCanonicalResult.IsExactValidated &&
+                                          currentGeometryResult?.Fidelity == GeometryFidelity.ExactValidated;
+                GeometryFidelity presentedFidelity = isCanonicalDisplay
+                    ? canonicalLifecycle.GeometryFidelity
+                    : currentGeometryResult?.Fidelity ?? canonicalLifecycle.GeometryFidelity;
+                var lifecycle = new PartLifecycleStatus(
+                    canonicalLifecycle.SourceSha256,
+                    canonicalLifecycle.SemanticCompleteness,
+                    presentedFidelity,
+                    consumerEligibility);
+                DocumentValidationEvidence validation = !isCanonicalDisplay || currentCanonicalResult.Validation is null
+                    ? DocumentValidationEvidence.NotPerformed()
+                    : DocumentValidationEvidence.FromTopologyReport(currentCanonicalResult.Validation);
+                currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                    snapshot,
+                    lifecycle,
+                    currentCanonicalResult.OperationAccounting,
+                    validation);
+            }
+            else
+            {
+                GeometryFidelity fidelity = currentGeometryResult?.Fidelity ?? GeometryFidelity.ApproximatePreview;
+                var lifecycle = new PartLifecycleStatus(
+                    snapshot.Sha256,
+                    loadedPart.SemanticCompleteness,
+                    fidelity,
+                    ExportEligibility.Blocked(new ExportBlockReason(
+                        "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
+                        "A validated canonical export snapshot is not connected to this document.")));
 
-            IEnumerable<OperationAccountingRecord> accounting =
-                currentGeometryResult is { OperationAccounting.IsEmpty: false }
-                    ? currentGeometryResult.OperationAccounting
-                    : loadedPart.OperationAccounting;
+                IEnumerable<OperationAccountingRecord> accounting =
+                    currentGeometryResult is { OperationAccounting.IsEmpty: false }
+                        ? currentGeometryResult.OperationAccounting
+                        : loadedPart.OperationAccounting;
 
-            currentDocumentStatus = documentStatusEvaluator.Evaluate(
-                snapshot,
-                lifecycle,
-                accounting,
-                DocumentValidationEvidence.NotPerformed());
+                currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                    snapshot,
+                    lifecycle,
+                    accounting,
+                    DocumentValidationEvidence.NotPerformed());
+            }
             ApplyDocumentStatusPresentation();
         }
 

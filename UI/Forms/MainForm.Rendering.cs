@@ -2,7 +2,9 @@
 using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using DSTVER.Core.Domain;
 using DSTVER.Core.Geometry;
+using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Rendering;
 using DSTVER.Core.Rendering.Camera;
 using NumericsVector2 = System.Numerics.Vector2;
@@ -514,24 +516,28 @@ namespace DSTVER.UI.Forms
 
             if (loadedPart is not null)
             {
-                currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
-                meshRenderer.BuildFromMesh(
-                    currentGeometryResult.SolidMesh,
-                    currentGeometryResult.ContourOverlays,
-                    currentGeometryResult.MarkingOverlays,
-                    loadedPart.Header.StCodeProfile);
+                bool canonicalDisplayed = TryBuildCanonicalPresentation();
+                if (!canonicalDisplayed)
+                {
+                    currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
+                    meshRenderer.BuildFromMesh(
+                        currentGeometryResult.SolidMesh,
+                        currentGeometryResult.ContourOverlays,
+                        currentGeometryResult.MarkingOverlays,
+                        loadedPart.Header.StCodeProfile);
+                }
 
                 if (cameraFitPending)
                 {
-                    FitCameraToMesh(currentGeometryResult.SolidMesh);
+                    FitCameraToMesh(currentGeometryResult!.SolidMesh);
                 }
 
-                int additionalWarnings = Math.Max(
-                    0,
-                    currentGeometryResult.BuildWarnings.Count - loadedPart.Warnings.Count);
+                int additionalWarnings = currentCanonicalResult is null
+                    ? Math.Max(0, currentGeometryResult!.BuildWarnings.Count - loadedPart.Warnings.Count)
+                    : currentCanonicalResult.Diagnostics.Count(diagnostic => diagnostic.IsBlocking);
                 if (additionalWarnings > 0)
                 {
-                    SetStatus($"Geometry built with {additionalWarnings} build warning(s).", true);
+                    SetStatus($"Geometry has {additionalWarnings} blocking diagnostic(s).", true);
                 }
 
                 RefreshDocumentStatus();
@@ -546,11 +552,62 @@ namespace DSTVER.UI.Forms
                     headerizer.NbProfileHeight,
                     headerizer.NbFlangeThickness);
                 currentGeometryResult = null;
+                currentCanonicalResult = null;
             }
 
             lastBuiltHeaderSignature = headerSignature;
             geometryDirty = false;
             cameraFitPending = false;
+        }
+
+        private bool TryBuildCanonicalPresentation()
+        {
+            currentCanonicalResult = null;
+            if (currentParseResult is null ||
+                !canonicalEngineRegistry.TryResolve(
+                    currentParseResult.Part.Header.StCodeProfile,
+                    out ICanonicalSolidEngine engine))
+            {
+                return false;
+            }
+
+            currentCanonicalResult = engine.Build(
+                currentParseResult,
+                new CanonicalBuildOptions(
+                    minimumCurveSegments: Math.Max(8, appSettings.FeatureArcSegments)));
+            if (!currentCanonicalResult.IsExactValidated ||
+                currentCanonicalResult.Topology is null ||
+                currentCanonicalResult.Validation?.IsValid != true)
+            {
+                return false;
+            }
+
+            try
+            {
+                CanonicalPresentationSnapshot presentation =
+                    CanonicalPresentationAdapter.Create(currentCanonicalResult);
+                currentGeometryResult = new GeometryBuildResult
+                {
+                    SolidMesh = presentation.SurfaceMesh,
+                    Fidelity = currentCanonicalResult.Fidelity,
+                    Diagnostics = currentCanonicalResult.Diagnostics,
+                    OperationAccounting = currentCanonicalResult.OperationAccounting,
+                    ContourOverlays = presentation.SemanticEdgeOverlays.ToList()
+                };
+                meshRenderer!.BuildFromMesh(
+                    presentation.SurfaceMesh,
+                    presentation.SemanticEdgeOverlays,
+                    markingOverlays: null,
+                    debugProfileCode: currentParseResult.Part.Header.StCodeProfile,
+                    deriveFeatureEdges: false);
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException)
+            {
+                currentCanonicalResult = null;
+                SetStatus($"Canonical presentation blocked: {ex.Message}");
+                return false;
+            }
         }
 
         private void FitCameraToMesh(Mesh mesh)
@@ -654,6 +711,7 @@ namespace DSTVER.UI.Forms
             geometryDirty = true;
             cameraFitPending = true;
             lastBuiltHeaderSignature = int.MinValue;
+            currentCanonicalResult = null;
             currentGeometryResult = null;
             RefreshDocumentStatus();
         }

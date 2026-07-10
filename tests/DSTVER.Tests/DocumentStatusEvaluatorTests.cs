@@ -36,6 +36,33 @@ public sealed class DocumentStatusEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_ValidatedGeometryCanRemainExportBlockedByConsumerGate()
+    {
+        SourceSnapshot snapshot = CreateSnapshot();
+        ExportEligibility blockedExport = ExportEligibility.Blocked(
+            new ExportBlockReason(
+                "DSTV-STL-EXTERNAL-VALIDATION-PENDING",
+                "Geometry is validated, but the STL consumer certification gate is incomplete."));
+        PartLifecycleStatus lifecycle = CreateLifecycle(
+            snapshot,
+            SemanticCompleteness.Complete,
+            GeometryFidelity.ExactValidated,
+            blockedExport);
+
+        DocumentStatusResult result = new DocumentStatusEvaluator().Evaluate(
+            snapshot,
+            lifecycle,
+            [Applied("profile-stock")],
+            DocumentValidationEvidence.Performed());
+
+        Assert.Equal(DocumentStatusBadge.Validated, result.Badge);
+        Assert.True(result.Commands.CanDisplayGeometry);
+        Assert.True(result.Commands.CanMeasure);
+        Assert.False(result.Commands.CanExport);
+        Assert.Equal("DSTV-STL-EXTERNAL-VALIDATION-PENDING", Assert.Single(result.Reasons).Code);
+    }
+
+    [Fact]
     public void Evaluate_StaleHashFailsClosedEvenWhenLifecycleClaimsEligibility()
     {
         SourceSnapshot snapshot = CreateSnapshot();

@@ -230,6 +230,7 @@ namespace DSTVER.UI.Forms
                 loadedPart = currentParseResult.Part;
                 headerizer = loadedPart.Header;
                 hasValidPartData = true;
+                currentCanonicalResult = null;
                 currentGeometryResult = null;
 
                 int warningCount = loadedPart.Warnings.Count;
@@ -241,6 +242,7 @@ namespace DSTVER.UI.Forms
             {
                 currentParseResult = null;
                 loadedPart = null;
+                currentCanonicalResult = null;
                 currentGeometryResult = null;
                 hasValidPartData = false;
                 currentDocumentStatus = null;
@@ -298,6 +300,7 @@ namespace DSTVER.UI.Forms
             selectedFilePath = string.Empty;
             currentParseResult = null;
             loadedPart = null;
+            currentCanonicalResult = null;
             currentGeometryResult = null;
             currentDocumentStatus = null;
             hasValidPartData = false;
@@ -313,6 +316,7 @@ namespace DSTVER.UI.Forms
         {
             currentParseResult = null;
             loadedPart = null;
+            currentCanonicalResult = null;
             currentGeometryResult = null;
             headerizer.StCodeProfile = string.Empty;
             headerizer.NbLength = 0;
