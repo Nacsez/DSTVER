@@ -24,7 +24,7 @@ This file records the decisions used to turn the QA audit into implementation wo
 
 - The current overhaul is the authoritative pre-audit baseline after generated and provenance-unclear artifacts are excluded from version control.
 - Old and new geometry paths coexist behind explicit capability/fidelity state during migration.
-- A bounded OCCT-versus-managed topology spike will be recorded as an ADR. Failure of any licensing, packaging, determinism, analytic-fidelity, or round-trip criterion defaults to the managed prismatic path and deferred production STEP.
+- The bounded OCCT-versus-managed evidence gate is recorded in `documentation/architecture/ADR-0001-canonical-solid-engine.md`. Required OCCT evidence is incomplete, so the beta uses the managed prismatic topology path and production STEP remains deferred.
 - No push, pull request, tag, or publication is part of this implementation without separate authorization.
 
 ## Camera defaults
