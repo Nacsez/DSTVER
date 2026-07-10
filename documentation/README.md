@@ -12,6 +12,7 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/BUILD_VALIDATION.md`: pinned, bounded build/test/startup validation and evidence policy.
 - `documentation/architecture/`: architecture decision records, including the canonical solid-engine gate.
 - `documentation/audits/2026-07-09/`: QA audit, acceptance checklist, implementation decisions, and evidence index.
+  `IMPLEMENTATION_STATUS.md` in that directory is the live phase-gate ledger.
 - `documentation/references/dstv_nc_eng.pdf`: canonical local mirror of the DSTV NC1 standard (authoritative).
 - `documentation/references/dstv_nc_eng_extract.txt`: searchable text extraction of the same standard (helper only).
 
