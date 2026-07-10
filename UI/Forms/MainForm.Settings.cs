@@ -37,7 +37,6 @@ namespace DSTVER.UI.Forms
 
                 shaderProgram = 0;
                 mvpUniformLocation = -1;
-                viewportDragUniformLocation = -1;
                 renderModeUniformLocation = -1;
                 lightDirectionUniformLocation = -1;
                 ambientUniformLocation = -1;
