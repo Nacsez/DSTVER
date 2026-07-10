@@ -84,3 +84,12 @@ remain redistributable.
 
 No push, pull request, release tag, or publication is part of the local audit integration
 work without separate authorization.
+
+## Project governance
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- [`SECURITY.md`](SECURITY.md)
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- [`CHANGELOG.md`](CHANGELOG.md)
+- [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
