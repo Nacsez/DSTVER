@@ -93,3 +93,16 @@ work without separate authorization.
 - [`CHANGELOG.md`](CHANGELOG.md)
 - [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+
+## Run the interactive application
+
+The application launcher is independent of smoke tests and unit tests. From the workbook
+folder, double-click `Launch-DSTVER.cmd`, or run:
+
+```powershell
+.\Launch-DSTVER.cmd
+```
+
+When the workbook folder is open in VS Code, select **DSTVER: Run application** in the
+Run and Debug view and press F5. Both routes target only `DSTVER.csproj`; they do not invoke
+the solution test project or the bounded smoke runner.
