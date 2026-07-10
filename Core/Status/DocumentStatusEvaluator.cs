@@ -245,7 +245,14 @@ public sealed class DocumentStatusEvaluator
                         "Semantic interpretation used a known dialect adapter; review the persistent warning context."));
                 break;
             case SemanticCompleteness.Incomplete:
-                unsupported = true;
+                if (lifecycle.GeometryFidelity == GeometryFidelity.ApproximatePreview)
+                {
+                    approximate = true;
+                }
+                else
+                {
+                    unsupported = true;
+                }
                 AddReason(
                     reasons,
                     10,
@@ -331,7 +338,14 @@ public sealed class DocumentStatusEvaluator
                 case OperationAccountingStatus.Applied:
                     break;
                 case OperationAccountingStatus.Blocked:
-                    unsupported = true;
+                    if (lifecycle.GeometryFidelity == GeometryFidelity.ApproximatePreview)
+                    {
+                        approximate = true;
+                    }
+                    else
+                    {
+                        unsupported = true;
+                    }
                     AddReason(
                         reasons,
                         30,

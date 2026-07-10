@@ -1,6 +1,6 @@
 # DSTVER Audit Implementation Decisions
 
-Last updated: 2026-07-09
+Last updated: 2026-07-10
 
 This file records the decisions used to turn the QA audit into implementation work. It is intentionally updated as evidence gates are completed.
 
@@ -30,12 +30,12 @@ This file records the decisions used to turn the QA audit into implementation wo
 ## Interactive safe-preview policy
 
 - Normal legacy preview never runs the historical global subdivision/sample-deletion path. That path remains available only to frozen characterization tests and explicit developer diagnostics.
-- Unsupported profiles display bounded nominal stock and one entry-face source-intent overlay per recognized BO row. The overlay is not applied topology and carries blocking operation accounting.
-- Profile outlines may be inferred only from the untouched nominal preview stock. Edges from a modified triangle soup are not shown as manufacturing lines.
-- Hidden preview lines use a distinct muted style; render passes reset depth, blend, mask, polygon, and line state so output cannot depend on the previous frame.
+- Preview profiles display bounded nominal stock with bounded entry/exit, slot, and countersink contours for recognized BO rows. The contours are not applied topology and retain blocking operation accounting.
+- Profile outlines may be inferred only from the untouched nominal preview stock. For `B`, the bounded source is captured after AK/IK/SC work and before directional-hole refinement. Edges from a modified dense triangle soup are not shown as manufacturing lines.
+- Normal hidden preview lines use a distinct muted style; X-Ray intentionally uses a stronger amber through-model overlay. Render passes reset depth, blend, mask, polygon, and line state, and the translucent pass explicitly accepts the depth pre-pass result so output cannot depend on the previous frame.
 - Bulk import does not pretend every row was processed. Nodes transition from `NOT PROCESSED` through `PROCESSING` to their own completed state.
 - `Reload & Reprocess` rereads disk bytes into a new immutable snapshot. An I/O failure preserves the prior snapshot; unchanged bytes still force a deterministic rebuild.
-- Semantic `Incomplete` means the document can be an `UNSUPPORTED` inspectable preview. Structurally malformed semantics remain `INVALID`. Neither state permits measurement/export.
+- An incomplete semantic document with usable `ApproximatePreview` geometry is labeled `APPROXIMATE`; its source-linked blockers remain visible and measurement/export remain disabled. `UNSUPPORTED` is reserved for documents without usable geometry, while structurally malformed semantics remain `INVALID`.
 
 ## Camera defaults
 

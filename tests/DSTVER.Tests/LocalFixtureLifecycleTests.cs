@@ -64,7 +64,8 @@ public sealed class LocalFixtureLifecycleTests
             parsed.Part.OperationAccounting,
             DocumentValidationEvidence.NotPerformed());
 
-        Assert.NotEqual(DocumentStatusBadge.Validated, status.Badge);
+        Assert.Equal(DocumentStatusBadge.Approximate, status.Badge);
+        Assert.True(status.Commands.CanDisplayGeometry);
         Assert.False(status.Commands.CanMeasure);
         Assert.False(status.Commands.CanExport);
 

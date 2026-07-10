@@ -77,9 +77,14 @@
                             <td>Select the row and allow its bounded preview to finish. Use Reload &amp; Reprocess if the source changed on disk.</td>
                         </tr>
                         <tr>
+                            <td>A project row says APPROXIMATE.</td>
+                            <td>A usable preview exists, but at least one semantic or canonical operation is not implemented. Visible entry/exit rings or marks may be preview-only.</td>
+                            <td>Continue visual inspection, but read the blocking diagnostics and do not treat the preview as completed manufacturing geometry or export it.</td>
+                        </tr>
+                        <tr>
                             <td>A project row says UNSUPPORTED.</td>
-                            <td>The source is inspectable, but at least one semantic or canonical operation is not implemented. The visible ring/mark may be intent-only.</td>
-                            <td>Read the blocking diagnostic; do not treat the nominal preview as completed manufacturing geometry.</td>
+                            <td>No usable geometry implementation is available for this document or profile.</td>
+                            <td>Inspect the source and diagnostics; the viewer cannot currently provide a meaningful model.</td>
                         </tr>
                         <tr>
                             <td>The model orientation feels wrong while zooming.</td>

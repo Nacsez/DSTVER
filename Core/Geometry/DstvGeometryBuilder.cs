@@ -131,13 +131,29 @@ namespace DSTVER.Core.Geometry
                 {
                     LineNumber = 0,
                     Code = part.Header.StCodeProfile,
-                    Message = "Using legacy profile mesh for non-'B' profile. Directional BO hole cuts are applied where possible."
+                    Message = options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ApproximateTriangleCuts
+                        ? "Using legacy profile mesh for non-'B' profile. Directional BO hole cuts are applied where possible."
+                        : "Using bounded legacy profile stock with source-mapped BO preview contours."
                 });
 
                 Mesh legacyMesh = BuildLegacyProfileMesh(part.Header);
-                Mesh profileBoundarySourceMesh = CloneMesh(legacyMesh);
+                bool hasRenderableStock = legacyMesh.Vertices.Count >= 3 &&
+                    legacyMesh.Triangles.Count >= 3;
+                Mesh? profileBoundarySourceMesh = hasRenderableStock
+                    ? CloneMesh(legacyMesh)
+                    : null;
+                if (!hasRenderableStock)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = 0,
+                        Code = "PROFILE-PREVIEW-UNSUPPORTED",
+                        Message = $"No preview stock generator is available for profile '{part.Header.StCodeProfile}'."
+                    });
+                }
                 List<TriangleFace> legacyHoleWallTriangles = new();
-                if (part.Holes.Count > 0 &&
+                if (hasRenderableStock &&
+                    part.Holes.Count > 0 &&
                     options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ApproximateTriangleCuts)
                 {
                     legacyHoleWallTriangles = ApplyDirectionalHoleCuts(
@@ -148,7 +164,7 @@ namespace DSTVER.Core.Geometry
                         warnings,
                         HoleCoordinateMode.LegacyProfile);
                 }
-                else if (part.Holes.Count > 0)
+                else if (hasRenderableStock && part.Holes.Count > 0)
                 {
                     warnings.Add(new DstvParseWarning
                     {
@@ -160,21 +176,26 @@ namespace DSTVER.Core.Geometry
 
                 options.CancellationToken.ThrowIfCancellationRequested();
                 List<Polyline3> legacyContourOverlays =
+                    hasRenderableStock &&
                     options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.SemanticOverlayOnly
-                        ? BuildSemanticHoleIntentOverlays(
+                        ? BuildBoundedPreviewContourOverlays(
                             part,
                             part.Header,
-                            legacyMesh,
+                            profileBoundarySourceMesh!,
                             HoleCoordinateMode.LegacyProfile,
                             options)
-                        : BuildContourOverlays(
-                            part,
-                            part.Header,
-                            legacyMesh,
-                            HoleCoordinateMode.LegacyProfile,
-                            options);
+                        : hasRenderableStock
+                            ? BuildContourOverlays(
+                                part,
+                                part.Header,
+                                legacyMesh,
+                                HoleCoordinateMode.LegacyProfile,
+                                options)
+                            : [];
                 options.CancellationToken.ThrowIfCancellationRequested();
-                List<Polyline3> legacyMarkingOverlays = BuildMarkingOverlays(part, part.Header, legacyMesh, HoleCoordinateMode.LegacyProfile, options, warnings);
+                List<Polyline3> legacyMarkingOverlays = hasRenderableStock
+                    ? BuildMarkingOverlays(part, part.Header, legacyMesh, HoleCoordinateMode.LegacyProfile, options, warnings)
+                    : [];
                 AppendTriangleFacesToMesh(legacyMesh, legacyHoleWallTriangles);
 
                 (ImmutableArray<Diagnostic> previewDiagnostics,
@@ -185,7 +206,9 @@ namespace DSTVER.Core.Geometry
                 {
                     SolidMesh = legacyMesh,
                     ProfileBoundarySourceMesh = profileBoundarySourceMesh,
-                    Fidelity = GeometryFidelity.ApproximatePreview,
+                    Fidelity = hasRenderableStock
+                        ? GeometryFidelity.ApproximatePreview
+                        : GeometryFidelity.Unsupported,
                     Diagnostics = previewDiagnostics,
                     OperationAccounting = previewAccounting,
                     BuildWarnings = warnings,
@@ -205,10 +228,14 @@ namespace DSTVER.Core.Geometry
             }
 
             Mesh mesh;
+            Mesh? bProfileBoundarySourceMesh = null;
             try
             {
                 mesh = BuildBProfileMesh(part, options, warnings);
                 ApplyCutPlanes(part.Cuts, part.Header, mesh, warnings);
+                // Preserve AK/IK/SC boundaries, but capture them before directional-hole
+                // refinement can turn the display mesh into dense triangle soup.
+                bProfileBoundarySourceMesh = CloneMesh(mesh);
 
                 double plateThickness = ResolvePlateThickness(part.Header);
                 List<DstvHoleOperation> directionalHoles = part.Holes
@@ -238,6 +265,7 @@ namespace DSTVER.Core.Geometry
                 var result = new GeometryBuildResult
                 {
                     SolidMesh = mesh,
+                    ProfileBoundarySourceMesh = bProfileBoundarySourceMesh,
                     Fidelity = GeometryFidelity.ApproximatePreview,
                     BuildWarnings = warnings,
                     ContourOverlays = contourOverlays,
@@ -250,6 +278,7 @@ namespace DSTVER.Core.Geometry
                 result = new GeometryBuildResult
                 {
                     SolidMesh = result.SolidMesh,
+                    ProfileBoundarySourceMesh = result.ProfileBoundarySourceMesh,
                     Fidelity = result.Fidelity,
                     Diagnostics = previewDiagnostics,
                     OperationAccounting = previewAccounting,
@@ -277,6 +306,7 @@ namespace DSTVER.Core.Geometry
                     Message = $"Feature build failed, fallback mesh used: {ex.Message}"
                 });
                 mesh = BuildLegacyProfileMesh(part.Header);
+                bProfileBoundarySourceMesh = CloneMesh(mesh);
             }
 
             (ImmutableArray<Diagnostic> fallbackDiagnostics,
@@ -285,6 +315,7 @@ namespace DSTVER.Core.Geometry
             var fallbackResult = new GeometryBuildResult
             {
                 SolidMesh = mesh,
+                ProfileBoundarySourceMesh = bProfileBoundarySourceMesh,
                 Fidelity = GeometryFidelity.ApproximatePreview,
                 Diagnostics = fallbackDiagnostics,
                 OperationAccounting = fallbackAccounting,
@@ -304,17 +335,21 @@ namespace DSTVER.Core.Geometry
             return fallbackResult;
         }
 
-        private static List<Polyline3> BuildSemanticHoleIntentOverlays(
+        private static List<Polyline3> BuildBoundedPreviewContourOverlays(
             DstvPartModel part,
             Headerizer header,
             Mesh nominalStock,
             HoleCoordinateMode coordinateMode,
             GeometryBuildOptions options)
         {
-            var overlays = new List<Polyline3>(part.Holes.Count);
-            List<TriangleFace> triangles = ExtractTriangleSoup(nominalStock);
-            int smoothSegments = Math.Max(24, options.ArcSegments * 2);
+            options.CancellationToken.ThrowIfCancellationRequested();
 
+            // Generate each source hole independently from its descriptor. This guarantees
+            // that one successfully mapped BO row cannot suppress another row's overlay,
+            // while avoiding the globally subdivided cut mesh that caused the UI freeze.
+            var overlays = new List<Polyline3>(part.Holes.Count * 2);
+            List<TriangleFace> triangles = ExtractTriangleSoup(nominalStock);
+            int ringSegments = Math.Clamp(options.ArcSegments * 2, 24, 96);
             foreach (DstvHoleOperation hole in part.Holes)
             {
                 options.CancellationToken.ThrowIfCancellationRequested();
@@ -329,30 +364,46 @@ namespace DSTVER.Core.Geometry
                     continue;
                 }
 
-                List<Vector2> ring = BuildDescriptorFootprintRing(
-                    descriptor,
-                    descriptor.EntryCoord,
-                    smoothSegments);
-                if (ring.Count < 3)
+                AddDescriptorRing(overlays, descriptor, descriptor.EntryCoord, ringSegments);
+                if (descriptor.Depth > Epsilon)
                 {
-                    continue;
+                    float exitCoord = descriptor.EntrySign > 0
+                        ? descriptor.EntryCoord - descriptor.Depth
+                        : descriptor.EntryCoord + descriptor.Depth;
+                    if (Math.Abs(exitCoord - descriptor.EntryCoord) > Epsilon)
+                    {
+                        AddDescriptorRing(overlays, descriptor, exitCoord, ringSegments);
+                    }
                 }
-
-                overlays.Add(new Polyline3
-                {
-                    Closed = true,
-                    Points = ring
-                        .Select(point => ComposePointFromFootprintAndAxis(
-                            descriptor.CoordinateMode,
-                            descriptor.Axis,
-                            descriptor.EntryCoord,
-                            point.X,
-                            point.Y))
-                        .ToList()
-                });
             }
 
             return overlays;
+        }
+
+        private static void AddDescriptorRing(
+            ICollection<Polyline3> overlays,
+            HoleCutDescriptor descriptor,
+            float planeCoord,
+            int ringSegments)
+        {
+            List<Vector2> ring = BuildDescriptorFootprintRing(descriptor, planeCoord, ringSegments);
+            if (ring.Count < 3)
+            {
+                return;
+            }
+
+            overlays.Add(new Polyline3
+            {
+                Closed = true,
+                Points = ring
+                    .Select(point => ComposePointFromFootprintAndAxis(
+                        descriptor.CoordinateMode,
+                        descriptor.Axis,
+                        planeCoord,
+                        point.X,
+                        point.Y))
+                    .ToList()
+            });
         }
 
         private static (
