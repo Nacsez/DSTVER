@@ -18,6 +18,24 @@ internal static class AtomicExportDestination
         Func<Stream, CancellationToken, Task> writeAsync,
         CancellationToken cancellationToken = default)
     {
+        return await WriteValidatedAsync(
+                destinationPath,
+                writeAsync,
+                validateTemporaryAsync: null,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Performs optional read-back validation against the completed temporary file before
+    /// the destination is replaced. A validation exception preserves any prior destination.
+    /// </summary>
+    internal static async Task<AtomicDestinationResult> WriteValidatedAsync(
+        string destinationPath,
+        Func<Stream, CancellationToken, Task> writeAsync,
+        Func<string, CancellationToken, Task>? validateTemporaryAsync,
+        CancellationToken cancellationToken = default)
+    {
         if (string.IsNullOrWhiteSpace(destinationPath))
         {
             throw new ArgumentException("A destination path is required.", nameof(destinationPath));
@@ -57,7 +75,12 @@ internal static class AtomicExportDestination
                 stream.Flush(flushToDisk: true);
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
+            if (validateTemporaryAsync is not null)
+            {
+                await validateTemporaryAsync(temporaryPath, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             long byteCount = new FileInfo(temporaryPath).Length;
             string sha256 = await CalculateSha256Async(temporaryPath, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
