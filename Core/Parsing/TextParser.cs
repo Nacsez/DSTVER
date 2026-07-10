@@ -41,8 +41,7 @@ namespace DSTVER.Core.Parsing
                 return null;
             }
 
-            if (!decimal.TryParse(match.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value) &&
-                !decimal.TryParse(match.Groups[1].Value, out value))
+            if (!decimal.TryParse(match.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value))
             {
                 Debug.WriteLine($"Failed to parse '{input}': numeric value is invalid.");
                 return null;
@@ -62,9 +61,22 @@ namespace DSTVER.Core.Parsing
             return File.ReadLines(filePath).ToList();
         }
 
+        public List<string> ParseFile(SourceSnapshot snapshot)
+        {
+            ArgumentNullException.ThrowIfNull(snapshot);
+            return snapshot.LineIndex
+                .Select(line => snapshot.GetLineText(line.LineNumber))
+                .ToList();
+        }
+
         public DstvPartModel ParsePart(string filePath)
         {
             return DstvPartParser.Parse(filePath);
+        }
+
+        public DstvParseResult ParsePart(SourceSnapshot snapshot, DstvParserOptions? options = null)
+        {
+            return DstvPartParser.Parse(snapshot, options);
         }
 
         public void Arrayer(string filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices)
@@ -294,8 +306,8 @@ namespace DSTVER.Core.Parsing
         private float ParseFloat(string input, string variableName)
         {
             string trimmed = input.Trim();
-            if (float.TryParse(trimmed, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out float result) ||
-                float.TryParse(trimmed, out result))
+            if (float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float result) &&
+                float.IsFinite(result))
             {
                 Debug.WriteLine($"Parsed {variableName}: {result}");
                 return result;
