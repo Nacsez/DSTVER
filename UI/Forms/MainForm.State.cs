@@ -50,6 +50,7 @@ namespace DSTVER.UI.Forms
         private AppSettings appSettings;
         private ThemePalette palette;
         private Headerizer headerizer;
+        private DstvParseResult? currentParseResult;
         private DstvPartModel? loadedPart;
         private GeometryBuildResult? currentGeometryResult;
         private DocumentStatusResult? currentDocumentStatus;
