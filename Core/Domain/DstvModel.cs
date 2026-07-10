@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Collections.Immutable;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Parsing;
 
@@ -49,6 +50,25 @@ namespace DSTVER.Core.Domain
             string line = LineNumber > 0 ? $"L{LineNumber}: " : string.Empty;
             string code = string.IsNullOrWhiteSpace(Code) ? string.Empty : $"[{Code}] ";
             return $"{line}{code}{Message}";
+        }
+
+        /// <summary>
+        /// Converts a legacy parser/build warning into the structured diagnostic contract.
+        /// Callers can supply a more specific consequence and remediation when known.
+        /// </summary>
+        public Diagnostic ToDiagnostic(
+            DiagnosticStage stage = DiagnosticStage.Parsing,
+            string consequence = "The source interpretation may be incomplete.",
+            string remediation = "Review the source row and the associated parser warning.")
+        {
+            return new Diagnostic(
+                string.IsNullOrWhiteSpace(Code) ? "DSTV-LEGACY-WARNING" : Code,
+                DiagnosticSeverity.Warning,
+                stage,
+                string.IsNullOrWhiteSpace(Message) ? "Legacy DSTV warning." : Message,
+                consequence,
+                remediation,
+                LineNumber > 0 ? SourceSpan.AtLine(LineNumber) : null);
         }
     }
 
@@ -133,6 +153,12 @@ namespace DSTVER.Core.Domain
     {
         public string FilePath { get; init; } = string.Empty;
         public int ContentHash { get; init; }
+        public SourceSnapshot? SourceSnapshot { get; init; }
+        public SemanticCompleteness SemanticCompleteness { get; init; } = SemanticCompleteness.Incomplete;
+        public ImmutableArray<Diagnostic> Diagnostics { get; init; } = ImmutableArray<Diagnostic>.Empty;
+        public ImmutableArray<OperationAccountingRecord> OperationAccounting { get; init; } =
+            ImmutableArray<OperationAccountingRecord>.Empty;
+        public PartLifecycleStatus? LifecycleStatus { get; init; }
         public Headerizer Header { get; init; } = new();
         public List<DstvContourBlock> OuterBorders { get; init; } = new();
         public List<DstvContourBlock> InnerBorders { get; init; } = new();
@@ -152,6 +178,10 @@ namespace DSTVER.Core.Domain
     public sealed class GeometryBuildResult
     {
         public Mesh SolidMesh { get; init; } = new();
+        public GeometryFidelity Fidelity { get; init; } = GeometryFidelity.ApproximatePreview;
+        public ImmutableArray<Diagnostic> Diagnostics { get; init; } = ImmutableArray<Diagnostic>.Empty;
+        public ImmutableArray<OperationAccountingRecord> OperationAccounting { get; init; } =
+            ImmutableArray<OperationAccountingRecord>.Empty;
         public List<Polyline3> ContourOverlays { get; init; } = new();
         public List<Polyline3> MarkingOverlays { get; init; } = new();
         public List<DstvParseWarning> BuildWarnings { get; init; } = new();
