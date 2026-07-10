@@ -19,7 +19,7 @@ all evidence in its gate is green; code presence alone is not certification.
 ## Current integration evidence
 
 - Integration branch: `audit/2026-07-09-integration` (local only).
-- Current safe-preview/rendering restoration is the working series after commit `5725682`.
+- Current safe-preview/rendering restoration is integrated through commit `4a78bad`.
 - Release solution build: zero warnings, zero errors.
 - Redistributable Release suite (`FixtureSource!=Local`): 154/154 passed.
 - Focused status plus export-safety suite: 50/50 passed.
