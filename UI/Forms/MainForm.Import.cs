@@ -3,7 +3,7 @@ using DSTVER.Core.Domain;
 using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Parsing;
-using DSTVER.Core.Rendering;
+using DSTVER.Core.Status;
 
 namespace DSTVER.UI.Forms
 {
@@ -108,53 +108,48 @@ namespace DSTVER.UI.Forms
 
         private void exportSTLButton_Click(object? sender, EventArgs e)
         {
-            using var dlg = new SaveFileDialog { Filter = "STL files (*.stl)|*.stl" };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            Mesh mesh = GetCurrentMeshForExport();
-            try { MeshIO.ExportAsStl(mesh, dlg.FileName); SetStatus($"STL exported: {dlg.FileName}"); }
-            catch (Exception ex) { MessageBox.Show($"Export failed:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            ExecuteExportRoute(ExportFormat.StlBinary);
         }
 
         private void exportSTEPButton_Click(object? sender, EventArgs e)
         {
-            using var dlg = new SaveFileDialog { Filter = "STEP files (*.step;*.stp)|*.step;*.stp" };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            Mesh mesh = GetCurrentMeshForExport();
-            try { MeshIO.ExportAsStep(mesh, dlg.FileName); SetStatus($"STEP exported: {dlg.FileName}"); }
-            catch (Exception ex) { MessageBox.Show($"Export failed:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            ExecuteExportRoute(ExportFormat.StepDeveloperExperimental);
         }
 
-        private Mesh GetCurrentMeshForExport()
+        /// <summary>
+        /// The single UI export route. Until a validated canonical ExportSnapshot and the
+        /// certified STL writer are connected, it deliberately fails closed before showing
+        /// a destination picker or touching the file system.
+        /// </summary>
+        private void ExecuteExportRoute(ExportFormat format)
         {
-            if (currentGeometryResult?.SolidMesh is Mesh builtMesh && builtMesh.Triangles.Count > 0)
+            RefreshDocumentStatus();
+
+            string formatName = format == ExportFormat.StepDeveloperExperimental ? "STEP" : "STL";
+            string reason;
+            if (format == ExportFormat.StepDeveloperExperimental)
             {
-                return builtMesh;
+                reason = "Production STEP is disabled. The existing wire writer is developer-only experimental output and carries no manufacturing claim.";
+            }
+            else if (currentDocumentStatus?.Commands.CanExport != true)
+            {
+                DocumentStatusReason? primaryReason = currentDocumentStatus?.Reasons
+                    .FirstOrDefault(item => item.Severity == DocumentStatusReasonSeverity.Blocking) ??
+                    currentDocumentStatus?.Reasons.FirstOrDefault();
+                reason = primaryReason?.Message ??
+                         "No exact, validated canonical geometry and export snapshot is available.";
+            }
+            else
+            {
+                reason = "Certified export serialization is not connected to the validated canonical snapshot yet.";
             }
 
-            if (loadedPart is not null)
-            {
-                currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
-                return currentGeometryResult.SolidMesh;
-            }
-
-            (float[] rawVerts, int vertCount) = ProfileRender.CalculateVerticesCount.RenderProfile(
-                headerizer.StCodeProfile,
-                headerizer.NbLength,
-                headerizer.NbWebThickness,
-                headerizer.NbFlangeWidth,
-                headerizer.NbProfileHeight,
-                headerizer.NbFlangeThickness);
-
-            var positions = new List<System.Numerics.Vector3>(vertCount);
-            for (int i = 0; i < vertCount; i++)
-            {
-                int offset = i * 6;
-                positions.Add(new System.Numerics.Vector3(rawVerts[offset], rawVerts[offset + 1], rawVerts[offset + 2]));
-            }
-
-            return BuildMesh.CompileFromData(positions, Enumerable.Range(0, vertCount));
+            SetStatus($"{formatName} export blocked: {reason}");
+            MessageBox.Show(
+                $"{formatName} export is blocked.\n\n{reason}\n\nNo file was written.",
+                $"{formatName} Export Blocked",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
         }
 
         private GeometryBuildOptions CreateGeometryBuildOptions()
@@ -226,6 +221,7 @@ namespace DSTVER.UI.Forms
                 loadedPart = parser.ParsePart(fileNode.FilePath);
                 headerizer = loadedPart.Header;
                 hasValidPartData = true;
+                currentGeometryResult = null;
 
                 int warningCount = loadedPart.Warnings.Count;
                 SetStatus(warningCount > 0
@@ -237,12 +233,14 @@ namespace DSTVER.UI.Forms
                 loadedPart = null;
                 currentGeometryResult = null;
                 hasValidPartData = false;
+                currentDocumentStatus = null;
                 ResetHeaderizer();
                 SetStatus($"Unable to parse header for {fileNode.FileName}: {ex.Message}");
             }
 
             PopulateHeaderInspector(lines);
             InvalidateGeometryCache();
+            RefreshDocumentStatus();
             UpdateHud();
             glControl.Invalidate();
             RefreshCommandStates();
@@ -290,6 +288,7 @@ namespace DSTVER.UI.Forms
             selectedFilePath = string.Empty;
             loadedPart = null;
             currentGeometryResult = null;
+            currentDocumentStatus = null;
             hasValidPartData = false;
             dstvFileReader.Clear();
             propertiesGrid.SelectedObject = null;

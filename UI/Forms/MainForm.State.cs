@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
@@ -51,6 +52,8 @@ namespace DSTVER.UI.Forms
         private Headerizer headerizer;
         private DstvPartModel? loadedPart;
         private GeometryBuildResult? currentGeometryResult;
+        private DocumentStatusResult? currentDocumentStatus;
+        private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
         private bool hasValidPartData;
         private RenderViewMode renderViewMode = RenderViewMode.XRay;
         private bool showOverlayLines = true;

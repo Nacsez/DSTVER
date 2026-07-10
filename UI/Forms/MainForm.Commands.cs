@@ -190,11 +190,11 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-step",
-                Text = "Export STEP",
+                Text = "STEP (Disabled)",
                 IconKey = "exportSTEPButton.Image",
                 Group = "Export",
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
-                CanExecute = CanExportCurrentPart,
+                CanExecute = () => false,
                 Execute = () => exportSTEPButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -339,6 +339,13 @@ namespace DSTVER.UI.Forms
                 if (item is ToolStripButton button && button.Tag is string commandId && commands.TryGetValue(commandId, out UiCommand? command))
                     button.Enabled = command.IsEnabled;
             }
+
+            exportSTLInlineButton.Enabled = CanExportCurrentPart();
+            exportSTEPInlineButton.Enabled = false;
+            exportSTLInlineButton.Text = exportSTLInlineButton.Enabled
+                ? "Export Certified STL (millimetres assumed)"
+                : "Certified STL (blocked by document status)";
+            exportSTEPInlineButton.Text = "STEP (experimental / disabled)";
         }
 
         private void ShowCommandSearch()
@@ -438,7 +445,10 @@ namespace DSTVER.UI.Forms
         }
 
         private bool HasSelectedPart() => projectTreeView.SelectedNode?.Tag is FileNode;
-        private bool CanExportCurrentPart() => HasSelectedPart() && hasValidPartData;
+        private bool CanExportCurrentPart() =>
+            HasSelectedPart() &&
+            hasValidPartData &&
+            currentDocumentStatus?.Commands.CanExport == true;
 
         private static Size GetCommandButtonSize(bool compact, float fontScale)
         {
