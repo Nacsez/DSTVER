@@ -1,28 +1,70 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Semantics;
 
 namespace DSTVER.Core.Parsing
 {
     public static class DstvPartParser
     {
-        private static readonly Regex BlockHeaderRegex = new(@"^\s*([A-Z][A-Z0-9])\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex NumericPrefixRegex = new(@"^\s*([-+]?\d+(?:[.,]\d+)?)", RegexOptions.Compiled);
+        private static readonly Regex BlockHeaderRegex = new(
+            @"^\s*([A-Z][A-Z0-9])\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        private static readonly Regex NumericPrefixRegex = new(
+            @"^\s*([-+]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))(?:[eE][-+]?\d+)?)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         public static DstvPartModel Parse(string filePath)
         {
-            string[] lines = File.ReadAllLines(filePath);
+            SourceSnapshot snapshot = SourceSnapshot.Load(filePath);
+            return Parse(snapshot).Part;
+        }
+
+        public static DstvParseResult Parse(SourceSnapshot snapshot, DstvParserOptions? options = null)
+        {
+            ArgumentNullException.ThrowIfNull(snapshot);
+            options ??= new DstvParserOptions();
+            options.Validate();
+
+            DstvSourceDocument sourceDocument = DstvSourceLexer.Lex(snapshot);
+            DstvSemanticNormalizationResult normalization = DstvSemanticNormalizer.Normalize(sourceDocument, options);
+            ManufacturingPart semanticPart = normalization.Part;
+            string[] lines = sourceDocument.Rows.Select(row => row.RawText).ToArray();
             string[] headerLines = lines.Take(26).ToArray();
+            var structuredDiagnostics = semanticPart.Diagnostics.ToBuilder();
+            var warnings = new List<DstvParseWarning>();
+            var header = new Headerizer();
             if (headerLines.Length < 26)
             {
-                throw new InvalidDataException("DSTV header must contain at least 26 lines.");
+                var headerDiagnostic = new Diagnostic(
+                    "DSTV-HEADER-INCOMPLETE",
+                    DiagnosticSeverity.BlockingError,
+                    DiagnosticStage.Parsing,
+                    $"DSTV header contains {headerLines.Length} rows; 26 are required.",
+                    "The part is invalid and certified geometry/export are blocked.",
+                    "Correct or re-export the source with a complete 26-row DSTV header.",
+                    SourceSpan.AtLine(Math.Max(1, headerLines.Length)));
+                structuredDiagnostics.Add(headerDiagnostic);
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = Math.Max(1, headerLines.Length),
+                    Code = "HEADER",
+                    Message = headerDiagnostic.Message
+                });
+                semanticPart = semanticPart with
+                {
+                    Diagnostics = structuredDiagnostics.ToImmutable(),
+                    Completeness = SemanticCompleteness.Invalid
+                };
+            }
+            else
+            {
+                header.LoadHeader(headerLines);
             }
 
-            var header = new Headerizer();
-            header.LoadHeader(headerLines);
-
-            var warnings = new List<DstvParseWarning>();
             var outerBorders = new List<DstvContourBlock>();
             var innerBorders = new List<DstvContourBlock>();
             var holes = new List<DstvHoleOperation>();
@@ -62,7 +104,7 @@ namespace DSTVER.Core.Parsing
                     continue;
                 }
 
-                string code = match.Groups[1].Value;
+                string code = match.Groups[1].Value.ToUpperInvariant();
                 int startLine = i + 1;
                 i++;
 
@@ -104,11 +146,24 @@ namespace DSTVER.Core.Parsing
                     warnings);
             }
 
-            int hash = ComputeContentHash(lines);
-            return new DstvPartModel
+            foreach (DstvParseWarning warning in warnings)
             {
-                FilePath = filePath,
-                ContentHash = hash,
+                structuredDiagnostics.Add(warning.ToDiagnostic());
+            }
+
+            ImmutableArray<Diagnostic> allDiagnostics = structuredDiagnostics
+                .Distinct()
+                .ToImmutableArray();
+            ImmutableArray<OperationAccountingRecord> operationAccounting =
+                CreateOperationAccounting(sourceDocument, semanticPart);
+            var part = new DstvPartModel
+            {
+                FilePath = snapshot.CanonicalPath,
+                ContentHash = ComputeStableContentHash(snapshot.Sha256),
+                SourceSnapshot = snapshot,
+                SemanticCompleteness = semanticPart.Completeness,
+                Diagnostics = allDiagnostics,
+                OperationAccounting = operationAccounting,
                 Header = header,
                 OuterBorders = outerBorders,
                 InnerBorders = innerBorders,
@@ -119,6 +174,14 @@ namespace DSTVER.Core.Parsing
                 ReferencePlanes = referencePlanes,
                 Warnings = warnings
             };
+
+            return new DstvParseResult(
+                part,
+                sourceDocument,
+                semanticPart,
+                allDiagnostics,
+                normalization.DialectAttributions,
+                options);
         }
 
         private static void ParseBlock(
@@ -716,12 +779,8 @@ namespace DSTVER.Core.Parsing
 
         private static bool TryParseDouble(string token, out double value)
         {
-            if (double.TryParse(token, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out value))
-            {
-                return true;
-            }
-
-            if (double.TryParse(token, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value))
+            if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                double.IsFinite(value))
             {
                 return true;
             }
@@ -735,13 +794,9 @@ namespace DSTVER.Core.Parsing
                 return false;
             }
 
-            string numeric = prefix.Groups[1].Value;
-            if (double.TryParse(numeric, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out value))
-            {
-                return true;
-            }
-
-            return double.TryParse(numeric, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value);
+            string numeric = prefix.Groups[1].Value.Replace(',', '.');
+            return double.TryParse(numeric, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                   double.IsFinite(value);
         }
 
         private static bool TryParseSingleLetterCode(string token, out char code)
@@ -799,18 +854,53 @@ namespace DSTVER.Core.Parsing
             return false;
         }
 
-        private static int ComputeContentHash(string[] lines)
+        private static int ComputeStableContentHash(string sha256)
         {
-            unchecked
-            {
-                int hash = 17;
-                foreach (string line in lines)
-                {
-                    hash = hash * 23 + line.GetHashCode();
-                }
+            uint prefix = uint.Parse(
+                sha256.AsSpan(0, 8),
+                NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture);
+            return unchecked((int)prefix);
+        }
 
-                return hash;
+        private static ImmutableArray<OperationAccountingRecord> CreateOperationAccounting(
+            DstvSourceDocument document,
+            ManufacturingPart semanticPart)
+        {
+            var records = ImmutableArray.CreateBuilder<OperationAccountingRecord>();
+            foreach (DstvSourceRow row in document.Rows.Where(row => row.Kind == DstvSourceRowKind.BlockData))
+            {
+                string semanticKind = row.BlockCode ?? "UNKNOWN";
+                string featureId = $"{semanticKind}-L{row.LineNumber}";
+                UnresolvedSemanticOperation? unresolved = semanticPart.UnresolvedOperations.FirstOrDefault(
+                    operation => operation.SourceRow.LineNumber == row.LineNumber);
+                Diagnostic? blockingDiagnostic = semanticPart.Diagnostics
+                    .Where(diagnostic => diagnostic.IsBlocking &&
+                                         diagnostic.SourceSpan is not null &&
+                                         diagnostic.SourceSpan.StartLine <= row.LineNumber &&
+                                         diagnostic.SourceSpan.EndLine >= row.LineNumber)
+                    .OrderBy(diagnostic => diagnostic.Code == "DSTV-FACE-FRAME-NOT-YET-IMPLEMENTED" ? 1 : 0)
+                    .FirstOrDefault() ?? unresolved?.Diagnostic;
+                if (blockingDiagnostic is not null)
+                {
+                    records.Add(OperationAccountingRecord.Blocked(
+                        featureId,
+                        [row.Span],
+                        semanticKind,
+                        blockingDiagnostic));
+                }
+                else
+                {
+                    records.Add(new OperationAccountingRecord(
+                        featureId,
+                        [row.Span],
+                        semanticKind,
+                        [],
+                        OperationAccountingStatus.Unaccounted));
+                }
             }
+
+            return records.ToImmutable();
         }
     }
 }
