@@ -1,4 +1,5 @@
 using DSTVER.Core.Domain;
+using DSTVER.Core.Rendering.Camera;
 using DSTVER.Core.Status;
 
 namespace DSTVER.UI.Forms
@@ -24,7 +25,7 @@ namespace DSTVER.UI.Forms
         private void UpdateHud()
         {
             hudViewLabel.Text = $"View: {GetViewName()} | Mode: {GetRenderModeDisplayName(renderViewMode)} | Ovl: {(showOverlayLines ? "On" : "Off")}";
-            hudZoomLabel.Text = $"Zoom: {cameraZoom:0}";
+            hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
             string selectionName = Path.GetFileName(selectedFilePath);
             hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
             hudStatusLabel.Text = $"State: {currentDocumentStatus?.BadgeText ?? "NO DOCUMENT"}";
@@ -80,13 +81,12 @@ namespace DSTVER.UI.Forms
 
         private string GetViewName()
         {
-            if (cameraAngleY > 60f) return "Top";
-            if (cameraAngleY < -60f) return "Bottom";
-            float x = ((cameraAngleX % 360f) + 360f) % 360f;
-            if (x > 315 || x <= 45) return "Front";
-            if (x > 45 && x <= 135) return "Right";
-            if (x > 135 && x <= 225) return "Back";
-            return "Left";
+            const double canonicalToleranceRadians = Math.PI / 360d;
+            return cameraState.Orientation.TryGetCanonicalView(
+                canonicalToleranceRadians,
+                out CanonicalCameraView view)
+                ? view.ToString()
+                : "Custom";
         }
     }
 }

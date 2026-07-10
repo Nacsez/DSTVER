@@ -107,11 +107,21 @@ public sealed class CameraController
     /// </summary>
     public CameraState OrientPreservingTargetAndDistance(CameraState state, CanonicalCameraView view)
     {
+        return OrientPreservingTargetAndDistance(
+            state,
+            CameraOrientation.ForCanonicalView(view));
+    }
+
+    public CameraState OrientPreservingTargetAndDistance(
+        CameraState state,
+        CameraOrientation orientation)
+    {
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(orientation);
         return CreateState(
             state.SceneBounds,
             state.TargetWorld,
-            CameraOrientation.ForCanonicalView(view),
+            orientation,
             state.Distance,
             state.Projection.VerticalFieldOfViewRadians,
             state.Projection.AspectRatio);

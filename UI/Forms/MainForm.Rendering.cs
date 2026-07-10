@@ -4,6 +4,9 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Rendering.Camera;
+using NumericsVector2 = System.Numerics.Vector2;
+using NumericsVector3 = System.Numerics.Vector3;
 
 namespace DSTVER.UI.Forms
 {
@@ -20,10 +23,9 @@ namespace DSTVER.UI.Forms
                 layout(location = 0) in vec3 aPosition;
                 layout(location = 1) in vec3 aColor;
                 uniform mat4 mvp;
-                uniform vec2 viewportDrag;
                 out vec3 vColor;
                 out vec3 vPosition;
-                void main(){ gl_Position = mvp * vec4(aPosition, 1.0); gl_Position.xy += viewportDrag; vColor = aColor; vPosition = aPosition; }
+                void main(){ gl_Position = mvp * vec4(aPosition, 1.0); vColor = aColor; vPosition = aPosition; }
             ";
 
             string fs = @"
@@ -85,7 +87,6 @@ namespace DSTVER.UI.Forms
 
             shaderProgram = CreateShaderProgram(vs, fs);
             mvpUniformLocation = GL.GetUniformLocation(shaderProgram, "mvp");
-            viewportDragUniformLocation = GL.GetUniformLocation(shaderProgram, "viewportDrag");
             renderModeUniformLocation = GL.GetUniformLocation(shaderProgram, "renderMode");
             lightDirectionUniformLocation = GL.GetUniformLocation(shaderProgram, "lightDirection");
             ambientUniformLocation = GL.GetUniformLocation(shaderProgram, "ambientStrength");
@@ -93,7 +94,7 @@ namespace DSTVER.UI.Forms
             useForcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "useForcedColor");
             forcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "forcedColor");
             meshRenderer = new RenderMesh();
-            renderCube = new RenderCube(glControl.Width, glControl.Height);
+            renderCube = new RenderCube();
             GL.Enable(EnableCap.LineSmooth);
             glInitialized = true;
         }
@@ -102,51 +103,52 @@ namespace DSTVER.UI.Forms
         {
             if (glControl.Width <= 0 || glControl.Height <= 0) return;
             GL.Viewport(0, 0, glControl.Width, glControl.Height);
-            viewport = new Rectangle(0, 0, glControl.Width, glControl.Height);
-            projectionMatrix = Matrix4.CreatePerspectiveFieldOfView((float)Math.PI / 4, glControl.Width / (float)glControl.Height, 1.0f, 10000.0f);
-            renderCube?.UpdateControlSize(glControl.Width, glControl.Height);
+            ApplyCameraUpdate(
+                cameraNavigation.Resize(cameraState, GetViewportAspectRatio()),
+                updateHud: false);
         }
 
         private void glControl_MouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left) lastLeftMousePos = new Vector2(e.X, e.Y);
-            else if (e.Button == MouseButtons.Right)
+            lastPointerPosition = e.Location;
+            if (e.Button == MouseButtons.Left && glControl.Width > 0 && glControl.Height > 0)
             {
-                int mouseX = e.X;
-                int mouseY = viewport.Height - e.Y;
-                lastIntersection = ProfileRender.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
+                NumericsVector2 point = new(e.X, e.Y);
+                CanonicalCameraView? target = OrientationCubeInteraction.HitTest(
+                    point,
+                    GetOrientationCubeViewport(),
+                    cameraState.Orientation);
+                orientationCubePress = target.HasValue
+                    ? new OrientationCubePointerPress(target.Value, point)
+                    : null;
             }
-            else if (e.Button == MouseButtons.Middle) lastMiddleMousePos = new Vector2(e.X, e.Y);
+            else
+            {
+                orientationCubePress = null;
+            }
         }
 
         private void glControl_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
-                Vector2 delta = new(e.X - lastLeftMousePos.X, e.Y - lastLeftMousePos.Y);
-                lastLeftMousePos = new Vector2(e.X, e.Y);
-                cameraAngleX += delta.X * 0.5f;
-                cameraAngleY = MathHelper.Clamp(cameraAngleY - delta.Y * 0.5f, -89f, 89f);
-                UpdateHud();
-                glControl.Invalidate();
+                if (orientationCubePress.HasValue)
+                {
+                    return;
+                }
+
+                NumericsVector2 delta = PointerDelta(e.Location);
+                lastPointerPosition = e.Location;
+                ApplyCameraUpdate(cameraNavigation.Orbit(cameraState, delta));
             }
-            else if (e.Button == MouseButtons.Right)
+            else if ((e.Button & (MouseButtons.Right | MouseButtons.Middle)) != MouseButtons.None)
             {
-                int mouseX = e.X;
-                int mouseY = viewport.Height - e.Y;
-                Vector3 newIntersection = ProfileRender.UnProject(new Vector3(mouseX, mouseY, 0f), GetViewMatrix(), projectionMatrix, viewport);
-                targetPosition += newIntersection - lastIntersection;
-                lastIntersection = newIntersection;
-                UpdateHud();
-                glControl.Invalidate();
-            }
-            else if (e.Button == MouseButtons.Middle)
-            {
-                Vector2 currentMiddlePos = new(e.X, e.Y);
-                viewportDragOffset += (currentMiddlePos - lastMiddleMousePos) * 1000f;
-                lastMiddleMousePos = currentMiddlePos;
-                UpdateHud();
-                glControl.Invalidate();
+                NumericsVector2 delta = PointerDelta(e.Location);
+                lastPointerPosition = e.Location;
+                ApplyCameraUpdate(cameraNavigation.Pan(
+                    cameraState,
+                    delta,
+                    Math.Max(1, glControl.Height)));
             }
         }
 
@@ -155,50 +157,17 @@ namespace DSTVER.UI.Forms
             if (!glInitialized) return;
             if (meshRenderer is null || renderCube is null) return;
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-
-            int headerSignature = CalculateHeaderSignature();
-            if (headerSignature != lastBuiltHeaderSignature) geometryDirty = true;
+            EnsureGeometryBuilt();
 
             Matrix4 view = GetViewMatrix();
-            Matrix4 mvp = Matrix4.Identity * view * projectionMatrix;
+            Matrix4 projection = GetProjectionMatrix();
+            Matrix4 mvp = Matrix4.Identity * view * projection;
             GL.UseProgram(shaderProgram);
             GL.UniformMatrix4(mvpUniformLocation, false, ref mvp);
             RenderModeVisualProfile modeProfile = GetRenderModeVisualProfile(renderViewMode);
             GL.Uniform3(lightDirectionUniformLocation, modeProfile.LightDirection);
             GL.Uniform1(ambientUniformLocation, modeProfile.AmbientStrength);
             GL.Uniform1(useForcedColorUniformLocation, 0);
-
-            Vector2 drag = new(2f * viewportDragOffset.X / Math.Max(1, glControl.Width), -2f * viewportDragOffset.Y / Math.Max(1, glControl.Height));
-            GL.Uniform2(viewportDragUniformLocation, drag);
-
-            if (geometryDirty)
-            {
-                if (loadedPart is not null)
-                {
-                    currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
-                    meshRenderer.BuildFromMesh(
-                        currentGeometryResult.SolidMesh,
-                        currentGeometryResult.ContourOverlays,
-                        currentGeometryResult.MarkingOverlays,
-                        loadedPart.Header.StCodeProfile);
-
-                    int additionalWarnings = Math.Max(0, currentGeometryResult.BuildWarnings.Count - loadedPart.Warnings.Count);
-                    if (additionalWarnings > 0)
-                    {
-                        SetStatus($"Geometry built with {additionalWarnings} build warning(s).", true);
-                    }
-
-                    RefreshDocumentStatus();
-                }
-                else
-                {
-                    meshRenderer.BuildProfileMesh(headerizer.StCodeProfile, headerizer.NbLength, headerizer.NbWebThickness, headerizer.NbFlangeWidth, headerizer.NbProfileHeight, headerizer.NbFlangeThickness);
-                    currentGeometryResult = null;
-                }
-
-                lastBuiltHeaderSignature = headerSignature;
-                geometryDirty = false;
-            }
 
             GL.Enable(EnableCap.PolygonOffsetFill);
             GL.PolygonOffset(1.2f, 1.2f);
@@ -241,20 +210,22 @@ namespace DSTVER.UI.Forms
             GL.BindVertexArray(0);
 
             GL.GetInteger(GetPName.Viewport, savedViewport);
-            int minDimension = Math.Min(glControl.Width, glControl.Height);
-            int cubeSize = Math.Max(80, (int)(minDimension * 0.20f));
-            int margin = Math.Max(8, (int)(minDimension * 0.02f));
-            GL.Viewport(glControl.Width - cubeSize - margin, glControl.Height - cubeSize - margin, cubeSize, cubeSize);
+            DevicePixelRect cubeViewport = GetOrientationCubeViewport();
+            int cubeX = (int)cubeViewport.X;
+            int cubeY = glControl.Height - (int)(cubeViewport.Y + cubeViewport.Height);
+            int cubeWidth = (int)cubeViewport.Width;
+            int cubeHeight = (int)cubeViewport.Height;
+            GL.Viewport(cubeX, cubeY, cubeWidth, cubeHeight);
             GL.Clear(ClearBufferMask.DepthBufferBit);
 
-            float radX = MathHelper.DegreesToRadians(cameraAngleX);
-            float radY = MathHelper.DegreesToRadians(cameraAngleY);
-            Vector3 camDir = new((float)(Math.Cos(radY) * Math.Sin(radX)), (float)Math.Sin(radY), (float)(Math.Cos(radY) * Math.Cos(radX)));
-            Matrix4 viewCube = Matrix4.LookAt(camDir * 2.0f, Vector3.Zero, Vector3.UnitY);
+            NumericsVector3 cubeEye = -cameraState.Orientation.Forward * OrientationCubeInteraction.CubeCameraDistance;
+            Matrix4 viewCube = Matrix4.LookAt(
+                ToOpenTk(cubeEye),
+                Vector3.Zero,
+                ToOpenTk(cameraState.Orientation.Up));
             Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(45f), 1f, 0.1f, 100f);
-            Matrix4 mvpCube = Matrix4.CreateScale(0.8f) * viewCube * projCube;
+            Matrix4 mvpCube = Matrix4.CreateScale(OrientationCubeInteraction.CubeScale) * viewCube * projCube;
             GL.UniformMatrix4(mvpUniformLocation, false, ref mvpCube);
-            GL.Uniform2(viewportDragUniformLocation, Vector2.Zero);
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 0);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
@@ -432,50 +403,41 @@ namespace DSTVER.UI.Forms
 
         private void glControl_MouseUp(object sender, MouseEventArgs e)
         {
-            if (renderCube is null) return;
             if (e.Button != MouseButtons.Left) return;
-            Vector2 mousePoint = new(e.X, e.Y);
-            if (!renderCube.IsPointInside(mousePoint)) return;
-            int face = renderCube.GetFaceAtPoint(mousePoint);
-            if (face == -1) return;
-            (cameraAngleX, cameraAngleY) = renderCube.GetFaceOrientation(face);
-            cameraZoom = DefaultCameraZoom;
-            targetPosition = new Vector3(0, 0, 0);
-            viewportDragOffset = new Vector2(0, 0);
-            UpdateHud();
-            glControl.Invalidate();
+            OrientationCubePointerPress? press = orientationCubePress;
+            orientationCubePress = null;
+            if (!press.HasValue || glControl.Width <= 0 || glControl.Height <= 0) return;
+
+            NumericsVector2 releasePoint = new(e.X, e.Y);
+            CanonicalCameraView? releaseTarget = OrientationCubeInteraction.HitTest(
+                releasePoint,
+                GetOrientationCubeViewport(),
+                cameraState.Orientation);
+            DpiScale dpiScale = DpiScale.FromDpi(glControl.DeviceDpi, glControl.DeviceDpi);
+            if (!OrientationCubeInteraction.TryCompleteClick(
+                    press.Value,
+                    releaseTarget,
+                    releasePoint,
+                    dpiScale,
+                    out CanonicalCameraView selectedView))
+            {
+                return;
+            }
+
+            ApplyCameraUpdate(cameraNavigation.SnapCanonical(cameraState, selectedView));
         }
 
         private void glControl_MouseWheel(object sender, MouseEventArgs e)
         {
-            float zoomFactor = ComputeZoomStep(cameraZoom);
-            int direction = appSettings.ReverseScrollWheel ? -1 : 1;
-            cameraZoom += e.Delta > 0 ? -zoomFactor * direction : zoomFactor * direction;
-            cameraZoom = Math.Clamp(cameraZoom, MinCameraZoom, MaxCameraZoom);
-            UpdateHud();
-            glControl.Invalidate();
-        }
-
-        private static float ComputeZoomStep(float currentZoom)
-        {
-            float normalized = Math.Max(currentZoom, DefaultCameraZoom) / DefaultCameraZoom;
-            float cubicScale = MathF.Pow(normalized, 3f);
-            float baseStep = 10.0f;
-            float scaledStep = baseStep * cubicScale;
-            float cappedStep = Math.Max(baseStep, currentZoom * 0.35f);
-            return MathF.Min(scaledStep, cappedStep);
+            ApplyCameraUpdate(cameraNavigation.Zoom(
+                cameraState,
+                e.Delta,
+                appSettings.ReverseScrollWheel));
         }
 
         private void redrawButton_Click(object? sender, EventArgs e)
         {
-            cameraAngleX = 45.0f;
-            cameraAngleY = 30.0f;
-            cameraZoom = DefaultCameraZoom;
-            targetPosition = new Vector3(0, 0, 0);
-            viewportDragOffset = new Vector2(0, 0);
-            InvalidateGeometryCache();
-            UpdateHud();
-            glControl.Invalidate();
+            ApplyCameraUpdate(cameraNavigation.ResetAndFit(cameraState));
             SetStatus("View reset.");
         }
 
@@ -531,15 +493,138 @@ namespace DSTVER.UI.Forms
             }
         }
 
+        private void EnsureGeometryBuilt()
+        {
+            if (meshRenderer is null)
+            {
+                return;
+            }
+
+            int headerSignature = CalculateHeaderSignature();
+            if (headerSignature != lastBuiltHeaderSignature)
+            {
+                geometryDirty = true;
+                cameraFitPending = true;
+            }
+
+            if (!geometryDirty)
+            {
+                return;
+            }
+
+            if (loadedPart is not null)
+            {
+                currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
+                meshRenderer.BuildFromMesh(
+                    currentGeometryResult.SolidMesh,
+                    currentGeometryResult.ContourOverlays,
+                    currentGeometryResult.MarkingOverlays,
+                    loadedPart.Header.StCodeProfile);
+
+                if (cameraFitPending)
+                {
+                    FitCameraToMesh(currentGeometryResult.SolidMesh);
+                }
+
+                int additionalWarnings = Math.Max(
+                    0,
+                    currentGeometryResult.BuildWarnings.Count - loadedPart.Warnings.Count);
+                if (additionalWarnings > 0)
+                {
+                    SetStatus($"Geometry built with {additionalWarnings} build warning(s).", true);
+                }
+
+                RefreshDocumentStatus();
+            }
+            else
+            {
+                meshRenderer.BuildProfileMesh(
+                    headerizer.StCodeProfile,
+                    headerizer.NbLength,
+                    headerizer.NbWebThickness,
+                    headerizer.NbFlangeWidth,
+                    headerizer.NbProfileHeight,
+                    headerizer.NbFlangeThickness);
+                currentGeometryResult = null;
+            }
+
+            lastBuiltHeaderSignature = headerSignature;
+            geometryDirty = false;
+            cameraFitPending = false;
+        }
+
+        private void FitCameraToMesh(Mesh mesh)
+        {
+            if (mesh.Vertices.Count == 0)
+            {
+                SetStatus("Camera fit skipped because the display geometry is empty.", true);
+                return;
+            }
+
+            try
+            {
+                SceneBounds bounds = SceneBounds.FromPoints(mesh.Vertices);
+                cameraState = cameraController.CreateFitted(
+                    bounds,
+                    GetViewportAspectRatio(),
+                    CameraController.DefaultOrientation);
+                UpdateHud();
+            }
+            catch (ArgumentException ex)
+            {
+                SetStatus($"Camera fit skipped: {ex.Message}", true);
+            }
+        }
+
+        private void ApplyCameraUpdate(
+            CameraNavigationUpdate update,
+            bool updateHud = true)
+        {
+            if (update.RequiresGeometryRebuild)
+            {
+                throw new InvalidOperationException(
+                    "A camera-only transition attempted to invalidate manufacturing geometry.");
+            }
+
+            cameraState = update.State;
+            if (updateHud)
+            {
+                UpdateHud();
+            }
+
+            glControl.Invalidate();
+        }
+
+        private NumericsVector2 PointerDelta(Point current) =>
+            new(current.X - lastPointerPosition.X, current.Y - lastPointerPosition.Y);
+
+        private double GetViewportAspectRatio() =>
+            Math.Max(1, glControl.Width) / (double)Math.Max(1, glControl.Height);
+
+        private DevicePixelRect GetOrientationCubeViewport() =>
+            OrientationCubeInteraction.CalculateViewport(
+                Math.Max(1, glControl.Width),
+                Math.Max(1, glControl.Height));
+
+        private static Vector3 ToOpenTk(NumericsVector3 value) =>
+            new(value.X, value.Y, value.Z);
+
         private Matrix4 GetViewMatrix()
         {
-            float radX = MathHelper.DegreesToRadians(cameraAngleX);
-            float radY = MathHelper.DegreesToRadians(cameraAngleY);
-            Vector3 offset = new(
-                cameraZoom * (float)(Math.Cos(radY) * Math.Sin(radX)),
-                cameraZoom * (float)Math.Sin(radY),
-                cameraZoom * (float)(Math.Cos(radY) * Math.Cos(radX)));
-            return Matrix4.LookAt(targetPosition + offset, targetPosition, Vector3.UnitY);
+            return Matrix4.LookAt(
+                ToOpenTk(cameraState.Position),
+                ToOpenTk(cameraState.TargetWorld),
+                ToOpenTk(cameraState.Orientation.Up));
+        }
+
+        private Matrix4 GetProjectionMatrix()
+        {
+            CameraProjection projection = cameraState.Projection;
+            return Matrix4.CreatePerspectiveFieldOfView(
+                (float)projection.VerticalFieldOfViewRadians,
+                (float)projection.AspectRatio,
+                (float)projection.NearPlane,
+                (float)projection.FarPlane);
         }
 
         private int CalculateHeaderSignature()
@@ -567,6 +652,7 @@ namespace DSTVER.UI.Forms
         private void InvalidateGeometryCache()
         {
             geometryDirty = true;
+            cameraFitPending = true;
             lastBuiltHeaderSignature = int.MinValue;
             currentGeometryResult = null;
             RefreshDocumentStatus();

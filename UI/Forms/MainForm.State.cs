@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Rendering.Camera;
 using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
@@ -16,7 +17,6 @@ namespace DSTVER.UI.Forms
     {
         private int shaderProgram;
         private int mvpUniformLocation = -1;
-        private int viewportDragUniformLocation = -1;
         private int renderModeUniformLocation = -1;
         private int lightDirectionUniformLocation = -1;
         private int ambientUniformLocation = -1;
@@ -28,22 +28,13 @@ namespace DSTVER.UI.Forms
         private RenderCube? renderCube;
         private bool geometryDirty = true;
         private int lastBuiltHeaderSignature = int.MinValue;
-        private Rectangle viewport;
-        private Matrix4 projectionMatrix;
         private bool glInitialized;
-
-        private const float DefaultCameraZoom = 500.0f;
-        private const float MinCameraZoom = 10.0f;
-        private const float MaxCameraZoom = 10000.0f;
-
-        private float cameraAngleX = 45.0f;
-        private float cameraAngleY = 30.0f;
-        private float cameraZoom = DefaultCameraZoom;
-        private Vector3 targetPosition = new(0, 0, 0);
-        private Vector2 viewportDragOffset = new(0, 0);
-        private Vector3 lastIntersection = new();
-        private Vector2 lastLeftMousePos = new();
-        private Vector2 lastMiddleMousePos = new();
+        private bool cameraFitPending = true;
+        private readonly CameraController cameraController;
+        private readonly CameraNavigationAdapter cameraNavigation;
+        private CameraState cameraState;
+        private Point lastPointerPosition;
+        private OrientationCubePointerPress? orientationCubePress;
 
         private string selectedFilePath = string.Empty;
         private string appConfigPath = string.Empty;
@@ -74,6 +65,13 @@ namespace DSTVER.UI.Forms
 
         public MainForm()
         {
+            cameraController = new CameraController();
+            cameraNavigation = new CameraNavigationAdapter(cameraController);
+            cameraState = cameraController.CreateFitted(
+                SceneBounds.Create(
+                    new System.Numerics.Vector3(-0.5f),
+                    new System.Numerics.Vector3(0.5f)),
+                aspectRatio: 1d);
             InitializeComponent();
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
