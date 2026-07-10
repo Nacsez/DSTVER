@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text;
 
 namespace DSTVER.Infrastructure.Settings
 {
@@ -52,32 +53,44 @@ namespace DSTVER.Infrastructure.Settings
 
         public void Save(string filePath)
         {
-            string? directory = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
+            Save(filePath, PhysicalSettingsFileSystem.Instance);
+        }
 
-            using var writer = new StreamWriter(filePath, false);
+        internal void Save(string filePath, ISettingsFileSystem fileSystem)
+        {
+            ArgumentNullException.ThrowIfNull(fileSystem);
+            SettingsFileSynchronization.Execute(
+                filePath,
+                canonicalPath => AtomicSettingsFileWriter.WriteText(
+                    canonicalPath,
+                    Serialize(),
+                    fileSystem));
+        }
+
+        internal string Serialize()
+        {
+            var output = new StringBuilder();
             bool firstSection = true;
             foreach ((string sectionName, Dictionary<string, string> entries) in sections.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (!firstSection)
                 {
-                    writer.WriteLine();
+                    output.Append("\r\n");
                 }
 
                 firstSection = false;
                 if (sectionName.Length > 0)
                 {
-                    writer.WriteLine($"[{sectionName}]");
+                    output.Append('[').Append(sectionName).Append("]\r\n");
                 }
 
                 foreach ((string key, string value) in entries.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
                 {
-                    writer.WriteLine($"{key}={value}");
+                    output.Append(key).Append('=').Append(value).Append("\r\n");
                 }
             }
+
+            return output.ToString();
         }
 
         public void EnsureSection(string sectionName)
@@ -109,7 +122,7 @@ namespace DSTVER.Infrastructure.Settings
             sectionName = NormalizeSectionName(sectionName);
             key = NormalizeKey(key);
             EnsureSection(sectionName);
-            sections[sectionName][key] = value;
+            sections[sectionName][key] = value ?? string.Empty;
         }
 
         public IEnumerable<KeyValuePair<string, string>> GetSectionEntries(string sectionName)
