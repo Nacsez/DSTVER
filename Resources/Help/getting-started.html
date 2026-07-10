@@ -118,12 +118,17 @@
             </ul>
 
             <h2>Warnings and Partial Results</h2>
-            <p>When parsing succeeds but issues are detected, the status bar can report parse warnings such as unsupported block codes or incomplete data. When parsing fails for a file, the raw source lines and header rows can still be inspected, but geometry-based commands may stay unavailable until a valid part is selected.</p>
+            <p>Parsing, semantic completeness, canonical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or approximate preview while a source-linked diagnostic blocks measurement or export.</p>
+
+            <p>Newly imported rows show <strong>NOT PROCESSED</strong> until selected. The selected row briefly shows <strong>PROCESSING</strong>, then receives its completed state. <strong>UNSUPPORTED</strong> means a safe nominal preview and source-intent overlays may be displayed while one or more manufacturing operations remain deliberately unapplied.</p>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>When Review Commands Stay Disabled</strong>
-                <p>Export commands depend on a valid selected part. If STL or STEP export is unavailable, confirm that the active item parsed successfully and is still selected in the Project Explorer.</p>
+                <strong>When Geometry Export Stays Disabled</strong>
+                <p>Selection and parse success are only the first checks. Review the persistent document state and every blocking diagnostic. STL requires certified canonical and independent read-back evidence; STEP is disabled in normal builds.</p>
             </div>
+
+            <h2>Reloading a Changed File</h2>
+            <p>Select the part and use <strong>Reload &amp; Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. This captures a new immutable snapshot from disk. Reprocessing unchanged bytes is deterministic; it does not turn an unsupported operation into certified geometry.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

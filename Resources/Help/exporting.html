@@ -11,7 +11,7 @@
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Exporting</h1>
-        <p class="kb-subtitle">Generate lightweight downstream outputs from the active part: STL for mesh-based use, STEP for CAD review, and image captures for communication and documentation.</p>
+        <p class="kb-subtitle">Understand DSTVER's fail-closed geometry-export gates and capture a viewport image for review documentation.</p>
     </div>
 
     <div class="kb-wrap">
@@ -32,7 +32,7 @@
 
                 <div class="kb-note">
                     <strong>Quick Access</strong>
-                    <p>Use <span class="kbd">Ctrl+Shift+S</span> for STL, <span class="kbd">Ctrl+Shift+E</span> for STEP, and <span class="kbd">F12</span> for a screenshot.</p>
+                    <p><span class="kbd">Ctrl+Shift+S</span> requests STL eligibility. <span class="kbd">Ctrl+Shift+E</span> is reserved for STEP but remains disabled in normal builds. <span class="kbd">F12</span> captures the viewport.</p>
                 </div>
             </div>
         </div>
@@ -40,16 +40,18 @@
         <div class="kb-content">
             <div class="kb-breadcrumbs">Knowledge Base / Exporting</div>
 
-            <h2>Export Prerequisites</h2>
+            <h2>Geometry Export Prerequisites</h2>
             <ul>
-                <li>A valid part must be selected in the Project Explorer.</li>
-                <li>STL and STEP export operate on the currently selected part only.</li>
-                <li>If geometry has not been built yet, DSTVER rebuilds the current part as part of the export workflow.</li>
+                <li>The selected part must retain the exact immutable source snapshot that was parsed.</li>
+                <li>Semantic parsing and operation accounting must be complete with no unresolved manufacturing operation.</li>
+                <li>Geometry must come from the canonical engine and pass topology and dimensional validation.</li>
+                <li>The requested profile, face, feature, and consumer cells must all be certified.</li>
+                <li>The format-specific independent read-back gate must pass.</li>
             </ul>
 
-            <div class="kb-callout">
-                <strong>Current Selection Only</strong>
-                <p>Export commands do not batch over every loaded file. To export another member, select a different part in the Project Explorer and run the command again.</p>
+            <div class="kb-callout kb-callout-warning">
+                <strong>Current audit state: geometry export is blocked</strong>
+                <p>No public capability cell is certified yet. A legacy or approximate preview can be inspected, but it cannot open a geometry destination picker or write an STL/STEP file.</p>
             </div>
 
             <h2>Available Output Types</h2>
@@ -66,15 +68,15 @@
                     <tbody>
                         <tr>
                             <td>STL</td>
-                            <td>ASCII STL</td>
-                            <td>3D printing prep, mesh review, lightweight geometry exchange.</td>
-                            <td>Exports the part as a triangulated mesh.</td>
+                            <td>Deterministic ASCII or streamed binary candidate</td>
+                            <td>Future certified mesh exchange.</td>
+                            <td>Blocked until all canonical and independent-validation gates pass; millimetres are assumed.</td>
                         </tr>
                         <tr>
                             <td>STEP</td>
-                            <td>STEP AP203</td>
-                            <td>CAD review where a neutral engineering format is preferred.</td>
-                            <td>Writes a tessellated shell, not a parametric solid model.</td>
+                            <td>Not available in normal builds</td>
+                            <td>None.</td>
+                            <td>Production STEP requires its own representation ADR and named CAD interoperability matrix.</td>
                         </tr>
                         <tr>
                             <td>Screenshot</td>
@@ -87,43 +89,34 @@
             </div>
 
             <h2>STL Export</h2>
-            <p>Choose <strong>Export STL</strong> from the command bar or Export tab, then pick the destination file. STL export is useful when you need the geometry as a simple triangle mesh without higher-level CAD constructs.</p>
+            <p><strong>Export STL</strong> first evaluates the active source, semantic, accounting, canonical-topology, capability, and STL-validation evidence. If any reason blocks the request, DSTVER reports stable diagnostic codes and does not ask for a destination. The candidate writer is deterministic, cancellable, uses atomic replacement, reports an output hash, and labels STL units as "millimetres assumed". It is not release-certified until a separately pinned reader and per-feature dimension comparison are integrated.</p>
 
             <h2>STEP Export</h2>
-            <p>Choose <strong>Export STEP</strong> to write the active mesh as a simplified AP203 STEP file. This is appropriate for downstream review in CAD tools that accept STEP, but the result remains triangulated.</p>
+            <p><strong>Export STEP</strong> is disabled in normal builds. Developer builds may expose an explicitly experimental wire reference, but that output carries no manufacturing or interoperability claim and must not be used as a production CAD deliverable.</p>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>STEP Limitation</strong>
-                <p>DSTVER writes a tessellated shell. Colors, assemblies, and parametric B-Rep solids are not included, so the receiving system will treat the file as a mesh-like review object instead of a feature-based solid.</p>
+                <strong>No production STEP claim</strong>
+                <p>Production STEP remains a later work package requiring explicit units, analytic representation, independent OCCT/NIST checks, and a user-named commercial CAD matrix without repair prompts.</p>
             </div>
 
             <h2>Viewport Screenshot Capture</h2>
             <p>Screenshot export reads the current viewport buffer and lets you save a <span class="kbd">.png</span>, <span class="kbd">.jpg</span>, or <span class="kbd">.bmp</span>. The output reflects the exact camera angle, render mode, overlays, and viewport framing visible on screen at the moment of capture.</p>
 
-            <h2>Common Scenarios</h2>
+            <h2>Current Review Scenario</h2>
             <div class="kb-panel">
                 <h3>Share a Fast Review Image</h3>
                 <p>Switch to Studio or Shaded, frame the member, and press <span class="kbd">F12</span> to save a screenshot for email or issue tracking.</p>
             </div>
 
-            <div class="kb-panel">
-                <h3>Send Geometry for Quick CAD Reference</h3>
-                <p>Use STEP when the recipient expects a neutral CAD container and only needs triangulated review geometry.</p>
-            </div>
-
-            <div class="kb-panel">
-                <h3>Generate Mesh for Manufacturing Discussion</h3>
-                <p>Use STL when the downstream workflow is mesh-friendly or when a lightweight triangulated representation is sufficient.</p>
-            </div>
-
-            <h2>If Export Fails</h2>
-            <p>Export failures usually come from invalid geometry context or a destination path the application cannot write to. Confirm that a valid part is selected, then retry with a different folder if needed.</p>
+            <h2>If Geometry Export Is Blocked</h2>
+            <p>Read the reported diagnostic codes and the persistent document state. Do not work around an <strong>APPROXIMATE</strong>, <strong>UNSUPPORTED</strong>, or <strong>INVALID</strong> state by exporting the display mesh through another route. The capability table identifies the exact profile/face/feature/consumer policy currently in force.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">
                 <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for choosing render modes before screenshots.</li>
                 <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a> for export shortcuts and command names.</li>
                 <li><a href="troubleshooting.html">Troubleshooting</a> for disabled export commands and save-path issues.</li>
+                <li><a href="dstv-content-support.html">DSTV Content Support</a> for the live capability matrix.</li>
             </ul>
         </div>
     </div>

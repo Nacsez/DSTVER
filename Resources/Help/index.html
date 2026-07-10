@@ -11,7 +11,7 @@
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>DSTVER Help Home</h1>
-        <p class="kb-subtitle">Professional guidance for opening DSTV files, reviewing fabricated geometry, inspecting raw data, managing a parts library, exporting review models, and tuning the workspace for day-to-day steel detailing review.</p>
+        <p class="kb-subtitle">Guidance for opening DSTV files, distinguishing validated geometry from preview output, inspecting source diagnostics, and using fail-closed downstream commands.</p>
     </div>
 
     <div class="kb-wrap">
@@ -52,9 +52,9 @@
                     <p>Cycle visual styles to move between presentation review, detail checks, and edge-first inspection.</p>
                 </div>
                 <div class="kb-stat">
-                    <span class="kb-stat-value">3</span>
-                    <h3>Export Outputs</h3>
-                    <p>Generate STL, STEP, or a viewport screenshot from the currently selected part.</p>
+                    <span class="kb-stat-value">4</span>
+                    <h3>Persistent Document States</h3>
+                    <p>VALIDATED, APPROXIMATE, UNSUPPORTED, or INVALID remains visible with the selected part.</p>
                 </div>
                 <div class="kb-stat">
                     <span class="kb-stat-value">1</span>
@@ -74,8 +74,8 @@
                     <p>Compare the rendered part with header fields and searchable source lines without leaving the application.</p>
                 </div>
                 <div class="kb-card">
-                    <h3>Prepare Downstream Deliverables</h3>
-                    <p>Export a triangulated review mesh to STL or STEP, or capture the viewport as a presentation-ready screenshot.</p>
+                    <h3>Check Downstream Eligibility</h3>
+                    <p>Review the live capability matrix and blocking diagnostics. Capture a viewport screenshot when geometry export is not certified.</p>
                 </div>
             </div>
 
@@ -93,7 +93,7 @@
                         <tr>
                             <td>Command Bar</td>
                             <td>Holds file, inspect, view, export, and help actions, including the help icon and command search.</td>
-                            <td>Open files, switch render modes, export output, or jump to help with one click.</td>
+                            <td>Open files, switch render modes, request gated output, or jump to help with one click.</td>
                         </tr>
                         <tr>
                             <td>Project Explorer</td>
@@ -122,8 +122,8 @@
                         </tr>
                         <tr>
                             <td>Export Tab</td>
-                            <td>Offers inline buttons for STL, STEP, and screenshot output for the active part.</td>
-                            <td>Save a review model or image without leaving the main form.</td>
+                            <td>Offers gated STL/STEP commands and viewport screenshot capture for the active part.</td>
+                            <td>See blocking reasons before geometry output; screenshots are review evidence, not geometry certification.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -136,7 +136,7 @@
                     <li>Open one or more <span class="kbd">.nc1</span> or <span class="kbd">.txt</span> files with <span class="kbd">Ctrl+O</span>.</li>
                     <li>Select a part in the Project Explorer to load its geometry and metadata.</li>
                     <li>Use the viewport, Header Info, and DSTV tabs together to validate the member.</li>
-                    <li>Export STL, STEP, or a screenshot if the review needs to move downstream.</li>
+                    <li>Check the document state and capability matrix; capture a screenshot if review evidence needs to move downstream.</li>
                 </ol>
             </div>
 
@@ -152,7 +152,7 @@
 
             <div class="kb-callout kb-callout-success">
                 <strong>Common Use Cases</strong>
-                <p>DSTVER is best suited for fast validation of DSTV fabrication data, visual review of hole and cut placement, quick issue triage using raw lines, and generation of lightweight review exports for collaborators.</p>
+                <p>DSTVER currently supports traceable source inspection, explicit lifecycle diagnostics, and clearly labelled canonical or preview visualization. Geometry export remains fail-closed until its claimed capability cells are independently certified.</p>
             </div>
 
             <h2>Where To Go Next</h2>

@@ -68,8 +68,18 @@
                         </tr>
                         <tr>
                             <td>Export STL or STEP is disabled.</td>
-                            <td>No valid part is selected, or parsing did not produce a valid active part.</td>
-                            <td>Select a loaded node in the Project Explorer and confirm the file parsed successfully.</td>
+                            <td>The selection, snapshot, semantics, operation accounting, topology, capability, or format-validation gate is blocked; STEP is also disabled in normal builds.</td>
+                            <td>Select the part, read every stable blocking diagnostic, and compare its exact cell in the live capability matrix. Do not export the preview mesh through a bypass.</td>
+                        </tr>
+                        <tr>
+                            <td>A project row says NOT PROCESSED or PROCESSING.</td>
+                            <td>Bulk import no longer builds every row synchronously. Only the selected row is processed for display.</td>
+                            <td>Select the row and allow its bounded preview to finish. Use Reload &amp; Reprocess if the source changed on disk.</td>
+                        </tr>
+                        <tr>
+                            <td>A project row says UNSUPPORTED.</td>
+                            <td>The source is inspectable, but at least one semantic or canonical operation is not implemented. The visible ring/mark may be intent-only.</td>
+                            <td>Read the blocking diagnostic; do not treat the nominal preview as completed manufacturing geometry.</td>
                         </tr>
                         <tr>
                             <td>The model orientation feels wrong while zooming.</td>
@@ -100,7 +110,7 @@
                 <li>Confirm the correct part is selected in the Project Explorer.</li>
                 <li>Check the status bar for import or geometry-warning messages.</li>
                 <li>Open the DSTV tab and inspect the relevant source rows.</li>
-                <li>Compare the file structure with the supported block list.</li>
+                <li>Compare the source feature and consumer with the live capability matrix.</li>
                 <li>Retry the action after resetting the view or workspace layout if the issue is visual rather than data-related.</li>
             </ol>
 

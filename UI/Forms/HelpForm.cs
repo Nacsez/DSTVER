@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 
@@ -60,11 +61,28 @@ namespace DSTVER.UI.Forms
             }
 
             ApplyDocumentTheme();
+            ApplyCapabilityMatrix();
 
             string documentTitle = helpBrowser.DocumentTitle?.Trim() ?? string.Empty;
             Text = string.IsNullOrWhiteSpace(documentTitle)
                 ? "DSTVER Help"
                 : $"{documentTitle} - DSTVER Help";
+        }
+
+        private void ApplyCapabilityMatrix()
+        {
+            if (helpBrowser.Document is null)
+            {
+                return;
+            }
+
+            HtmlElement? host = helpBrowser.Document.GetElementById("dstver-capability-matrix");
+            if (host is null)
+            {
+                return;
+            }
+
+            host.InnerHtml = CapabilityMatrixHtmlRenderer.Render(CapabilityRegistry.InitialBetaPolicy);
         }
 
         private void ApplyDocumentTheme()

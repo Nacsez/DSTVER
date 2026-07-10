@@ -81,7 +81,12 @@
             </div>
 
             <h2>HUD Readout</h2>
-            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, and selected file name. This makes it easy to confirm the context of a screenshot or a geometry review before you export or communicate findings.</p>
+            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. Include that context when capturing or communicating review evidence.</p>
+
+            <div class="kb-callout">
+                <strong>Visible versus hidden lines</strong>
+                <p>Visible preview boundaries use the primary overlay color. Occluded boundaries use the separate muted hidden-line color and opacity; they are no longer repainted through the model as visible yellow edges. Shaded is the default mode, while X-Ray remains available as an explicit diagnostic view.</p>
+            </div>
 
             <h2>Render Modes</h2>
             <div class="kb-table-wrap">
@@ -145,7 +150,7 @@
                 </div>
                 <div class="kb-card">
                     <h3>Export</h3>
-                    <p>Provides large inline buttons for STL export, STEP export, and viewport screenshot capture for the active part.</p>
+                    <p>Provides fail-closed STL/STEP requests and viewport screenshot capture. A geometry request reports its blocking evidence before any destination picker opens.</p>
                 </div>
             </div>
 
