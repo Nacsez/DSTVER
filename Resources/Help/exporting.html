@@ -11,7 +11,7 @@
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Exporting</h1>
-        <p class="kb-subtitle">Understand DSTVER's fail-closed geometry-export gates and capture a viewport image for review documentation.</p>
+        <p class="kb-subtitle">Understand the difference between reference-only preview files and certified manufacturing export.</p>
     </div>
 
     <div class="kb-wrap">
@@ -32,7 +32,7 @@
 
                 <div class="kb-note">
                     <strong>Quick Access</strong>
-                    <p><span class="kbd">Ctrl+Shift+S</span> requests STL eligibility. <span class="kbd">Ctrl+Shift+E</span> is reserved for STEP but remains disabled in normal builds. <span class="kbd">F12</span> captures the viewport.</p>
+                    <p><span class="kbd">Ctrl+Shift+S</span> requests Preview STL. <span class="kbd">Ctrl+Shift+E</span> requests Experimental Wire STEP. Both require usable processed preview geometry. <span class="kbd">F12</span> captures the viewport.</p>
                 </div>
             </div>
         </div>
@@ -40,7 +40,14 @@
         <div class="kb-content">
             <div class="kb-breadcrumbs">Knowledge Base / Exporting</div>
 
-            <h2>Geometry Export Prerequisites</h2>
+            <h2>Understand the Document State First</h2>
+            <div class="kb-callout kb-callout-warning">
+                <strong>PROCESSED &middot; APPROXIMATE is a completed result</strong>
+                <p>Processing finished, but one or more source semantics, manufacturing operations, or canonical-topology checks are not yet implemented or validated. The displayed model is useful for review, but it is not certified geometry.</p>
+                <p><strong>Reload &amp; Reprocess</strong> rereads the source and deterministically rebuilds it. Reprocessing unchanged source is not an upgrade and will not turn an approximate preview into validated geometry. That promotion requires implementation and test evidence for every blocking capability.</p>
+            </div>
+
+            <h2>Certified Geometry Export Prerequisites</h2>
             <ul>
                 <li>The selected part must retain the exact immutable source snapshot that was parsed.</li>
                 <li>Semantic parsing and operation accounting must be complete with no unresolved manufacturing operation.</li>
@@ -50,8 +57,8 @@
             </ul>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>Current audit state: geometry export is blocked</strong>
-                <p>No public capability cell is certified yet. A legacy or approximate preview can be inspected, but it cannot open a geometry destination picker or write an STL/STEP file.</p>
+                <strong>Current audit state: certified manufacturing export is blocked</strong>
+                <p>No public capability cell is certified yet. DSTVER can write explicitly labeled reference-only files from usable processed preview geometry, but those files are <strong>APPROXIMATE &mdash; NOT FOR MANUFACTURING</strong> and do not bypass a certification blocker.</p>
             </div>
 
             <h2>Available Output Types</h2>
@@ -67,16 +74,22 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>STL</td>
-                            <td>Deterministic ASCII or streamed binary candidate</td>
-                            <td>Future certified mesh exchange.</td>
-                            <td>Blocked until all canonical and independent-validation gates pass; millimetres are assumed.</td>
+                            <td>Preview STL</td>
+                            <td>Deterministic ASCII triangle preview</td>
+                            <td>Non-manufacturing visual reference and troubleshooting.</td>
+                            <td>Available only for usable processed preview geometry. Millimetres are assumed; display line overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
-                            <td>STEP</td>
-                            <td>Not available in normal builds</td>
-                            <td>None.</td>
-                            <td>Production STEP requires its own representation ADR and named CAD interoperability matrix.</td>
+                            <td>Experimental Wire STEP</td>
+                            <td>Product-rooted AP203 geometric curve set made from triangle wires</td>
+                            <td>Developer/reference inspection only.</td>
+                            <td>Wire-only: it is not a face, shell, B-rep solid, production STEP model, or manufacturing deliverable.</td>
+                        </tr>
+                        <tr>
+                            <td>Certified STL / production STEP</td>
+                            <td>Not yet available</td>
+                            <td>Future validated manufacturing exchange.</td>
+                            <td>Blocked until the applicable semantic, topology, operation-accounting, and independent format-validation gates pass.</td>
                         </tr>
                         <tr>
                             <td>Screenshot</td>
@@ -88,15 +101,17 @@
                 </table>
             </div>
 
-            <h2>STL Export</h2>
-            <p><strong>Export STL</strong> first evaluates the active source, semantic, accounting, canonical-topology, capability, and STL-validation evidence. If any reason blocks the request, DSTVER reports stable diagnostic codes and does not ask for a destination. The candidate writer is deterministic, cancellable, uses atomic replacement, reports an output hash, and labels STL units as "millimetres assumed". It is not release-certified until a separately pinned reader and per-feature dimension comparison are integrated.</p>
+            <h2>Preview STL</h2>
+            <p><strong>Preview STL</strong> is enabled only when the selected document has finished processing and has a usable display mesh. The writer validates finite vertices, triangle grouping, indices, and degeneracy before writing; it uses invariant numbers, atomic replacement, and reports source, geometry, and output SHA-256 identities.</p>
+            <p>STL has no dependable unit field, so DSTVER states <strong>millimetres assumed</strong>. Only display-mesh triangles are serialized. Yellow/amber line overlays, marking overlays, source-intent rings, and every manufacturing operation that was not actually applied to the mesh are excluded. The file and report are permanently labeled <strong>APPROXIMATE PREVIEW &mdash; NOT FOR MANUFACTURING</strong>.</p>
 
-            <h2>STEP Export</h2>
-            <p><strong>Export STEP</strong> is disabled in normal builds. Developer builds may expose an explicitly experimental wire reference, but that output carries no manufacturing or interoperability claim and must not be used as a production CAD deliverable.</p>
+            <h2>Experimental Wire STEP</h2>
+            <p><strong>Experimental Wire STEP</strong> uses the same usable processed display mesh, but represents each display triangle as a closed polyline inside a product-rooted geometric curve set with a millimetre representation context. It is <strong>triangle-wire only</strong>: it contains no faces, closed shell, B-rep solid, analytic holes, or manufacturing feature model.</p>
+            <p>The output is deterministic, atomically replaced, and explicitly labeled <strong>WIRE ONLY &mdash; APPROXIMATE PREVIEW &mdash; NOT FOR MANUFACTURING</strong>. A CAD tool may display the wires differently or decline to treat them as a part because this is not production solid STEP.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>No production STEP claim</strong>
-                <p>Production STEP remains a later work package requiring explicit units, analytic representation, independent OCCT/NIST checks, and a user-named commercial CAD matrix without repair prompts.</p>
+                <p>Production STEP remains a later work package requiring canonical solid topology, analytic or approved tessellated representation, independent OCCT/NIST checks, and a user-named commercial CAD matrix without repair prompts.</p>
             </div>
 
             <h2>Viewport Screenshot Capture</h2>
@@ -109,7 +124,8 @@
             </div>
 
             <h2>If Geometry Export Is Blocked</h2>
-            <p>Read the reported diagnostic codes and the persistent document state. Do not work around an <strong>APPROXIMATE</strong>, <strong>UNSUPPORTED</strong>, or <strong>INVALID</strong> state by exporting the display mesh through another route. The capability table identifies the exact profile/face/feature/consumer policy currently in force.</p>
+            <p>A Preview STL or Experimental Wire STEP request requires a selected document whose processing produced a nonempty display mesh. <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, <strong>UNSUPPORTED</strong>, and <strong>INVALID</strong> documents cannot use these reference routes. Before writing, the independent mesh preflight also rejects non-finite coordinates, incomplete triangles, invalid indices, and degenerate facets without replacing the destination. Read the reported diagnostic codes instead of repeatedly reprocessing unchanged source.</p>
+            <p>An <strong>APPROXIMATE</strong> document may use the reference routes, but the export does not change its status or certify any operation. The capability table identifies the profile, face, feature, and consumer work still required for certified output.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

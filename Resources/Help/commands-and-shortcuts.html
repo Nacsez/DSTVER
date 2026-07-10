@@ -159,15 +159,15 @@
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Export STL</td>
+                            <td>Preview STL</td>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
-                            <td>Requests certified STL export; reports blocking diagnostics before any destination is selected.</td>
+                            <td>Writes an acknowledged, deterministic ASCII display-mesh reference when usable processed preview geometry is selected. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Export STEP</td>
+                            <td>Experimental Wire STEP</td>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
-                            <td>Reserved shortcut; STEP is disabled in normal builds pending its independent certification gate.</td>
+                            <td>Writes an acknowledged product-rooted triangle-wire reference. It contains no faces, shell, B-rep solid, or manufacturing claim.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
@@ -187,8 +187,9 @@
 
             <h2>Notes on Availability</h2>
             <ul>
-                <li>STL eligibility requires certified canonical source, semantics, topology, capability cells, and format validation. No current public cell is certified.</li>
-                <li>STEP remains disabled in normal builds.</li>
+                <li>Preview STL and Experimental Wire STEP require usable processed preview geometry and explicit acknowledgement. Both are NOT FOR MANUFACTURING.</li>
+                <li>Preview STL assumes millimetres and excludes display line overlays and unapplied operations. Experimental Wire STEP is triangle-wire only.</li>
+                <li>Certified STL and production STEP require certified canonical source, semantics, topology, capability cells, and independent format validation. No current public cell is certified.</li>
                 <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds; Reset View changes only the camera.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>

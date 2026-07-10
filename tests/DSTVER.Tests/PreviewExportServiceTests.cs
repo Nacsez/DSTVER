@@ -115,6 +115,35 @@ public sealed class PreviewExportServiceTests
     }
 
     [Fact]
+    public async Task InvalidSemantics_IsBlockedEvenWhenDisplayMeshIsUsable()
+    {
+        string directory = CreateTemporaryDirectory();
+        string destination = Path.Combine(directory, "invalid-semantics.preview.stl");
+
+        try
+        {
+            PreviewExportRequest request = CreateRequest(
+                PreviewExportFormat.StlAsciiPreview,
+                destination,
+                semanticCompleteness: SemanticCompleteness.Invalid);
+
+            PreviewExportReport report = await new PreviewExportService().ExportAsync(
+                request,
+                CreateTriangle());
+
+            Assert.Equal(PreviewExportOutcome.Blocked, report.Outcome);
+            Assert.Contains(
+                report.Issues,
+                issue => issue.Code == PreviewExportCodes.SemanticsInvalid);
+            Assert.False(File.Exists(destination));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SerializationFailure_PreservesPriorDestinationAndRemovesTemporaryFile()
     {
         string directory = CreateTemporaryDirectory();
@@ -217,6 +246,7 @@ public sealed class PreviewExportServiceTests
         string destination,
         IEnumerable<OperationAccountingRecord>? accounting = null,
         GeometryFidelity fidelity = GeometryFidelity.ApproximatePreview,
+        SemanticCompleteness semanticCompleteness = SemanticCompleteness.Incomplete,
         string? modelName = null)
     {
         return new PreviewExportRequest(
@@ -224,6 +254,7 @@ public sealed class PreviewExportServiceTests
             destination,
             SourceHash,
             fidelity,
+            semanticCompleteness,
             accounting,
             modelName);
     }

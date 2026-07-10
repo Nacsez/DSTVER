@@ -28,7 +28,7 @@ namespace DSTVER.UI.Forms
             hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
             string selectionName = Path.GetFileName(selectedFilePath);
             hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
-            hudStatusLabel.Text = $"State: {currentDocumentStatus?.BadgeText ?? "NO DOCUMENT"}";
+            hudStatusLabel.Text = $"State: {currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT"}";
             UpdateViewportHudLayout();
         }
 
@@ -101,9 +101,21 @@ namespace DSTVER.UI.Forms
 
         private void ApplyDocumentStatusPresentation()
         {
-            string badge = currentDocumentStatus?.BadgeText ?? "NO DOCUMENT";
+            string badge = currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT";
             statusLifecycleLabel.Text = $"STATE: {badge}";
             hudStatusLabel.Text = $"State: {badge}";
+            statusLifecycleLabel.ToolTipText = currentDocumentStatus?.Badge switch
+            {
+                DocumentStatusBadge.Approximate =>
+                    "Processing completed, but one or more DSTV operations or topology checks are not yet certified. Reload & Reprocess refreshes source data; it does not promote fidelity.",
+                DocumentStatusBadge.Validated =>
+                    "Processing and the currently claimed canonical validation gates completed.",
+                DocumentStatusBadge.Unsupported =>
+                    "Processing completed, but no usable geometry path supports this document.",
+                DocumentStatusBadge.Invalid =>
+                    "Processing completed and found blocking source or geometry errors.",
+                _ => string.Empty
+            };
 
             if (projectTreeView.SelectedNode is TreeNode selectedNode && selectedNode.Tag is FileNode fileNode)
             {

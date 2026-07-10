@@ -118,17 +118,17 @@
             </ul>
 
             <h2>Warnings and Partial Results</h2>
-            <p>Parsing, semantic completeness, canonical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or approximate preview while a source-linked diagnostic blocks measurement or export.</p>
+            <p>Parsing, semantic completeness, canonical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or approximate preview while a source-linked diagnostic blocks measurement or certified manufacturing export.</p>
 
-            <p>Newly imported rows show <strong>NOT PROCESSED</strong> until selected. The selected row briefly shows <strong>PROCESSING</strong>, then receives its completed state. <strong>APPROXIMATE</strong> means usable preview stock and bounded operation overlays are displayed while one or more manufacturing operations remain deliberately unapplied and export-blocked. <strong>UNSUPPORTED</strong> is reserved for documents that have no usable geometry implementation.</p>
+            <p>Newly imported rows show <strong>NOT PROCESSED</strong> until selected. The selected row briefly shows <strong>PROCESSING</strong>, then receives its completed state. <strong>PROCESSED &middot; APPROXIMATE</strong> means processing completed and produced usable preview stock and bounded operation overlays, while one or more certified semantics or canonical manufacturing operations remain incomplete. <strong>UNSUPPORTED</strong> is reserved for documents that have no usable geometry implementation.</p>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>When Geometry Export Stays Disabled</strong>
-                <p>Selection and parse success are only the first checks. Review the persistent document state and every blocking diagnostic. STL requires certified canonical and independent read-back evidence; STEP is disabled in normal builds.</p>
+                <strong>Reference export versus certified export</strong>
+                <p>A usable processed preview may write an acknowledged <strong>Preview STL</strong> or <strong>Experimental Wire STEP</strong> file labeled <strong>NOT FOR MANUFACTURING</strong>. Preview STL assumes millimetres and excludes display overlays and unapplied operations; Experimental Wire STEP contains triangle wires, not a solid. Certified STL and production STEP remain blocked until their independent gates pass.</p>
             </div>
 
             <h2>Reloading a Changed File</h2>
-            <p>Select the part and use <strong>Reload &amp; Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. This captures a new immutable snapshot from disk. Reprocessing unchanged bytes is deterministic; it does not turn an unsupported operation into certified geometry.</p>
+            <p>Select the part and use <strong>Reload &amp; Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. This captures a new immutable snapshot from disk. Reprocessing unchanged bytes is deterministic; it does not turn an unsupported operation into certified geometry and is not an upgrade from <strong>APPROXIMATE</strong>.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

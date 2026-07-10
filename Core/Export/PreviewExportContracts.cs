@@ -30,6 +30,7 @@ public static class PreviewExportCodes
     public const string InvalidIndex = "DSTV-PREVIEW-EXPORT-INVALID-INDEX";
     public const string DegenerateTriangle = "DSTV-PREVIEW-EXPORT-DEGENERATE-TRIANGLE";
     public const string FidelityUnavailable = "DSTV-PREVIEW-EXPORT-FIDELITY-UNAVAILABLE";
+    public const string SemanticsInvalid = "DSTV-PREVIEW-EXPORT-SEMANTICS-INVALID";
     public const string WriteFailed = "DSTV-PREVIEW-EXPORT-WRITE-FAILED";
     public const string Cancelled = "DSTV-PREVIEW-EXPORT-CANCELLED";
 }
@@ -144,6 +145,7 @@ public sealed class PreviewExportRequest
         string destinationPath,
         string sourceSha256,
         GeometryFidelity fidelity,
+        SemanticCompleteness semanticCompleteness,
         IEnumerable<OperationAccountingRecord>? operationAccounting = null,
         string? modelName = null)
     {
@@ -155,6 +157,14 @@ public sealed class PreviewExportRequest
         if (!Enum.IsDefined(fidelity))
         {
             throw new ArgumentOutOfRangeException(nameof(fidelity), fidelity, "Unknown geometry fidelity.");
+        }
+
+        if (!Enum.IsDefined(semanticCompleteness))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(semanticCompleteness),
+                semanticCompleteness,
+                "Unknown semantic-completeness state.");
         }
 
         if (string.IsNullOrWhiteSpace(destinationPath))
@@ -179,6 +189,7 @@ public sealed class PreviewExportRequest
         DestinationPath = destination;
         SourceSha256 = ExportIdentityValidation.RequireSha256(sourceSha256, nameof(sourceSha256));
         Fidelity = fidelity;
+        SemanticCompleteness = semanticCompleteness;
         ModelName = string.IsNullOrWhiteSpace(modelName) ? "DSTVER Preview" : modelName.Trim();
         OmittedOperations = copiedAccounting
             .Where(operation => operation.BlocksCertification)
@@ -195,6 +206,8 @@ public sealed class PreviewExportRequest
     public string SourceSha256 { get; }
 
     public GeometryFidelity Fidelity { get; }
+
+    public SemanticCompleteness SemanticCompleteness { get; }
 
     public string ModelName { get; }
 

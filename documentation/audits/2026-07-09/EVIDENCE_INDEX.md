@@ -1,6 +1,6 @@
 # DSTVER Audit Evidence Index
 
-Last updated: 2026-07-09
+Last updated: 2026-07-10
 
 ## Preservation snapshot
 
@@ -42,6 +42,8 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Governance and release policy: `5e94969`.
 - Direct interactive application launcher: `31b03d2`.
 - Responsive, explicit safe-preview/rendering correction: `5725682`.
+- Restored X-Ray and bounded overlays: `4a78bad`.
+- Explicit non-manufacturing preview-export pipeline: `44f1270`.
 - Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
 - `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
 - The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
@@ -64,6 +66,13 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Restored bounded-overlay diagnostic across all 84 local fixtures: 495.0 ms total geometry CPU, 82.1 ms maximum single build, and 1,871 maximum triangles. A focused multi-hole regression proves every independently mapped BO descriptor receives its own entry/exit contours.
 - Live HEB WinForms/OpenGL X-Ray check: state `APPROXIMATE`, 36 triangles, 22 BO contour polylines, and 2,208 uploaded overlay-line vertices. Live B-profile check: state `APPROXIMATE`, 468 triangles, and 476 profile/AK/IK/SC boundary-line vertices even with no BO contour polylines.
 - Release startup smoke at `artifacts/validation/20260709-213548/summary.json`: locked restore and warning-as-error build passed; the process remained alive for five seconds and was then terminated intentionally.
+- Local-surface BO anchoring regressions: synthetic I web depth-three planes `+5/+2` and `-5/-2`; bundled HEB400 front-hole planes `+6.75/-6.75`; oversized near-junction I slot `+5/-5` (3/3 focused tests).
+- Marking material-domain regressions: exact clipped Frame 26/28/37 endpoints, HSS `6-B1` full-overlay face containment, and member-length Frame 1 I-section KO face planes (5/5 focused; 12/12 broader marking tests).
+- Representative real-fixture reference exports: HEB400, Frame 26, and HSS `6-B1` Preview STL plus HEB400 Experimental Wire STEP (4/4).
+- Latest all-fixture safe-preview diagnostic: 84/84 built, zero exceptions, 53.8 ms maximum and 4.98 ms average. No marking escaped global material bounds beyond the intentional 0.2 mm render lift; no contour overlay escaped stock bounds.
+- Latest full Release suite: 314/314 passed in 2.27 minutes; provenance-safe `FixtureSource!=Local` suite: 247/247; Debug and Release solution builds completed with zero warnings and zero errors.
+- Live WinForms/OpenGL checks after this correction: HEB400, Frame 1, Frame 26, and HSS `6-B1` rendered in X-Ray. HEB400 reported `PROCESSED · APPROXIMATE`, 36 triangles, 22 contour overlays, 2,208 line vertices, and both reference-export buttons enabled.
+- Consolidated local validation record: `artifacts/validation/20260710-render-export-fix/summary.json` (ignored local evidence; records the final checkpoint commit, fixture hashes, builds, test totals, corpus timing, bounds audit, exports, and framebuffer captures).
 
 The camera startup and CPU-preview evidence do not replace live interaction checks. Cube visual/pick
 alignment at 100/150/200% DPI, right/middle pan direction, first-import fit, and resize
@@ -72,7 +81,8 @@ the separately pinned third-party reader and independent per-feature dimensional
 extraction are explicitly pending in every report.
 The safe-preview timing evidence is a responsiveness/safety result, not canonical feature
 certification: unsupported BO/AK/IK/SC intent remains source-linked, visibly blocked, and
-excluded from measurement/export.
+excluded from certified measurement/export. Preview STL and Experimental Wire STEP are
+separate reference-only outputs that exclude overlays and unapplied operations.
 - Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
 
 The formal online package-vulnerability query is still pending because the execution

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
@@ -121,50 +122,175 @@ namespace DSTVER.UI.Forms
             RefreshCommandStates();
         }
 
-        private void exportSTLButton_Click(object? sender, EventArgs e)
+        private async void exportSTLButton_Click(object? sender, EventArgs e)
         {
-            ExecuteExportRoute(ExportFormat.StlBinary);
+            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StlAsciiPreview);
         }
 
-        private void exportSTEPButton_Click(object? sender, EventArgs e)
+        private async void exportSTEPButton_Click(object? sender, EventArgs e)
         {
-            ExecuteExportRoute(ExportFormat.StepDeveloperExperimental);
+            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StepWireExperimental);
         }
 
         /// <summary>
-        /// The single UI export route. Until a validated canonical ExportSnapshot and the
-        /// certified STL writer are connected, it deliberately fails closed before showing
-        /// a destination picker or touching the file system.
+        /// The single UI route for explicitly non-certified reference output. Certified
+        /// export remains governed by DocumentStatusResult.Commands.CanExport and is not
+        /// weakened by this separate, permanently labelled preview path.
         /// </summary>
-        private void ExecuteExportRoute(ExportFormat format)
+        private async Task ExecutePreviewExportRouteAsync(PreviewExportFormat format)
         {
             RefreshDocumentStatus();
 
-            string formatName = format == ExportFormat.StepDeveloperExperimental ? "STEP" : "STL";
-            string reason;
-            if (format == ExportFormat.StepDeveloperExperimental)
+            bool isStep = format == PreviewExportFormat.StepWireExperimental;
+            string formatName = isStep ? "Experimental Wire STEP" : "Preview STL";
+            SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
+                (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
+            if (!CanPreviewExportCurrentPart() || loadedPart is null ||
+                currentGeometryResult is null || snapshot is null)
             {
-                reason = "Production STEP is disabled. The existing wire writer is developer-only experimental output and carries no manufacturing claim.";
-            }
-            else if (currentDocumentStatus?.Commands.CanExport != true)
-            {
-                DocumentStatusReason? primaryReason = currentDocumentStatus?.Reasons
-                    .FirstOrDefault(item => item.Severity == DocumentStatusReasonSeverity.Blocking) ??
-                    currentDocumentStatus?.Reasons.FirstOrDefault();
-                reason = primaryReason?.Message ??
-                         "No exact, validated canonical geometry and export snapshot is available.";
-            }
-            else
-            {
-                reason = "Certified export serialization is not connected to the validated canonical snapshot yet.";
+                const string reason =
+                    "No usable, processed display geometry is available. Select a part and wait for processing/rendering to finish.";
+                SetStatus($"{formatName} blocked: {reason}");
+                MessageBox.Show(
+                    $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.",
+                    $"{formatName} Unavailable",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
             }
 
-            SetStatus($"{formatName} export blocked: {reason}");
-            MessageBox.Show(
-                $"{formatName} export is blocked.\n\n{reason}\n\nNo file was written.",
-                $"{formatName} Export Blocked",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+            IEnumerable<OperationAccountingRecord> accounting =
+                currentGeometryResult.OperationAccounting.IsEmpty
+                    ? loadedPart.OperationAccounting
+                    : currentGeometryResult.OperationAccounting;
+            int omittedOperationCount = accounting.Count(operation => operation.BlocksCertification);
+            string safetyDetails = isStep
+                ? "This writes an EXPERIMENTAL TRIANGLE-WIRE STEP reference. It contains no solid, faces, shell, B-rep, or manufacturing claim."
+                : "This writes the current DISPLAY TRIANGLES as ASCII STL. Millimetres are assumed.";
+            DialogResult acknowledgement = MessageBox.Show(
+                $"{PreviewExportRequest.NotForManufacturingStatement}\n\n" +
+                $"{safetyDetails}\n\n" +
+                "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
+                $"Operations not certified in this preview: {omittedOperationCount}.\n\n" +
+                "Continue and choose an output file?",
+                $"Confirm {formatName}",
+                MessageBoxButtons.OKCancel,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (acknowledgement != DialogResult.OK)
+            {
+                SetStatus($"{formatName} cancelled before choosing a destination.");
+                return;
+            }
+
+            string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
+            using var saveDialog = new SaveFileDialog
+            {
+                Title = $"Export {formatName} — NOT FOR MANUFACTURING",
+                Filter = isStep
+                    ? "Experimental wire STEP (*.experimental-wire.step)|*.experimental-wire.step|STEP files (*.step)|*.step|All files (*.*)|*.*"
+                    : "Preview STL (*.preview.stl)|*.preview.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
+                DefaultExt = isStep ? "step" : "stl",
+                AddExtension = true,
+                OverwritePrompt = true,
+                CheckPathExists = true,
+                RestoreDirectory = true,
+                FileName = string.IsNullOrWhiteSpace(sourceName)
+                    ? (isStep ? "DSTVER.experimental-wire.step" : "DSTVER.preview.stl")
+                    : sourceName + (isStep ? ".experimental-wire.step" : ".preview.stl")
+            };
+            if (saveDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                SetStatus($"{formatName} cancelled; no file was written.");
+                return;
+            }
+
+            var request = new PreviewExportRequest(
+                format,
+                saveDialog.FileName,
+                snapshot.Sha256,
+                currentGeometryResult.Fidelity,
+                loadedPart.SemanticCompleteness,
+                accounting,
+                sourceName);
+
+            previewExportInProgress = true;
+            UseWaitCursor = true;
+            RefreshCommandStates();
+            SetStatus($"Writing {formatName}: {saveDialog.FileName}");
+            Debug.WriteLine(
+                $"[DSTV-PREVIEW-EXPORT-START] Format={format}; Fidelity={request.Fidelity}; " +
+                $"SourceSHA256={request.SourceSha256}; OmittedOperations={request.OmittedOperations.Length}; " +
+                $"Destination={request.DestinationPath}");
+            try
+            {
+                Mesh exportMesh = currentGeometryResult.SolidMesh;
+                PreviewExportReport report = await Task.Run(
+                    () => previewExportService.ExportAsync(request, exportMesh));
+                string issueSummary = report.Issues.IsEmpty
+                    ? "No additional diagnostics."
+                    : string.Join(
+                        "\n",
+                        report.Issues.Take(8).Select(issue => $"[{issue.Code}] {issue.Message}"));
+
+                Debug.WriteLine(
+                    $"[DSTV-PREVIEW-EXPORT-{report.Outcome.ToString().ToUpperInvariant()}] " +
+                    $"Format={format}; Vertices={report.VertexCount}; Triangles={report.TriangleCount}; " +
+                    $"GeometrySHA256={report.GeometrySha256 ?? "n/a"}; " +
+                    $"OutputSHA256={report.OutputSha256 ?? "n/a"}; Issues={report.Issues.Length}");
+
+                if (report.Succeeded)
+                {
+                    SetStatus($"{formatName} written (NOT FOR MANUFACTURING): {saveDialog.FileName}");
+                    MessageBox.Show(
+                        $"{formatName} written successfully.\n\n" +
+                        $"{PreviewExportRequest.NotForManufacturingStatement}\n" +
+                        $"{PreviewExportRequest.UnitsStatement}\n" +
+                        $"Overlays excluded: yes\n" +
+                        $"Omitted operations: {report.OmittedOperations.Length}\n" +
+                        $"Vertices: {report.VertexCount:N0}\n" +
+                        $"Triangles: {report.TriangleCount:N0}\n" +
+                        $"Output bytes: {report.OutputByteCount:N0}\n" +
+                        $"SHA-256: {report.OutputSha256}\n\n" +
+                        saveDialog.FileName,
+                        $"{formatName} Complete",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                string outcome = report.Outcome == PreviewExportOutcome.Cancelled
+                    ? "cancelled"
+                    : report.Outcome == PreviewExportOutcome.Blocked
+                        ? "blocked by mesh preflight"
+                        : "failed";
+                SetStatus($"{formatName} {outcome}; no destination was replaced.");
+                MessageBox.Show(
+                    $"{formatName} {outcome}.\n\n{issueSummary}\n\n" +
+                    "No destination was created or replaced.",
+                    $"{formatName} {report.Outcome}",
+                    MessageBoxButtons.OK,
+                    report.Outcome == PreviewExportOutcome.Cancelled
+                        ? MessageBoxIcon.Information
+                        : MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-UI-FAILED] {ex}");
+                SetStatus($"{formatName} failed; no destination was intentionally replaced.");
+                MessageBox.Show(
+                    $"{formatName} failed.\n\n{ex.Message}\n\n" +
+                    "The export did not complete. If an older destination existed, the atomic writer preserves it.",
+                    $"{formatName} Failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                previewExportInProgress = false;
+                UseWaitCursor = false;
+                RefreshCommandStates();
+            }
         }
 
         private GeometryBuildOptions CreateGeometryBuildOptions()
