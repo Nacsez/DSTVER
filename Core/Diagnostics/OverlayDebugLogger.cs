@@ -11,20 +11,19 @@ namespace DSTVER.Core.Diagnostics
         private static readonly object Sync = new();
         private static readonly DateTime SessionStartedUtc = DateTime.UtcNow;
         private static readonly bool HasCustomLogPath = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DSTVER_OVERLAY_DEBUG_LOG_PATH"));
-        private static readonly bool Enabled = ParseEnabledFlag();
         private static readonly HashSet<string> ProfileFilter = ParseProfileFilter();
         private static readonly string LogPath = ResolveLogPath();
         private static readonly string? LatestLogPath = ResolveLatestLogPath();
         private static bool _headerWritten;
         private static bool _writeFaulted;
 
-        public static bool IsEnabled => Enabled;
+        public static bool IsEnabled => ParseEnabledFlag();
         public static string CurrentLogPath => LogPath;
         public static string? CurrentLatestLogPath => LatestLogPath;
 
         public static bool ShouldLogProfile(string? profileCode)
         {
-            if (!Enabled)
+            if (!IsEnabled)
             {
                 return false;
             }
@@ -44,7 +43,7 @@ namespace DSTVER.Core.Diagnostics
 
         public static void Write(string message)
         {
-            if (!Enabled || _writeFaulted)
+            if (!IsEnabled || _writeFaulted)
             {
                 return;
             }
@@ -115,7 +114,7 @@ namespace DSTVER.Core.Diagnostics
             string? raw = Environment.GetEnvironmentVariable("DSTVER_OVERLAY_DEBUG");
             if (string.IsNullOrWhiteSpace(raw))
             {
-                return true;
+                return false;
             }
 
             if (TryParseFlagToken(raw, out bool enabled))
@@ -123,7 +122,7 @@ namespace DSTVER.Core.Diagnostics
                 return enabled;
             }
 
-            return true;
+            return false;
 #else
             return false;
 #endif
@@ -164,11 +163,9 @@ namespace DSTVER.Core.Diagnostics
                     $"overlay-debug-{SessionStartedUtc:yyyyMMdd-HHmmss}-pid{Environment.ProcessId}.log");
             }
 
-            string projectRoot = ResolveProjectRoot();
+            string tempRoot = Path.Combine(Path.GetTempPath(), "DSTVER", "overlay-debug");
             return Path.Combine(
-                projectRoot,
-                "build-logs",
-                "overlay-debug",
+                tempRoot,
                 $"overlay-debug-{SessionStartedUtc:yyyyMMdd-HHmmss}-pid{Environment.ProcessId}.log");
         }
 
@@ -186,22 +183,6 @@ namespace DSTVER.Core.Diagnostics
             }
 
             return Path.Combine(directory, "overlay-debug.latest.log");
-        }
-
-        private static string ResolveProjectRoot()
-        {
-            DirectoryInfo? current = new(AppContext.BaseDirectory);
-            while (current is not null)
-            {
-                if (File.Exists(Path.Combine(current.FullName, "DSTVER.csproj")))
-                {
-                    return current.FullName;
-                }
-
-                current = current.Parent;
-            }
-
-            return AppContext.BaseDirectory;
         }
 
         private static bool TryParseFlagToken(string raw, out bool enabled)

@@ -1,29 +1,30 @@
 using System.IO;
 using DSTVER.Core.Diagnostics;
-using DSTVER.Core.Domain;
-using DSTVER.Core.Geometry;
-using DSTVER.Core.Parsing;
 
 namespace DSTVER.Tests;
 
 public sealed class DiagnosticsTests
 {
     [Fact]
-    public void Build_WritesOverlayDebugSessionLog_ForDevelopmentBuilds()
+    public void OverlayDebugLogger_OptInWritesTempSessionLog()
     {
 #if DEBUG
-        var part = DstvPartParser.Parse(TestPaths.Sample("3__D1__I_HEB400__L2000.nc1"));
+        string? previous = Environment.GetEnvironmentVariable("DSTVER_OVERLAY_DEBUG");
+        string marker = $"diagnostics-probe-{Guid.NewGuid():N}";
+        try
+        {
+            Environment.SetEnvironmentVariable("DSTVER_OVERLAY_DEBUG", "1");
+            OverlayDebugLogger.Write(marker);
 
-        DstvGeometryBuilder.Build(part, new GeometryBuildOptions { ArcSegments = 36 });
-
-        string logPath = OverlayDebugLogger.CurrentLogPath;
-        Assert.True(File.Exists(logPath), $"Expected overlay debug log at {logPath}.");
-
-        string content = File.ReadAllText(logPath);
-        Assert.Contains("Build start profile=I", content);
-        Assert.Contains("Contour descriptor", content);
-        Assert.Contains("Contour supportPlane", content);
-        Assert.Contains("Contour edgeProbe", content);
+            string logPath = OverlayDebugLogger.CurrentLogPath;
+            Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(logPath), StringComparison.OrdinalIgnoreCase);
+            Assert.True(File.Exists(logPath), $"Expected opt-in overlay debug log at {logPath}.");
+            Assert.Contains(marker, File.ReadAllText(logPath));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DSTVER_OVERLAY_DEBUG", previous);
+        }
 #else
         Assert.False(OverlayDebugLogger.IsEnabled);
 #endif

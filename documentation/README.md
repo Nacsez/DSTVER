@@ -9,6 +9,8 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/DSTV_PROFILE_CODES.md`: profile code reference, current renderer behavior, and sample coverage.
 - `documentation/DSTV_MATRIX_BLOCK_CODES.md`: matrix/block code reference with parse-vs-geometry status.
 - `documentation/SOURCES.md`: external and internal references used for research.
+- `documentation/BUILD_VALIDATION.md`: pinned, bounded build/test/startup validation and evidence policy.
+- `documentation/audits/2026-07-09/`: QA audit, acceptance checklist, implementation decisions, and evidence index.
 - `documentation/references/dstv_nc_eng.pdf`: canonical local mirror of the DSTV NC1 standard (authoritative).
 - `documentation/references/dstv_nc_eng_extract.txt`: searchable text extraction of the same standard (helper only).
 

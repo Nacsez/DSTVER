@@ -7,6 +7,7 @@ using System.Reflection;
 
 namespace DSTVER.Tests;
 
+[Trait("FixtureSource", "Local")]
 public sealed class GeometryTests
 {
     [Fact]
@@ -166,12 +167,12 @@ public sealed class GeometryTests
         var part = DstvPartParser.Parse(TestPaths.Sample("TopPlate__DNA__B_FB448-21-0-12-7__L762.nc1"));
         GeometryBuildResult result = DstvGeometryBuilder.Build(part, new GeometryBuildOptions { ArcSegments = 36 });
 
-        DstvHoleOperation countersink = Assert.Single(part.Holes.Where(h => h.IsCountersink));
-        DstvHoleOperation coreHole = Assert.Single(part.Holes.Where(h =>
+        DstvHoleOperation countersink = Assert.Single(part.Holes, h => h.IsCountersink);
+        DstvHoleOperation coreHole = Assert.Single(part.Holes, h =>
             !h.IsCountersink &&
             h.Face == countersink.Face &&
             Math.Abs(h.X - countersink.X) <= 0.01 &&
-            Math.Abs(h.Y - countersink.Y) <= 0.01));
+            Math.Abs(h.Y - countersink.Y) <= 0.01);
 
         List<Vector3> points = result.ContourOverlays.SelectMany(overlay => overlay.Points).ToList();
         Assert.NotEmpty(points);
@@ -246,12 +247,12 @@ public sealed class GeometryTests
         GeometryBuildResult countersinkResult = DstvGeometryBuilder.Build(countersinkPart, new GeometryBuildOptions { ArcSegments = 24 });
         GeometryBuildResult cylindricalResult = DstvGeometryBuilder.Build(cylindricalPart, new GeometryBuildOptions { ArcSegments = 24 });
 
-        DstvHoleOperation countersink = Assert.Single(countersinkPart.Holes.Where(h => h.IsCountersink));
-        DstvHoleOperation coreHole = Assert.Single(countersinkPart.Holes.Where(h =>
+        DstvHoleOperation countersink = Assert.Single(countersinkPart.Holes, h => h.IsCountersink);
+        DstvHoleOperation coreHole = Assert.Single(countersinkPart.Holes, h =>
             !h.IsCountersink &&
             h.Face == countersink.Face &&
             Math.Abs(h.X - countersink.X) <= 0.01 &&
-            Math.Abs(h.Y - countersink.Y) <= 0.01));
+            Math.Abs(h.Y - countersink.Y) <= 0.01);
 
         float halfLength = countersinkPart.Header.NbLength * 0.5f;
         float halfHeight = countersinkPart.Header.NbProfileHeight * 0.5f;
@@ -567,7 +568,7 @@ public sealed class GeometryTests
             var part = DstvPartParser.Parse(filePath);
             var result = DstvGeometryBuilder.Build(part, new GeometryBuildOptions { ArcSegments = 24 });
 
-            Polyline3 contour = Assert.Single(result.MarkingOverlays.Where(overlay => overlay.Closed));
+            Polyline3 contour = Assert.Single(result.MarkingOverlays, overlay => overlay.Closed);
             Assert.True(contour.Points.Count >= 4);
 
             float minZ = contour.Points.Min(point => point.Z);
@@ -1173,7 +1174,7 @@ public sealed class GeometryTests
     public void RenderMesh_ForLegacyRectTubeHss6x6_FeatureEdgesDoNotShowNearHoleArtifacts()
     {
         var part = DstvPartParser.Parse(TestPaths.Sample("2-C2__D2__M_HSS6X6X1-2__L2787p65.nc1"));
-        Assert.NotEmpty(part.Holes.Where(h => h.Face is DstvFace.Top or DstvFace.Bottom));
+        Assert.Contains(part.Holes, h => h.Face is DstvFace.Top or DstvFace.Bottom);
 
         GeometryBuildResult result = DstvGeometryBuilder.Build(part, new GeometryBuildOptions { ArcSegments = 36 });
         float[] featureBuffer = BuildFeatureEdgeOverlayBufferForTests(result.SolidMesh, result.ContourOverlays);
@@ -1255,7 +1256,7 @@ public sealed class GeometryTests
     public void RenderMesh_ForLegacyRectTubeHss6x6_FeatureEdgesDoNotShowNearHoleArtifacts_AppArcSegments()
     {
         var part = DstvPartParser.Parse(TestPaths.Sample("2-C2__D2__M_HSS6X6X1-2__L2787p65.nc1"));
-        Assert.NotEmpty(part.Holes.Where(h => h.Face is DstvFace.Top or DstvFace.Bottom));
+        Assert.Contains(part.Holes, h => h.Face is DstvFace.Top or DstvFace.Bottom);
 
         GeometryBuildResult result = DstvGeometryBuilder.Build(part, new GeometryBuildOptions { ArcSegments = 24 });
         float[] featureBuffer = BuildFeatureEdgeOverlayBufferForTests(result.SolidMesh, result.ContourOverlays);
