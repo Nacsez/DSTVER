@@ -104,12 +104,13 @@ public sealed class CanonicalTopologyTests
         TopologyValidationReport report = TopologyValidator.Validate(parts.ToTopology());
 
         Assert.False(report.IsValid);
-        TopologyValidationIssue coordinateIssue = Assert.Single(report.Issues.Where(
-            issue => issue.Code == TopologyValidationCodes.NonFiniteCoordinate));
+        TopologyValidationIssue coordinateIssue = Assert.Single(
+            report.Issues,
+            issue => issue.Code == TopologyValidationCodes.NonFiniteCoordinate);
         Assert.Equal("BO:line-47", coordinateIssue.Provenance?.SourceFeatureId);
-        TopologyValidationIssue referenceIssue = Assert.Single(report.Issues.Where(
+        TopologyValidationIssue referenceIssue = Assert.Single(report.Issues,
             issue => issue.Code == TopologyValidationCodes.InvalidReference &&
-                     issue.Element == new TopologyElementReference(TopologyElementKind.Facet, originalFacet.Id.Value)));
+                     issue.Element == new TopologyElementReference(TopologyElementKind.Facet, originalFacet.Id.Value));
         Assert.Equal("AK:line-31", referenceIssue.Provenance?.SourceFeatureId);
     }
 
@@ -355,9 +356,9 @@ public sealed class CanonicalTopologyTests
         {
             VertexId start = new(idOffset + ring[index]);
             VertexId end = new(idOffset + ring[(index + 1) % ring.Count]);
-            TopologyEdge edge = Assert.Single(edges.Where(candidate =>
+            TopologyEdge edge = Assert.Single(edges, candidate =>
                 (candidate.StartVertexId == start && candidate.EndVertexId == end) ||
-                (candidate.StartVertexId == end && candidate.EndVertexId == start)));
+                (candidate.StartVertexId == end && candidate.EndVertexId == start));
             yield return new OrientedEdgeUse(edge.Id, edge.StartVertexId != start);
         }
     }
