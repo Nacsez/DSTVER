@@ -35,7 +35,12 @@ The core rule is:
 `Core/Geometry/DstvGeometryBuilder.cs`.
 7. Legacy profile renderer:
 `Core/Rendering/ProfileRender.cs`.
-8. Legacy export implementation (not a certified route):
+8. Fail-closed export contracts/preflight and deterministic STL candidate pipeline:
+`Core/Export/ExportContracts.cs`, `ExportEligibilityEvaluator.cs`, and
+`CertifiedStlExportService.cs`. The candidate service is internally validated, but its
+release-certification flag remains false pending the independent external-reader and
+per-feature dimension gates.
+9. Legacy export implementation (not a certified route):
 `Core/Export/MeshIO.cs`.
 
 ## Code-backed parsing contract
