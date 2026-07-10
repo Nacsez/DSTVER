@@ -182,9 +182,26 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            var fileNode = new FileNode(filePath);
-            var parser = new TextParser();
-            fileNode.FileData["lines"] = string.Join("\n", parser.ParseFile(filePath));
+            SourceSnapshot snapshot;
+            try
+            {
+                snapshot = SourceSnapshot.Load(filePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(
+                    $"Could not capture an immutable source snapshot:\n{filePath}\n\n{ex.Message}",
+                    "Import Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                SetStatus($"Import blocked: unable to snapshot {Path.GetFileName(filePath)}");
+                return;
+            }
+
+            var fileNode = new FileNode(snapshot);
+            // Retain the legacy cache only as a compatibility view. SourceSnapshot is the
+            // authoritative content and preserves the exact original bytes/newlines.
+            fileNode.FileData["lines"] = snapshot.Text;
 
             var node = new TreeNode(fileNode.FileName) { Tag = fileNode };
             projectTreeView.Nodes.Add(node);
@@ -200,7 +217,7 @@ namespace DSTVER.UI.Forms
         private void LoadFileData(FileNode fileNode)
         {
             selectedFilePath = fileNode.FilePath;
-            string[] lines = fileNode.FileData.TryGetValue("lines", out string? content) ? content.Split('\n') : [];
+            string[] lines = GetSourceLines(fileNode);
             dstvFileReader.SetLines(lines);
 
             try
@@ -247,6 +264,25 @@ namespace DSTVER.UI.Forms
             }
 
             propertiesGrid.SelectedObject = new HeaderInfoPropertyGridModel(rows);
+        }
+
+        private static string[] GetSourceLines(FileNode fileNode)
+        {
+            if (fileNode.SourceSnapshot is SourceSnapshot snapshot)
+            {
+                return Enumerable.Range(1, snapshot.LineIndex.Length)
+                    .Select(snapshot.GetLineText)
+                    .ToArray();
+            }
+
+            if (!fileNode.FileData.TryGetValue("lines", out string? content))
+            {
+                return [];
+            }
+
+            return content.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n')
+                .Split('\n');
         }
 
         private void ClearLoadedData()
