@@ -2,12 +2,18 @@
 
 ## Product intent
 
-DSTVER is a DSTV/NC1 parser and visualizer. The pipeline is:
+DSTVER is a DSTV/NC1 parser and visualizer undergoing a gated canonical-geometry
+migration. The target pipeline is:
 
-1. Read a `.nc1` file as exported by fabrication software.
-2. Parse the 26-line header plus matrix blocks into a domain model.
-3. Build a mesh plus marking overlays from that model.
-4. Export STL/STEP and surface parse/build warnings.
+1. Capture the exact `.nc1` bytes once as an immutable, SHA-256-addressed `SourceSnapshot`.
+2. Losslessly lex and parse the header plus manufacturing blocks into explicit semantics and diagnostics.
+3. Account for every source operation and build immutable canonical topology.
+4. Validate topology, dimensions, semantic ownership, and source identity.
+5. Derive display and certified STL from the same validated topology.
+
+Legacy mesh generation remains available for visibly approximate preview during the
+migration. It is not certified geometry and cannot enter the certified export path.
+Production STEP is deferred by `documentation/architecture/ADR-0001-canonical-solid-engine.md`.
 
 The core rule is:
 `header values + profile code + matrix blocks + matrix row values = resulting geometry`.
@@ -20,11 +26,16 @@ The core rule is:
 `Core/Parsing/TextParser.cs` (`Headerizer`, `TextParser.Arrayer`).
 3. Domain model:
 `Core/Domain/DstvModel.cs`.
-4. Geometry builder:
+4. Immutable source, diagnostic, lifecycle, and accounting contracts:
+`Core/Domain/SourceSnapshot.cs`, `SourceDiagnostics.cs`, `LifecycleStatus.cs`, and
+`OperationAccounting.cs`.
+5. Canonical topology and validation foundation:
+`Core/Geometry/Topology/`.
+6. Compatibility geometry builder:
 `Core/Geometry/DstvGeometryBuilder.cs`.
-5. Legacy profile renderer:
+7. Legacy profile renderer:
 `Core/Rendering/ProfileRender.cs`.
-6. Export:
+8. Legacy export implementation (not a certified route):
 `Core/Export/MeshIO.cs`.
 
 ## Code-backed parsing contract

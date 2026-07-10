@@ -15,9 +15,33 @@ The external archive is deliberately not a repository dependency. It is restorat
 ## Baseline validation known at intake
 
 - Debug restore/build succeeded on 2026-07-09 before the checkpoint.
-- A Release build succeeded with a WinForms BinaryFormatter/ImageList warning that remains a release blocker.
+- A Release build succeeded with a WinForms BinaryFormatter/ImageList warning that was a release blocker at intake.
 - The fast Release parser/settings slice passed 12/12.
 - Full-suite attempts did not finish in the original timeout. Evidence showed a legacy HEB build taking approximately 66.7 seconds and producing approximately 357,140 triangles; this is a performance failure, not proof of a deadlock.
+
+## Curated baseline and foundation evidence
+
+- Local integration branch: `audit/2026-07-09-integration` (never pushed).
+- Pre-audit checkpoint: `9c1e23d` (`chore: checkpoint pre-audit overhaul`).
+- Hardened validation baseline: `b973fd4` (`chore: harden repository and validation baseline`).
+- Source contracts: `6684732`, with pinned-SDK compatibility correction `f8fb61e`.
+- Canonical topology foundation: `7930316`, with analyzer correction `ead8645`.
+- Pure camera core: `191571c`.
+- Immutable source import and kernel ADR: `2d19b72`.
+- Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
+- `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
+- The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
+- Release solution build after foundation integration: zero warnings and zero errors.
+- Focused source-contract tests: 13/13 passed.
+- Focused topology tests: 13/13 passed.
+- Focused pure-camera tests: 54/54 passed.
+- Redistributable Release suite (`FixtureSource!=Local`): 83/83 passed.
+- Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
+
+The formal online package-vulnerability query is still pending because the execution
+environment could not reach the package advisory service. Cached dependencies were
+upgraded and the offline restore/build emits no vulnerability warning, but that is not
+recorded as a substitute for an online advisory check.
 
 ## Local-only evidence
 
