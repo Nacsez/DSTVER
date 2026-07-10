@@ -191,6 +191,11 @@ namespace DSTVER.UI.Forms
                 meshRenderer.DrawTriangles();
                 GL.ColorMask(true, true, true, true);
 
+                // The translucent pass redraws the same nearest surface written by the
+                // depth pre-pass. Accept equal depths explicitly; relying on a leaked
+                // Lequal state from a previous frame made X-Ray disappear after the
+                // renderer state was correctly reset at frame start.
+                GL.DepthFunc(ResolveSurfaceColorDepthFunction(depthPrepassCompleted: true));
                 GL.Enable(EnableCap.Blend);
                 GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
                 GL.DepthMask(false);
@@ -202,6 +207,7 @@ namespace DSTVER.UI.Forms
             {
                 GL.DepthMask(true);
                 GL.Disable(EnableCap.Blend);
+                GL.DepthFunc(DepthFunction.Less);
             }
 
             GL.Disable(EnableCap.PolygonOffsetFill);
@@ -266,6 +272,9 @@ namespace DSTVER.UI.Forms
             renderer.DrawLineOverlays(modeProfile.VisibleOverlayWidth);
             GL.DepthFunc(DepthFunction.Less);
         }
+
+        internal static DepthFunction ResolveSurfaceColorDepthFunction(bool depthPrepassCompleted) =>
+            depthPrepassCompleted ? DepthFunction.Lequal : DepthFunction.Less;
 
         private void DrawMarkingPass(RenderMesh renderer)
         {
@@ -338,9 +347,9 @@ namespace DSTVER.UI.Forms
                     visibleOverlayWidth: 2.8f,
                     visibleOverlayAlpha: 1f,
                     hiddenOverlayWidth: 2.2f,
-                    hiddenOverlayAlpha: 0.42f,
+                    hiddenOverlayAlpha: 0.58f,
                     visibleOverlayColor: new Vector3(1.0f, 0.95f, 0.35f),
-                    hiddenOverlayColor: new Vector3(0.36f, 0.75f, 0.90f)),
+                    hiddenOverlayColor: new Vector3(0.92f, 0.72f, 0.20f)),
                 RenderViewMode.Studio => new RenderModeVisualProfile(
                     lightDirection: new Vector3(0.62f, 0.74f, 0.18f),
                     ambientStrength: 0.28f,

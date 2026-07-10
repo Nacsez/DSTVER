@@ -160,6 +160,44 @@ public sealed class DocumentStatusEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_IncompletePreviewWithBlockedOperationIsApproximateAndStillFailClosed()
+    {
+        SourceSnapshot snapshot = CreateSnapshot();
+        PartLifecycleStatus lifecycle = CreateLifecycle(
+            snapshot,
+            SemanticCompleteness.Incomplete,
+            GeometryFidelity.ApproximatePreview,
+            PreviewBlocked());
+        var diagnostic = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The operation is represented only as preview intent.",
+            "Canonical manufacturing topology is unavailable.",
+            "Use a certified feature implementation.",
+            OperationSpan,
+            "bo-31");
+        OperationAccountingRecord blocked = OperationAccountingRecord.Blocked(
+            "bo-31",
+            [OperationSpan],
+            "Hole",
+            diagnostic);
+
+        DocumentStatusResult result = new DocumentStatusEvaluator().Evaluate(
+            snapshot,
+            lifecycle,
+            [blocked],
+            DocumentValidationEvidence.NotPerformed());
+
+        Assert.Equal(DocumentStatusBadge.Approximate, result.Badge);
+        Assert.Contains(result.Reasons, reason => reason.Code == DocumentStatusDiagnosticCodes.SemanticIncomplete);
+        Assert.Contains(result.Reasons, reason => reason.Code == DocumentStatusDiagnosticCodes.OperationBlocked);
+        Assert.True(result.Commands.CanDisplayGeometry);
+        Assert.False(result.Commands.CanMeasure);
+        Assert.False(result.Commands.CanExport);
+    }
+
+    [Fact]
     public void Evaluate_PreviewRemainsApproximateAndOrdersPipelineReasons()
     {
         SourceSnapshot snapshot = CreateSnapshot();

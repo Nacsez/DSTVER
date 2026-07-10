@@ -148,7 +148,7 @@ namespace DSTVER.UI.Forms
                 Text = "X-Ray",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D5,
-                ShowInCommandBar = false,
+                ShowInCommandBar = true,
                 Execute = () => SetRenderMode(RenderViewMode.XRay)
             });
             AddCommand(new UiCommand
@@ -421,7 +421,7 @@ namespace DSTVER.UI.Forms
         {
             if (!Enum.TryParse(appSettings.ViewRenderMode, true, out RenderViewMode parsedMode))
             {
-                parsedMode = RenderViewMode.Shaded;
+                parsedMode = RenderViewMode.XRay;
             }
 
             SetRenderMode(parsedMode, announce: false);

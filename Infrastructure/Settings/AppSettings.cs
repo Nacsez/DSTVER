@@ -18,7 +18,7 @@ namespace DSTVER.Infrastructure.Settings
         public string LastWorkspaceLayout { get; set; } = string.Empty;
         public bool UseCompactCommandBar { get; set; } = false;
         public int FeatureArcSegments { get; set; } = 24;
-        public string ViewRenderMode { get; set; } = "Shaded";
+        public string ViewRenderMode { get; set; } = "XRay";
 
         public int FontSize { get; set; } = 10;
     }

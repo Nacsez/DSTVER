@@ -57,9 +57,12 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Certified-STL/topology/export-safety focused suite: 44/44 passed.
 - Redistributable Release suite after camera/STL integration: 180/180 passed.
 - Redistributable Release suite after the responsive-preview correction: 228/228 passed.
+- Redistributable Release suite after X-Ray, overlay, and preview-status restoration: 234/234 passed.
 - Interactive safe-preview diagnostic over all 84 local fixtures: maximum individual build 80.0 ms, average 5.7 ms, maximum 1,871 triangles; total process run about 4.15 seconds.
 - HEB safe-preview comparison: historical sampled-cut path about 357,140 triangles and tens of seconds; normal viewer path 36 nominal-stock triangles plus 11 unapplied source-intent rings in under 1 ms warm.
 - Front-face `5-C2...p69` KO transform regression now proves source Y=0..152.4 maps to world Y=-76.2..+76.2 instead of creating the hanging rectangle shown in failure evidence.
+- Restored bounded-overlay diagnostic across all 84 local fixtures: 495.0 ms total geometry CPU, 82.1 ms maximum single build, and 1,871 maximum triangles. A focused multi-hole regression proves every independently mapped BO descriptor receives its own entry/exit contours.
+- Live HEB WinForms/OpenGL X-Ray check: state `APPROXIMATE`, 36 triangles, 22 BO contour polylines, and 2,208 uploaded overlay-line vertices. Live B-profile check: state `APPROXIMATE`, 468 triangles, and 476 profile/AK/IK/SC boundary-line vertices even with no BO contour polylines.
 - Release startup smoke at `artifacts/validation/20260709-213548/summary.json`: locked restore and warning-as-error build passed; the process remained alive for five seconds and was then terminated intentionally.
 
 The camera startup and CPU-preview evidence do not replace live interaction checks. Cube visual/pick
@@ -85,6 +88,7 @@ The following paths are retained locally and ignored pending provenance review:
 - `testdata/stl-exports/`
 - `documentation/references/`
 - `build-logs/`
+- `C:\tmp\dstver-visual-evidence\` (temporary framebuffer checks; not release evidence)
 
 ## Required milestone evidence
 
