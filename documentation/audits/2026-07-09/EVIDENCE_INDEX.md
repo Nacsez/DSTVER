@@ -33,6 +33,9 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Central fail-closed UI export/status routing: `2884057`.
 - Lossless semantic parser: `8f37b0f`.
 - Single-snapshot UI parsing and all-fixture lifecycle characterization: `fe5fe3e`.
+- Bounds-aware viewport camera integration: `e6c3555`.
+- Hidden-window bounded smoke launch: `f7aa7b2`.
+- Deterministic, internally validated STL candidate pipeline: `7294336`.
 - Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
 - `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
 - The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
@@ -44,6 +47,16 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Redistributable Release suite after source/status/export integration: 154/154 passed.
 - Local parser compatibility tests: 10/10 passed.
 - All 84 local NC1 fixtures were parsed from one immutable snapshot each and received an explicit non-certified lifecycle/accounting state; the characterization test passed in 80 ms on the reference machine.
+- Camera/status/settings focused suite after UI integration: 101/101 passed.
+- Certified-STL/topology/export-safety focused suite: 44/44 passed.
+- Redistributable Release suite after camera/STL integration: 180/180 passed.
+- Release startup smoke at `artifacts/validation/20260709-213548/summary.json`: locked restore and warning-as-error build passed; the process remained alive for five seconds and was then terminated intentionally.
+
+The camera startup evidence does not replace live interaction checks. Cube visual/pick
+alignment at 100/150/200% DPI, right/middle pan direction, first-import fit, and resize
+clipping remain manual gate items. Likewise, the STL pipeline is not release-certified:
+the separately pinned third-party reader and independent per-feature dimensional
+extraction are explicitly pending in every report.
 - Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
 
 The formal online package-vulnerability query is still pending because the execution
