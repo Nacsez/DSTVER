@@ -46,6 +46,7 @@ namespace DSTVER.UI.Forms
         };
 
         public event Action<string>? FileImported;
+        public event Action<IReadOnlyList<string>>? FilesImported;
 
         public PartsListForm(AppSettings settings, string configPath)
         {
@@ -402,11 +403,24 @@ namespace DSTVER.UI.Forms
             var conf = SettingsManager.LoadSettings(appConfigPath);
             string partsPath = conf.PartsPath;
 
+            var selectedPaths = new List<string>(partsGridView.SelectedRows.Count);
             foreach (DataGridViewRow row in partsGridView.SelectedRows)
             {
                 string fileName = row.Cells["FileName"].Value?.ToString() ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(fileName)) continue;
-                FileImported?.Invoke(Path.Combine(partsPath, fileName));
+                selectedPaths.Add(Path.Combine(partsPath, fileName));
+            }
+
+            if (FilesImported is not null)
+            {
+                FilesImported.Invoke(selectedPaths);
+            }
+            else
+            {
+                foreach (string path in selectedPaths)
+                {
+                    FileImported?.Invoke(path);
+                }
             }
 
             ShowBanner($"Imported {partsGridView.SelectedRows.Count} file(s).", false);

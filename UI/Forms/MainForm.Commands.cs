@@ -79,6 +79,15 @@ namespace DSTVER.UI.Forms
                 CanExecute = () => projectTreeView.Nodes.Count > 0,
                 Execute = () => clearAllPartsButton_Click(this, EventArgs.Empty)
             });
+            AddCommand(new UiCommand
+            {
+                Id = "reload-reprocess",
+                Text = "Reload & Reprocess",
+                Group = "Inspect",
+                Shortcut = Keys.Control | Keys.Shift | Keys.R,
+                CanExecute = HasSelectedPart,
+                Execute = ReloadAndReprocessSelected
+            });
 
             AddCommand(new UiCommand
             {
@@ -412,7 +421,7 @@ namespace DSTVER.UI.Forms
         {
             if (!Enum.TryParse(appSettings.ViewRenderMode, true, out RenderViewMode parsedMode))
             {
-                parsedMode = RenderViewMode.XRay;
+                parsedMode = RenderViewMode.Shaded;
             }
 
             SetRenderMode(parsedMode, announce: false);

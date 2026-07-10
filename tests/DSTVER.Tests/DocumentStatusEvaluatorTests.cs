@@ -243,7 +243,7 @@ public sealed class DocumentStatusEvaluatorTests
     }
 
     [Theory]
-    [InlineData(SemanticCompleteness.Incomplete, GeometryFidelity.ExactValidated, DocumentStatusBadge.Invalid)]
+    [InlineData(SemanticCompleteness.Incomplete, GeometryFidelity.ExactValidated, DocumentStatusBadge.Unsupported)]
     [InlineData(SemanticCompleteness.Invalid, GeometryFidelity.ExactValidated, DocumentStatusBadge.Invalid)]
     [InlineData(SemanticCompleteness.Complete, GeometryFidelity.Failed, DocumentStatusBadge.Invalid)]
     [InlineData(SemanticCompleteness.Complete, GeometryFidelity.Unsupported, DocumentStatusBadge.Unsupported)]

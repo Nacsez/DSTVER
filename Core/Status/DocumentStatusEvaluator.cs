@@ -245,14 +245,14 @@ public sealed class DocumentStatusEvaluator
                         "Semantic interpretation used a known dialect adapter; review the persistent warning context."));
                 break;
             case SemanticCompleteness.Incomplete:
-                invalid = true;
+                unsupported = true;
                 AddReason(
                     reasons,
                     10,
                     new DocumentStatusReason(
                         DocumentStatusDiagnosticCodes.SemanticIncomplete,
                         DocumentStatusReasonSeverity.Blocking,
-                        "Semantic interpretation is incomplete."));
+                        "Semantic interpretation is incomplete; the document may be inspected as a blocked preview but is not certifiable."));
                 break;
             case SemanticCompleteness.Invalid:
                 invalid = true;

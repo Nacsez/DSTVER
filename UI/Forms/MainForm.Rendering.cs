@@ -158,6 +158,11 @@ namespace DSTVER.UI.Forms
         {
             if (!glInitialized) return;
             if (meshRenderer is null || renderCube is null) return;
+            GL.ColorMask(true, true, true, true);
+            GL.Enable(EnableCap.DepthTest);
+            GL.DepthFunc(DepthFunction.Less);
+            GL.DepthMask(true);
+            GL.Disable(EnableCap.Blend);
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
             EnsureGeometryBuilt();
 
@@ -243,13 +248,13 @@ namespace DSTVER.UI.Forms
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
             GL.DepthFunc(DepthFunction.Lequal);
-            float obscuredAlpha = modeProfile.VisibleOverlayAlpha * 0.5f;
+            float obscuredAlpha = modeProfile.HiddenOverlayAlpha;
             if (obscuredAlpha > 0f)
             {
                 GL.Enable(EnableCap.Blend);
                 GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
                 GL.Disable(EnableCap.DepthTest);
-                GL.Uniform3(forcedColorUniformLocation, modeProfile.VisibleOverlayColor);
+                GL.Uniform3(forcedColorUniformLocation, modeProfile.HiddenOverlayColor);
                 GL.Uniform1(baseAlphaUniformLocation, obscuredAlpha);
                 renderer.DrawLineOverlays(modeProfile.HiddenOverlayWidth);
                 GL.Enable(EnableCap.DepthTest);
@@ -259,6 +264,7 @@ namespace DSTVER.UI.Forms
             GL.Uniform3(forcedColorUniformLocation, modeProfile.VisibleOverlayColor);
             GL.Uniform1(baseAlphaUniformLocation, modeProfile.VisibleOverlayAlpha);
             renderer.DrawLineOverlays(modeProfile.VisibleOverlayWidth);
+            GL.DepthFunc(DepthFunction.Less);
         }
 
         private void DrawMarkingPass(RenderMesh renderer)
@@ -524,7 +530,9 @@ namespace DSTVER.UI.Forms
                         currentGeometryResult.SolidMesh,
                         currentGeometryResult.ContourOverlays,
                         currentGeometryResult.MarkingOverlays,
-                        loadedPart.Header.StCodeProfile);
+                        loadedPart.Header.StCodeProfile,
+                        deriveFeatureEdges: currentGeometryResult.ProfileBoundarySourceMesh is not null,
+                        featureEdgeSourceMesh: currentGeometryResult.ProfileBoundarySourceMesh);
                 }
 
                 if (cameraFitPending)
@@ -713,7 +721,6 @@ namespace DSTVER.UI.Forms
             lastBuiltHeaderSignature = int.MinValue;
             currentCanonicalResult = null;
             currentGeometryResult = null;
-            RefreshDocumentStatus();
         }
 
         private int CreateShaderProgram(string vertexSource, string fragmentSource)

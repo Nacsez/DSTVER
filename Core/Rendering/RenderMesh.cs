@@ -62,7 +62,8 @@ namespace DSTVER.Core.Rendering
             IReadOnlyList<Polyline3>? contourOverlays = null,
             IReadOnlyList<Polyline3>? markingOverlays = null,
             string? debugProfileCode = null,
-            bool deriveFeatureEdges = true)
+            bool deriveFeatureEdges = true,
+            Mesh? featureEdgeSourceMesh = null)
         {
             var sourceIndices = mesh.Triangles.Count > 0 ? mesh.Triangles : mesh.Indices;
             var triangleBuffer = new List<float>(sourceIndices.Count * 6);
@@ -88,7 +89,13 @@ namespace DSTVER.Core.Rendering
             UploadTriangleBuffers(triangleBuffer.ToArray(), indices);
 
             float[] featureEdges = deriveFeatureEdges
-                ? BuildFeatureEdgeOverlayBuffer(mesh, sourceIndices, contourOverlays, debugProfileCode)
+                ? BuildFeatureEdgeOverlayBuffer(
+                    featureEdgeSourceMesh ?? mesh,
+                    (featureEdgeSourceMesh?.Triangles.Count ?? 0) > 0
+                        ? featureEdgeSourceMesh!.Triangles
+                        : featureEdgeSourceMesh?.Indices ?? sourceIndices,
+                    contourOverlays,
+                    debugProfileCode)
                 : Array.Empty<float>();
             float[] contourData = BuildLineOverlayBuffer(contourOverlays, 1.0f, 0.92f, 0.20f);
             float[] lineData = CombineLineBuffers(featureEdges, contourData);
