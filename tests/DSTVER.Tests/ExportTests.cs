@@ -5,6 +5,7 @@ using DSTVER.Core.Parsing;
 
 namespace DSTVER.Tests;
 
+[Trait("FixtureSource", "Local")]
 public sealed class ExportTests
 {
     [Fact]

@@ -3,6 +3,7 @@ using DSTVER.Core.Parsing;
 
 namespace DSTVER.Tests;
 
+[Trait("FixtureSource", "Local")]
 public sealed class ParserTests
 {
     [Theory]
@@ -121,10 +122,10 @@ public sealed class ParserTests
     {
         var part = DstvPartParser.Parse(TestPaths.Sample("3__D1__I_HEB400__L2000.nc1"));
 
-        DstvHoleOperation slot = Assert.Single(part.Holes.Where(hole =>
+        DstvHoleOperation slot = Assert.Single(part.Holes, hole =>
             hole.Face == DstvFace.Front &&
             hole.SlotLength.HasValue &&
-            Math.Abs(hole.SlotLength.Value - 100.0) < 0.01));
+            Math.Abs(hole.SlotLength.Value - 100.0) < 0.01);
 
         Assert.True(slot.SlotWidth.HasValue);
         Assert.True(slot.Angle.HasValue);
@@ -151,20 +152,20 @@ public sealed class ParserTests
     {
         var part = DstvPartParser.Parse(TestPaths.Sample("TopPlate__DNA__B_FB448-21-0-12-7__L762.nc1"));
 
-        DstvHoleOperation countersink = Assert.Single(part.Holes.Where(hole =>
+        DstvHoleOperation countersink = Assert.Single(part.Holes, hole =>
             hole.Face == DstvFace.Front &&
             Math.Abs(hole.X - 660.40) < 0.01 &&
             Math.Abs(hole.Y - 127.00) < 0.01 &&
-            Math.Abs(hole.Diameter - 114.30) < 0.01));
+            Math.Abs(hole.Diameter - 114.30) < 0.01);
         Assert.True(countersink.IsCountersink);
         Assert.True(countersink.CountersinkAngleDeg.HasValue);
         Assert.Equal(90.0, countersink.CountersinkAngleDeg!.Value, precision: 3);
 
-        DstvHoleOperation coreHole = Assert.Single(part.Holes.Where(hole =>
+        DstvHoleOperation coreHole = Assert.Single(part.Holes, hole =>
             hole.Face == DstvFace.Front &&
             Math.Abs(hole.X - 660.40) < 0.01 &&
             Math.Abs(hole.Y - 127.00) < 0.01 &&
-            Math.Abs(hole.Diameter - 101.60) < 0.01));
+            Math.Abs(hole.Diameter - 101.60) < 0.01);
         Assert.False(coreHole.IsCountersink);
         Assert.False(coreHole.CountersinkAngleDeg.HasValue);
     }
