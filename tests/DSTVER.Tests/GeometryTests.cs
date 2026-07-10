@@ -545,6 +545,30 @@ public sealed class GeometryTests
     }
 
     [Fact]
+    public void Build_FrontKoContourMarking_UsesSamePositiveFaceYBasisAsHoleMapping()
+    {
+        var part = DstvPartParser.Parse(TestPaths.Sample("5-C2__D5__M_HSS6X6X3-8__L3381p38.nc1"));
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions
+            {
+                ArcSegments = 24,
+                LegacyPreviewOperationMode = LegacyPreviewOperationMode.SemanticOverlayOnly
+            });
+
+        Polyline3 rectangle = Assert.Single(
+            result.MarkingOverlays,
+            overlay => overlay.Closed && overlay.Points.Count >= 4);
+        float minimumY = rectangle.Points.Min(point => point.Y);
+        float maximumY = rectangle.Points.Max(point => point.Y);
+        float xSpan = rectangle.Points.Max(point => point.X) - rectangle.Points.Min(point => point.X);
+
+        Assert.InRange(Math.Abs(minimumY - (-76.2f)), 0f, 0.05f);
+        Assert.InRange(Math.Abs(maximumY - 76.2f), 0f, 0.05f);
+        Assert.InRange(xSpan, 0f, 0.01f);
+    }
+
+    [Fact]
     public void Build_PlaneScopedMarkings_RenderOnReferencedPlaneForBProfile()
     {
         string filePath = CreateTempNc1FromHeader(

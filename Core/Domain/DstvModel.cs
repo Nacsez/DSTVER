@@ -170,14 +170,33 @@ namespace DSTVER.Core.Domain
         public List<DstvParseWarning> Warnings { get; init; } = new();
     }
 
+    public enum LegacyPreviewOperationMode
+    {
+        /// <summary>
+        /// Retains the historical sampled triangle-cut path for characterization tests and
+        /// explicitly requested developer diagnostics only.
+        /// </summary>
+        ApproximateTriangleCuts,
+
+        /// <summary>
+        /// Builds responsive nominal stock and source-derived operation overlays without
+        /// mutating the stock triangle mesh. Every unapplied operation remains blocking.
+        /// </summary>
+        SemanticOverlayOnly
+    }
+
     public sealed class GeometryBuildOptions
     {
         public int ArcSegments { get; init; } = 24;
+        public LegacyPreviewOperationMode LegacyPreviewOperationMode { get; init; } =
+            LegacyPreviewOperationMode.ApproximateTriangleCuts;
+        public CancellationToken CancellationToken { get; init; }
     }
 
     public sealed class GeometryBuildResult
     {
         public Mesh SolidMesh { get; init; } = new();
+        public Mesh? ProfileBoundarySourceMesh { get; init; }
         public GeometryFidelity Fidelity { get; init; } = GeometryFidelity.ApproximatePreview;
         public ImmutableArray<Diagnostic> Diagnostics { get; init; } = ImmutableArray<Diagnostic>.Empty;
         public ImmutableArray<OperationAccountingRecord> OperationAccounting { get; init; } =

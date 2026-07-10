@@ -181,6 +181,22 @@ public sealed class SemanticParserTests
     }
 
     [Fact]
+    public void MissingEndMarkerAlone_IsIncompleteAndStillBlocksCertification()
+    {
+        SourceSnapshot valid = SyntheticDstvSource.Create(false, "EN");
+        string withoutEnd = valid.Text[..valid.Text.LastIndexOf("EN", StringComparison.Ordinal)];
+        SourceSnapshot snapshot = SourceSnapshot.FromBytes(
+            "missing-end.nc1",
+            Encoding.UTF8.GetBytes(withoutEnd));
+
+        DstvParseResult result = DstvPartParser.Parse(snapshot);
+
+        Assert.Equal(SemanticCompleteness.Incomplete, result.SemanticPart.Completeness);
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "DSTV-END-MARKER-MISSING" && diagnostic.IsBlocking);
+    }
+
+    [Fact]
     public void CompoundBoRows_CreateExplicitCountersinkAndOrderedStages()
     {
         SourceSnapshot snapshot = SyntheticDstvSource.Create(

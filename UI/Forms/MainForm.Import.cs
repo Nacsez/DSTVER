@@ -42,10 +42,16 @@ namespace DSTVER.UI.Forms
         private void glControl_DragDrop(object sender, DragEventArgs e)
         {
             if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files) return;
+            TreeNode? lastImported = null;
             foreach (string filePath in files)
             {
                 if (filePath.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-                    ImportFile(filePath);
+                    lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+            }
+
+            if (lastImported is not null)
+            {
+                projectTreeView.SelectedNode = lastImported;
             }
         }
 
@@ -66,13 +72,22 @@ namespace DSTVER.UI.Forms
         private void openFileButton_Click(object? sender, EventArgs e)
         {
             if (importFileDialog.ShowDialog() != DialogResult.OK) return;
-            foreach (string filePath in importFileDialog.FileNames) ImportFile(filePath);
+            TreeNode? lastImported = null;
+            foreach (string filePath in importFileDialog.FileNames)
+            {
+                lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+            }
+
+            if (lastImported is not null)
+            {
+                projectTreeView.SelectedNode = lastImported;
+            }
         }
 
         private void openPartsListFormButton_Click(object? sender, EventArgs e)
         {
             using var partsList = new PartsListForm(appSettings, appConfigPath);
-            partsList.FileImported += HandleFileImport;
+            partsList.FilesImported += HandleFilesImport;
             partsList.ShowDialog(this);
         }
 
@@ -156,25 +171,30 @@ namespace DSTVER.UI.Forms
         {
             return new GeometryBuildOptions
             {
-                ArcSegments = Math.Max(8, appSettings.FeatureArcSegments)
+                ArcSegments = Math.Max(8, appSettings.FeatureArcSegments),
+                LegacyPreviewOperationMode = LegacyPreviewOperationMode.SemanticOverlayOnly
             };
         }
 
-        private void ImportFile(string filePath)
+        private TreeNode? ImportFile(string filePath, bool selectAfterImport = true)
         {
             if (!File.Exists(filePath))
             {
                 MessageBox.Show($"Could not find file:\n{filePath}", "Import Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                return null;
             }
 
             var existingNode = projectTreeView.Nodes.Cast<TreeNode>()
                 .FirstOrDefault(n => n.Tag is FileNode fn && string.Equals(fn.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
             if (existingNode != null)
             {
-                projectTreeView.SelectedNode = existingNode;
-                SetStatus($"File already loaded: {Path.GetFileName(filePath)}", true);
-                return;
+                if (selectAfterImport)
+                {
+                    projectTreeView.SelectedNode = existingNode;
+                }
+
+                SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reload & Reprocess to recapture disk changes.", true);
+                return existingNode;
             }
 
             SourceSnapshot snapshot;
@@ -190,7 +210,7 @@ namespace DSTVER.UI.Forms
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 SetStatus($"Import blocked: unable to snapshot {Path.GetFileName(filePath)}");
-                return;
+                return null;
             }
 
             var fileNode = new FileNode(snapshot);
@@ -198,19 +218,31 @@ namespace DSTVER.UI.Forms
             // authoritative content and preserves the exact original bytes/newlines.
             fileNode.FileData["lines"] = snapshot.Text;
 
-            var node = new TreeNode(fileNode.FileName) { Tag = fileNode };
+            var node = new TreeNode($"{fileNode.FileName} [NOT PROCESSED]") { Tag = fileNode };
             projectTreeView.Nodes.Add(node);
-            projectTreeView.SelectedNode = node;
+            if (selectAfterImport)
+            {
+                projectTreeView.SelectedNode = node;
+            }
 
             importQueueListBox.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {fileNode.FileName}");
             if (importQueueListBox.Items.Count > 200) importQueueListBox.Items.RemoveAt(importQueueListBox.Items.Count - 1);
 
             SetStatus($"Imported: {fileNode.FileName}");
             RefreshCommandStates();
+            return node;
         }
 
         private void LoadFileData(FileNode fileNode)
         {
+            if (projectTreeView.SelectedNode is TreeNode selectedNode && ReferenceEquals(selectedNode.Tag, fileNode))
+            {
+                selectedNode.Text = $"{fileNode.FileName} [PROCESSING]";
+            }
+
+            currentDocumentStatus = null;
+            statusLifecycleLabel.Text = "STATE: PROCESSING";
+            hudStatusLabel.Text = "State: PROCESSING";
             selectedFilePath = fileNode.FilePath;
             string[] lines = GetSourceLines(fileNode);
             dstvFileReader.SetLines(lines);
@@ -248,12 +280,25 @@ namespace DSTVER.UI.Forms
                 currentDocumentStatus = null;
                 ResetHeaderizer();
                 SetStatus($"Unable to parse header for {fileNode.FileName}: {ex.Message}");
+                if (projectTreeView.SelectedNode is TreeNode failedNode && ReferenceEquals(failedNode.Tag, fileNode))
+                {
+                    failedNode.Text = $"{fileNode.FileName} [INVALID]";
+                }
             }
 
             PopulateHeaderInspector(lines);
             InvalidateGeometryCache();
-            RefreshDocumentStatus();
             UpdateHud();
+            if (hasValidPartData)
+            {
+                statusLifecycleLabel.Text = "STATE: PROCESSING";
+                hudStatusLabel.Text = "State: PROCESSING";
+            }
+            else
+            {
+                statusLifecycleLabel.Text = "STATE: INVALID";
+                hudStatusLabel.Text = "State: INVALID";
+            }
             glControl.Invalidate();
             RefreshCommandStates();
         }
@@ -376,6 +421,51 @@ namespace DSTVER.UI.Forms
             public override bool ShouldSerializeValue(object component) => false;
         }
 
-        private void HandleFileImport(string filePath) => ImportFile(filePath);
+        private void HandleFilesImport(IReadOnlyList<string> filePaths)
+        {
+            TreeNode? lastImported = null;
+            foreach (string filePath in filePaths)
+            {
+                lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+            }
+
+            if (lastImported is not null)
+            {
+                projectTreeView.SelectedNode = lastImported;
+            }
+        }
+
+        private void ReloadAndReprocessSelected()
+        {
+            if (projectTreeView.SelectedNode?.Tag is not FileNode fileNode)
+            {
+                SetStatus("No part selected.", true);
+                return;
+            }
+
+            try
+            {
+                SourceSnapshot refreshed = SourceSnapshot.Load(fileNode.FilePath);
+                bool contentChanged = !string.Equals(
+                    refreshed.Sha256,
+                    fileNode.SourceSnapshot?.Sha256,
+                    StringComparison.Ordinal);
+                fileNode.AttachSourceSnapshot(refreshed);
+                fileNode.FileData["lines"] = refreshed.Text;
+                LoadFileData(fileNode);
+                SetStatus(contentChanged
+                    ? $"Reloaded changed source and queued reprocessing: {fileNode.FileName}"
+                    : $"Source unchanged; forced reprocessing queued: {fileNode.FileName}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                SetStatus($"Reload failed; previous snapshot preserved: {ex.Message}");
+                MessageBox.Show(
+                    $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}",
+                    "Reload & Reprocess Failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
     }
 }

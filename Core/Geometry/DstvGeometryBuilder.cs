@@ -4,6 +4,7 @@ using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
+using System.Collections.Immutable;
 
 namespace DSTVER.Core.Geometry
 {
@@ -114,6 +115,7 @@ namespace DSTVER.Core.Geometry
         public static GeometryBuildResult Build(DstvPartModel part, GeometryBuildOptions? options = null)
         {
             options ??= new GeometryBuildOptions();
+            options.CancellationToken.ThrowIfCancellationRequested();
             var warnings = new List<DstvParseWarning>(part.Warnings);
             bool overlayDebug = OverlayDebugLogger.ShouldLogProfile(part.Header.StCodeProfile);
             if (overlayDebug)
@@ -133,8 +135,10 @@ namespace DSTVER.Core.Geometry
                 });
 
                 Mesh legacyMesh = BuildLegacyProfileMesh(part.Header);
+                Mesh profileBoundarySourceMesh = CloneMesh(legacyMesh);
                 List<TriangleFace> legacyHoleWallTriangles = new();
-                if (part.Holes.Count > 0)
+                if (part.Holes.Count > 0 &&
+                    options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ApproximateTriangleCuts)
                 {
                     legacyHoleWallTriangles = ApplyDirectionalHoleCuts(
                         legacyMesh,
@@ -144,14 +148,46 @@ namespace DSTVER.Core.Geometry
                         warnings,
                         HoleCoordinateMode.LegacyProfile);
                 }
+                else if (part.Holes.Count > 0)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = 0,
+                        Code = "BO-PREVIEW",
+                        Message = "Safe preview shows BO source boundaries without applying sampled triangle cuts."
+                    });
+                }
 
-                List<Polyline3> legacyContourOverlays = BuildContourOverlays(part, part.Header, legacyMesh, HoleCoordinateMode.LegacyProfile, options);
+                options.CancellationToken.ThrowIfCancellationRequested();
+                List<Polyline3> legacyContourOverlays =
+                    options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.SemanticOverlayOnly
+                        ? BuildSemanticHoleIntentOverlays(
+                            part,
+                            part.Header,
+                            legacyMesh,
+                            HoleCoordinateMode.LegacyProfile,
+                            options)
+                        : BuildContourOverlays(
+                            part,
+                            part.Header,
+                            legacyMesh,
+                            HoleCoordinateMode.LegacyProfile,
+                            options);
+                options.CancellationToken.ThrowIfCancellationRequested();
                 List<Polyline3> legacyMarkingOverlays = BuildMarkingOverlays(part, part.Header, legacyMesh, HoleCoordinateMode.LegacyProfile, options, warnings);
                 AppendTriangleFacesToMesh(legacyMesh, legacyHoleWallTriangles);
+
+                (ImmutableArray<Diagnostic> previewDiagnostics,
+                    ImmutableArray<OperationAccountingRecord> previewAccounting) =
+                    CreatePreviewOperationEvidence(part);
 
                 var legacyResult = new GeometryBuildResult
                 {
                     SolidMesh = legacyMesh,
+                    ProfileBoundarySourceMesh = profileBoundarySourceMesh,
+                    Fidelity = GeometryFidelity.ApproximatePreview,
+                    Diagnostics = previewDiagnostics,
+                    OperationAccounting = previewAccounting,
                     BuildWarnings = warnings,
                     ContourOverlays = legacyContourOverlays,
                     MarkingOverlays = legacyMarkingOverlays
@@ -202,9 +238,24 @@ namespace DSTVER.Core.Geometry
                 var result = new GeometryBuildResult
                 {
                     SolidMesh = mesh,
+                    Fidelity = GeometryFidelity.ApproximatePreview,
                     BuildWarnings = warnings,
                     ContourOverlays = contourOverlays,
                     MarkingOverlays = markingOverlays
+                };
+
+                (ImmutableArray<Diagnostic> previewDiagnostics,
+                    ImmutableArray<OperationAccountingRecord> previewAccounting) =
+                    CreatePreviewOperationEvidence(part);
+                result = new GeometryBuildResult
+                {
+                    SolidMesh = result.SolidMesh,
+                    Fidelity = result.Fidelity,
+                    Diagnostics = previewDiagnostics,
+                    OperationAccounting = previewAccounting,
+                    ContourOverlays = result.ContourOverlays,
+                    MarkingOverlays = result.MarkingOverlays,
+                    BuildWarnings = result.BuildWarnings
                 };
 
                 if (overlayDebug)
@@ -228,9 +279,15 @@ namespace DSTVER.Core.Geometry
                 mesh = BuildLegacyProfileMesh(part.Header);
             }
 
+            (ImmutableArray<Diagnostic> fallbackDiagnostics,
+                ImmutableArray<OperationAccountingRecord> fallbackAccounting) =
+                CreatePreviewOperationEvidence(part);
             var fallbackResult = new GeometryBuildResult
             {
                 SolidMesh = mesh,
+                Fidelity = GeometryFidelity.ApproximatePreview,
+                Diagnostics = fallbackDiagnostics,
+                OperationAccounting = fallbackAccounting,
                 BuildWarnings = warnings,
                 ContourOverlays = BuildContourOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options),
                 MarkingOverlays = BuildMarkingOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options, warnings)
@@ -245,6 +302,113 @@ namespace DSTVER.Core.Geometry
             }
 
             return fallbackResult;
+        }
+
+        private static List<Polyline3> BuildSemanticHoleIntentOverlays(
+            DstvPartModel part,
+            Headerizer header,
+            Mesh nominalStock,
+            HoleCoordinateMode coordinateMode,
+            GeometryBuildOptions options)
+        {
+            var overlays = new List<Polyline3>(part.Holes.Count);
+            List<TriangleFace> triangles = ExtractTriangleSoup(nominalStock);
+            int smoothSegments = Math.Max(24, options.ArcSegments * 2);
+
+            foreach (DstvHoleOperation hole in part.Holes)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+                if (!TryCreateHoleCutDescriptor(
+                        hole,
+                        header,
+                        coordinateMode,
+                        triangles,
+                        out HoleCutDescriptor descriptor,
+                        out _))
+                {
+                    continue;
+                }
+
+                List<Vector2> ring = BuildDescriptorFootprintRing(
+                    descriptor,
+                    descriptor.EntryCoord,
+                    smoothSegments);
+                if (ring.Count < 3)
+                {
+                    continue;
+                }
+
+                overlays.Add(new Polyline3
+                {
+                    Closed = true,
+                    Points = ring
+                        .Select(point => ComposePointFromFootprintAndAxis(
+                            descriptor.CoordinateMode,
+                            descriptor.Axis,
+                            descriptor.EntryCoord,
+                            point.X,
+                            point.Y))
+                        .ToList()
+                });
+            }
+
+            return overlays;
+        }
+
+        private static (
+            ImmutableArray<Diagnostic> Diagnostics,
+            ImmutableArray<OperationAccountingRecord> Accounting) CreatePreviewOperationEvidence(
+                DstvPartModel part)
+        {
+            var diagnostics = part.Diagnostics.ToBuilder();
+            var accounting = ImmutableArray.CreateBuilder<OperationAccountingRecord>(
+                part.OperationAccounting.Length);
+
+            foreach (OperationAccountingRecord operation in part.OperationAccounting)
+            {
+                if (operation.Status == OperationAccountingStatus.Blocked &&
+                    operation.Diagnostic is { IsBlocking: true })
+                {
+                    accounting.Add(operation);
+                    continue;
+                }
+
+                var diagnostic = new Diagnostic(
+                    "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
+                    DiagnosticSeverity.BlockingError,
+                    DiagnosticStage.Geometry,
+                    $"Operation {operation.SourceFeatureId} is displayed only as preview intent and was not applied to canonical topology.",
+                    "The nominal preview may omit or approximate this manufacturing operation and cannot be measured or exported.",
+                    "Use a certified canonical profile/feature implementation before relying on this operation.",
+                    operation.SourceSpans[0],
+                    operation.SourceFeatureId,
+                    rawValue: operation.SemanticKind);
+                diagnostics.Add(diagnostic);
+                accounting.Add(OperationAccountingRecord.Blocked(
+                    operation.SourceFeatureId,
+                    operation.SourceSpans,
+                    operation.SemanticKind,
+                    diagnostic));
+            }
+
+            return (
+                diagnostics
+                    .Distinct()
+                    .OrderBy(diagnostic => diagnostic.SourceSpan?.StartLine ?? int.MaxValue)
+                    .ThenBy(diagnostic => diagnostic.Code, StringComparer.Ordinal)
+                    .ToImmutableArray(),
+                accounting.ToImmutable());
+        }
+
+        private static Mesh CloneMesh(Mesh source)
+        {
+            var clone = new Mesh
+            {
+                Vertices = new List<Vector3>(source.Vertices),
+                Indices = new List<int>(source.Indices)
+            };
+            clone.Triangles.AddRange(source.Triangles);
+            return clone;
         }
 
         private static Mesh BuildBProfileMesh(DstvPartModel part, GeometryBuildOptions options, List<DstvParseWarning> warnings)
@@ -3614,11 +3778,11 @@ namespace DSTVER.Core.Geometry
                     {
                         case HoleAxis.X:
                             basisX = Vector3.UnitZ;
-                            basisY = entrySign > 0 ? -Vector3.UnitY : Vector3.UnitY;
+                            basisY = Vector3.UnitY;
                             break;
                         case HoleAxis.Y:
                             basisX = Vector3.UnitZ;
-                            basisY = entrySign > 0 ? Vector3.UnitX : -Vector3.UnitX;
+                            basisY = Vector3.UnitX;
                             break;
                         default:
                             basisX = Vector3.Zero;

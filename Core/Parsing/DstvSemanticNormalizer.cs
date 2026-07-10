@@ -603,7 +603,6 @@ namespace DSTVER.Core.Parsing
                     "DSTV-HEADER-START-MARKER" or
                     "DSTV-HEADER-MALFORMED-NUMERIC" or
                     "DSTV-HEADER-NONPOSITIVE-REQUIRED-VALUE" or
-                    "DSTV-END-MARKER-MISSING" or
                     "DSTV-BO-MALFORMED" or
                     "DSTV-BO-MALFORMED-NUMERIC" or
                     "DSTV-BO-MALFORMED-DEPTH" or
