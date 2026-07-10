@@ -9,6 +9,11 @@ namespace DSTVER.Core.Export
 {
     public static partial class MeshIO
     {
+        /// <summary>
+        /// Developer-experimental AP203 geometric-curve-set writer. The output is neither
+        /// a rooted analytic solid nor eligible for certified manufacturing workflows.
+        /// </summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public static class Step
         {
             private const string Schema = "CONFIG_CONTROL_DESIGN"; // AP203
