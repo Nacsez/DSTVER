@@ -28,6 +28,11 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Canonical topology foundation: `7930316`, with analyzer correction `ead8645`.
 - Pure camera core: `191571c`.
 - Immutable source import and kernel ADR: `2d19b72`.
+- Status/capability services: `4ec84ab`.
+- Export preflight and atomic-destination safety: `4076f2e`.
+- Central fail-closed UI export/status routing: `f469fc8`.
+- Lossless semantic parser: `ee386e9`.
+- Single-snapshot UI parsing and all-fixture lifecycle characterization: `ccc6f66`.
 - Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
 - `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
 - The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
@@ -36,6 +41,9 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Focused topology tests: 13/13 passed.
 - Focused pure-camera tests: 54/54 passed.
 - Redistributable Release suite (`FixtureSource!=Local`): 83/83 passed.
+- Redistributable Release suite after source/status/export integration: 154/154 passed.
+- Local parser compatibility tests: 10/10 passed.
+- All 84 local NC1 fixtures were parsed from one immutable snapshot each and received an explicit non-certified lifecycle/accounting state; the characterization test passed in 80 ms on the reference machine.
 - Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
 
 The formal online package-vulnerability query is still pending because the execution
