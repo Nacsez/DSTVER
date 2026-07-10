@@ -329,7 +329,20 @@ namespace DSTVER.UI.Forms
                 appSettings.LastWorkspaceLayout = string.Empty;
             }
 
-            SettingsManager.SaveSettings(appSettings, iniFilePath);
+            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, iniFilePath);
+            if (!saveResult.Succeeded)
+            {
+                string message = string.Join(
+                    Environment.NewLine,
+                    saveResult.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
+                MessageBox.Show(
+                    this,
+                    $"Settings were not saved. The previous file was preserved.{Environment.NewLine}{Environment.NewLine}{message}",
+                    "Settings Save Failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                DialogResult = DialogResult.None;
+            }
         }
     }
 }

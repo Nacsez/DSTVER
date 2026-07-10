@@ -1,5 +1,6 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using System.Drawing;
+using System.Diagnostics;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.UI.Forms
@@ -53,7 +54,9 @@ namespace DSTVER.UI.Forms
         {
             using var settingsForm = new SettingsForm(appSettings, appConfigPath);
             if (settingsForm.ShowDialog(this) != DialogResult.OK) return;
-            appSettings = SettingsManager.LoadSettings(appConfigPath);
+            SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(appConfigPath);
+            appSettings = loadResult.Settings;
+            AnnounceSettingsDiagnostics(loadResult.Diagnostics);
             SyncRenderModeFromSettings();
             ApplyWorkspaceLayout();
             ApplyAppTheme();
@@ -64,7 +67,9 @@ namespace DSTVER.UI.Forms
         private void LoadSettingsOnLaunch()
         {
             appConfigPath = SettingsManager.GetIniFilePath("appConfig.ini");
-            appSettings = SettingsManager.LoadSettings(appConfigPath);
+            SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(appConfigPath);
+            appSettings = loadResult.Settings;
+            AnnounceSettingsDiagnostics(loadResult.Diagnostics);
             SyncRenderModeFromSettings();
 
             var windowSettings = SettingsManager.LoadDialogIntSettings("MainForm:main");
@@ -102,9 +107,34 @@ namespace DSTVER.UI.Forms
             settings["Y"] = boundsToSave.Y;
 
             appSettings.LastWorkspaceLayout = WorkspaceLayoutSerializer.Serialize(CaptureWorkspaceLayout());
-            SettingsManager.SaveSettings(appSettings, appConfigPath);
+            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, appConfigPath);
+            if (!saveResult.Succeeded)
+            {
+                string message = string.Join(
+                    " | ",
+                    saveResult.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
+                Debug.WriteLine(message);
+                SetStatus($"Settings were not saved: {message}");
+            }
             SettingsManager.SaveDialogIntSettings("MainForm:main", settings);
             SettingsManager.SaveDialogSettings("MainForm:main", stateSettings);
+        }
+
+        private void AnnounceSettingsDiagnostics(IEnumerable<SettingsDiagnostic> diagnostics)
+        {
+            SettingsDiagnostic[] findings = diagnostics.ToArray();
+            foreach (SettingsDiagnostic diagnostic in findings)
+            {
+                Debug.WriteLine($"[{diagnostic.Code}] {diagnostic.Message}");
+            }
+
+            SettingsDiagnostic? primary = findings
+                .OrderByDescending(diagnostic => diagnostic.Severity)
+                .FirstOrDefault();
+            if (primary is not null)
+            {
+                SetStatus($"Settings: {primary.Message}");
+            }
         }
 
         private static Rectangle GetRestoredWindowBounds(Dictionary<string, int> windowSettings, Rectangle fallbackBounds, Size minimumSize)
