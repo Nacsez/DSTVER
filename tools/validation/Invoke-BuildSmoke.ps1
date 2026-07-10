@@ -240,7 +240,7 @@ try {
 
         $runLog = Join-Path $runDir "app-smoke.log"
         $start = Get-Date
-        $process = Start-Process -FilePath $appExePath -WorkingDirectory $repoRoot -PassThru
+        $process = Start-Process -FilePath $appExePath -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
         $exited = $process.WaitForExit($AppStartSeconds * 1000)
         $duration = ((Get-Date) - $start).TotalSeconds
         if ($exited) {
