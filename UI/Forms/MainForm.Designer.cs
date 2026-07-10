@@ -35,6 +35,7 @@ namespace DSTVER.UI.Forms
             hudViewLabel = new Label();
             hudZoomLabel = new Label();
             hudSelectionLabel = new Label();
+            hudStatusLabel = new Label();
             inspectorTabControl = new TabControl();
             headerTabPage = new TabPage();
             propertiesGrid = new PropertyGrid();
@@ -47,6 +48,7 @@ namespace DSTVER.UI.Forms
             captureInlineButton = new Button();
             statusStrip = new StatusStrip();
             statusLabel = new ToolStripStatusLabel();
+            statusLifecycleLabel = new ToolStripStatusLabel();
             importFileDialog = new OpenFileDialog();
             mainLayout.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitWorkspace).BeginInit();
@@ -243,9 +245,10 @@ namespace DSTVER.UI.Forms
             viewportHudPanel.Controls.Add(hudViewLabel);
             viewportHudPanel.Controls.Add(hudZoomLabel);
             viewportHudPanel.Controls.Add(hudSelectionLabel);
+            viewportHudPanel.Controls.Add(hudStatusLabel);
             viewportHudPanel.Location = new Point(12, 12);
             viewportHudPanel.Name = "viewportHudPanel";
-            viewportHudPanel.Size = new Size(260, 84);
+            viewportHudPanel.Size = new Size(330, 108);
             viewportHudPanel.TabIndex = 1;
             // 
             // hudViewLabel
@@ -274,6 +277,16 @@ namespace DSTVER.UI.Forms
             hudSelectionLabel.Size = new Size(95, 15);
             hudSelectionLabel.TabIndex = 2;
             hudSelectionLabel.Text = "Selection: none";
+            //
+            // hudStatusLabel
+            //
+            hudStatusLabel.AutoSize = true;
+            hudStatusLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            hudStatusLabel.Location = new Point(10, 79);
+            hudStatusLabel.Name = "hudStatusLabel";
+            hudStatusLabel.Size = new Size(121, 15);
+            hudStatusLabel.TabIndex = 3;
+            hudStatusLabel.Text = "State: NO DOCUMENT";
             // 
             // inspectorTabControl
             // 
@@ -397,7 +410,7 @@ namespace DSTVER.UI.Forms
             // 
             // statusStrip
             // 
-            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel });
+            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, statusLifecycleLabel });
             statusStrip.Location = new Point(0, 878);
             statusStrip.Name = "statusStrip";
             statusStrip.Size = new Size(1440, 22);
@@ -406,8 +419,17 @@ namespace DSTVER.UI.Forms
             // statusLabel
             // 
             statusLabel.Name = "statusLabel";
+            statusLabel.Spring = true;
+            statusLabel.TextAlign = ContentAlignment.MiddleLeft;
             statusLabel.Size = new Size(219, 17);
             statusLabel.Text = "Ready. Press Ctrl+K for command search.";
+            //
+            // statusLifecycleLabel
+            //
+            statusLifecycleLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            statusLifecycleLabel.Name = "statusLifecycleLabel";
+            statusLifecycleLabel.Size = new Size(127, 17);
+            statusLifecycleLabel.Text = "STATE: NO DOCUMENT";
             // 
             // importFileDialog
             // 
@@ -470,6 +492,7 @@ namespace DSTVER.UI.Forms
         private Label hudViewLabel;
         private Label hudZoomLabel;
         private Label hudSelectionLabel;
+        private Label hudStatusLabel;
         private TabControl inspectorTabControl;
         private TabPage headerTabPage;
         private PropertyGrid propertiesGrid;
@@ -482,6 +505,7 @@ namespace DSTVER.UI.Forms
         private Button captureInlineButton;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel statusLabel;
+        private ToolStripStatusLabel statusLifecycleLabel;
         private OpenFileDialog importFileDialog;
     }
 }

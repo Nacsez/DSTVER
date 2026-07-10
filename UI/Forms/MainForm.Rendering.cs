@@ -187,6 +187,8 @@ namespace DSTVER.UI.Forms
                     {
                         SetStatus($"Geometry built with {additionalWarnings} build warning(s).", true);
                     }
+
+                    RefreshDocumentStatus();
                 }
                 else
                 {
@@ -566,6 +568,8 @@ namespace DSTVER.UI.Forms
         {
             geometryDirty = true;
             lastBuiltHeaderSignature = int.MinValue;
+            currentGeometryResult = null;
+            RefreshDocumentStatus();
         }
 
         private int CreateShaderProgram(string vertexSource, string fragmentSource)

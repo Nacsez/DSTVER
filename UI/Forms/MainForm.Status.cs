@@ -1,3 +1,6 @@
+using DSTVER.Core.Domain;
+using DSTVER.Core.Status;
+
 namespace DSTVER.UI.Forms
 {
     public partial class MainForm : Form
@@ -24,7 +27,55 @@ namespace DSTVER.UI.Forms
             hudZoomLabel.Text = $"Zoom: {cameraZoom:0}";
             string selectionName = Path.GetFileName(selectedFilePath);
             hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
+            hudStatusLabel.Text = $"State: {currentDocumentStatus?.BadgeText ?? "NO DOCUMENT"}";
             UpdateViewportHudLayout();
+        }
+
+        private void RefreshDocumentStatus()
+        {
+            SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
+                (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
+            if (loadedPart is null || snapshot is null)
+            {
+                currentDocumentStatus = null;
+                ApplyDocumentStatusPresentation();
+                return;
+            }
+
+            GeometryFidelity fidelity = currentGeometryResult?.Fidelity ?? GeometryFidelity.ApproximatePreview;
+            var lifecycle = new PartLifecycleStatus(
+                snapshot.Sha256,
+                loadedPart.SemanticCompleteness,
+                fidelity,
+                ExportEligibility.Blocked(new ExportBlockReason(
+                    "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
+                    "A validated canonical export snapshot is not connected to this document.")));
+
+            IEnumerable<OperationAccountingRecord> accounting =
+                currentGeometryResult is { OperationAccounting.IsEmpty: false }
+                    ? currentGeometryResult.OperationAccounting
+                    : loadedPart.OperationAccounting;
+
+            currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                snapshot,
+                lifecycle,
+                accounting,
+                DocumentValidationEvidence.NotPerformed());
+            ApplyDocumentStatusPresentation();
+        }
+
+        private void ApplyDocumentStatusPresentation()
+        {
+            string badge = currentDocumentStatus?.BadgeText ?? "NO DOCUMENT";
+            statusLifecycleLabel.Text = $"STATE: {badge}";
+            hudStatusLabel.Text = $"State: {badge}";
+
+            if (projectTreeView.SelectedNode is TreeNode selectedNode && selectedNode.Tag is FileNode fileNode)
+            {
+                selectedNode.Text = $"{fileNode.FileName} [{badge}]";
+            }
+
+            RefreshCommandStates();
         }
 
         private string GetViewName()
