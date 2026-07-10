@@ -86,6 +86,12 @@
                             <td>Clears every loaded part and resets the import history list.</td>
                         </tr>
                         <tr>
+                            <td>Inspect</td>
+                            <td>Reload &amp; Reprocess</td>
+                            <td><span class="kbd">Ctrl+Shift+R</span></td>
+                            <td>Recaptures the selected file from disk and forces parsing plus geometry-preview generation. An I/O failure preserves the prior immutable snapshot.</td>
+                        </tr>
+                        <tr>
                             <td>View</td>
                             <td>Reset View</td>
                             <td><span class="kbd">Ctrl+R</span></td>
@@ -155,13 +161,13 @@
                             <td>Export</td>
                             <td>Export STL</td>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
-                            <td>Exports the active part to ASCII STL when a valid part is selected.</td>
+                            <td>Requests certified STL export; reports blocking diagnostics before any destination is selected.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
                             <td>Export STEP</td>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
-                            <td>Exports the active part to STEP AP203 when a valid part is selected.</td>
+                            <td>Reserved shortcut; STEP is disabled in normal builds pending its independent certification gate.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
@@ -181,7 +187,9 @@
 
             <h2>Notes on Availability</h2>
             <ul>
-                <li>Remove Part, STL export, and STEP export are enabled only when the current selection supports them.</li>
+                <li>STL eligibility requires certified canonical source, semantics, topology, capability cells, and format validation. No current public cell is certified.</li>
+                <li>STEP remains disabled in normal builds.</li>
+                <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds; Reset View changes only the camera.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>
             </ul>

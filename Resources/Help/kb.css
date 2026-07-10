@@ -244,6 +244,26 @@ pre {
     letter-spacing: 0.04em;
 }
 
+.kb-capability-certified {
+    background: #e6f4ea;
+    color: #176b3a;
+    font-weight: 600;
+}
+
+.kb-capability-preview,
+.kb-capability-pending {
+    background: #fff4ce;
+    color: #6b4f00;
+    font-weight: 600;
+}
+
+.kb-capability-unsupported,
+.kb-capability-missing {
+    background: #fde7e9;
+    color: #8b1e2d;
+    font-weight: 600;
+}
+
 .kb-callout {
     border-left: 5px solid #0f6cbd;
     margin: 20px 0;

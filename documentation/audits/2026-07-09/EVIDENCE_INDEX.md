@@ -36,6 +36,12 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Bounds-aware viewport camera integration: `e6c3555`.
 - Hidden-window bounded smoke launch: `f7aa7b2`.
 - Deterministic, internally validated STL candidate pipeline: `7294336`.
+- Public-claim and license cleanup: `8d2ec57`.
+- Managed canonical B engine and presentation routing: `0ec3a3d`, `0628955`.
+- Atomic/versioned settings and cancellable execution/cache foundations: `bd55596`, `55ce768`, `a6d4f3a`.
+- Governance and release policy: `5e94969`.
+- Direct interactive application launcher: `31b03d2`.
+- Responsive, explicit safe-preview/rendering correction: `5725682`.
 - Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
 - `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
 - The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
@@ -50,13 +56,20 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Camera/status/settings focused suite after UI integration: 101/101 passed.
 - Certified-STL/topology/export-safety focused suite: 44/44 passed.
 - Redistributable Release suite after camera/STL integration: 180/180 passed.
+- Redistributable Release suite after the responsive-preview correction: 228/228 passed.
+- Interactive safe-preview diagnostic over all 84 local fixtures: maximum individual build 80.0 ms, average 5.7 ms, maximum 1,871 triangles; total process run about 4.15 seconds.
+- HEB safe-preview comparison: historical sampled-cut path about 357,140 triangles and tens of seconds; normal viewer path 36 nominal-stock triangles plus 11 unapplied source-intent rings in under 1 ms warm.
+- Front-face `5-C2...p69` KO transform regression now proves source Y=0..152.4 maps to world Y=-76.2..+76.2 instead of creating the hanging rectangle shown in failure evidence.
 - Release startup smoke at `artifacts/validation/20260709-213548/summary.json`: locked restore and warning-as-error build passed; the process remained alive for five seconds and was then terminated intentionally.
 
-The camera startup evidence does not replace live interaction checks. Cube visual/pick
+The camera startup and CPU-preview evidence do not replace live interaction checks. Cube visual/pick
 alignment at 100/150/200% DPI, right/middle pan direction, first-import fit, and resize
 clipping remain manual gate items. Likewise, the STL pipeline is not release-certified:
 the separately pinned third-party reader and independent per-feature dimensional
 extraction are explicitly pending in every report.
+The safe-preview timing evidence is a responsiveness/safety result, not canonical feature
+certification: unsupported BO/AK/IK/SC intent remains source-linked, visibly blocked, and
+excluded from measurement/export.
 - Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
 
 The formal online package-vulnerability query is still pending because the execution

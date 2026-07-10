@@ -27,6 +27,16 @@ This file records the decisions used to turn the QA audit into implementation wo
 - The bounded OCCT-versus-managed evidence gate is recorded in `documentation/architecture/ADR-0001-canonical-solid-engine.md`. Required OCCT evidence is incomplete, so the beta uses the managed prismatic topology path and production STEP remains deferred.
 - No push, pull request, tag, or publication is part of this implementation without separate authorization.
 
+## Interactive safe-preview policy
+
+- Normal legacy preview never runs the historical global subdivision/sample-deletion path. That path remains available only to frozen characterization tests and explicit developer diagnostics.
+- Unsupported profiles display bounded nominal stock and one entry-face source-intent overlay per recognized BO row. The overlay is not applied topology and carries blocking operation accounting.
+- Profile outlines may be inferred only from the untouched nominal preview stock. Edges from a modified triangle soup are not shown as manufacturing lines.
+- Hidden preview lines use a distinct muted style; render passes reset depth, blend, mask, polygon, and line state so output cannot depend on the previous frame.
+- Bulk import does not pretend every row was processed. Nodes transition from `NOT PROCESSED` through `PROCESSING` to their own completed state.
+- `Reload & Reprocess` rereads disk bytes into a new immutable snapshot. An I/O failure preserves the prior snapshot; unchanged bytes still force a deterministic rebuild.
+- Semantic `Incomplete` means the document can be an `UNSUPPORTED` inspectable preview. Structurally malformed semantics remain `INVALID`. Neither state permits measurement/export.
+
 ## Camera defaults
 
 - Fit margin: 1.15.

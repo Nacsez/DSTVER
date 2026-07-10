@@ -11,7 +11,7 @@
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>DSTV Content Support</h1>
-        <p class="kb-subtitle">A practical reference to the DSTV structures DSTVER reads, how those structures influence geometry, and when warnings are expected instead of a hard failure.</p>
+        <p class="kb-subtitle">A fail-closed reference to parsed DSTV structures and the live profile × face × feature × consumer capability policy.</p>
     </div>
 
     <div class="kb-wrap">
@@ -32,7 +32,7 @@
 
                 <div class="kb-note">
                     <strong>Why This Matters</strong>
-                    <p>If a file produces warnings, this page helps you tell the difference between supported data, partially supported data, and unsupported blocks that are skipped safely.</p>
+                    <p>Parsing a row does not prove that its manufacturing semantics, geometry, measurement, or export consumer is certified.</p>
                 </div>
             </div>
         </div>
@@ -43,7 +43,8 @@
             <h2>Header Handling</h2>
             <p>DSTVER expects the first 26 lines of the file to represent the standard DSTV header. Those rows feed the Header Info tab and provide values such as piece identification, profile code, length, flange and web dimensions, weight-by-meter, and other fabrication metadata.</p>
 
-            <h2>Supported Block Types</h2>
+            <h2>Recognized Block Types</h2>
+            <p>Recognition is lossless and source-linked. Each manufacturing row is either mapped exactly once to an implemented operation or receives a blocking diagnostic; the entries below are not blanket certification claims.</p>
             <div class="kb-table-wrap">
                 <table class="kb-table">
                     <thead>
@@ -57,47 +58,47 @@
                         <tr>
                             <td><span class="kbd">AK</span></td>
                             <td>Outer contour</td>
-                            <td>Builds the primary profile boundary used to generate solid geometry and visible contour overlays.</td>
+                            <td>Preserves exact line/arc lexemes for profile-specific semantic and canonical-geometry evaluation.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">IK</span></td>
                             <td>Inner contour</td>
-                            <td>Defines internal contour areas that affect the resulting shape.</td>
+                            <td>Preserves internal contour semantics; unresolved or unsupported topology blocks certification.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">BO</span></td>
                             <td>Hole operations</td>
-                            <td>Creates hole features, including support for slot dimensions, slot angle, and countersink interpretation when present.</td>
+                            <td>Classifies through, blind, slot, countersink, counterbore/step, and compound intent when provable; ambiguity blocks.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">SC</span></td>
                             <td>Cut planes</td>
-                            <td>Applies plane-based cutting operations to the generated geometry.</td>
+                            <td>Preserves cut semantics and source ownership; an unimplemented cut blocks canonical output.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">SI</span></td>
                             <td>Text marking</td>
-                            <td>Builds marking overlays directly on supported faces.</td>
+                            <td>Preserves marking semantics for a separately owned presentation layer.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">KO</span>, <span class="kbd">PU</span></td>
                             <td>Contour marking blocks</td>
-                            <td>Builds contour-style marking overlays when enough valid points are present.</td>
+                            <td>Preserves contour-marking input and reports incomplete or unsupported semantics.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">E1</span> to <span class="kbd">E9</span></td>
                             <td>Reference plane definitions</td>
-                            <td>Defines alternate coordinate systems used by plane-scoped marking and contour-marking blocks.</td>
+                            <td>Preserves alternate reference definitions for typed, profile-specific coordinate evaluation.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">S1</span> to <span class="kbd">S9</span></td>
                             <td>Plane-scoped text marking</td>
-                            <td>Places marking text relative to a previously defined reference plane.</td>
+                            <td>Preserves the reference and marking data; missing or unresolved frames block the affected capability.</td>
                         </tr>
                         <tr>
                             <td><span class="kbd">K1</span> to <span class="kbd">K9</span>, <span class="kbd">P1</span> to <span class="kbd">P9</span></td>
                             <td>Plane-scoped contour marking</td>
-                            <td>Builds marking contours using the referenced plane definition when that plane exists.</td>
+                            <td>Preserves scoped contours and links failures to the source/reference definition.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -133,24 +134,32 @@
                 </table>
             </div>
 
-            <h2>How Warnings Work</h2>
+            <h2>How Diagnostics Work</h2>
             <ul>
-                <li>Unexpected rows outside a recognized block are recorded as warnings instead of stopping the entire import.</li>
-                <li>Unsupported block codes are skipped and reported.</li>
-                <li>Contour blocks need a minimum number of valid points to be used.</li>
-                <li>Plane-scoped markings and contour markings require a matching reference plane block to be defined first.</li>
-                <li>Geometry-building warnings can be added on top of parse warnings when a feature cannot be realized cleanly in the mesh builder.</li>
+                <li>Diagnostics carry a stable code, severity, exact source span, feature identity, raw/normalized values, consequence, and remediation.</li>
+                <li>Unsupported or ambiguous manufacturing rows are retained and export-blocking; they are never silently skipped for certification.</li>
+                <li>Strict and explicitly certified dialect modes may feed certified geometry. Best-effort parsing is preview-only.</li>
+                <li>Display state is persistent: <strong>VALIDATED</strong>, <strong>APPROXIMATE</strong>, <strong>UNSUPPORTED</strong>, or <strong>INVALID</strong>.</li>
             </ul>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>What a Warning Usually Means</strong>
-                <p>A warning does not always mean the part is unusable. In many cases, DSTVER still loads the main geometry and enough metadata for review, while reporting the unsupported or ambiguous section in the status bar and internal warning collection.</p>
+                <strong>Warnings never imply export eligibility</strong>
+                <p>A file may remain useful for source inspection or approximate preview while one warning blocks measurement or export. Follow the named consumer state and its diagnostic reasons.</p>
+            </div>
+
+            <h2>Safe Preview Behavior</h2>
+            <p>For profiles or operations that are not canonical yet, the interactive viewer uses bounded nominal stock plus source-intent overlays. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. This prevents long UI freezes and removes cut-fragment lines, but an intent ring is not a claim that a hole was applied to the solid. The document remains <strong>UNSUPPORTED</strong> and export-blocked.</p>
+
+            <h2>Live Capability Matrix</h2>
+            <p>This table is generated at runtime from the immutable application registry. Hover a state for its stable diagnostic code and explanation.</p>
+            <div id="dstver-capability-matrix">
+                <p>The live capability registry is available when this page is opened inside DSTVER.</p>
             </div>
 
             <h2>Common Use Cases</h2>
             <div class="kb-panel">
                 <h3>Confirm Whether a Feature Should Be Visible</h3>
-                <p>If a marking or contour is missing from the viewport, compare the file against the supported block list and verify any required reference plane definitions exist earlier in the file.</p>
+                <p>If a marking or contour is missing, use its source-linked diagnostic and capability cell to determine whether the source is invalid, the semantic is unresolved, or the consumer is preview-only.</p>
             </div>
 
             <div class="kb-panel">
