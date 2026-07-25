@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Topology;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Semantics;
@@ -19,11 +20,15 @@ public sealed class CanonicalBuildOptions
         GeometryToleranceContext? tolerances = null,
         int minimumCurveSegments = 24)
     {
-        if (minimumCurveSegments is < 8 or > 4096)
+        if (minimumCurveSegments is
+            < GeometryTessellationLimits.MinimumSegmentsPerCurve or
+            > GeometryTessellationLimits.MaximumSegmentsPerCurve)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(minimumCurveSegments),
-                "Curve segment count must be between 8 and 4096.");
+                $"Curve segment count must be between " +
+                $"{GeometryTessellationLimits.MinimumSegmentsPerCurve} and " +
+                $"{GeometryTessellationLimits.MaximumSegmentsPerCurve}.");
         }
 
         Tolerances = tolerances ?? GeometryToleranceContext.ManufacturingDefault;

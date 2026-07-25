@@ -3,7 +3,9 @@ using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Execution;
 using DSTVER.Core.Export;
+using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
@@ -25,13 +27,29 @@ namespace DSTVER.UI.Forms
         private int baseAlphaUniformLocation = -1;
         private int useForcedColorUniformLocation = -1;
         private int forcedColorUniformLocation = -1;
+        private int clipDepthBiasUniformLocation = -1;
+        private int cameraPositionUniformLocation = -1;
+        private int surfaceBaseUniformLocation = -1;
+        private int orientationXUniformLocation = -1;
+        private int orientationYUniformLocation = -1;
+        private int orientationZUniformLocation = -1;
         private readonly int[] savedViewport = new int[4];
         private RenderMesh? meshRenderer;
         private RenderCube? renderCube;
         private bool geometryDirty = true;
         private int lastBuiltHeaderSignature = int.MinValue;
+        private int requestedGeometryHeaderSignature = int.MinValue;
+        private long geometryRequestVersion;
+        private bool geometryBuildInProgress;
+        private GeometryPreviewUpload? pendingGeometryPreview;
+        private GeometryFinalUpload? pendingGeometryUpload;
+        private readonly GenerationWorkCoordinator geometryWorkCoordinator;
+        private readonly BoundedLruCache<string, GeometryPresentationBuild> geometryBuildCache;
+        private readonly SemaphoreSlim geometryBuildSemaphore = new(1, 1);
+        private bool mainFormClosing;
         private bool glInitialized;
         private bool cameraFitPending = true;
+        private bool preserveCameraOnNextGeometryBuild;
         private readonly CameraController cameraController;
         private readonly CameraNavigationAdapter cameraNavigation;
         private CameraState cameraState;
@@ -42,6 +60,7 @@ namespace DSTVER.UI.Forms
         private string appConfigPath = string.Empty;
         private AppSettings appSettings;
         private ThemePalette palette;
+        private ViewportVisualPalette viewportVisualPalette;
         private Headerizer headerizer;
         private DstvParseResult? currentParseResult;
         private DstvPartModel? loadedPart;
@@ -54,6 +73,7 @@ namespace DSTVER.UI.Forms
         private bool hasValidPartData;
         private bool previewExportInProgress;
         private RenderViewMode renderViewMode = RenderViewMode.XRay;
+        private RenderViewMode lastSolidRenderViewMode = RenderViewMode.Shaded;
         private bool showOverlayLines = true;
 
         private readonly Dictionary<string, UiCommand> commands = new();
@@ -71,8 +91,21 @@ namespace DSTVER.UI.Forms
 
         public MainForm()
         {
+            geometryWorkCoordinator = new GenerationWorkCoordinator(
+                new DebugExecutionLogSink());
+            geometryBuildCache = new BoundedLruCache<string, GeometryPresentationBuild>(
+                maximumItemCount: 8,
+                maximumByteWeight: 256L * 1024L * 1024L,
+                onEvicted: LogGeometryCacheEviction,
+                comparer: StringComparer.Ordinal);
             cameraController = new CameraController();
             cameraNavigation = new CameraNavigationAdapter(cameraController);
+            appSettings = new AppSettings();
+            palette = ThemeManager.GetPalette(appSettings);
+            viewportVisualPalette = ViewportVisualContract.ForTheme(
+                palette.Mode == ThemeMode.Dark
+                    ? ViewportTheme.Dark
+                    : ViewportTheme.Light);
             cameraState = cameraController.CreateFitted(
                 SceneBounds.Create(
                     new System.Numerics.Vector3(-0.5f),
@@ -81,8 +114,6 @@ namespace DSTVER.UI.Forms
             InitializeComponent();
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
-            appSettings = new AppSettings();
-            palette = ThemeManager.GetPalette(appSettings);
             InitializeCommands();
             BuildCommandStrip();
         }

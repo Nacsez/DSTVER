@@ -24,6 +24,7 @@ public sealed class SettingsTests
             UseCompactCommandBar = true,
             FeatureArcSegments = 32,
             ViewRenderMode = "Studio",
+            LastSolidRenderMode = "Colorful",
             FontSize = 12
         };
 
@@ -50,6 +51,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.UseCompactCommandBar, loaded.UseCompactCommandBar);
             Assert.Equal(settings.FeatureArcSegments, loaded.FeatureArcSegments);
             Assert.Equal(settings.ViewRenderMode, loaded.ViewRenderMode);
+            Assert.Equal(settings.LastSolidRenderMode, loaded.LastSolidRenderMode);
             Assert.Equal(settings.FontSize, loaded.FontSize);
         }
         finally

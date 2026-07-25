@@ -143,10 +143,20 @@ namespace DSTVER.Core.Domain
         public string Text { get; init; } = string.Empty;
     }
 
+    public enum PolylineDisplayLayer
+    {
+        Unspecified,
+        SemanticContour,
+        GeometryMarking,
+        TextMarking
+    }
+
     public sealed class Polyline3
     {
         public List<Vector3> Points { get; init; } = new();
         public bool Closed { get; init; }
+        public PolylineDisplayLayer DisplayLayer { get; init; } =
+            PolylineDisplayLayer.Unspecified;
     }
 
     public sealed class DstvPartModel
@@ -182,7 +192,15 @@ namespace DSTVER.Core.Domain
         /// Builds responsive nominal stock and source-derived operation overlays without
         /// mutating the stock triangle mesh. Every unapplied operation remains blocking.
         /// </summary>
-        SemanticOverlayOnly
+        SemanticOverlayOnly,
+
+        /// <summary>
+        /// Builds one coherent profile solid and applies supported BO/AK/IK operations with
+        /// polygonal solid Boolean operations. Results remain beta/approximate until their
+        /// semantic qualifiers and dimensions are certified, but an invalid or non-manifold
+        /// Boolean result is rejected instead of entering rendering or export.
+        /// </summary>
+        ValidatedSolidPreview
     }
 
     public sealed class GeometryBuildOptions

@@ -1,6 +1,7 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using System.Drawing;
 using System.Diagnostics;
+using DSTVER.Core.Rendering;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.UI.Forms
@@ -22,6 +23,9 @@ namespace DSTVER.UI.Forms
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            mainFormClosing = true;
+            geometryWorkCoordinator.Dispose();
+            geometryBuildCache.Dispose();
             SaveSettingsOnClose();
 
             if (shaderProgram != 0)
@@ -44,6 +48,12 @@ namespace DSTVER.UI.Forms
                 baseAlphaUniformLocation = -1;
                 useForcedColorUniformLocation = -1;
                 forcedColorUniformLocation = -1;
+                clipDepthBiasUniformLocation = -1;
+                cameraPositionUniformLocation = -1;
+                surfaceBaseUniformLocation = -1;
+                orientationXUniformLocation = -1;
+                orientationYUniformLocation = -1;
+                orientationZUniformLocation = -1;
             }
 
             meshRenderer?.Dispose();
@@ -216,6 +226,10 @@ namespace DSTVER.UI.Forms
         private void ApplyAppTheme()
         {
             palette = ThemeManager.GetPalette(appSettings);
+            viewportVisualPalette = ViewportVisualContract.ForTheme(
+                palette.Mode == ThemeMode.Dark
+                    ? ViewportTheme.Dark
+                    : ViewportTheme.Light);
             bool compact = UiStyler.IsCompact(appSettings);
             Font font = new("Segoe UI", appSettings.FontSize);
             FontManager.ApplyGlobalFont(this, font);
@@ -243,6 +257,9 @@ namespace DSTVER.UI.Forms
             hudViewLabel.ForeColor = palette.TextPrimary;
             hudZoomLabel.ForeColor = palette.TextPrimary;
             hudSelectionLabel.ForeColor = palette.TextPrimary;
+            hudStatusLabel.ForeColor = palette.TextPrimary;
+            hudStatusLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
+            statusLifecycleLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
             projectLabel.Text = "PROJECT EXPLORER";
             queueLabel.Text = "IMPORT QUEUE";
             projectLabel.ForeColor = palette.TextMuted;
@@ -268,27 +285,70 @@ namespace DSTVER.UI.Forms
         {
             int panelPadding = Math.Max(8, appSettings.FontSize - 1);
             int lineGap = Math.Max(4, panelPadding / 2);
+            Label[] labels = [hudViewLabel, hudZoomLabel, hudSelectionLabel, hudStatusLabel];
+            Size[] preferredSizes = labels
+                .Select(label => TextRenderer.MeasureText(
+                    label.Text,
+                    label.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix))
+                .ToArray();
 
-            hudViewLabel.Location = new Point(panelPadding, panelPadding);
-            hudZoomLabel.Location = new Point(panelPadding, hudViewLabel.Bottom + lineGap);
-            hudSelectionLabel.Location = new Point(panelPadding, hudZoomLabel.Bottom + lineGap);
+            int availableWidth = viewportHostPanel.ClientSize.Width > 0
+                ? Math.Max(120, viewportHostPanel.ClientSize.Width - (viewportHudPanel.Left * 2))
+                : 420;
+            int minimumWidth = Math.Min(260, availableWidth);
+            VerticalStackLayout layout = UiLayoutMetrics.CalculateVerticalStack(
+                preferredSizes,
+                panelPadding,
+                lineGap,
+                minimumWidth,
+                availableWidth);
 
-            int widest = Math.Max(hudViewLabel.Right, Math.Max(hudZoomLabel.Right, hudSelectionLabel.Right));
-            int desiredWidth = Math.Max(260, widest + panelPadding);
-            int desiredHeight = Math.Max(84, hudSelectionLabel.Bottom + panelPadding);
-            viewportHudPanel.Size = new Size(desiredWidth, desiredHeight);
+            for (int index = 0; index < labels.Length; index++)
+            {
+                labels[index].AutoSize = false;
+                labels[index].AutoEllipsis = true;
+                labels[index].Bounds = layout.ItemBounds[index];
+            }
+
+            viewportHudPanel.Size = layout.ContainerSize;
         }
 
         private void exportButtonsFlow_Resize(object sender, EventArgs e) => UpdateExportButtonLayout();
+        private void viewportHostPanel_Resize(object sender, EventArgs e) => UpdateViewportHudLayout();
 
         private void UpdateExportButtonLayout()
         {
-            int targetWidth = Math.Max(260, exportButtonsFlow.ClientSize.Width - exportButtonsFlow.Padding.Horizontal - 4);
             var buttons = new[] { exportSTLInlineButton, exportSTEPInlineButton, captureInlineButton };
+            int measuredTextHeight = buttons.Max(button => TextRenderer.MeasureText(
+                button.Text,
+                button.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
+            int measuredTextWidth = buttons.Max(button => TextRenderer.MeasureText(
+                button.Text,
+                button.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width);
+            int targetHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                measuredTextHeight,
+                UiStyler.IsCompact(appSettings) ? 8 : 10,
+                UiStyler.IsCompact(appSettings) ? 44 : 52);
+            int contentMinimumWidth = Math.Max(
+                140,
+                measuredTextWidth + buttons.Max(button => button.Padding.Horizontal) + 12);
+            int availableWidth = exportButtonsFlow.ClientSize.Width -
+                exportButtonsFlow.Padding.Horizontal -
+                SystemInformation.VerticalScrollBarWidth -
+                4;
+            int targetWidth = Math.Max(contentMinimumWidth, availableWidth);
+            int verticalGap = Math.Max(8, (int)Math.Ceiling(appSettings.FontSize * 0.7f));
+
             foreach (Button button in buttons)
             {
-                int targetHeight = Math.Max(56, button.Height);
-                button.Margin = new Padding(0, 0, 0, 12);
+                button.MinimumSize = new Size(contentMinimumWidth, targetHeight);
+                button.Margin = new Padding(0, 0, 0, verticalGap);
                 button.Size = new Size(targetWidth, targetHeight);
             }
         }

@@ -29,6 +29,7 @@ public static class DocumentStatusDiagnosticCodes
     public const string GeometryUnsupported = "DSTV-STATUS-GEOMETRY-UNSUPPORTED";
     public const string GeometryFailed = "DSTV-STATUS-GEOMETRY-FAILED";
     public const string OperationBlocked = "DSTV-STATUS-OPERATION-BLOCKED";
+    public const string OperationPreviewApplied = "DSTV-STATUS-OPERATION-PREVIEW-APPLIED";
     public const string OperationUnaccounted = "DSTV-STATUS-OPERATION-UNACCOUNTED";
     public const string OperationDuplicate = "DSTV-STATUS-OPERATION-DUPLICATE";
     public const string ValidationMissing = "DSTV-STATUS-VALIDATION-MISSING";
@@ -266,7 +267,7 @@ public sealed class DocumentStatusEvaluator
                     new DocumentStatusReason(
                         DocumentStatusDiagnosticCodes.SemanticIncomplete,
                         DocumentStatusReasonSeverity.Blocking,
-                        "Semantic interpretation is incomplete; the document may be inspected as a blocked preview but is not certifiable."));
+                        "Semantic interpretation is incomplete; the document remains available for review with unresolved source intent disclosed."));
                 break;
             case SemanticCompleteness.Invalid:
                 invalid = true;
@@ -302,7 +303,7 @@ public sealed class DocumentStatusEvaluator
                     new DocumentStatusReason(
                         DocumentStatusDiagnosticCodes.GeometryPreview,
                         DocumentStatusReasonSeverity.Warning,
-                        "Geometry is an approximate preview and cannot be measured or exported as certified output."));
+                        "Geometry is an approximate display model. Eligible beta STL/STEP exports retain the same approximation and operation disclosure."));
                 break;
             case GeometryFidelity.Unsupported:
                 unsupported = true;
@@ -344,6 +345,20 @@ public sealed class DocumentStatusEvaluator
             {
                 case OperationAccountingStatus.Applied:
                     break;
+                case OperationAccountingStatus.PreviewApplied:
+                    approximate = true;
+                    AddReason(
+                        reasons,
+                        30,
+                        new DocumentStatusReason(
+                            DocumentStatusDiagnosticCodes.OperationPreviewApplied,
+                            DocumentStatusReasonSeverity.Blocking,
+                            operation.Diagnostic?.Message ??
+                                "A source operation is represented only in approximate display geometry.",
+                            operation.SourceFeatureId,
+                            operation.SourceSpans[0],
+                            operation.Diagnostic?.Code));
+                    break;
                 case OperationAccountingStatus.Blocked:
                     if (lifecycle.GeometryFidelity == GeometryFidelity.ApproximatePreview)
                     {
@@ -359,7 +374,7 @@ public sealed class DocumentStatusEvaluator
                         new DocumentStatusReason(
                             DocumentStatusDiagnosticCodes.OperationBlocked,
                             DocumentStatusReasonSeverity.Blocking,
-                            operation.Diagnostic?.Message ?? "A manufacturing operation was blocked.",
+                            operation.Diagnostic?.Message ?? "A source operation was not applied to the display geometry.",
                             operation.SourceFeatureId,
                             operation.SourceSpans[0],
                             operation.Diagnostic?.Code));
@@ -372,7 +387,7 @@ public sealed class DocumentStatusEvaluator
                         new DocumentStatusReason(
                             DocumentStatusDiagnosticCodes.OperationUnaccounted,
                             DocumentStatusReasonSeverity.Blocking,
-                            "A manufacturing operation has no applied geometry or blocking diagnostic.",
+                            "A source operation has no applied geometry or explanatory diagnostic.",
                             operation.SourceFeatureId,
                             operation.SourceSpans[0]));
                     break;
@@ -384,7 +399,7 @@ public sealed class DocumentStatusEvaluator
                         new DocumentStatusReason(
                             DocumentStatusDiagnosticCodes.OperationDuplicate,
                             DocumentStatusReasonSeverity.Blocking,
-                            "A manufacturing operation was applied more than once.",
+                            "A source operation was applied more than once.",
                             operation.SourceFeatureId,
                             operation.SourceSpans[0]));
                     break;
@@ -396,7 +411,7 @@ public sealed class DocumentStatusEvaluator
                         new DocumentStatusReason(
                             DocumentStatusDiagnosticCodes.OperationUnaccounted,
                             DocumentStatusReasonSeverity.Blocking,
-                            "A manufacturing operation has an unknown accounting state.",
+                            "A source operation has an unknown accounting state.",
                             operation.SourceFeatureId,
                             operation.SourceSpans[0]));
                     break;

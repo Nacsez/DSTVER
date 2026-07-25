@@ -18,16 +18,18 @@ Sources are listed in `documentation/SOURCES.md`.
 
 ## Effective behavior in DSTVER today
 
-Runtime profile behavior is split across `DstvGeometryBuilder` and `ProfileRender`:
+The release UI selects `DstvGeometryBuilder`'s topology-validated solid-preview mode.
+`ProfileRender` remains available only to retained compatibility/characterization paths:
 
 | Header code in file | Geometry path used | Matrix feature behavior | Notes |
 | --- | --- | --- | --- |
 | `B` (case-insensitive) | `DstvGeometryBuilder.BuildBProfileMesh` | `AK`, `IK`, `BO`, and `SC` affect the solid; marking blocks generate overlays | Full contour-driven feature path. |
-| `I`, `L`, `U`, `M`, `T`, `RU`, `RO` | Base mesh from legacy `ProfileRender` | Directional `BO` holes are cut where resolvable; hole/contour and marking overlays are generated; `AK`/`IK`/`SC` do not rebuild the solid | Adaptive refinement supports small holes on long members. A legacy-profile warning is intentional. |
-| Any other code | `ProfileRender` default case | Feature processing has no usable base mesh | Default returns zero vertices. |
-| Lowercase non-`B` code (example `i`) | `ProfileRender` default case | Feature processing has no usable base mesh | The legacy renderer switch remains case-sensitive. |
+| `I` (case-insensitive) | Coherent I-section plus face-specific validated feature construction | Supported face `AK` boundaries and unambiguous through `BO`/`IK` openings are applied before a final closed-manifold topology gate; `SC`, blind, and countersunk cases remain explicit limitations | A rejected feature build falls back to coherent nominal stock plus source overlays. Root-radius and edge-preparation fidelity remain public-beta validation gates. |
+| `L`, `U`, `M`, `T`, `RU`, `RO` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder` | Resolvable through `BO` cutters are applied through the polygonal Boolean path; unsupported contours/cuts fail back to nominal stock plus overlays | Every accepted result must be one closed, consistently wound two-manifold component. |
+| Any other code | No validated nominal generator | Feature processing has no usable base mesh | The result is marked unsupported. |
 
-The term "legacy profile" identifies the base-mesh implementation path; it does not mean that all matrix-derived features are ignored.
+The old "legacy profile" label refers to retained compatibility modes and should not be used
+to describe the release UI's validated-solid path.
 
 ## RU/RO mapping conflict
 

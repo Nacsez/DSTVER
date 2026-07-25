@@ -86,17 +86,17 @@
                             <td>Preserves contour-marking input and reports incomplete or unsupported semantics.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">E1</span> to <span class="kbd">E9</span></td>
+                            <td><span class="kbd">E0</span> to <span class="kbd">E9</span></td>
                             <td>Reference plane definitions</td>
                             <td>Preserves alternate reference definitions for typed, profile-specific coordinate evaluation.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">S1</span> to <span class="kbd">S9</span></td>
+                            <td><span class="kbd">S0</span> to <span class="kbd">S9</span></td>
                             <td>Plane-scoped text marking</td>
                             <td>Preserves the reference and marking data; missing or unresolved frames block the affected capability.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">K1</span> to <span class="kbd">K9</span>, <span class="kbd">P1</span> to <span class="kbd">P9</span></td>
+                            <td><span class="kbd">K0</span> to <span class="kbd">K9</span>, <span class="kbd">P0</span> to <span class="kbd">P9</span></td>
                             <td>Plane-scoped contour marking</td>
                             <td>Preserves scoped contours and links failures to the source/reference definition.</td>
                         </tr>
@@ -143,13 +143,13 @@
             </ul>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>Warnings never imply export eligibility</strong>
-                <p>A file may remain useful for source inspection or approximate preview while one warning blocks measurement or certified manufacturing export. An acknowledged reference export does not clear that warning or certify the named consumer.</p>
+                <strong>Warnings and export eligibility are reported separately</strong>
+                <p>A file may remain useful for source inspection and approximate visualization while one diagnostic blocks measurement or geometry exchange. Export preflight evaluates the physical mesh independently and preserves the operation disclosure.</p>
             </div>
 
             <h2>Safe Preview Behavior</h2>
-            <p>For profiles or operations that are not canonical yet, the interactive viewer uses bounded nominal stock plus source-intent overlays. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. This prevents long UI freezes and removes cut-fragment lines, but an intent ring is not a claim that a hole was applied to the solid. When a usable model exists, processing completes as <strong>APPROXIMATE</strong>; <strong>UNSUPPORTED</strong> is reserved for documents without usable geometry.</p>
-            <p>An <strong>APPROXIMATE</strong> display mesh may be written only through acknowledged Preview STL or Experimental Wire STEP reference routes. Both are <strong>NOT FOR MANUFACTURING</strong>; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP contains triangle wires rather than a solid.</p>
+            <p>For profiles or operations that are not canonical yet, the interactive viewer builds coherent nominal stock and applies supported planar BO/AK/IK footprints with polygonal solid construction. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. Every resulting body must pass closed, consistently wound two-manifold validation; if a feature build is rejected, the warning identifies the fallback and source-intent overlays remain available. Declared I-section root radii and depth-lofted AK/IK edge preparations remain explicit beta approximations. When a usable model exists, processing completes as <strong>APPROXIMATE</strong>; <strong>UNSUPPORTED</strong> is reserved for documents without usable geometry.</p>
+            <p>An <strong>APPROXIMATE</strong> display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both files are labeled as <strong>REASONABLE APPROXIMATIONS FOR DISPLAY AND VISUALIZATION</strong>; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
 
             <h2>Live Capability Matrix</h2>
             <p>This table is generated at runtime from the immutable application registry. Hover a state for its stable diagnostic code and explanation.</p>

@@ -6,8 +6,10 @@ param(
     [int]$StepTimeoutSeconds = 900,
     [int]$TestTimeoutSeconds = 1200,
     [int]$TotalTimeoutSeconds = 1800,
+    [ValidateRange(1, 86400)]
     [int]$AppStartSeconds = 5,
     [string]$TestFilter = "",
+    [switch]$SkipNuGetAudit,
     [switch]$SkipTests,
     [switch]$SkipRun
 )
@@ -22,31 +24,37 @@ $appExePath = Join-Path $repoRoot ("bin\{0}\net8.0-windows\DSTVER.exe" -f $Confi
 $startedUtc = [DateTime]::UtcNow
 $deadlineUtc = $startedUtc.AddSeconds($TotalTimeoutSeconds)
 
-if ([string]::IsNullOrWhiteSpace($env:DOTNET_CLI_HOME)) {
-    $env:DOTNET_CLI_HOME = Join-Path $repoRoot "artifacts\dotnet-home"
-}
-if ([string]::IsNullOrWhiteSpace($env:NUGET_PACKAGES)) {
-    $env:NUGET_PACKAGES = Join-Path $HOME ".nuget\packages"
-}
-$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1"
-$env:DOTNET_NOLOGO = "1"
-New-Item -ItemType Directory -Force -Path $env:DOTNET_CLI_HOME | Out-Null
-
 function Resolve-DotNetPath {
     if (-not [string]::IsNullOrWhiteSpace($env:DSTVER_DOTNET_PATH)) {
-        return (Resolve-Path $env:DSTVER_DOTNET_PATH).Path
+        $resolvedOverride = (Resolve-Path -LiteralPath $env:DSTVER_DOTNET_PATH -ErrorAction Stop).Path
+        if (-not (Test-Path -LiteralPath $resolvedOverride -PathType Leaf)) {
+            throw "DSTVER_DOTNET_PATH resolved to '$resolvedOverride', which is not a file."
+        }
+        return [pscustomobject]@{
+            Path   = $resolvedOverride
+            Source = "DSTVER_DOTNET_PATH"
+        }
     }
 
     $userDotNet = Join-Path $HOME ".dotnet\dotnet.exe"
     if (Test-Path -LiteralPath $userDotNet) {
-        return $userDotNet
+        return [pscustomobject]@{
+            Path   = $userDotNet
+            Source = "user-local SDK host"
+        }
     }
 
     $command = Get-Command dotnet -ErrorAction Stop
-    return $command.Source
+    if ([string]::IsNullOrWhiteSpace($command.Source) -or
+        -not (Test-Path -LiteralPath $command.Source -PathType Leaf)) {
+        throw "The dotnet command resolved without a usable executable file."
+    }
+    return [pscustomobject]@{
+        Path   = $command.Source
+        Source = "PATH"
+    }
 }
 
-$dotnetPath = Resolve-DotNetPath
 $resolvedLogRoot = if ([IO.Path]::IsPathRooted($LogRoot)) {
     [IO.Path]::GetFullPath($LogRoot)
 }
@@ -54,9 +62,14 @@ else {
     [IO.Path]::GetFullPath((Join-Path $repoRoot $LogRoot))
 }
 
-$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$runDir = Join-Path $resolvedLogRoot $timestamp
-New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
+$runId = "{0}-p{1}-{2}" -f @(
+    $timestamp,
+    $PID,
+    [Guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $resolvedLogRoot | Out-Null
+$runDir = Join-Path $resolvedLogRoot $runId
+New-Item -ItemType Directory -Path $runDir -ErrorAction Stop | Out-Null
 $runDir = (Resolve-Path $runDir).Path
 
 $summary = [ordered]@{
@@ -65,7 +78,10 @@ $summary = [ordered]@{
     configuration      = $Configuration
     repositoryRoot     = $repoRoot
     runDirectory       = $runDir
-    dotnetPath         = $dotnetPath
+    dotnetPath         = $null
+    dotnetPathSource   = $null
+    nuGetAuditEnabled  = -not $SkipNuGetAudit
+    testCount          = $null
     totalTimeoutSeconds = $TotalTimeoutSeconds
     steps              = @()
 }
@@ -90,19 +106,135 @@ function Add-StepResult {
     }
 }
 
+function Update-LatestStepResult {
+    param(
+        [string]$Name,
+        [string]$Status,
+        [int]$ExitCode,
+        [string]$Notes
+    )
+
+    for ($index = $summary.steps.Count - 1; $index -ge 0; $index--) {
+        if ($summary.steps[$index].name -ne $Name) {
+            continue
+        }
+
+        $summary.steps[$index].status = $Status
+        $summary.steps[$index].exitCode = $ExitCode
+        $summary.steps[$index].notes = $Notes
+        return
+    }
+
+    throw "Cannot update step '$Name' because it has not been recorded."
+}
+
+function Initialize-SdkEnvironment {
+    $stepName = "sdk-resolution"
+    $logFile = Join-Path $runDir "sdk-resolution.log"
+    $start = Get-Date
+
+    try {
+        if ([string]::IsNullOrWhiteSpace($env:DOTNET_CLI_HOME)) {
+            $env:DOTNET_CLI_HOME = Join-Path $repoRoot "artifacts\dotnet-home"
+        }
+        if ([string]::IsNullOrWhiteSpace($env:NUGET_PACKAGES)) {
+            $env:NUGET_PACKAGES = Join-Path $HOME ".nuget\packages"
+        }
+        $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1"
+        $env:DOTNET_NOLOGO = "1"
+        New-Item -ItemType Directory -Force -Path $env:DOTNET_CLI_HOME -ErrorAction Stop |
+            Out-Null
+
+        $resolution = Resolve-DotNetPath
+        $summary.dotnetPath = $resolution.Path
+        $summary.dotnetPathSource = $resolution.Source
+        $duration = ((Get-Date) - $start).TotalSeconds
+        $notes = ".NET SDK host resolved from $($resolution.Source)."
+        @(
+            "status=passed"
+            "source=$($resolution.Source)"
+            "resolvedPath=$($resolution.Path)"
+            "dotnetCliHome=$($env:DOTNET_CLI_HOME)"
+            "nugetPackages=$($env:NUGET_PACKAGES)"
+        ) | Set-Content -LiteralPath $logFile -Encoding UTF8
+        Add-StepResult $stepName "passed" $logFile 0 $duration $notes
+        return $resolution.Path
+    }
+    catch {
+        $duration = ((Get-Date) - $start).TotalSeconds
+        $exception = $_.Exception
+        $requestedOverride = if ([string]::IsNullOrWhiteSpace($env:DSTVER_DOTNET_PATH)) {
+            "<not set>"
+        }
+        else {
+            $env:DSTVER_DOTNET_PATH
+        }
+        $message =
+            ".NET SDK host resolution failed. " +
+            "$($exception.GetType().FullName): $($exception.Message)"
+        @(
+            "status=failed"
+            "requestedOverride=$requestedOverride"
+            "dotnetCliHome=$($env:DOTNET_CLI_HOME)"
+            "nugetPackages=$($env:NUGET_PACKAGES)"
+            "exceptionType=$($exception.GetType().FullName)"
+            "exceptionMessage=$($exception.Message)"
+        ) | Set-Content -LiteralPath $logFile -Encoding UTF8
+        Add-StepResult $stepName "failed" $logFile 127 $duration $message
+        throw "$message See '$logFile'."
+    }
+}
+
 function Stop-ProcessTree {
     param([System.Diagnostics.Process]$Process)
 
     if ($Process.HasExited) {
-        return
+        return $true
     }
 
-    & taskkill.exe /PID $Process.Id /T /F 2>&1 | Out-Null
     try {
-        $Process.WaitForExit(5000) | Out-Null
+        $Process.Kill($true)
     }
     catch {
-        # The process may already have been reaped by taskkill.
+        # Fall through to taskkill for runtimes or process states that reject Kill(true).
+    }
+
+    if (-not $Process.HasExited) {
+        try {
+            & taskkill.exe /PID $Process.Id /T /F 2>&1 | Out-Null
+        }
+        catch {
+            # Verification below is authoritative; taskkill can race normal process exit.
+        }
+    }
+
+    if (-not $Process.HasExited) {
+        try {
+            $Process.Kill()
+        }
+        catch {
+            # Stop-Process is the final Windows PowerShell fallback below.
+        }
+    }
+
+    if (-not $Process.HasExited) {
+        try {
+            Stop-Process -Id $Process.Id -Force -ErrorAction Stop
+        }
+        catch {
+            # Verification below reports an explicit failure if every mechanism fails.
+        }
+    }
+
+    try {
+        if (-not $Process.HasExited) {
+            $Process.WaitForExit(5000) | Out-Null
+        }
+        $Process.Refresh()
+        return $Process.HasExited
+    }
+    catch {
+        return $false
     }
 }
 
@@ -130,6 +262,28 @@ function ConvertTo-NativeArgumentString {
     }) -join ' ')
 }
 
+function Get-TrxTotalTestCount {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "Expected TRX result was not written to '$Path'."
+    }
+
+    [xml]$document = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop
+    $counters = $document.SelectSingleNode(
+        "/*[local-name()='TestRun']/*[local-name()='ResultSummary']/*[local-name()='Counters']")
+    if ($null -eq $counters) {
+        throw "TRX result '$Path' does not contain a ResultSummary/Counters element."
+    }
+
+    $totalText = $counters.GetAttribute("total")
+    $total = 0
+    if (-not [int]::TryParse($totalText, [ref]$total)) {
+        throw "TRX result '$Path' has an invalid total test count '$totalText'."
+    }
+    return $total
+}
+
 function Invoke-ExternalStep {
     param(
         [string]$StepName,
@@ -143,34 +297,60 @@ function Invoke-ExternalStep {
     $logFile = Join-Path $runDir $LogName
     $start = Get-Date
 
-    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
-    $startInfo.FileName = $FilePath
-    $startInfo.Arguments = ConvertTo-NativeArgumentString $Arguments
-    $startInfo.WorkingDirectory = $repoRoot
-    $startInfo.UseShellExecute = $false
-    $startInfo.CreateNoWindow = $true
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-
     $process = [System.Diagnostics.Process]::new()
-    $process.StartInfo = $startInfo
-    if (-not $process.Start()) {
-        throw "Step '$StepName' could not start '$FilePath'."
+    try {
+        $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = $FilePath
+        $startInfo.Arguments = ConvertTo-NativeArgumentString $Arguments
+        $startInfo.WorkingDirectory = $repoRoot
+        $startInfo.UseShellExecute = $false
+        $startInfo.CreateNoWindow = $true
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        $process.StartInfo = $startInfo
+        if (-not $process.Start()) {
+            throw [InvalidOperationException]::new(
+                "System.Diagnostics.Process.Start returned false.")
+        }
+    }
+    catch {
+        $duration = ((Get-Date) - $start).TotalSeconds
+        $exception = $_.Exception
+        $message =
+            "Step '$StepName' could not start '$FilePath'. " +
+            "$($exception.GetType().FullName): $($exception.Message)"
+        @(
+            "command=$FilePath $($Arguments -join ' ')"
+            "timeoutSeconds=$effectiveTimeout"
+            "status=failed"
+            "exceptionType=$($exception.GetType().FullName)"
+            "exceptionMessage=$($exception.Message)"
+        ) | Set-Content -LiteralPath $logFile -Encoding UTF8
+        Add-StepResult $StepName "failed" $logFile 127 $duration $message
+        $process.Dispose()
+        throw "$message See '$logFile'."
     }
     $stdoutTask = $process.StandardOutput.ReadToEndAsync()
     $stderrTask = $process.StandardError.ReadToEndAsync()
 
     $completed = $process.WaitForExit($effectiveTimeout * 1000)
+    $terminationVerified = $true
     if (-not $completed) {
-        Stop-ProcessTree $process
+        $terminationVerified = Stop-ProcessTree $process
     }
     else {
         $process.WaitForExit()
     }
 
     $duration = ((Get-Date) - $start).TotalSeconds
-    $stdout = $stdoutTask.GetAwaiter().GetResult()
-    $stderr = $stderrTask.GetAwaiter().GetResult()
+    if ($completed -or $terminationVerified) {
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+    }
+    else {
+        $stdout = "Standard output collection was abandoned because process termination could not be verified."
+        $stderr = "Standard error collection was abandoned because process termination could not be verified."
+    }
     @(
         "command=$FilePath $($Arguments -join ' ')"
         "timeoutSeconds=$effectiveTimeout"
@@ -180,7 +360,13 @@ function Invoke-ExternalStep {
     ) | Set-Content -LiteralPath $logFile -Encoding UTF8
 
     if (-not $completed) {
-        Add-StepResult $StepName "timed-out" $logFile 124 $duration "Process tree terminated after the bounded timeout."
+        $timeoutNotes = if ($terminationVerified) {
+            "Timed-out process termination was verified after the bounded timeout."
+        }
+        else {
+            "Process termination could not be verified after the bounded timeout; manual cleanup may be required."
+        }
+        Add-StepResult $StepName "timed-out" $logFile 124 $duration $timeoutNotes
         throw "Step '$StepName' timed out after $effectiveTimeout seconds. See '$logFile'."
     }
 
@@ -199,16 +385,26 @@ function Add-SkippedStep {
 }
 
 $exitCode = 0
+$dotnetPath = $null
 $env:DSTVER_OVERLAY_DEBUG = "0"
 
 try {
+    $dotnetPath = Initialize-SdkEnvironment
     Invoke-ExternalStep "dotnet-info" "dotnet-info.log" $dotnetPath @("--info") $StepTimeoutSeconds
-    Invoke-ExternalStep "restore" "restore.log" $dotnetPath @("restore", $solutionPath, "--locked-mode", "--nologo", "-v", "minimal") $StepTimeoutSeconds
+    $restoreArguments = @("restore", $solutionPath, "--locked-mode", "--nologo", "-v", "minimal")
+    if ($SkipNuGetAudit) {
+        $restoreArguments += "-p:NuGetAudit=false"
+    }
+    Invoke-ExternalStep "restore" "restore.log" $dotnetPath $restoreArguments $StepTimeoutSeconds
 
     $buildBinLog = Join-Path $runDir "build.binlog"
-    Invoke-ExternalStep "build" "build.log" $dotnetPath @(
+    $buildArguments = @(
         "build", $solutionPath, "-c", $Configuration, "--no-restore", "--nologo", "-v", "minimal", "-warnaserror", "/bl:$buildBinLog"
-    ) $StepTimeoutSeconds
+    )
+    if ($SkipNuGetAudit) {
+        $buildArguments += "-p:NuGetAudit=false"
+    }
+    Invoke-ExternalStep "build" "build.log" $dotnetPath $buildArguments $StepTimeoutSeconds
 
     if ($SkipTests) {
         Add-SkippedStep "test" "Skipped by -SkipTests."
@@ -226,46 +422,136 @@ try {
         if (-not [string]::IsNullOrWhiteSpace($TestFilter)) {
             $testArguments += @("--filter", $TestFilter)
         }
+        if ($SkipNuGetAudit) {
+            $testArguments += "-p:NuGetAudit=false"
+        }
 
         Invoke-ExternalStep "test" "test.log" $dotnetPath $testArguments $TestTimeoutSeconds
+
+        $trxPath = Join-Path $testResultsDir "tests.trx"
+        try {
+            $totalTests = Get-TrxTotalTestCount $trxPath
+            $summary.testCount = $totalTests
+            if ($totalTests -le 0) {
+                throw "TRX result '$trxPath' recorded zero tests."
+            }
+            Update-LatestStepResult `
+                "test" `
+                "passed" `
+                0 `
+                "Command completed successfully; TRX recorded $totalTests test(s)."
+            "trxTotalTests=$totalTests" |
+                Add-Content -LiteralPath (Join-Path $runDir "test.log") -Encoding UTF8
+        }
+        catch {
+            $message = "Test evidence validation failed: $($_.Exception.Message)"
+            $message |
+                Add-Content -LiteralPath (Join-Path $runDir "test.log") -Encoding UTF8
+            Update-LatestStepResult "test" "failed" 126 $message
+            throw $message
+        }
     }
 
     if ($SkipRun) {
         Add-SkippedStep "run-smoke" "Skipped by -SkipRun."
     }
     else {
-        if (-not (Test-Path -LiteralPath $appExePath)) {
-            throw "Built app executable not found at '$appExePath'."
-        }
-
         $runLog = Join-Path $runDir "app-smoke.log"
         $start = Get-Date
-        $process = Start-Process -FilePath $appExePath -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
-        $exited = $process.WaitForExit($AppStartSeconds * 1000)
+        if (-not (Test-Path -LiteralPath $appExePath)) {
+            $message = "Built app executable not found at '$appExePath'."
+            $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+            Add-StepResult "run-smoke" "failed" $runLog 127 0 $message
+            throw $message
+        }
+
+        try {
+            $effectiveSmokeSeconds = Get-EffectiveTimeoutSeconds $AppStartSeconds
+        }
+        catch {
+            $message = "Application smoke could not start: $($_.Exception.Message)"
+            $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+            Add-StepResult "run-smoke" "timed-out" $runLog 124 0 $message
+            throw $message
+        }
+        if ($effectiveSmokeSeconds -lt $AppStartSeconds) {
+            $message =
+                "Only $effectiveSmokeSeconds second(s) remained before the total validation " +
+                "deadline; the required $AppStartSeconds-second application smoke was not started."
+            $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+            Add-StepResult "run-smoke" "timed-out" $runLog 124 0 $message
+            throw $message
+        }
+
+        try {
+            $process = Start-Process `
+                -FilePath $appExePath `
+                -WorkingDirectory $repoRoot `
+                -WindowStyle Hidden `
+                -PassThru `
+                -ErrorAction Stop
+        }
+        catch {
+            $duration = ((Get-Date) - $start).TotalSeconds
+            $message =
+                "Application process could not start. " +
+                "$($_.Exception.GetType().FullName): $($_.Exception.Message)"
+            $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+            Add-StepResult "run-smoke" "failed" $runLog 127 $duration $message
+            throw "Application smoke process could not start. See '$runLog'."
+        }
+
+        $exited = $process.WaitForExit($effectiveSmokeSeconds * 1000)
         $duration = ((Get-Date) - $start).TotalSeconds
         if ($exited) {
             $message = "Process exited during smoke window. ExitCode=$($process.ExitCode)."
             $message | Set-Content -LiteralPath $runLog -Encoding UTF8
-            if ($process.ExitCode -ne 0) {
-                Add-StepResult "run-smoke" "failed" $runLog $process.ExitCode $duration $message
-                throw "App smoke run failed. See '$runLog'."
-            }
-
-            Add-StepResult "run-smoke" "passed" $runLog 0 $duration $message
+            $reportedExitCode = if ($process.ExitCode -eq 0) { 125 } else { $process.ExitCode }
+            Add-StepResult "run-smoke" "failed" $runLog $reportedExitCode $duration $message
+            throw "App exited before the $AppStartSeconds-second smoke window completed. See '$runLog'."
         }
         else {
-            Stop-ProcessTree $process
-            $message = "Process remained alive for $AppStartSeconds seconds and was terminated intentionally."
-            $message | Set-Content -LiteralPath $runLog -Encoding UTF8
-            Add-StepResult "run-smoke" "passed" $runLog 0 $duration $message
+            $terminationVerified = Stop-ProcessTree $process
+            if ($terminationVerified) {
+                $message =
+                    "Process remained alive for $effectiveSmokeSeconds seconds and verified " +
+                    "termination completed intentionally."
+                $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+                Add-StepResult "run-smoke" "passed" $runLog 0 $duration $message
+            }
+            else {
+                $message =
+                    "Process remained alive for $effectiveSmokeSeconds seconds, but termination " +
+                    "could not be verified; manual cleanup may be required."
+                $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+                Add-StepResult "run-smoke" "failed" $runLog 128 $duration $message
+                throw "Application smoke cleanup could not be verified. See '$runLog'."
+            }
         }
     }
 
     $summary.status = "success"
 }
 catch {
+    $exception = $_.Exception
+    $hasRecordedFailure = @(
+        $summary.steps |
+            Where-Object { $_.status -eq "failed" -or $_.status -eq "timed-out" }
+    ).Count -gt 0
+    if (-not $hasRecordedFailure) {
+        $runnerLog = Join-Path $runDir "runner-error.log"
+        $message =
+            "Unhandled validation-runner failure. " +
+            "$($exception.GetType().FullName): $($exception.Message)"
+        @(
+            "status=failed"
+            "exceptionType=$($exception.GetType().FullName)"
+            "exceptionMessage=$($exception.Message)"
+        ) | Set-Content -LiteralPath $runnerLog -Encoding UTF8
+        Add-StepResult "runner" "failed" $runnerLog 1 0 $message
+    }
     $summary.status = if ($summary.steps | Where-Object { $_.status -eq "timed-out" }) { "timed-out" } else { "failed" }
-    $summary.error = $_.Exception.Message
+    $summary.error = $exception.Message
     $exitCode = 1
 }
 finally {

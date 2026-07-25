@@ -1,6 +1,42 @@
 # DSTVER Audit Evidence Index
 
-Last updated: 2026-07-10
+Last updated: 2026-07-25
+
+## Current release-candidate evidence
+
+- Connected bounded Release run:
+  `artifacts/validation/20260725-112726-075-p12192-d67cfe79/`.
+- Pinned SDK: .NET 8.0.422; connected NuGet audit enabled; locked restore passed; Release
+  build passed with zero warnings and zero errors.
+- The TRX evidence gate recorded 403/403 tests. The application remained alive for the
+  5.06-second startup window and verified intentional termination; total bounded duration was
+  173.49 seconds.
+- Validation-runner failure self-test:
+  `%TEMP%\DSTVER-validation-runner-selftest\20260725-113100-657-p26852-12ef0e10\self-test-summary.json`.
+  Missing-SDK and native process-start cases both retained the expected failed-step summary
+  and log.
+- Responsive geometry evidence: detailed topology/validation and CPU render-buffer packing run
+  on a worker; `glControl_Paint` performs no geometry build; the UI thread creates/uploads only
+  OpenGL objects. Nominal-first display, cancellation/stale-result rejection, progress, and an
+  8-entry/256 MiB session LRU are covered by regression contracts. The cache's conservative
+  byte estimate includes canonical topology/index structures.
+- Release diagnostic logging is opt-in through `DSTVER_OVERLAY_DEBUG=1` and supports a custom
+  `DSTVER_OVERLAY_DEBUG_LOG_PATH`. It records geometry timings, cache decisions, cancellation,
+  CPU packing, mesh counts, and GL upload duration in Release builds.
+- Synthetic box consumer evidence:
+  `artifacts/validation/20260725-export-consumers-r5/`.
+- HEB400 feature-applied consumer evidence:
+  `artifacts/validation/20260725-heb400-consumers-r9/`.
+- Real TopPlate compound-countersink consumer evidence:
+  `artifacts/validation/20260725-topplate-countersink-consumers-r1/`. Its manifest records one
+  362-vertex/732-triangle closed component with no boundary, non-manifold, or winding defects.
+  FreeCAD reports valid closed STEP/STL solids at 762 × 448.21 × 12.7 mm and independently
+  measures radii 57.15/50.8/50.8 mm at the entry/shoulder/exit planes. CuraEngine completes
+  contour and layer preparation without a repair/non-manifold diagnostic; its bare generic
+  profile produces no printer-specific G-code result.
+- Current exchange files are labeled as reasonable approximations for display and
+  visualization. Their topology, source/geometry/output hashes, feature disclosure, and
+  independent-consumer results are linked from `documentation/validation/`.
 
 ## Preservation snapshot
 
@@ -12,14 +48,18 @@ Last updated: 2026-07-10
 
 The external archive is deliberately not a repository dependency. It is restoration evidence for the local development session.
 
-## Baseline validation known at intake
+## Historical baseline validation known at intake
 
 - Debug restore/build succeeded on 2026-07-09 before the checkpoint.
 - A Release build succeeded with a WinForms BinaryFormatter/ImageList warning that was a release blocker at intake.
 - The fast Release parser/settings slice passed 12/12.
 - Full-suite attempts did not finish in the original timeout. Evidence showed a legacy HEB build taking approximately 66.7 seconds and producing approximately 357,140 triangles; this is a performance failure, not proof of a deadlock.
 
-## Curated baseline and foundation evidence
+## Historical curated baseline and foundation evidence
+
+The entries below preserve the July 9–10 implementation progression. Terms such as X-Ray,
+Preview STL, and the dated test totals describe those checkpoints rather than the current UI
+or release gate.
 
 - Local integration branch: `audit/2026-07-09-integration` (never pushed).
 - Pre-audit checkpoint: `9c1e23d` (`chore: checkpoint pre-audit overhaul`).
@@ -43,7 +83,7 @@ The external archive is deliberately not a repository dependency. It is restorat
 - Direct interactive application launcher: `99feef9`.
 - Responsive, explicit safe-preview/rendering correction: `62f71d9`.
 - Restored X-Ray and bounded overlays: `0e0984f`.
-- Explicit non-manufacturing preview-export pipeline: `9137676`.
+- Explicit approximate display-export pipeline: `9137676`.
 - Pinned SDK: .NET SDK `8.0.422`, selected from Microsoft's supported .NET 8 servicing metadata.
 - `packages.lock.json` files are versioned and locked restore is part of the validation workflow.
 - The stale WinForms serialized `ImageList` resource was removed instead of suppressing the BinaryFormatter warning.
@@ -64,31 +104,41 @@ The external archive is deliberately not a repository dependency. It is restorat
 - HEB safe-preview comparison: historical sampled-cut path about 357,140 triangles and tens of seconds; normal viewer path 36 nominal-stock triangles plus 11 unapplied source-intent rings in under 1 ms warm.
 - Front-face `5-C2...p69` KO transform regression now proves source Y=0..152.4 maps to world Y=-76.2..+76.2 instead of creating the hanging rectangle shown in failure evidence.
 - Restored bounded-overlay diagnostic across all 84 local fixtures: 495.0 ms total geometry CPU, 82.1 ms maximum single build, and 1,871 maximum triangles. A focused multi-hole regression proves every independently mapped BO descriptor receives its own entry/exit contours.
-- Live HEB WinForms/OpenGL X-Ray check: state `APPROXIMATE`, 36 triangles, 22 BO contour polylines, and 2,208 uploaded overlay-line vertices. Live B-profile check: state `APPROXIMATE`, 468 triangles, and 476 profile/AK/IK/SC boundary-line vertices even with no BO contour polylines.
+- July 10 HEB WinForms/OpenGL X-Ray check: state `APPROXIMATE`, 36 triangles, 22 BO
+  contour polylines, and 2,208 uploaded overlay-line vertices. The corresponding B-profile
+  check reported 468 triangles and 476 profile/AK/IK/SC boundary-line vertices.
 - Release startup smoke at `artifacts/validation/20260709-213548/summary.json`: locked restore and warning-as-error build passed; the process remained alive for five seconds and was then terminated intentionally.
 - Local-surface BO anchoring regressions: synthetic I web depth-three planes `+5/+2` and `-5/-2`; bundled HEB400 front-hole planes `+6.75/-6.75`; oversized near-junction I slot `+5/-5` (3/3 focused tests).
 - Marking material-domain regressions: exact clipped Frame 26/28/37 endpoints, HSS `6-B1` full-overlay face containment, and member-length Frame 1 I-section KO face planes (5/5 focused; 12/12 broader marking tests).
 - Representative real-fixture reference exports: HEB400, Frame 26, and HSS `6-B1` Preview STL plus HEB400 Experimental Wire STEP (4/4).
-- Latest all-fixture safe-preview diagnostic: 84/84 built, zero exceptions, 53.8 ms maximum and 4.98 ms average. No marking escaped global material bounds beyond the intentional 0.2 mm render lift; no contour overlay escaped stock bounds.
-- Latest full Release suite: 314/314 passed in 2.27 minutes; provenance-safe `FixtureSource!=Local` suite: 247/247; Debug and Release solution builds completed with zero warnings and zero errors.
-- Live WinForms/OpenGL checks after this correction: HEB400, Frame 1, Frame 26, and HSS `6-B1` rendered in X-Ray. HEB400 reported `PROCESSED · APPROXIMATE`, 36 triangles, 22 contour overlays, 2,208 line vertices, and both reference-export buttons enabled.
+- July 10 all-fixture safe-preview diagnostic: 84/84 built, zero exceptions, 53.8 ms
+  maximum and 4.98 ms average. No marking escaped global material bounds beyond the
+  intentional 0.2 mm render lift; no contour overlay escaped stock bounds.
+- July 10 full Release suite: 314/314 passed in 2.27 minutes; provenance-safe
+  `FixtureSource!=Local` suite: 247/247; Debug and Release solution builds completed with zero
+  warnings and zero errors. The current release total is recorded in the section above.
+- July 10 WinForms/OpenGL checks after that correction: HEB400, Frame 1, Frame 26, and
+  HSS `6-B1` rendered in the then-public X-Ray mode. HEB400 reported
+  `PROCESSED · APPROXIMATE`, 36 triangles, 22 contour overlays, 2,208 line vertices, and both
+  reference-export buttons enabled.
 - Consolidated local validation record: `artifacts/validation/20260710-render-export-fix/summary.json` (ignored local evidence; records the final checkpoint commit, fixture hashes, builds, test totals, corpus timing, bounds audit, exports, and framebuffer captures).
 
-The camera startup and CPU-preview evidence do not replace live interaction checks. Cube visual/pick
-alignment at 100/150/200% DPI, right/middle pan direction, first-import fit, and resize
-clipping remain manual gate items. Likewise, the STL pipeline is not release-certified:
-the separately pinned third-party reader and independent per-feature dimensional
-extraction are explicitly pending in every report.
-The safe-preview timing evidence is a responsiveness/safety result, not canonical feature
-certification: unsupported BO/AK/IK/SC intent remains source-linked, visibly blocked, and
-excluded from certified measurement/export. Preview STL and Experimental Wire STEP are
-separate reference-only outputs that exclude overlays and unapplied operations.
-- Bounded Release runner artifact: `artifacts/validation/20260709-205627/summary.json` (local generated evidence).
+The dated camera/startup and bounded-preview evidence does not replace the current manual
+interaction matrix. Display scaling, font/density combinations, first-import fit, resize, and
+current Overlays/render-mode behavior remain checklist items. The July 10 timing was evidence
+for the former bounded nominal path; current topology-faithful construction is instead wrapped
+by the worker/progress/session-cache design recorded above.
 
-The formal online package-vulnerability query is still pending because the execution
-environment could not reach the package advisory service. Cached dependencies were
-upgraded and the offline restore/build emits no vulnerability warning, but that is not
-recorded as a substitute for an online advisory check.
+Preview STL and Experimental Wire STEP are retained as historical compatibility routes. The
+public-beta exchange evidence now concerns topology-gated Validated STL (Beta) and Faceted STEP
+(Beta), labeled as reasonable approximations for display and visualization. Their FreeCAD and
+CuraEngine results do not replace the remaining resolved-printer-profile GUI check.
+
+- Historical bounded Release runner artifact:
+  `artifacts/validation/20260709-205627/summary.json`.
+
+The earlier offline advisory limitation is closed by the connected 2026-07-25 Release run,
+whose summary records `nuGetAuditEnabled: true`.
 
 ## Local-only evidence
 

@@ -11,6 +11,25 @@ using DSTVER.Core.Geometry;
 namespace DSTVER.Core.Rendering
 {
     /// <summary>
+    /// CPU-prepared buffers for one render mesh. Preparation may run on a worker thread;
+    /// only <see cref="RenderMesh.BuildFromPreparedBuffers"/> performs OpenGL work.
+    /// </summary>
+    internal sealed record PreparedRenderMeshBuffers(
+        float[] TriangleVertexData,
+        int[] TriangleIndices,
+        float[] ContourLineData,
+        float[] GeometryMarkingLineData,
+        float[] TextMarkingLineData)
+    {
+        public long EstimatedByteWeight =>
+            ((long)TriangleVertexData.Length +
+             ContourLineData.Length +
+             GeometryMarkingLineData.Length +
+             TextMarkingLineData.Length) * sizeof(float) +
+            (long)TriangleIndices.Length * sizeof(int);
+    }
+
+    /// <summary>
     /// Manages one mesh instance in GL: builds from profile data or an explicit mesh,
     /// uploads to GL buffers, and draws triangles with optional line overlays.
     /// </summary>
@@ -28,6 +47,10 @@ namespace DSTVER.Core.Rendering
         private int _markingLineVao;
         private int _markingLineVbo;
         private int _markingLineVertexCount;
+
+        private int _textMarkingLineVao;
+        private int _textMarkingLineVbo;
+        private int _textMarkingLineVertexCount;
 
         /// <summary>
         /// Build the mesh for a given profile code ('I','L','U', etc.) and dimensions.
@@ -52,6 +75,7 @@ namespace DSTVER.Core.Rendering
             UploadTriangleBuffers(rawVerts, indices);
             UploadLineOverlays(Array.Empty<float>());
             UploadMarkingOverlays(Array.Empty<float>());
+            UploadTextMarkingOverlays(Array.Empty<float>());
         }
 
         /// <summary>
@@ -65,11 +89,42 @@ namespace DSTVER.Core.Rendering
             bool deriveFeatureEdges = true,
             Mesh? featureEdgeSourceMesh = null)
         {
+            BuildFromPreparedBuffers(PrepareMeshBuffers(
+                mesh,
+                contourOverlays,
+                markingOverlays,
+                debugProfileCode,
+                deriveFeatureEdges,
+                featureEdgeSourceMesh));
+        }
+
+        /// <summary>
+        /// Performs triangle flattening, feature-edge derivation, and annotation-layer
+        /// separation without touching OpenGL. This is the potentially expensive half of
+        /// <see cref="BuildFromMesh"/> and is safe to execute on a worker thread.
+        /// </summary>
+        internal static PreparedRenderMeshBuffers PrepareMeshBuffers(
+            Mesh mesh,
+            IReadOnlyList<Polyline3>? contourOverlays = null,
+            IReadOnlyList<Polyline3>? markingOverlays = null,
+            string? debugProfileCode = null,
+            bool deriveFeatureEdges = true,
+            Mesh? featureEdgeSourceMesh = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(mesh);
+            cancellationToken.ThrowIfCancellationRequested();
             var sourceIndices = mesh.Triangles.Count > 0 ? mesh.Triangles : mesh.Indices;
             var triangleBuffer = new List<float>(sourceIndices.Count * 6);
 
+            int sourceOffset = 0;
             foreach (int index in sourceIndices)
             {
+                if ((sourceOffset++ & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (index < 0 || index >= mesh.Vertices.Count)
                 {
                     continue;
@@ -86,7 +141,6 @@ namespace DSTVER.Core.Rendering
 
             int vertexCount = triangleBuffer.Count / 6;
             int[] indices = Enumerable.Range(0, vertexCount).ToArray();
-            UploadTriangleBuffers(triangleBuffer.ToArray(), indices);
 
             float[] featureEdges = deriveFeatureEdges
                 ? BuildFeatureEdgeOverlayBuffer(
@@ -95,14 +149,56 @@ namespace DSTVER.Core.Rendering
                         ? featureEdgeSourceMesh!.Triangles
                         : featureEdgeSourceMesh?.Indices ?? sourceIndices,
                     contourOverlays,
-                    debugProfileCode)
+                    debugProfileCode,
+                    cancellationToken)
                 : Array.Empty<float>();
-            float[] contourData = BuildLineOverlayBuffer(contourOverlays, 1.0f, 0.92f, 0.20f);
+            float[] contourData = BuildLineOverlayBuffer(
+                contourOverlays,
+                1.0f,
+                0.92f,
+                0.20f,
+                cancellationToken);
             float[] lineData = CombineLineBuffers(featureEdges, contourData);
-            UploadLineOverlays(lineData);
 
-            float[] markingData = BuildLineOverlayBuffer(markingOverlays, 0.95f, 0.78f, 0.22f);
-            UploadMarkingOverlays(markingData);
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyList<Polyline3> geometryMarkings = (markingOverlays ?? [])
+                .Where(line => line.DisplayLayer != PolylineDisplayLayer.TextMarking)
+                .ToArray();
+            IReadOnlyList<Polyline3> textMarkings = (markingOverlays ?? [])
+                .Where(line => line.DisplayLayer == PolylineDisplayLayer.TextMarking)
+                .ToArray();
+            float[] geometryMarkingData = BuildLineOverlayBuffer(
+                geometryMarkings,
+                0.95f,
+                0.52f,
+                0.18f,
+                cancellationToken);
+            float[] textMarkingData = BuildLineOverlayBuffer(
+                textMarkings,
+                0.72f,
+                0.40f,
+                0.96f,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new PreparedRenderMeshBuffers(
+                triangleBuffer.ToArray(),
+                indices,
+                lineData,
+                geometryMarkingData,
+                textMarkingData);
+        }
+
+        /// <summary>
+        /// Uploads already-prepared CPU buffers. Call only while the owning OpenGL context
+        /// is current on the UI/GL thread.
+        /// </summary>
+        internal void BuildFromPreparedBuffers(PreparedRenderMeshBuffers buffers)
+        {
+            ArgumentNullException.ThrowIfNull(buffers);
+            UploadTriangleBuffers(buffers.TriangleVertexData, buffers.TriangleIndices);
+            UploadLineOverlays(buffers.ContourLineData);
+            UploadMarkingOverlays(buffers.GeometryMarkingLineData);
+            UploadTextMarkingOverlays(buffers.TextMarkingLineData);
         }
 
         /// <summary>
@@ -147,6 +243,20 @@ namespace DSTVER.Core.Rendering
         }
 
         /// <summary>
+        /// Draws SI/Sn text-marking strokes separately from KO/PU geometry markings.
+        /// </summary>
+        public void DrawTextMarkingOverlays(float lineWidth = 2.0f)
+        {
+            if (_textMarkingLineVao != 0 && _textMarkingLineVertexCount > 0)
+            {
+                GL.LineWidth(Math.Clamp(lineWidth, 1.0f, 6.0f));
+                GL.BindVertexArray(_textMarkingLineVao);
+                GL.DrawArrays(PrimitiveType.Lines, 0, _textMarkingLineVertexCount);
+                GL.BindVertexArray(0);
+            }
+        }
+
+        /// <summary>
         /// Draws triangles and overlays.
         /// </summary>
         public void Draw()
@@ -154,6 +264,7 @@ namespace DSTVER.Core.Rendering
             DrawTriangles();
             DrawLineOverlays();
             DrawMarkingOverlays();
+            DrawTextMarkingOverlays();
         }
 
         private void UploadTriangleBuffers(float[] vBuf, int[] iBuf)
@@ -245,6 +356,52 @@ namespace DSTVER.Core.Rendering
             GL.BindVertexArray(0);
         }
 
+        private void UploadTextMarkingOverlays(float[] lineData)
+        {
+            if (_textMarkingLineVao != 0)
+            {
+                DisposeTextMarkingLineBuffers();
+            }
+
+            if (lineData.Length == 0)
+            {
+                _textMarkingLineVertexCount = 0;
+                return;
+            }
+
+            _textMarkingLineVertexCount = lineData.Length / 6;
+            _textMarkingLineVao = GL.GenVertexArray();
+            _textMarkingLineVbo = GL.GenBuffer();
+
+            GL.BindVertexArray(_textMarkingLineVao);
+            GL.BindBuffer(BufferTarget.ArrayBuffer, _textMarkingLineVbo);
+            GL.BufferData(
+                BufferTarget.ArrayBuffer,
+                lineData.Length * sizeof(float),
+                lineData,
+                BufferUsageHint.StaticDraw);
+
+            GL.EnableVertexAttribArray(0);
+            GL.VertexAttribPointer(
+                0,
+                3,
+                VertexAttribPointerType.Float,
+                false,
+                6 * sizeof(float),
+                0);
+
+            GL.EnableVertexAttribArray(1);
+            GL.VertexAttribPointer(
+                1,
+                3,
+                VertexAttribPointerType.Float,
+                false,
+                6 * sizeof(float),
+                3 * sizeof(float));
+
+            GL.BindVertexArray(0);
+        }
+
         private static float[] CombineLineBuffers(params float[][] buffers)
         {
             int total = 0;
@@ -278,8 +435,10 @@ namespace DSTVER.Core.Rendering
             Mesh mesh,
             IReadOnlyList<int> sourceIndices,
             IReadOnlyList<Polyline3>? contourOverlays,
-            string? debugProfileCode = null)
+            string? debugProfileCode = null,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (mesh.Vertices.Count == 0 || sourceIndices.Count < 3)
             {
                 return Array.Empty<float>();
@@ -297,6 +456,11 @@ namespace DSTVER.Core.Rendering
             var edges = new Dictionary<EdgeKey, EdgeAccumulator>(sourceIndices.Count);
             for (int i = 0; i + 2 < sourceIndices.Count; i += 3)
             {
+                if ((i & 3071) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 int ia = sourceIndices[i];
                 int ib = sourceIndices[i + 1];
                 int ic = sourceIndices[i + 2];
@@ -362,8 +526,14 @@ namespace DSTVER.Core.Rendering
             const int maxNearHoleShortEdgeLogs = 10;
             int nearHoleShortEdgeLogs = 0;
 
+            int edgeOffset = 0;
             foreach (EdgeAccumulator edge in edges.Values)
             {
+                if ((edgeOffset++ & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 int boundaryPlaneCount = CountEnvelopePlanesForEdge(edge.A, edge.B, boundsMin, boundsMax, boundsTolerance);
                 if (edge.FaceCount == 1 && boundaryPlaneCount < 1)
                 {
@@ -1455,8 +1625,14 @@ namespace DSTVER.Core.Rendering
             accumulator.AddFace(faceNormal);
         }
 
-        private static float[] BuildLineOverlayBuffer(IReadOnlyList<Polyline3>? overlays, float r, float g, float b)
+        private static float[] BuildLineOverlayBuffer(
+            IReadOnlyList<Polyline3>? overlays,
+            float r,
+            float g,
+            float b,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (overlays is null || overlays.Count == 0)
             {
                 return Array.Empty<float>();
@@ -1465,6 +1641,7 @@ namespace DSTVER.Core.Rendering
             int segmentCount = 0;
             foreach (Polyline3 polyline in overlays)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (polyline.Points.Count < 2)
                 {
                     continue;
@@ -1480,6 +1657,7 @@ namespace DSTVER.Core.Rendering
             var data = new List<float>(segmentCount * 12);
             foreach (Polyline3 polyline in overlays)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (polyline.Points.Count < 2)
                 {
                     continue;
@@ -1718,11 +1896,29 @@ namespace DSTVER.Core.Rendering
             _markingLineVertexCount = 0;
         }
 
+        private void DisposeTextMarkingLineBuffers()
+        {
+            if (_textMarkingLineVbo != 0)
+            {
+                GL.DeleteBuffer(_textMarkingLineVbo);
+            }
+
+            if (_textMarkingLineVao != 0)
+            {
+                GL.DeleteVertexArray(_textMarkingLineVao);
+            }
+
+            _textMarkingLineVbo = 0;
+            _textMarkingLineVao = 0;
+            _textMarkingLineVertexCount = 0;
+        }
+
         private void DisposeBuffers()
         {
             DisposeTriangleBuffers();
             DisposeOverlayLineBuffers();
             DisposeMarkingLineBuffers();
+            DisposeTextMarkingLineBuffers();
         }
 
         public void Dispose()

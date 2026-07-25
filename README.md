@@ -1,16 +1,15 @@
 # DSTVER
 
-DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer undergoing a
-gated canonical-geometry migration.
+DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer for engineers,
+operators, and technicians who need to review individual parts and groups of jobs at a
+glance. Its reports, display models, STL files, and STEP files facilitate information
+sharing around the NC1 programs that are run at the machine.
 
-The current audit branch is intentionally fail-closed for manufacturing claims. No
-profile/feature/export capability is yet advertised as release certified. The application
-displays `VALIDATED`, `APPROXIMATE`, `UNSUPPORTED`, or `INVALID` document state. A usable
-processed display mesh may be written only through explicitly acknowledged reference
-exports; certified export remains blocked unless exact source, semantic, topology,
-operation-accounting, and consumer evidence agree.
+The public beta reports `VALIDATED`, `APPROXIMATE`, `UNSUPPORTED`, or `INVALID` document
+state and records how each source operation is represented. A usable processed model can
+be exported as a reasonable faceted approximation for display and visualization.
 
-## Current safety posture
+## Current geometry and exchange posture
 
 - One immutable `SourceSnapshot` captures exact bytes, text, encoding/newlines, line
   index, file metadata, canonical path, and SHA-256. Inspector and parser consume that
@@ -20,22 +19,33 @@ operation-accounting, and consumer evidence agree.
 - Every manufacturing data row has exactly one operation-accounting record.
 - Canonical topology is immutable, double precision, source-owned, and validated with a
   recorded 0.05 mm dimensional tolerance distinct from display chord tolerance.
-- UI export routes are centralized. Usable processed meshes may write deterministic
-  `Preview STL` or `Experimental Wire STEP` reference files after explicit acknowledgement.
-  Both are permanently labeled `APPROXIMATE PREVIEW - NOT FOR MANUFACTURING`; display
-  overlays and unapplied operations are excluded, and STL assumes millimetres.
-- Certified STL and production STEP remain blocked. Experimental Wire STEP is a
-  product-rooted triangle-wire geometric curve set, not a face, shell, B-rep solid, or
-  interoperable manufacturing model.
+- UI export routes are centralized. The public-beta `Validated STL` and `Faceted STEP`
+  routes capture one immutable mesh and write only after coordinate-welded
+  preflight proves one closed, consistently oriented, two-manifold component with positive
+  volume. Open, duplicate-face/non-manifold, disconnected, or inconsistently wound meshes
+  are blocked before destination replacement.
+- Both beta outputs are labeled `REASONABLE APPROXIMATION FOR DISPLAY AND
+  VISUALIZATION`. Display overlays and unapplied operations are excluded. STL coordinates
+  use the millimetre convention; STEP carries an explicit millimetre representation context.
+- Export reports reconcile every source row into canonically applied,
+  preview-applied/partial, or unapplied/unresolved operation categories; preview-applied
+  records make beta approximations visible instead of silently implying exact feature
+  history.
+- Faceted STEP is a product-rooted, shading-capable AP203 faceted B-rep. It contains planar
+  triangle faces, one closed shell, and a solid representation, but no analytic
+  cylinders/cones, parametric sketches, or editable feature history. Actual shaded-mode
+  behavior remains a target-CAD manual release check.
+- The legacy
+  Preview STL and Experimental Wire STEP serializers remain covered as compatibility paths,
+  while the topology-gated beta routes are the normal exchange path.
 - Deterministic ASCII/binary STL serialization, internal read-back, cancellation,
   progress, atomic replacement, and output hashing are implemented as a candidate
-  pipeline. Its release-certification flag remains false pending a separately pinned
-  reader and independent per-feature dimensional validation.
+  pipeline. Independent consumer and per-feature dimensional evidence remain documented
+  release-quality signals.
 
-`PROCESSED · APPROXIMATE` means processing completed successfully enough to produce a
-usable review model, while certified source semantics or canonical topology remain
-incomplete. Reloading and reprocessing unchanged source deterministically rebuilds the
-same evidence; it is not a certification upgrade.
+`PROCESSED · APPROXIMATE` means processing completed successfully and produced a usable
+review model, with one or more disclosed faceted or partial approximations. Reloading and
+reprocessing unchanged source deterministically rebuilds the same geometry evidence.
 
 The live gate ledger is
 [`documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md`](documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md).
@@ -63,6 +73,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invok
 
 See [`documentation/BUILD_VALIDATION.md`](documentation/BUILD_VALIDATION.md) for evidence
 locations, filters, timeout policy, and diagnostic logging controls.
+The latest real-profile interoperability record is the
+[`HEB400 validated-solid consumer check`](documentation/validation/2026-07-23-heb400-consumer-validation.md).
 
 ## Repository layout
 
@@ -88,6 +100,8 @@ remain redistributable.
 ## Architecture decisions
 
 - [`ADR-0001: Canonical Solid Engine`](documentation/architecture/ADR-0001-canonical-solid-engine.md)
+- [`ADR-0002: Topology-Gated Beta Mesh Exchange`](documentation/architecture/ADR-0002-topology-gated-beta-mesh-exchange.md)
+- [`ADR-0003: Responsive Geometry Presentation`](documentation/architecture/ADR-0003-responsive-geometry-presentation.md)
 - [`QA implementation decisions`](documentation/audits/2026-07-09/IMPLEMENTATION_DECISIONS.md)
 - [`Audit evidence index`](documentation/audits/2026-07-09/EVIDENCE_INDEX.md)
 

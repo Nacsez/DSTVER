@@ -169,7 +169,20 @@ namespace DSTVER.Infrastructure.Settings
 
             grid.RowHeadersDefaultCellStyle.BackColor = headerBackground;
             grid.RowHeadersDefaultCellStyle.ForeColor = palette.TextMuted;
-            grid.RowTemplate.Height = compact ? palette.CompactRowHeight + 2 : palette.RowHeight + 4;
+            int measuredTextHeight = TextRenderer.MeasureText(
+                "Ag",
+                grid.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            grid.RowTemplate.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                measuredTextHeight,
+                compact ? 3 : 5,
+                compact ? palette.CompactRowHeight + 2 : palette.RowHeight + 4);
+            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            grid.ColumnHeadersHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                measuredTextHeight,
+                compact ? 5 : 7,
+                compact ? palette.CompactRowHeight + 6 : palette.RowHeight + 8);
         }
 
         public static void ApplyCardStyle(Control control, ThemePalette palette, bool compact)
@@ -306,9 +319,21 @@ namespace DSTVER.Infrastructure.Settings
             tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
             tabs.Appearance = TabAppearance.Normal;
             tabs.SizeMode = TabSizeMode.Normal;
+            tabs.Multiline = true;
             tabs.BackColor = palette.Chrome;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Padding = new Point(compact ? 18 : 22, compact ? 6 : 8);
+            int measuredTextHeight = TextRenderer.MeasureText(
+                "Ag",
+                tabs.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            tabs.ItemSize = new Size(
+                Math.Max(1, tabs.ItemSize.Width),
+                UiLayoutMetrics.CalculateTextControlHeight(
+                    measuredTextHeight,
+                    compact ? 4 : 6,
+                    compact ? 26 : 30));
             tabs.DrawItem -= TabControl_DrawItem;
             tabs.DrawItem += TabControl_DrawItem;
             tabs.Resize -= TabControl_Resize;
@@ -519,7 +544,10 @@ namespace DSTVER.Infrastructure.Settings
                 tabs.Font,
                 fillBounds,
                 textColor,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPrefix);
 
             e.Graphics.SmoothingMode = originalMode;
         }

@@ -4,8 +4,10 @@ using DSTVER.Core.Geometry.Topology;
 namespace DSTVER.Core.Export;
 
 /// <summary>
-/// Central fail-closed preflight for every export entry point. An eligible decision means
-/// the immutable snapshot still matches active state and all certification evidence passed.
+/// Central fail-closed preflight for authoritative canonical export entry points. The
+/// topology-gated display-model STL/STEP route has its own explicit approximation contract.
+/// An eligible decision here means the immutable snapshot still matches active state and
+/// every canonical evidence gate passed.
 /// </summary>
 public static class ExportEligibilityEvaluator
 {
@@ -39,7 +41,7 @@ public static class ExportEligibilityEvaluator
         {
             reasons.Add(new ExportBlockReason(
                 ExportBlockCodes.CertifiedStepForbidden,
-                "The current STEP writer is a developer-only wire reference and cannot produce certified manufacturing output."));
+                "The developer wire-reference STEP writer cannot satisfy an authoritative canonical export request. Use the faceted beta STEP route for eligible display geometry."));
         }
     }
 
@@ -105,7 +107,7 @@ public static class ExportEligibilityEvaluator
             case SemanticCompleteness.Incomplete:
                 reasons.Add(new ExportBlockReason(
                     ExportBlockCodes.SemanticIncomplete,
-                    "Source semantics are incomplete, so manufacturing output cannot be trusted."));
+                    "Source semantics are incomplete and cannot satisfy an authoritative canonical export request."));
                 break;
             case SemanticCompleteness.Invalid:
             default:
@@ -122,7 +124,7 @@ public static class ExportEligibilityEvaluator
             case GeometryFidelity.ApproximatePreview:
                 reasons.Add(new ExportBlockReason(
                     ExportBlockCodes.GeometryApproximate,
-                    "Approximate preview geometry cannot be exported."));
+                    "Approximate geometry cannot satisfy this authoritative canonical export request. It may still qualify for topology-gated beta display-model export."));
                 break;
             case GeometryFidelity.Unsupported:
                 reasons.Add(new ExportBlockReason(
@@ -209,17 +211,25 @@ public static class ExportEligibilityEvaluator
             {
                 case OperationAccountingStatus.Applied:
                     break;
+                case OperationAccountingStatus.PreviewApplied:
+                    reasons.Add(new ExportBlockReason(
+                        ExportBlockCodes.OperationBlocked,
+                        $"Source operation {record.SourceFeatureId} is present only in " +
+                        "approximate display geometry and is not canonical.",
+                        record.SourceFeatureId,
+                        record.Diagnostic?.SourceSpan ?? record.SourceSpans[0]));
+                    break;
                 case OperationAccountingStatus.Blocked:
                     reasons.Add(new ExportBlockReason(
                         ExportBlockCodes.OperationBlocked,
-                        $"Manufacturing operation {record.SourceFeatureId} has a blocking diagnostic.",
+                        $"Source operation {record.SourceFeatureId} has a blocking diagnostic.",
                         record.SourceFeatureId,
                         record.Diagnostic?.SourceSpan ?? record.SourceSpans[0]));
                     break;
                 case OperationAccountingStatus.Unaccounted:
                     reasons.Add(new ExportBlockReason(
                         ExportBlockCodes.OperationUnaccounted,
-                        $"Manufacturing operation {record.SourceFeatureId} was not applied or blocked deterministically.",
+                        $"Source operation {record.SourceFeatureId} was not applied or blocked deterministically.",
                         record.SourceFeatureId,
                         record.SourceSpans[0]));
                     break;
@@ -227,7 +237,7 @@ public static class ExportEligibilityEvaluator
                 default:
                     reasons.Add(new ExportBlockReason(
                         ExportBlockCodes.OperationDuplicate,
-                        $"Manufacturing operation {record.SourceFeatureId} was applied more than once or has an unknown accounting state.",
+                        $"Source operation {record.SourceFeatureId} was applied more than once or has an unknown accounting state.",
                         record.SourceFeatureId,
                         record.SourceSpans[0]));
                     break;

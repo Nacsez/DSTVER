@@ -37,6 +37,7 @@ namespace DSTVER.UI.Forms
 
             Text = "Settings";
             BrandIconProvider.ApplyWindowIcon(this);
+            AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
@@ -54,8 +55,21 @@ namespace DSTVER.UI.Forms
             tabs.TabPages.AddRange(new[] { appearanceTab, pathsTab, interactionTab, workspaceTab });
             Controls.Add(tabs);
 
-            int footerHeight = Math.Max(64, appSettings.FontSize + 54);
-            int actionButtonHeight = Math.Max(34, appSettings.FontSize + 20);
+            using Font sizingFont = new("Segoe UI", appSettings.FontSize);
+            int measuredTextHeight = TextRenderer.MeasureText(
+                "Ag",
+                sizingFont,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            bool compactLayout = UiStyler.IsCompact(appSettings);
+            int styledButtonPaddingVertical = compactLayout ? 10 : 14;
+            int actionButtonHeight = UiLayoutMetrics.CalculateOccupiedTextControlHeight(
+                measuredTextHeight,
+                styledButtonPaddingVertical,
+                externalMarginVertical: 0,
+                borderHeight: 2,
+                minimumHeight: 34);
+            int footerHeight = Math.Max(64, actionButtonHeight + 30);
             var footer = new Panel { Dock = DockStyle.Bottom, Height = footerHeight, Padding = new Padding(12) };
             var footerFlow = new FlowLayoutPanel
             {
@@ -84,7 +98,12 @@ namespace DSTVER.UI.Forms
                 RowCount = 6,
                 Padding = new Padding(18, 16, 18, 16)
             };
-            int rowHeight = Math.Max(40, (int)Math.Ceiling(appSettings.FontSize * 2.4));
+            int rowHeight = UiLayoutMetrics.CalculateOccupiedTextControlHeight(
+                measuredTextHeight,
+                styledButtonPaddingVertical,
+                externalMarginVertical: 12,
+                borderHeight: 2,
+                minimumHeight: 40);
             appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
             appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
@@ -116,11 +135,32 @@ namespace DSTVER.UI.Forms
 
             previewPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14), Margin = new Padding(0, 4, 0, 0) };
             previewHeader = new Label { Text = "Preview Header", AutoSize = true, Font = new Font("Segoe UI", 11, FontStyle.Bold) };
-            previewBody = new Label { Top = 36, Width = 420, Text = "Industrial CAD style preview with current theme tokens." };
-            previewButton = new Button { Top = 74, Width = 130, Text = "Action" };
-            previewPanel.Controls.Add(previewHeader);
-            previewPanel.Controls.Add(previewBody);
-            previewPanel.Controls.Add(previewButton);
+            previewBody = new Label
+            {
+                AutoSize = true,
+                Text = "Industrial CAD style preview with current theme tokens."
+            };
+            previewButton = new Button
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                MinimumSize = new Size(130, actionButtonHeight),
+                Text = "Action"
+            };
+            var previewLayout = new FlowLayoutPanel
+            {
+                AutoScroll = true,
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false
+            };
+            previewHeader.Margin = new Padding(0, 0, 0, 8);
+            previewBody.Margin = new Padding(0, 0, 0, 12);
+            previewButton.Margin = Padding.Empty;
+            previewLayout.Controls.Add(previewHeader);
+            previewLayout.Controls.Add(previewBody);
+            previewLayout.Controls.Add(previewButton);
+            previewPanel.Controls.Add(previewLayout);
 
             appLayout.Controls.Add(new Label { Text = "Theme Mode", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 10, 8, 0) }, 0, 0);
             appLayout.Controls.Add(themeModeCombo, 1, 0);

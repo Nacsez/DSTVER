@@ -12,6 +12,9 @@ namespace DSTVER.UI.Controls
         public DSTVFileReader()
         {
             InitializeComponent();
+            linesListView.Resize += (_, _) => UpdateColumnWidths();
+            FontChanged += (_, _) => UpdateResponsiveMetrics();
+            UpdateResponsiveMetrics();
         }
 
         public void SetLines(IEnumerable<string> lines)
@@ -37,7 +40,7 @@ namespace DSTVER.UI.Controls
         public void SetLineNumbersVisible(bool enabled)
         {
             showLineNumbers = enabled;
-            lineNoColumn.Width = enabled ? 55 : 0;
+            UpdateColumnWidths();
             ApplyFilter();
         }
 
@@ -72,6 +75,7 @@ namespace DSTVER.UI.Controls
             linesListView.BorderStyle = BorderStyle.None;
             linesListView.GridLines = false;
             linesListView.OwnerDraw = false;
+            UpdateResponsiveMetrics();
         }
 
         private void lineSearchTextBox_TextChanged(object sender, EventArgs e)
@@ -128,11 +132,51 @@ namespace DSTVER.UI.Controls
 
             linesListView.EndUpdate();
             lineCountLabel.Text = $"{filteredList.Count} lines";
+            UpdateColumnWidths();
 
             if (filteredList.Count == 0)
             {
                 lineDetailTextBox.Text = string.Empty;
             }
+        }
+
+        private void UpdateResponsiveMetrics()
+        {
+            int textHeight = TextRenderer.MeasureText(
+                "Ag",
+                Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            layoutRoot.RowStyles[3].SizeType = SizeType.Absolute;
+            layoutRoot.RowStyles[3].Height = Math.Max(
+                120,
+                UiLayoutMetrics.CalculateTextControlHeight(
+                    textHeight * 5,
+                    verticalPadding: 10,
+                    minimumHeight: 120));
+            UpdateColumnWidths();
+        }
+
+        private void UpdateColumnWidths()
+        {
+            int largestLineNumber = Math.Max(1, allLines.Count);
+            int lineNumberWidth = showLineNumbers
+                ? Math.Max(
+                    55,
+                    TextRenderer.MeasureText(
+                        largestLineNumber.ToString(),
+                        linesListView.Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width + 20)
+                : 0;
+            lineNoColumn.Width = lineNumberWidth;
+
+            int availableWidth =
+                linesListView.ClientSize.Width -
+                lineNumberWidth -
+                SystemInformation.VerticalScrollBarWidth -
+                6;
+            lineTextColumn.Width = Math.Max(120, availableWidth);
         }
     }
 }

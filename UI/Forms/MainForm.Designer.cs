@@ -8,9 +8,12 @@ namespace DSTVER.UI.Forms
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing)
             {
-                components.Dispose();
+                mainFormClosing = true;
+                geometryWorkCoordinator.Dispose();
+                geometryBuildCache.Dispose();
+                components?.Dispose();
             }
 
             base.Dispose(disposing);
@@ -20,6 +23,7 @@ namespace DSTVER.UI.Forms
 
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             commandStrip = new ToolStrip();
             mainLayout = new TableLayoutPanel();
             splitWorkspace = new SplitContainer();
@@ -48,8 +52,11 @@ namespace DSTVER.UI.Forms
             captureInlineButton = new Button();
             statusStrip = new StatusStrip();
             statusLabel = new ToolStripStatusLabel();
+            geometryProgressStatusLabel = new ToolStripStatusLabel();
+            geometryProgressBar = new ToolStripProgressBar();
             statusLifecycleLabel = new ToolStripStatusLabel();
             importFileDialog = new OpenFileDialog();
+            inlineToolTip = new ToolTip(components);
             mainLayout.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitWorkspace).BeginInit();
             splitWorkspace.Panel1.SuspendLayout();
@@ -213,6 +220,7 @@ namespace DSTVER.UI.Forms
             viewportHostPanel.Name = "viewportHostPanel";
             viewportHostPanel.Size = new Size(820, 853);
             viewportHostPanel.TabIndex = 0;
+            viewportHostPanel.Resize += viewportHostPanel_Resize;
             // 
             // glControl
             // 
@@ -376,11 +384,11 @@ namespace DSTVER.UI.Forms
             // 
             exportSTLInlineButton.Location = new Point(3, 3);
             exportSTLInlineButton.Margin = new Padding(3, 3, 3, 12);
-            exportSTLInlineButton.MinimumSize = new Size(260, 48);
+            exportSTLInlineButton.MinimumSize = new Size(140, 48);
             exportSTLInlineButton.Name = "exportSTLInlineButton";
             exportSTLInlineButton.Size = new Size(304, 50);
             exportSTLInlineButton.TabIndex = 0;
-            exportSTLInlineButton.Text = "Export STL";
+            exportSTLInlineButton.Text = "Validated STL (Beta)";
             exportSTLInlineButton.UseVisualStyleBackColor = true;
             exportSTLInlineButton.Click += exportSTLButton_Click;
             // 
@@ -388,11 +396,11 @@ namespace DSTVER.UI.Forms
             // 
             exportSTEPInlineButton.Location = new Point(3, 65);
             exportSTEPInlineButton.Margin = new Padding(3, 3, 3, 12);
-            exportSTEPInlineButton.MinimumSize = new Size(260, 48);
+            exportSTEPInlineButton.MinimumSize = new Size(140, 48);
             exportSTEPInlineButton.Name = "exportSTEPInlineButton";
             exportSTEPInlineButton.Size = new Size(304, 50);
             exportSTEPInlineButton.TabIndex = 1;
-            exportSTEPInlineButton.Text = "Export STEP";
+            exportSTEPInlineButton.Text = "Faceted STEP (Beta)";
             exportSTEPInlineButton.UseVisualStyleBackColor = true;
             exportSTEPInlineButton.Click += exportSTEPButton_Click;
             // 
@@ -400,17 +408,23 @@ namespace DSTVER.UI.Forms
             // 
             captureInlineButton.Location = new Point(3, 127);
             captureInlineButton.Margin = new Padding(3, 3, 3, 12);
-            captureInlineButton.MinimumSize = new Size(260, 48);
+            captureInlineButton.MinimumSize = new Size(140, 48);
             captureInlineButton.Name = "captureInlineButton";
             captureInlineButton.Size = new Size(304, 50);
             captureInlineButton.TabIndex = 2;
-            captureInlineButton.Text = "Capture Screenshot";
+            captureInlineButton.Text = "Screenshot";
             captureInlineButton.UseVisualStyleBackColor = true;
             captureInlineButton.Click += printScreenButton_Click;
             // 
             // statusStrip
             // 
-            statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, statusLifecycleLabel });
+            statusStrip.Items.AddRange(new ToolStripItem[]
+            {
+                statusLabel,
+                geometryProgressStatusLabel,
+                geometryProgressBar,
+                statusLifecycleLabel
+            });
             statusStrip.Location = new Point(0, 878);
             statusStrip.Name = "statusStrip";
             statusStrip.Size = new Size(1440, 22);
@@ -423,6 +437,21 @@ namespace DSTVER.UI.Forms
             statusLabel.TextAlign = ContentAlignment.MiddleLeft;
             statusLabel.Size = new Size(219, 17);
             statusLabel.Text = "Ready. Press Ctrl+K for command search.";
+            //
+            // geometryProgressStatusLabel
+            //
+            geometryProgressStatusLabel.Name = "geometryProgressStatusLabel";
+            geometryProgressStatusLabel.Size = new Size(108, 17);
+            geometryProgressStatusLabel.Text = "Building geometry";
+            geometryProgressStatusLabel.Visible = false;
+            //
+            // geometryProgressBar
+            //
+            geometryProgressBar.MarqueeAnimationSpeed = 24;
+            geometryProgressBar.Name = "geometryProgressBar";
+            geometryProgressBar.Size = new Size(160, 16);
+            geometryProgressBar.Style = ProgressBarStyle.Marquee;
+            geometryProgressBar.Visible = false;
             //
             // statusLifecycleLabel
             //
@@ -505,8 +534,11 @@ namespace DSTVER.UI.Forms
         private Button captureInlineButton;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel statusLabel;
+        private ToolStripStatusLabel geometryProgressStatusLabel;
+        private ToolStripProgressBar geometryProgressBar;
         private ToolStripStatusLabel statusLifecycleLabel;
         private OpenFileDialog importFileDialog;
+        private ToolTip inlineToolTip;
     }
 }
 

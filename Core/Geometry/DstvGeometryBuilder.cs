@@ -11,9 +11,13 @@ namespace DSTVER.Core.Geometry
 {
     public static class DstvGeometryBuilder
     {
+        public const string AlgorithmVersion = "validated-solid-preview-2026.07.25.2";
+
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
         private const float MarkingSurfaceOffset = 0.2f;
+        private const double CompoundHoleCenterToleranceMm = 0.05;
+        private const double CompoundHoleDimensionToleranceMm = 0.05;
 
         private enum HoleCoordinateMode
         {
@@ -113,6 +117,37 @@ namespace DSTVER.Core.Geometry
             public List<ContourEdgePreparation> EdgePreparations { get; } = new();
         }
 
+        private readonly struct BProfileCountersinkGroup
+        {
+            public BProfileCountersinkGroup(
+                DstvHoleOperation countersink,
+                DstvHoleOperation core)
+            {
+                Countersink = countersink;
+                Core = core;
+            }
+
+            public DstvHoleOperation Countersink { get; }
+            public DstvHoleOperation Core { get; }
+        }
+
+        private readonly struct BProfileStagedHoleSurface
+        {
+            public BProfileStagedHoleSurface(
+                int holeIndex,
+                DstvFace entryFace,
+                float shoulderDepth)
+            {
+                HoleIndex = holeIndex;
+                EntryFace = entryFace;
+                ShoulderDepth = shoulderDepth;
+            }
+
+            public int HoleIndex { get; }
+            public DstvFace EntryFace { get; }
+            public float ShoulderDepth { get; }
+        }
+
         public static GeometryBuildResult Build(DstvPartModel part, GeometryBuildOptions? options = null)
         {
             options ??= new GeometryBuildOptions();
@@ -132,15 +167,63 @@ namespace DSTVER.Core.Geometry
                 {
                     LineNumber = 0,
                     Code = part.Header.StCodeProfile,
-                    Message = options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ApproximateTriangleCuts
-                        ? "Using legacy profile mesh for non-'B' profile. Directional BO hole cuts are applied where possible."
-                        : "Using bounded legacy profile stock with source-mapped BO preview contours."
+                    Message = options.LegacyPreviewOperationMode switch
+                    {
+                        LegacyPreviewOperationMode.ApproximateTriangleCuts =>
+                            "Using legacy profile mesh for non-'B' profile. Directional BO hole cuts are applied where possible.",
+                        LegacyPreviewOperationMode.ValidatedSolidPreview =>
+                            "Attempting topology-validated coherent profile stock with supported AK, IK, and BO features applied to the physical preview.",
+                        _ =>
+                            "Using bounded legacy profile stock with source-mapped BO preview contours."
+                    }
                 });
 
-                Mesh legacyMesh = BuildLegacyProfileMesh(part.Header);
+                bool validatedSolidPreview =
+                    options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ValidatedSolidPreview;
+                bool validatedSolidPreviewFellBack = false;
+                HashSet<int> previewAppliedOperationLines = [];
+                Mesh legacyMesh;
+                Mesh? profileBoundarySourceMesh;
+                if (validatedSolidPreview)
+                {
+                    var validatedAttemptWarnings = new List<DstvParseWarning>();
+                    try
+                    {
+                        legacyMesh = BuildValidatedLegacySolidPreview(
+                            part,
+                            options,
+                            validatedAttemptWarnings,
+                            out profileBoundarySourceMesh,
+                            out previewAppliedOperationLines);
+                        warnings.AddRange(validatedAttemptWarnings);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        validatedSolidPreviewFellBack = true;
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = 0,
+                            Code = "VALIDATED-SOLID-PREVIEW-BLOCKED",
+                            Message =
+                                $"Validated solid feature build was rejected: {exception.Message} " +
+                                "A coherent nominal section is shown; bounded source-intent " +
+                                "evidence is retained where it maps to that stock."
+                        });
+                        legacyMesh = UnifiedProfileMeshBuilder.BuildNominal(
+                            part.Header,
+                            options.ArcSegments);
+                        profileBoundarySourceMesh = CloneMesh(legacyMesh);
+                    }
+                }
+                else
+                {
+                    legacyMesh = BuildLegacyProfileMesh(part.Header);
+                    profileBoundarySourceMesh = null;
+                }
+
                 bool hasRenderableStock = legacyMesh.Vertices.Count >= 3 &&
                     legacyMesh.Triangles.Count >= 3;
-                Mesh? profileBoundarySourceMesh = hasRenderableStock
+                profileBoundarySourceMesh ??= hasRenderableStock
                     ? CloneMesh(legacyMesh)
                     : null;
                 if (!hasRenderableStock)
@@ -165,26 +248,33 @@ namespace DSTVER.Core.Geometry
                         warnings,
                         HoleCoordinateMode.LegacyProfile);
                 }
-                else if (hasRenderableStock && part.Holes.Count > 0)
+                else if (hasRenderableStock &&
+                    part.Holes.Count > 0 &&
+                    options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.SemanticOverlayOnly)
                 {
                     warnings.Add(new DstvParseWarning
                     {
                         LineNumber = 0,
                         Code = "BO-PREVIEW",
-                        Message = "Safe preview shows BO source boundaries without applying sampled triangle cuts."
+                        Message = "Safe preview maps valid BO source boundaries without applying sampled triangle cuts."
                     });
                 }
 
                 options.CancellationToken.ThrowIfCancellationRequested();
                 List<Polyline3> legacyContourOverlays =
                     hasRenderableStock &&
-                    options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.SemanticOverlayOnly
+                    options.LegacyPreviewOperationMode is
+                        LegacyPreviewOperationMode.SemanticOverlayOnly or
+                        LegacyPreviewOperationMode.ValidatedSolidPreview
                         ? BuildBoundedPreviewContourOverlays(
                             part,
                             part.Header,
                             profileBoundarySourceMesh!,
                             HoleCoordinateMode.LegacyProfile,
-                            options)
+                            options,
+                            warnings,
+                            includeManufacturingIntentContours:
+                                validatedSolidPreviewFellBack)
                         : hasRenderableStock
                             ? BuildContourOverlays(
                                 part,
@@ -201,7 +291,7 @@ namespace DSTVER.Core.Geometry
 
                 (ImmutableArray<Diagnostic> previewDiagnostics,
                     ImmutableArray<OperationAccountingRecord> previewAccounting) =
-                    CreatePreviewOperationEvidence(part);
+                    CreatePreviewOperationEvidence(part, previewAppliedOperationLines);
 
                 var legacyResult = new GeometryBuildResult
                 {
@@ -232,8 +322,20 @@ namespace DSTVER.Core.Geometry
             Mesh? bProfileBoundarySourceMesh = null;
             try
             {
-                mesh = BuildBProfileMesh(part, options, warnings);
-                ApplyCutPlanes(part.Cuts, part.Header, mesh, warnings);
+                var previewAppliedOperationLines = new HashSet<int>();
+                var topologyIntegratedHoles = new HashSet<DstvHoleOperation>();
+                mesh = BuildBProfileMesh(
+                    part,
+                    options,
+                    warnings,
+                    previewAppliedOperationLines,
+                    topologyIntegratedHoles);
+                ApplyCutPlanes(
+                    part.Cuts,
+                    part.Header,
+                    mesh,
+                    warnings,
+                    previewAppliedOperationLines);
                 // Preserve AK/IK/SC boundaries, but capture them before directional-hole
                 // refinement can turn the display mesh into dense triangle soup.
                 bProfileBoundarySourceMesh = CloneMesh(mesh);
@@ -241,10 +343,11 @@ namespace DSTVER.Core.Geometry
                 double plateThickness = ResolvePlateThickness(part.Header);
                 List<DstvHoleOperation> directionalHoles = part.Holes
                     .Where(hole =>
-                        hole.Face is DstvFace.Top or DstvFace.Bottom ||
-                        (hole.Face is DstvFace.Front or DstvFace.Behind &&
-                         hole.Depth > 0 &&
-                         hole.Depth < plateThickness))
+                        !topologyIntegratedHoles.Contains(hole) &&
+                        (hole.Face is DstvFace.Top or DstvFace.Bottom ||
+                         (hole.Face is DstvFace.Front or DstvFace.Behind &&
+                          hole.Depth > 0 &&
+                          hole.Depth < plateThickness)))
                     .ToList();
 
                 List<TriangleFace> bProfileHoleWallTriangles = new();
@@ -256,10 +359,17 @@ namespace DSTVER.Core.Geometry
                         part.Header,
                         options,
                         warnings,
-                        HoleCoordinateMode.BProfile);
+                        HoleCoordinateMode.BProfile,
+                        previewAppliedOperationLines);
                 }
 
-                List<Polyline3> contourOverlays = BuildContourOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options);
+                List<Polyline3> contourOverlays = BuildContourOverlays(
+                    part,
+                    part.Header,
+                    mesh,
+                    HoleCoordinateMode.BProfile,
+                    options,
+                    topologyIntegratedHoles);
                 List<Polyline3> markingOverlays = BuildMarkingOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options, warnings);
                 AppendTriangleFacesToMesh(mesh, bProfileHoleWallTriangles);
 
@@ -275,7 +385,9 @@ namespace DSTVER.Core.Geometry
 
                 (ImmutableArray<Diagnostic> previewDiagnostics,
                     ImmutableArray<OperationAccountingRecord> previewAccounting) =
-                    CreatePreviewOperationEvidence(part);
+                    CreatePreviewOperationEvidence(
+                        part,
+                        previewAppliedOperationLines);
                 result = new GeometryBuildResult
                 {
                     SolidMesh = result.SolidMesh,
@@ -341,16 +453,22 @@ namespace DSTVER.Core.Geometry
             Headerizer header,
             Mesh nominalStock,
             HoleCoordinateMode coordinateMode,
-            GeometryBuildOptions options)
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings,
+            bool includeManufacturingIntentContours)
         {
             options.CancellationToken.ThrowIfCancellationRequested();
 
             // Generate each source hole independently from its descriptor. This guarantees
             // that one successfully mapped BO row cannot suppress another row's overlay,
             // while avoiding the globally subdivided cut mesh that caused the UI freeze.
-            var overlays = new List<Polyline3>(part.Holes.Count * 2);
+            var overlays = new List<Polyline3>(
+                part.Holes.Count * 2 +
+                part.OuterBorders.Count +
+                part.InnerBorders.Count);
             List<TriangleFace> triangles = ExtractTriangleSoup(nominalStock);
             int ringSegments = Math.Clamp(options.ArcSegments * 2, 24, 96);
+            int boPolylineCount = 0;
             foreach (DstvHoleOperation hole in part.Holes)
             {
                 options.CancellationToken.ThrowIfCancellationRequested();
@@ -360,11 +478,20 @@ namespace DSTVER.Core.Geometry
                         coordinateMode,
                         triangles,
                         out HoleCutDescriptor descriptor,
-                        out _))
+                        out string mappingFailure))
                 {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = hole.LineNumber,
+                        Code = "BO-OVERLAY-OMITTED",
+                        Message =
+                            "Bounded BO source-intent evidence could not be mapped: " +
+                            mappingFailure
+                    });
                     continue;
                 }
 
+                int countBeforeHole = overlays.Count;
                 AddDescriptorRing(overlays, descriptor, descriptor.EntryCoord, ringSegments);
                 if (descriptor.Depth > Epsilon)
                 {
@@ -376,10 +503,479 @@ namespace DSTVER.Core.Geometry
                         AddDescriptorRing(overlays, descriptor, exitCoord, ringSegments);
                     }
                 }
+
+                boPolylineCount += overlays.Count - countBeforeHole;
+            }
+
+            if (includeManufacturingIntentContours)
+            {
+                int akPolylineCount = AppendBoundedSourceContourOverlays(
+                    overlays,
+                    part.OuterBorders,
+                    header,
+                    coordinateMode,
+                    options,
+                    warnings);
+                int ikPolylineCount = AppendBoundedSourceContourOverlays(
+                    overlays,
+                    part.InnerBorders,
+                    header,
+                    coordinateMode,
+                    options,
+                    warnings);
+                int scPolylineCount = AppendBoundedCutPlaneOverlays(
+                    overlays,
+                    part.Cuts,
+                    header,
+                    coordinateMode,
+                    triangles,
+                    options,
+                    warnings);
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = 0,
+                    Code = "SOURCE-INTENT-OVERLAY-EVIDENCE",
+                    Message =
+                        "Generated bounded source-intent polyline evidence: " +
+                        $"BO={boPolylineCount}, AK={akPolylineCount}, " +
+                        $"IK={ikPolylineCount}, SC={scPolylineCount}."
+                });
             }
 
             return overlays;
         }
+
+        private static int AppendBoundedSourceContourOverlays(
+            ICollection<Polyline3> overlays,
+            IReadOnlyList<DstvContourBlock> blocks,
+            Headerizer header,
+            HoleCoordinateMode coordinateMode,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings)
+        {
+            int appended = 0;
+            int arcSegments = Math.Clamp(options.ArcSegments, 8, 96);
+            float length = header.NbLength > 0 ? header.NbLength : 0f;
+            foreach (DstvContourBlock block in blocks)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+                List<IGrouping<DstvFace, DstvContourPoint>> faceGroups = block.Points
+                    .Where(point => point.Face != DstvFace.Unknown)
+                    .GroupBy(point => point.Face)
+                    .ToList();
+                if (faceGroups.Count == 0)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = block.StartLine,
+                        Code = $"{block.Code}-OVERLAY-OMITTED",
+                        Message =
+                            "Bounded source-intent contour evidence has no supported " +
+                            "physical face mapping."
+                    });
+                    continue;
+                }
+
+                foreach (IGrouping<DstvFace, DstvContourPoint> faceGroup in faceGroups)
+                {
+                    List<DstvContourPoint> facePoints = faceGroup.ToList();
+                    List<Vector2> ring = ExpandRawContour(
+                        block.Code,
+                        facePoints,
+                        arcSegments,
+                        warnings);
+                    if (ring.Count < 3 ||
+                        ring.Any(point =>
+                            !float.IsFinite(point.X) ||
+                            !float.IsFinite(point.Y)) ||
+                        !TryCreateBoundedSourceFacePlacement(
+                            faceGroup.Key,
+                            header,
+                            coordinateMode,
+                            out PlanePlacement placement))
+                    {
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = block.StartLine,
+                            Code = $"{block.Code}-OVERLAY-OMITTED",
+                            Message =
+                                $"Bounded source-intent contour evidence for face " +
+                                $"{faceGroup.Key} could not be mapped."
+                        });
+                        continue;
+                    }
+
+                    float faceSpan = faceGroup.Key is DstvFace.Front or DstvFace.Behind
+                        ? header.NbProfileHeight
+                        : ResolveTopBottomSpan(header, coordinateMode);
+                    if (length <= Epsilon || faceSpan <= Epsilon)
+                    {
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = block.StartLine,
+                            Code = $"{block.Code}-OVERLAY-OMITTED",
+                            Message =
+                                "Bounded source-intent contour evidence has no finite " +
+                                "nominal face domain."
+                        });
+                        continue;
+                    }
+
+                    List<Vector2> faceDomain = BuildDefaultOuter(length, faceSpan);
+                    List<List<Vector2>> boundedPaths;
+                    bool wasClipped;
+                    if (IsPolylineInsideMaterialDomain(ring, closed: true, faceDomain))
+                    {
+                        boundedPaths = new List<List<Vector2>> { ring };
+                        wasClipped = false;
+                    }
+                    else
+                    {
+                        boundedPaths = ClipPolylineToMaterialDomain(
+                            ring,
+                            closed: true,
+                            faceDomain);
+                        wasClipped = true;
+                    }
+
+                    if (boundedPaths.Count == 0)
+                    {
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = block.StartLine,
+                            Code = $"{block.Code}-OVERLAY-OMITTED",
+                            Message =
+                                $"Source contour on face {faceGroup.Key} does not " +
+                                "intersect the bounded nominal face domain."
+                        });
+                        continue;
+                    }
+
+                    foreach (List<Vector2> path in boundedPaths)
+                    {
+                        if (path.Count < 2)
+                        {
+                            continue;
+                        }
+
+                        overlays.Add(new Polyline3
+                        {
+                            Closed = !wasClipped && path.Count >= 3,
+                            Points = path
+                                .Select(point => placement.PointAt(
+                                    point.X,
+                                    point.Y,
+                                    MarkingSurfaceOffset))
+                                .ToList()
+                        });
+                        appended++;
+                    }
+                }
+            }
+
+            return appended;
+        }
+
+        private static bool TryCreateBoundedSourceFacePlacement(
+            DstvFace face,
+            Headerizer header,
+            HoleCoordinateMode coordinateMode,
+            out PlanePlacement placement)
+        {
+            placement = default;
+            var originProbe = new DstvHoleOperation
+            {
+                Face = face,
+                X = 0,
+                Y = 0,
+                Diameter = 1
+            };
+            if (!TryResolveHoleMapping(
+                    originProbe,
+                    header,
+                    coordinateMode,
+                    out HoleAxis axis,
+                    out int entrySign,
+                    out float originA,
+                    out float originB) ||
+                !TryGetMarkingAxes(
+                    coordinateMode,
+                    axis,
+                    entrySign,
+                    0f,
+                    out Vector3 axisX,
+                    out Vector3 axisY))
+            {
+                return false;
+            }
+
+            float faceCoordinate =
+                coordinateMode == HoleCoordinateMode.LegacyProfile &&
+                TryResolvePreferredLegacyFacePlane(
+                    header,
+                    axis,
+                    entrySign,
+                    out float semanticCoordinate)
+                    ? semanticCoordinate
+                    : ResolveNominalFaceEntryCoordinate(header, axis, entrySign);
+            if (!float.IsFinite(faceCoordinate))
+            {
+                return false;
+            }
+
+            Vector3 origin = ComposePointFromMapping(
+                coordinateMode,
+                axis,
+                faceCoordinate,
+                originA,
+                originB);
+            Vector3 normal = GetAxisVector(axis) * entrySign;
+            placement = new PlanePlacement(origin, axisX, axisY, normal);
+            return true;
+        }
+
+        private static int AppendBoundedCutPlaneOverlays(
+            ICollection<Polyline3> overlays,
+            IReadOnlyList<DstvCutPlaneOperation> cuts,
+            Headerizer header,
+            HoleCoordinateMode coordinateMode,
+            IReadOnlyList<TriangleFace> triangles,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings)
+        {
+            const int maximumSegmentsPerCut = 4_096;
+            const float planeTolerance = 1e-4f;
+            int appended = 0;
+            foreach (DstvCutPlaneOperation cut in cuts)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+                Vector3 sourcePoint = new(
+                    (float)cut.PointX,
+                    (float)cut.PointY,
+                    (float)cut.PointZ);
+                Vector3 sourceNormal = new(
+                    (float)cut.NormalX,
+                    (float)cut.NormalY,
+                    (float)cut.NormalZ);
+                if (!IsFinite(sourcePoint) ||
+                    !IsFinite(sourceNormal) ||
+                    sourceNormal.LengthSquared() <= Epsilon)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = cut.LineNumber,
+                        Code = "SC-OVERLAY-OMITTED",
+                        Message =
+                            "Bounded SC source-intent evidence requires a finite, " +
+                            "non-zero plane normal."
+                    });
+                    continue;
+                }
+
+                Vector3 planePoint = MapPiecePointToWorld(
+                    sourcePoint,
+                    header,
+                    coordinateMode);
+                Vector3 planeNormal = coordinateMode == HoleCoordinateMode.BProfile
+                    ? sourceNormal
+                    : new Vector3(
+                        sourceNormal.Y,
+                        sourceNormal.Z,
+                        sourceNormal.X);
+                if (!IsFinite(planePoint) ||
+                    !IsFinite(planeNormal) ||
+                    planeNormal.LengthSquared() <= Epsilon)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = cut.LineNumber,
+                        Code = "SC-OVERLAY-OMITTED",
+                        Message =
+                            "Bounded SC source-intent evidence could not map the " +
+                            "source plane into preview coordinates."
+                    });
+                    continue;
+                }
+
+                planeNormal = Vector3.Normalize(planeNormal);
+                var segments =
+                    new Dictionary<ContourEdgeKey, (Vector3 A, Vector3 B)>();
+                foreach (TriangleFace triangle in triangles)
+                {
+                    options.CancellationToken.ThrowIfCancellationRequested();
+                    float da = Vector3.Dot(triangle.A - planePoint, planeNormal);
+                    float db = Vector3.Dot(triangle.B - planePoint, planeNormal);
+                    float dc = Vector3.Dot(triangle.C - planePoint, planeNormal);
+                    if (Math.Abs(da) <= planeTolerance &&
+                        Math.Abs(db) <= planeTolerance &&
+                        Math.Abs(dc) <= planeTolerance)
+                    {
+                        continue;
+                    }
+
+                    var intersections = new List<Vector3>(3);
+                    AppendPlaneEdgeIntersection(
+                        intersections,
+                        triangle.A,
+                        da,
+                        triangle.B,
+                        db,
+                        planeTolerance);
+                    AppendPlaneEdgeIntersection(
+                        intersections,
+                        triangle.B,
+                        db,
+                        triangle.C,
+                        dc,
+                        planeTolerance);
+                    AppendPlaneEdgeIntersection(
+                        intersections,
+                        triangle.C,
+                        dc,
+                        triangle.A,
+                        da,
+                        planeTolerance);
+                    if (intersections.Count < 2 ||
+                        !TrySelectFarthestPair(
+                            intersections,
+                            out Vector3 segmentA,
+                            out Vector3 segmentB) ||
+                        Vector3.DistanceSquared(segmentA, segmentB) <=
+                            planeTolerance * planeTolerance)
+                    {
+                        continue;
+                    }
+
+                    segments.TryAdd(
+                        ContourEdgeKey.Create(segmentA, segmentB),
+                        (segmentA, segmentB));
+                    if (segments.Count >= maximumSegmentsPerCut)
+                    {
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = cut.LineNumber,
+                            Code = "SC-OVERLAY-TRUNCATED",
+                            Message =
+                                $"Bounded SC source-intent evidence reached the " +
+                                $"{maximumSegmentsPerCut} segment safety limit."
+                        });
+                        break;
+                    }
+                }
+
+                if (segments.Count == 0)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = cut.LineNumber,
+                        Code = "SC-OVERLAY-OMITTED",
+                        Message =
+                            "The SC source plane does not intersect the bounded " +
+                            "nominal preview stock."
+                    });
+                    continue;
+                }
+
+                foreach ((Vector3 a, Vector3 b) in segments.Values)
+                {
+                    overlays.Add(new Polyline3
+                    {
+                        Closed = false,
+                        Points = new List<Vector3> { a, b }
+                    });
+                    appended++;
+                }
+            }
+
+            return appended;
+        }
+
+        private static void AppendPlaneEdgeIntersection(
+            ICollection<Vector3> intersections,
+            Vector3 a,
+            float distanceA,
+            Vector3 b,
+            float distanceB,
+            float tolerance)
+        {
+            if (Math.Abs(distanceA) <= tolerance)
+            {
+                AddUniquePoint(intersections, a, tolerance);
+            }
+
+            if (Math.Abs(distanceB) <= tolerance)
+            {
+                AddUniquePoint(intersections, b, tolerance);
+            }
+
+            bool crosses =
+                (distanceA < -tolerance && distanceB > tolerance) ||
+                (distanceA > tolerance && distanceB < -tolerance);
+            if (!crosses)
+            {
+                return;
+            }
+
+            float denominator = distanceA - distanceB;
+            if (Math.Abs(denominator) <= tolerance)
+            {
+                return;
+            }
+
+            float parameter = Math.Clamp(distanceA / denominator, 0f, 1f);
+            AddUniquePoint(
+                intersections,
+                a + (b - a) * parameter,
+                tolerance);
+        }
+
+        private static void AddUniquePoint(
+            ICollection<Vector3> points,
+            Vector3 candidate,
+            float tolerance)
+        {
+            float toleranceSquared = tolerance * tolerance;
+            if (points.Any(point =>
+                    Vector3.DistanceSquared(point, candidate) <= toleranceSquared))
+            {
+                return;
+            }
+
+            points.Add(candidate);
+        }
+
+        private static bool TrySelectFarthestPair(
+            IReadOnlyList<Vector3> points,
+            out Vector3 first,
+            out Vector3 second)
+        {
+            first = Vector3.Zero;
+            second = Vector3.Zero;
+            float greatestDistanceSquared = 0f;
+            for (int left = 0; left < points.Count; left++)
+            {
+                for (int right = left + 1; right < points.Count; right++)
+                {
+                    float distanceSquared =
+                        Vector3.DistanceSquared(points[left], points[right]);
+                    if (distanceSquared <= greatestDistanceSquared)
+                    {
+                        continue;
+                    }
+
+                    greatestDistanceSquared = distanceSquared;
+                    first = points[left];
+                    second = points[right];
+                }
+            }
+
+            return greatestDistanceSquared > 0f;
+        }
+
+        private static bool IsFinite(Vector3 point) =>
+            float.IsFinite(point.X) &&
+            float.IsFinite(point.Y) &&
+            float.IsFinite(point.Z);
 
         private static void AddDescriptorRing(
             ICollection<Polyline3> overlays,
@@ -410,14 +1006,45 @@ namespace DSTVER.Core.Geometry
         private static (
             ImmutableArray<Diagnostic> Diagnostics,
             ImmutableArray<OperationAccountingRecord> Accounting) CreatePreviewOperationEvidence(
-                DstvPartModel part)
+                DstvPartModel part,
+                IReadOnlySet<int>? previewAppliedOperationLines = null)
         {
             var diagnostics = part.Diagnostics.ToBuilder();
             var accounting = ImmutableArray.CreateBuilder<OperationAccountingRecord>(
                 part.OperationAccounting.Length);
+            previewAppliedOperationLines ??= new HashSet<int>();
 
             foreach (OperationAccountingRecord operation in part.OperationAccounting)
             {
+                bool representedInPreview = operation.SourceSpans.Any(span =>
+                    previewAppliedOperationLines.Any(line =>
+                        line >= span.StartLine && line <= span.EndLine));
+                if (representedInPreview)
+                {
+                    var previewAppliedDiagnostic = new Diagnostic(
+                        "DSTV-PREVIEW-OPERATION-APPLIED-APPROXIMATELY",
+                        DiagnosticSeverity.BlockingError,
+                        DiagnosticStage.Geometry,
+                        $"Operation {operation.SourceFeatureId} is represented wholly or " +
+                        "partially in the topology-gated beta preview mesh, but it has not " +
+                        "passed canonical semantic and dimensional certification.",
+                        "The reference mesh contains this source-linked preview feature, while " +
+                        "qualifiers such as preparations or analytic curvature may remain approximate.",
+                        "Review the feature disclosure and verify the beta mesh in the intended " +
+                        "viewer or slicer.",
+                        operation.SourceSpans[0],
+                        operation.SourceFeatureId,
+                        rawValue: operation.SemanticKind);
+                    diagnostics.Add(previewAppliedDiagnostic);
+                    accounting.Add(OperationAccountingRecord.PreviewApplied(
+                        operation.SourceFeatureId,
+                        operation.SourceSpans,
+                        operation.SemanticKind,
+                        [$"preview-solid:{operation.SourceFeatureId}"],
+                        previewAppliedDiagnostic));
+                    continue;
+                }
+
                 if (operation.Status == OperationAccountingStatus.Blocked &&
                     operation.Diagnostic is { IsBlocking: true })
                 {
@@ -429,9 +1056,9 @@ namespace DSTVER.Core.Geometry
                     "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Geometry,
-                    $"Operation {operation.SourceFeatureId} is displayed only as preview intent and was not applied to canonical topology.",
-                    "The nominal preview may omit or approximate this manufacturing operation and cannot be measured or exported as certified manufacturing geometry.",
-                    "Use a certified canonical profile/feature implementation before relying on this operation.",
+                    $"Operation {operation.SourceFeatureId} is displayed as source intent but was not applied to the solid display mesh.",
+                    "A beta model export can therefore omit this operation even when its overlay is visible in DSTVER.",
+                    "Review the operation disclosure and compare the display model with the source NC1 program.",
                     operation.SourceSpans[0],
                     operation.SourceFeatureId,
                     rawValue: operation.SemanticKind);
@@ -463,18 +1090,25 @@ namespace DSTVER.Core.Geometry
             return clone;
         }
 
-        private static Mesh BuildBProfileMesh(DstvPartModel part, GeometryBuildOptions options, List<DstvParseWarning> warnings)
+        private static Mesh BuildBProfileMesh(
+            DstvPartModel part,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings,
+            ISet<int> previewAppliedOperationLines,
+            ISet<DstvHoleOperation> topologyIntegratedHoles)
         {
             Headerizer header = part.Header;
             bool overlayDebug = OverlayDebugLogger.ShouldLogProfile(header.StCodeProfile);
             double length = header.NbLength > 0 ? header.NbLength : 1.0;
             double height = header.NbProfileHeight > 0 ? header.NbProfileHeight : 1.0;
             double thickness = ResolvePlateThickness(header);
+            var integratedOperationLines = new HashSet<int>();
 
             List<Vector2> outerRing = BuildDefaultOuter(length, height);
             List<Vector2> outerTopRing = outerRing;
             List<Vector2> outerBottomRing = outerRing;
             ExpandedContour? expandedOuter = null;
+            DstvContourBlock? appliedOuterContour = null;
 
             List<DstvContourBlock> outerCandidates = part.OuterBorders
                 .Where(block => block.Points.Any(p => p.Face is DstvFace.Front or DstvFace.Behind))
@@ -484,6 +1118,7 @@ namespace DSTVER.Core.Geometry
             {
                 expandedOuter = ExpandContourWithEdgePrep(outerCandidates[0], options.ArcSegments, warnings, (float)thickness);
                 outerRing = expandedOuter.Ring;
+                appliedOuterContour = outerCandidates[0];
                 if (outerCandidates.Count > 1)
                 {
                     warnings.Add(new DstvParseWarning
@@ -495,7 +1130,24 @@ namespace DSTVER.Core.Geometry
                 }
             }
 
-            var holeRings = new List<List<Vector2>>();
+            var holeRingsTop = new List<List<Vector2>>();
+            var holeRingsBottom = new List<List<Vector2>>();
+            var stagedHoleSurfaces = new List<BProfileStagedHoleSurface>();
+            var stagedHoleOperationLines = new HashSet<int>();
+            var stagedHoleOperations = new HashSet<DstvHoleOperation>();
+            List<BProfileCountersinkGroup> countersinkGroups =
+                FindBProfileCountersinkGroups(part.Holes, thickness);
+            var countersinkGroupByOperation = new Dictionary<DstvHoleOperation, BProfileCountersinkGroup>();
+            foreach (BProfileCountersinkGroup group in countersinkGroups)
+            {
+                countersinkGroupByOperation[group.Countersink] = group;
+                countersinkGroupByOperation[group.Core] = group;
+            }
+            var appliedCountersinkGroups = new HashSet<DstvHoleOperation>();
+            var rejectedCountersinkGroups = new HashSet<DstvHoleOperation>();
+            IReadOnlyList<Vector2> materialDomain = outerRing.Count >= 3
+                ? outerRing
+                : BuildDefaultOuter(length, height);
             foreach (DstvContourBlock inner in part.InnerBorders)
             {
                 if (!inner.Points.Any(p => p.Face is DstvFace.Front or DstvFace.Behind))
@@ -510,15 +1162,113 @@ namespace DSTVER.Core.Geometry
                 }
 
                 List<Vector2> ring = ExpandContour(inner, options.ArcSegments, warnings);
-                if (ring.Count >= 3)
+                if (ring.Count >= 3 &&
+                    IsPolylineInsideMaterialDomain(
+                        ring,
+                        closed: true,
+                        materialDomain))
                 {
-                    holeRings.Add(ring);
+                    holeRingsTop.Add(ring);
+                    holeRingsBottom.Add(new List<Vector2>(ring));
+                    AddContourOperationLines(integratedOperationLines, inner);
+                    continue;
                 }
+
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = inner.StartLine,
+                    Code = "IK",
+                    Message =
+                        "IK contour was skipped because it did not form a bounded opening " +
+                        "inside the applied B-profile material domain."
+                });
             }
 
             int circleSegments = Math.Max(8, options.ArcSegments);
             foreach (DstvHoleOperation hole in part.Holes)
             {
+                if (countersinkGroupByOperation.TryGetValue(
+                        hole,
+                        out BProfileCountersinkGroup countersinkGroup))
+                {
+                    DstvHoleOperation groupKey = countersinkGroup.Countersink;
+                    if (appliedCountersinkGroups.Contains(groupKey))
+                    {
+                        continue;
+                    }
+
+                    if (!rejectedCountersinkGroups.Contains(groupKey))
+                    {
+                        List<Vector2> entryRing = BuildCircleRing(
+                            (float)countersinkGroup.Countersink.X,
+                            (float)countersinkGroup.Countersink.Y,
+                            (float)(countersinkGroup.Countersink.Diameter * 0.5),
+                            circleSegments);
+                        List<Vector2> coreRing = BuildCircleRing(
+                            (float)countersinkGroup.Core.X,
+                            (float)countersinkGroup.Core.Y,
+                            (float)(countersinkGroup.Core.Diameter * 0.5),
+                            circleSegments);
+                        bool stagedFootprintIsValid =
+                            entryRing.Count >= 3 &&
+                            coreRing.Count == entryRing.Count &&
+                            IsPolylineInsideMaterialDomain(
+                                entryRing,
+                                closed: true,
+                                materialDomain) &&
+                            IsPolylineInsideMaterialDomain(
+                                coreRing,
+                                closed: true,
+                                materialDomain);
+                        if (stagedFootprintIsValid)
+                        {
+                            int stagedHoleIndex = holeRingsTop.Count;
+                            if (countersinkGroup.Countersink.Face == DstvFace.Front)
+                            {
+                                holeRingsTop.Add(entryRing);
+                                holeRingsBottom.Add(coreRing);
+                            }
+                            else
+                            {
+                                holeRingsTop.Add(coreRing);
+                                holeRingsBottom.Add(entryRing);
+                            }
+
+                            stagedHoleSurfaces.Add(new BProfileStagedHoleSurface(
+                                stagedHoleIndex,
+                                countersinkGroup.Countersink.Face,
+                                (float)countersinkGroup.Countersink.Depth));
+                            stagedHoleOperations.Add(countersinkGroup.Countersink);
+                            stagedHoleOperations.Add(countersinkGroup.Core);
+                            if (countersinkGroup.Countersink.LineNumber > 0)
+                            {
+                                stagedHoleOperationLines.Add(
+                                    countersinkGroup.Countersink.LineNumber);
+                            }
+
+                            if (countersinkGroup.Core.LineNumber > 0)
+                            {
+                                stagedHoleOperationLines.Add(
+                                    countersinkGroup.Core.LineNumber);
+                            }
+
+                            appliedCountersinkGroups.Add(groupKey);
+                            continue;
+                        }
+
+                        rejectedCountersinkGroups.Add(groupKey);
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = countersinkGroup.Countersink.LineNumber,
+                            Code = "BO",
+                            Message =
+                                "Coaxial countersink/core stages were not integrated because " +
+                                "their footprint does not lie inside the applied B-profile " +
+                                "material domain. The directional preview path remains available."
+                        });
+                    }
+                }
+
                 if (hole.Face is DstvFace.Top or DstvFace.Bottom)
                 {
                     continue;
@@ -531,6 +1281,28 @@ namespace DSTVER.Core.Geometry
                         LineNumber = hole.LineNumber,
                         Code = "BO",
                         Message = "Only front/back BO operations are applied for profile B in this version."
+                    });
+                    continue;
+                }
+
+                if (!double.IsFinite(hole.X) ||
+                    !double.IsFinite(hole.Y) ||
+                    !double.IsFinite(hole.Diameter) ||
+                    hole.Diameter <= Epsilon ||
+                    !double.IsFinite(hole.Depth) ||
+                    hole.Depth < 0d ||
+                    hole.SlotLength is double slotLength &&
+                        (!double.IsFinite(slotLength) || slotLength <= Epsilon) ||
+                    hole.SlotWidth is double slotWidth &&
+                        !double.IsFinite(slotWidth) ||
+                    hole.Angle is double angle &&
+                        !double.IsFinite(angle))
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = hole.LineNumber,
+                        Code = "BO",
+                        Message = "BO operation was skipped because its physical descriptor is non-finite or non-positive."
                     });
                     continue;
                 }
@@ -550,20 +1322,41 @@ namespace DSTVER.Core.Geometry
                     continue;
                 }
 
-                if (hole.SlotLength.HasValue)
-                {
-                    holeRings.Add(BuildSlotRing(
+                List<Vector2> holeRing = hole.SlotLength.HasValue
+                    ? BuildSlotRing(
                         (float)hole.X,
                         (float)hole.Y,
                         (float)hole.Diameter,
                         (float)hole.SlotLength.Value,
                         (float)(hole.SlotWidth ?? 0d),
                         (float)(hole.Angle ?? 0d),
-                        circleSegments));
-                }
-                else
+                        circleSegments)
+                    : BuildCircleRing(
+                        (float)hole.X,
+                        (float)hole.Y,
+                        (float)(hole.Diameter * 0.5),
+                        circleSegments);
+                if (!IsPolylineInsideMaterialDomain(
+                        holeRing,
+                        closed: true,
+                        materialDomain))
                 {
-                    holeRings.Add(BuildCircleRing((float)hole.X, (float)hole.Y, (float)(hole.Diameter * 0.5), circleSegments));
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = hole.LineNumber,
+                        Code = "BO",
+                        Message =
+                            "BO operation was skipped because its footprint does not lie " +
+                            "inside the applied B-profile material domain."
+                    });
+                    continue;
+                }
+
+                holeRingsTop.Add(holeRing);
+                holeRingsBottom.Add(new List<Vector2>(holeRing));
+                if (hole.LineNumber > 0)
+                {
+                    integratedOperationLines.Add(hole.LineNumber);
                 }
             }
 
@@ -579,6 +1372,7 @@ namespace DSTVER.Core.Geometry
                 outerTopRing = outerRing;
                 outerBottomRing = outerRing;
                 expandedOuter = null;
+                appliedOuterContour = null;
             }
             else
             {
@@ -656,7 +1450,7 @@ namespace DSTVER.Core.Geometry
                 outerBottomRing = alignedBottomRing;
             }
 
-            foreach (List<Vector2> hole in holeRings)
+            foreach (List<Vector2> hole in holeRingsTop.Concat(holeRingsBottom))
             {
                 if (hole.Count < 3)
                 {
@@ -669,18 +1463,158 @@ namespace DSTVER.Core.Geometry
                 }
             }
 
-            List<List<Vector2>> validHoleRings = holeRings.Where(h => h.Count >= 3).ToList();
-            return BuildExtrudedPolygonMesh(
+            List<List<Vector2>> validTopHoleRings =
+                holeRingsTop.Where(hole => hole.Count >= 3).ToList();
+            List<List<Vector2>> validBottomHoleRings =
+                holeRingsBottom.Where(hole => hole.Count >= 3).ToList();
+            Mesh mesh = BuildExtrudedPolygonMesh(
                 outerTopRing,
                 outerBottomRing,
-                validHoleRings,
-                validHoleRings,
+                validTopHoleRings,
+                validBottomHoleRings,
                 (float)length,
                 (float)height,
-                (float)thickness);
+                (float)thickness,
+                stagedHoleSurfaces);
+            if (mesh.Triangles.Count > 0)
+            {
+                if (appliedOuterContour is not null)
+                {
+                    AddContourOperationLines(
+                        integratedOperationLines,
+                        appliedOuterContour);
+                }
+
+                integratedOperationLines.UnionWith(stagedHoleOperationLines);
+                topologyIntegratedHoles.UnionWith(stagedHoleOperations);
+                previewAppliedOperationLines.UnionWith(integratedOperationLines);
+            }
+
+            return mesh;
         }
 
-        private static void ApplyCutPlanes(List<DstvCutPlaneOperation> cuts, Headerizer header, Mesh mesh, List<DstvParseWarning> warnings)
+        private static List<BProfileCountersinkGroup> FindBProfileCountersinkGroups(
+            IReadOnlyList<DstvHoleOperation> holes,
+            double plateThickness)
+        {
+            var groups = new List<BProfileCountersinkGroup>();
+            var claimedOperations = new HashSet<DstvHoleOperation>();
+            foreach (DstvHoleOperation countersink in holes)
+            {
+                if (!IsSupportedBProfileCountersinkStage(
+                        countersink,
+                        plateThickness) ||
+                    claimedOperations.Contains(countersink))
+                {
+                    continue;
+                }
+
+                List<DstvHoleOperation> compatibleCores = holes
+                    .Where(core =>
+                        !ReferenceEquals(core, countersink) &&
+                        !claimedOperations.Contains(core) &&
+                        IsSupportedBProfileThroughCore(
+                            countersink,
+                            core,
+                            plateThickness))
+                    .ToList();
+                if (compatibleCores.Count != 1)
+                {
+                    // Zero matches stay on the existing single-row path. More than one
+                    // match is ambiguous and must not be guessed into physical topology.
+                    continue;
+                }
+
+                DstvHoleOperation core = compatibleCores[0];
+                groups.Add(new BProfileCountersinkGroup(countersink, core));
+                claimedOperations.Add(countersink);
+                claimedOperations.Add(core);
+            }
+
+            return groups;
+        }
+
+        private static bool IsSupportedBProfileCountersinkStage(
+            DstvHoleOperation hole,
+            double plateThickness)
+        {
+            return
+                hole.IsCountersink &&
+                (hole.Face is DstvFace.Front or DstvFace.Behind) &&
+                !hole.SlotLength.HasValue &&
+                double.IsFinite(hole.X) &&
+                double.IsFinite(hole.Y) &&
+                double.IsFinite(hole.Diameter) &&
+                hole.Diameter > CompoundHoleDimensionToleranceMm &&
+                double.IsFinite(hole.Depth) &&
+                hole.Depth > CompoundHoleDimensionToleranceMm &&
+                hole.Depth < plateThickness - CompoundHoleDimensionToleranceMm &&
+                hole.CountersinkAngleDeg is > 0 and < 180;
+        }
+
+        private static bool IsSupportedBProfileThroughCore(
+            DstvHoleOperation countersink,
+            DstvHoleOperation core,
+            double plateThickness)
+        {
+            if (core.IsCountersink ||
+                core.Face != countersink.Face ||
+                core.SlotLength.HasValue ||
+                !double.IsFinite(core.X) ||
+                !double.IsFinite(core.Y) ||
+                !double.IsFinite(core.Diameter) ||
+                core.Diameter <= CompoundHoleDimensionToleranceMm ||
+                core.Diameter >= countersink.Diameter -
+                    CompoundHoleDimensionToleranceMm ||
+                !double.IsFinite(core.Depth) ||
+                core.Depth < -CompoundHoleDimensionToleranceMm ||
+                (core.Depth > CompoundHoleDimensionToleranceMm &&
+                 core.Depth < plateThickness - CompoundHoleDimensionToleranceMm))
+            {
+                return false;
+            }
+
+            double deltaX = core.X - countersink.X;
+            double deltaY = core.Y - countersink.Y;
+            if (Math.Sqrt(deltaX * deltaX + deltaY * deltaY) >
+                CompoundHoleCenterToleranceMm)
+            {
+                return false;
+            }
+
+            float entryRadius = (float)(countersink.Diameter * 0.5);
+            float expectedShoulderRadius = ResolveCountersinkEndRadius(
+                countersink,
+                entryRadius,
+                (float)countersink.Depth);
+            float coreRadius = (float)(core.Diameter * 0.5);
+            float radiusTolerance = MathF.Max(
+                (float)CompoundHoleDimensionToleranceMm,
+                coreRadius * 0.005f);
+            return Math.Abs(expectedShoulderRadius - coreRadius) <= radiusTolerance;
+        }
+
+        private static void AddContourOperationLines(
+            ISet<int> operationLines,
+            DstvContourBlock contour)
+        {
+            foreach (DstvContourPoint point in GetContourExpansionSourcePoints(contour))
+            {
+                if (point.LineNumber > 0 &&
+                    double.IsFinite(point.X) &&
+                    double.IsFinite(point.Y))
+                {
+                    operationLines.Add(point.LineNumber);
+                }
+            }
+        }
+
+        private static void ApplyCutPlanes(
+            List<DstvCutPlaneOperation> cuts,
+            Headerizer header,
+            Mesh mesh,
+            List<DstvParseWarning> warnings,
+            ISet<int>? previewAppliedOperationLines = null)
         {
             if (cuts.Count == 0)
             {
@@ -699,13 +1633,40 @@ namespace DSTVER.Core.Geometry
                     (float)(cut.PointZ - thickness * 0.5f));
 
                 Vector3 normal = new((float)cut.NormalX, (float)cut.NormalY, (float)cut.NormalZ);
-                if (normal.LengthSquared() <= Epsilon)
+                if (!IsFiniteVector(point) ||
+                    !IsFiniteVector(normal) ||
+                    normal.LengthSquared() <= Epsilon)
                 {
                     warnings.Add(new DstvParseWarning
                     {
                         LineNumber = cut.LineNumber,
                         Code = "SC",
-                        Message = "Cut skipped because its normal vector is zero."
+                        Message = "Cut skipped because its point or normal vector is non-finite, or its normal vector is zero."
+                    });
+                    continue;
+                }
+
+                Vector3 unitNormal = Vector3.Normalize(normal);
+                bool hasPositiveDistance = false;
+                bool hasNegativeDistance = false;
+                foreach (Vector3 vertex in mesh.Vertices)
+                {
+                    float distance = Vector3.Dot(vertex - point, unitNormal);
+                    hasPositiveDistance |= distance > Epsilon;
+                    hasNegativeDistance |= distance < -Epsilon;
+                    if (hasPositiveDistance && hasNegativeDistance)
+                    {
+                        break;
+                    }
+                }
+
+                if (!hasPositiveDistance || !hasNegativeDistance)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = cut.LineNumber,
+                        Code = "SC",
+                        Message = "Cut skipped because its plane does not intersect the current physical mesh."
                     });
                     continue;
                 }
@@ -732,6 +1693,10 @@ namespace DSTVER.Core.Geometry
                 mesh.Indices = selected.Indices;
                 mesh.Triangles.Clear();
                 mesh.Triangles.AddRange(selected.Triangles);
+                if (cut.LineNumber > 0)
+                {
+                    previewAppliedOperationLines?.Add(cut.LineNumber);
+                }
             }
         }
 
@@ -740,7 +1705,8 @@ namespace DSTVER.Core.Geometry
             Headerizer header,
             Mesh mesh,
             HoleCoordinateMode coordinateMode,
-            GeometryBuildOptions options)
+            GeometryBuildOptions options,
+            ISet<DstvHoleOperation>? topologyIntegratedHoles = null)
         {
             var overlays = new List<Polyline3>();
             bool overlayDebug = OverlayDebugLogger.ShouldLogProfile(header.StCodeProfile);
@@ -791,6 +1757,18 @@ namespace DSTVER.Core.Geometry
                 return overlays;
             }
 
+            HashSet<DstvHoleOperation> groupedCoreEntryRows =
+                coordinateMode == HoleCoordinateMode.BProfile &&
+                topologyIntegratedHoles is not null
+                    ? FindBProfileCountersinkGroups(
+                            part.Holes,
+                            ResolvePlateThickness(header))
+                        .Where(group =>
+                            topologyIntegratedHoles.Contains(group.Countersink) &&
+                            topologyIntegratedHoles.Contains(group.Core))
+                        .Select(group => group.Core)
+                        .ToHashSet()
+                    : [];
             float footprintPadding = MathF.Max(0.6f, 24f / Math.Max(8, options.ArcSegments));
             int smoothSegments = Math.Max(48, options.ArcSegments * 3);
             List<ContourEdgeCandidate> contourEdgeCandidates = ExtractContourEdgeCandidates(triangles);
@@ -1054,8 +2032,21 @@ namespace DSTVER.Core.Geometry
 
                 bool entryPoor = IsContourPlaneLikelyArtifact(entryOverlays.Count, entryCoverage, descriptor.IsSlot);
                 bool exitPoor = hasDistinctExit && IsContourPlaneLikelyArtifact(exitSegments, exitCoverage, descriptor.IsSlot);
+                bool suppressGroupedCoreEntry =
+                    groupedCoreEntryRows.Contains(descriptor.Hole);
 
-                if (hasDistinctExit && entryPoor && !exitPoor)
+                if (suppressGroupedCoreEntry)
+                {
+                    // A proven countersink/core pair has the larger countersink opening
+                    // at this entry plane. The core cylinder begins at the shoulder, so a
+                    // second core-radius entry ring would describe a physically false edge.
+                    entryOverlays.Clear();
+                    entrySupportedPoints = 0;
+                    entryCoverage = 0f;
+                    entryQuality = 0f;
+                    entryDroppedAsArtifact = true;
+                }
+                else if (hasDistinctExit && entryPoor && !exitPoor)
                 {
                     entryOverlays.Clear();
                     entrySupportedPoints = 0;
@@ -1120,7 +2111,7 @@ namespace DSTVER.Core.Geometry
                         $"entrySource={entrySource} exitSource={(exitSource.HasValue ? exitSource.Value.ToString() : "none")} " +
                         $"entrySegments={entryOverlays.Count} entrySupport={entrySupportedPoints}/{entryRingPoints} " +
                         $"entryPruned={entryPrunedPoints} entryCoverage={entryCoverage:F3} entryQuality={entryQuality:F3} " +
-                        $"entryDropped={entryDroppedAsArtifact} " +
+                        $"entryDropped={entryDroppedAsArtifact} groupedCoreEntrySuppressed={suppressGroupedCoreEntry} " +
                         $"exitSegments={exitSegments} exitSupport={exitSupportedPoints}/{exitRingPoints} " +
                         $"exitPruned={exitPrunedPoints} exitCoverage={exitCoverage:F3} exitQuality={exitQuality:F3} " +
                         $"exitDropped={exitDroppedAsArtifact} exitFallbackUsed={usedExitFallback} " +
@@ -3214,6 +4205,7 @@ namespace DSTVER.Core.Geometry
                     overlays.Add(new Polyline3
                     {
                         Closed = false,
+                        DisplayLayer = PolylineDisplayLayer.TextMarking,
                         Points = new List<Vector3> { a, b }
                     });
                 }
@@ -3326,6 +4318,7 @@ namespace DSTVER.Core.Geometry
                     overlays.Add(new Polyline3
                     {
                         Closed = sourceClosed && !wasClipped,
+                        DisplayLayer = PolylineDisplayLayer.GeometryMarking,
                         Points = points
                     });
                 }
@@ -4170,13 +5163,862 @@ namespace DSTVER.Core.Geometry
             return mesh;
         }
 
+        private static Mesh BuildValidatedLegacySolidPreview(
+            DstvPartModel part,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings,
+            out Mesh profileBoundarySourceMesh,
+            out HashSet<int> previewAppliedOperationLines)
+        {
+            options.CancellationToken.ThrowIfCancellationRequested();
+            previewAppliedOperationLines = [];
+            bool isIProfile = string.Equals(
+                part.Header.StCodeProfile,
+                "I",
+                StringComparison.OrdinalIgnoreCase);
+            if (isIProfile)
+            {
+                ValidateIntegratedISectionFeatureFaces(part);
+            }
+
+            Mesh mesh = BuildValidatedLegacyStock(part, options, warnings);
+            PrintableMeshTopologyReport report = PrintableMeshTopologyValidator.Validate(
+                mesh,
+                cancellationToken: options.CancellationToken);
+            if (!report.IsPrintable)
+            {
+                throw new InvalidDataException(
+                    "Coherent nominal profile validation failed. " +
+                    report.ToDiagnosticText());
+            }
+
+            if (isIProfile && (part.Holes.Count > 0 || part.InnerBorders.Count > 0))
+            {
+                profileBoundarySourceMesh = CloneMesh(mesh);
+                mesh = BuildValidatedIStockWithIntegratedThroughFeatures(
+                    part,
+                    options,
+                    warnings);
+                report = PrintableMeshTopologyValidator.Validate(
+                    mesh,
+                    cancellationToken: options.CancellationToken);
+                if (!report.IsPrintable)
+                {
+                    throw new InvalidDataException(
+                        "Integrated I-section feature validation failed. " +
+                        report.ToDiagnosticText());
+                }
+
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = 0,
+                    Code = "VALIDATED-SOLID-PREVIEW",
+                    Message =
+                        $"Built one closed polygonal I-section volume with {part.Holes.Count} " +
+                        $"BO feature(s) and {part.InnerBorders.Count} IK contour(s). " +
+                        $"Topology: {report.AcceptedTriangleCount} triangles, " +
+                        $"{report.BoundaryEdgeCount} boundary edges, " +
+                        $"{report.NonManifoldEdgeCount} non-manifold edges."
+                });
+                AddUnappliedCutPlaneWarning(part, warnings);
+                previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
+                    part,
+                    includeOuterContours: true);
+                return mesh;
+            }
+
+            int appliedInnerContours = 0;
+            foreach (DstvContourBlock inner in part.InnerBorders)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+                Mesh cutter = BuildValidatedIContourCutter(
+                    part.Header,
+                    inner,
+                    options.ArcSegments,
+                    warnings);
+                mesh = RequireBooleanSuccess(
+                    BspMeshBoolean.Subtract(
+                        mesh,
+                        cutter,
+                        cancellationToken: options.CancellationToken),
+                    $"IK contour at line {inner.StartLine}",
+                    warnings);
+                appliedInnerContours++;
+            }
+
+            profileBoundarySourceMesh = CloneMesh(mesh);
+
+            int appliedHoles = 0;
+            foreach (DstvHoleOperation hole in part.Holes)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+                IReadOnlyList<TriangleFace> triangles = ExtractTriangleSoup(mesh);
+                if (!TryCreateHoleCutDescriptor(
+                        hole,
+                        part.Header,
+                        HoleCoordinateMode.LegacyProfile,
+                        triangles,
+                        out HoleCutDescriptor descriptor,
+                        out string warningMessage))
+                {
+                    throw new InvalidDataException(
+                        $"BO line {hole.LineNumber} could not be applied: {warningMessage}");
+                }
+
+                Mesh cutter = BuildValidatedHoleCutter(descriptor, options.ArcSegments);
+                mesh = RequireBooleanSuccess(
+                    BspMeshBoolean.Subtract(
+                        mesh,
+                        cutter,
+                        cancellationToken: options.CancellationToken),
+                    $"BO feature at line {hole.LineNumber}",
+                    warnings);
+                appliedHoles++;
+            }
+
+            report = PrintableMeshTopologyValidator.Validate(
+                mesh,
+                cancellationToken: options.CancellationToken);
+            if (!report.IsPrintable)
+            {
+                throw new InvalidDataException(
+                    "Feature-applied profile validation failed. " +
+                    report.ToDiagnosticText());
+            }
+
+            warnings.Add(new DstvParseWarning
+            {
+                LineNumber = 0,
+                Code = "VALIDATED-SOLID-PREVIEW",
+                Message =
+                    $"Built one closed polygonal volume with {appliedHoles} BO feature(s) " +
+                    $"and {appliedInnerContours} IK contour(s). " +
+                    $"Topology: {report.AcceptedTriangleCount} triangles, " +
+                    $"{report.BoundaryEdgeCount} boundary edges, " +
+                    $"{report.NonManifoldEdgeCount} non-manifold edges."
+            });
+
+            AddUnappliedCutPlaneWarning(part, warnings);
+
+            previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
+                part,
+                includeOuterContours: isIProfile);
+            return mesh;
+        }
+
+        private static HashSet<int> CollectPreviewAppliedOperationLines(
+            DstvPartModel part,
+            bool includeOuterContours)
+        {
+            var lines = new HashSet<int>();
+            foreach (DstvHoleOperation hole in part.Holes)
+            {
+                if (hole.LineNumber > 0)
+                {
+                    lines.Add(hole.LineNumber);
+                }
+            }
+
+            AddContourLines(part.InnerBorders);
+            if (includeOuterContours)
+            {
+                AddContourLines(part.OuterBorders);
+            }
+
+            return lines;
+
+            void AddContourLines(IEnumerable<DstvContourBlock> contours)
+            {
+                foreach (DstvContourBlock contour in contours)
+                {
+                    if (contour.StartLine > 0)
+                    {
+                        lines.Add(contour.StartLine);
+                    }
+
+                    foreach (DstvContourPoint point in contour.Points)
+                    {
+                        if (point.LineNumber > 0)
+                        {
+                            lines.Add(point.LineNumber);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static Mesh BuildValidatedIStockWithIntegratedThroughFeatures(
+            DstvPartModel part,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings)
+        {
+            ValidateIntegratedISectionFeatureFaces(part);
+
+            Headerizer header = part.Header;
+            float length = RequirePositiveDimension(header.NbLength, "I-section length");
+            float height = RequirePositiveDimension(header.NbProfileHeight, "I-section height");
+            float width = RequirePositiveDimension(header.NbFlangeWidth, "I-section flange width");
+            float webThickness = RequirePositiveDimension(header.NbWebThickness, "I-section web thickness");
+            float flangeThickness = RequirePositiveDimension(header.NbFlangeThickness, "I-section flange thickness");
+            if (webThickness >= width || flangeThickness * 2f >= height)
+            {
+                throw new InvalidDataException("I-section thicknesses do not fit the stated section dimensions.");
+            }
+
+            List<Vector2> webOuter = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Front,
+                DstvFace.Behind,
+                length,
+                height,
+                options.ArcSegments,
+                warnings);
+            List<Vector2> topOuter = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Top,
+                DstvFace.Unknown,
+                length,
+                width,
+                options.ArcSegments,
+                warnings);
+            List<Vector2> bottomOuter = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Bottom,
+                DstvFace.Unknown,
+                length,
+                width,
+                options.ArcSegments,
+                warnings);
+
+            List<IReadOnlyList<Vector2>> webFeatures = BuildIntegratedFaceFeatureRings(
+                part,
+                DstvFace.Front,
+                DstvFace.Behind,
+                length,
+                height,
+                webThickness,
+                options.ArcSegments,
+                warnings);
+            List<IReadOnlyList<Vector2>> topFeatures = BuildIntegratedFaceFeatureRings(
+                part,
+                DstvFace.Top,
+                DstvFace.Unknown,
+                length,
+                width,
+                flangeThickness,
+                options.ArcSegments,
+                warnings);
+            List<IReadOnlyList<Vector2>> bottomFeatures = BuildIntegratedFaceFeatureRings(
+                part,
+                DstvFace.Bottom,
+                DstvFace.Unknown,
+                length,
+                width,
+                flangeThickness,
+                options.ArcSegments,
+                warnings);
+
+            Mesh web = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(webOuter, length, height),
+                webFeatures,
+                -webThickness * 0.5f,
+                webThickness * 0.5f,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX);
+            Mesh top = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(topOuter, length, width),
+                topFeatures,
+                height * 0.5f - flangeThickness,
+                height * 0.5f,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY);
+            Mesh bottom = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(bottomOuter, length, width),
+                bottomFeatures,
+                -height * 0.5f,
+                -height * 0.5f + flangeThickness,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY);
+
+            Mesh combined = RequireBooleanSuccess(
+                BspMeshBoolean.Union(
+                    web,
+                    top,
+                    cancellationToken: options.CancellationToken),
+                "feature-integrated I-section web/top-flange union",
+                warnings);
+            combined = RequireBooleanSuccess(
+                BspMeshBoolean.Union(
+                    combined,
+                    bottom,
+                    cancellationToken: options.CancellationToken),
+                "feature-integrated I-section web/bottom-flange union",
+                warnings);
+            AddISectionRootRadiusApproximationWarning(header, warnings);
+            return combined;
+        }
+
+        private static void ValidateIntegratedISectionFeatureFaces(DstvPartModel part)
+        {
+            DstvHoleOperation? unsupportedHole = part.Holes.FirstOrDefault(
+                hole => GetIntegratedISectionFaceGroup(hole.Face) < 0);
+            if (unsupportedHole is not null)
+            {
+                throw new InvalidDataException(
+                    $"BO line {unsupportedHole.LineNumber} has no supported physical " +
+                    "I-section face and cannot be counted as applied.");
+            }
+
+            ValidateContourFaces(part.OuterBorders, "AK");
+            ValidateContourFaces(part.InnerBorders, "IK");
+
+            static void ValidateContourFaces(
+                IEnumerable<DstvContourBlock> blocks,
+                string code)
+            {
+                foreach (DstvContourBlock block in blocks)
+                {
+                    int[] groups = block.Points
+                        .Select(point => GetIntegratedISectionFaceGroup(point.Face))
+                        .Distinct()
+                        .ToArray();
+                    if (groups.Length != 1 || groups[0] < 0)
+                    {
+                        throw new InvalidDataException(
+                            $"{code} contour at line {block.StartLine} is not bound to " +
+                            "exactly one supported physical I-section face.");
+                    }
+                }
+            }
+        }
+
+        private static int GetIntegratedISectionFaceGroup(DstvFace face) =>
+            face switch
+            {
+                DstvFace.Front or DstvFace.Behind => 0,
+                DstvFace.Top => 1,
+                DstvFace.Bottom => 2,
+                _ => -1
+            };
+
+        private static List<IReadOnlyList<Vector2>> BuildIntegratedFaceFeatureRings(
+            DstvPartModel part,
+            DstvFace primaryFace,
+            DstvFace alternateFace,
+            float sourceWidth,
+            float sourceHeight,
+            float materialThickness,
+            int arcSegments,
+            List<DstvParseWarning> warnings)
+        {
+            var rings = new List<IReadOnlyList<Vector2>>();
+            foreach (DstvContourBlock inner in part.InnerBorders)
+            {
+                List<DstvContourPoint> points = inner.Points
+                    .Where(point =>
+                        point.Face == primaryFace ||
+                        (alternateFace != DstvFace.Unknown && point.Face == alternateFace))
+                    .ToList();
+                if (points.Count == 0)
+                {
+                    continue;
+                }
+
+                if (points.Count != inner.Points.Count(point => point.Face != DstvFace.Unknown))
+                {
+                    throw new InvalidDataException(
+                        $"IK contour at line {inner.StartLine} spans multiple faces.");
+                }
+
+                List<Vector2> ring = ExpandRawContour(
+                    inner.Code,
+                    points,
+                    arcSegments,
+                    warnings);
+                if (ring.Count < 3)
+                {
+                    throw new InvalidDataException(
+                        $"IK contour at line {inner.StartLine} has fewer than three usable points.");
+                }
+
+                rings.Add(CenterSourceRing(ring, sourceWidth, sourceHeight));
+            }
+
+            foreach (DstvHoleOperation hole in part.Holes.Where(hole =>
+                         hole.Face == primaryFace ||
+                         (alternateFace != DstvFace.Unknown && hole.Face == alternateFace)))
+            {
+                if (hole.Diameter <= Epsilon)
+                {
+                    throw new InvalidDataException(
+                        $"BO line {hole.LineNumber} has a non-positive diameter.");
+                }
+
+                bool isThrough = hole.Depth <= Epsilon ||
+                    hole.Depth >= materialThickness - 0.05f;
+                if (!isThrough || hole.IsCountersink)
+                {
+                    throw new InvalidDataException(
+                        $"BO line {hole.LineNumber} is blind or countersunk; the integrated " +
+                        "I-section path currently requires an unambiguous through feature.");
+                }
+
+                List<Vector2> sourceRing = hole.SlotLength.HasValue
+                    ? BuildSlotRing(
+                        (float)hole.X,
+                        (float)hole.Y,
+                        (float)hole.Diameter,
+                        (float)hole.SlotLength.Value,
+                        (float)(hole.SlotWidth ?? 0d),
+                        (float)(hole.Angle ?? 0d),
+                        Math.Max(12, arcSegments))
+                    : BuildCircleRing(
+                        (float)hole.X,
+                        (float)hole.Y,
+                        (float)hole.Diameter * 0.5f,
+                        Math.Max(16, arcSegments));
+                rings.Add(CenterSourceRing(
+                    sourceRing,
+                    sourceWidth,
+                    sourceHeight));
+            }
+
+            return rings;
+        }
+
+        private static void AddUnappliedCutPlaneWarning(
+            DstvPartModel part,
+            List<DstvParseWarning> warnings)
+        {
+            if (part.Cuts.Count == 0)
+            {
+                return;
+            }
+
+            warnings.Add(new DstvParseWarning
+            {
+                LineNumber = part.Cuts[0].LineNumber,
+                Code = "SC-SOLID-PREVIEW",
+                Message =
+                    $"{part.Cuts.Count} SC cut-plane operation(s) were not applied to " +
+                    "the validated polygonal volume. If validated construction falls " +
+                    "back, bounded source-plane evidence is retained only where mapping " +
+                    "intersects nominal stock."
+            });
+        }
+
+        private static Mesh BuildValidatedLegacyStock(
+            DstvPartModel part,
+            GeometryBuildOptions options,
+            List<DstvParseWarning> warnings)
+        {
+            bool isIProfile = string.Equals(
+                part.Header.StCodeProfile,
+                "I",
+                StringComparison.OrdinalIgnoreCase);
+            if (!isIProfile || part.OuterBorders.Count == 0)
+            {
+                return UnifiedProfileMeshBuilder.BuildNominal(
+                    part.Header,
+                    options.ArcSegments);
+            }
+
+            Headerizer header = part.Header;
+            float length = RequirePositiveDimension(header.NbLength, "I-section length");
+            float height = RequirePositiveDimension(header.NbProfileHeight, "I-section height");
+            float width = RequirePositiveDimension(header.NbFlangeWidth, "I-section flange width");
+            float webThickness = RequirePositiveDimension(header.NbWebThickness, "I-section web thickness");
+            float flangeThickness = RequirePositiveDimension(header.NbFlangeThickness, "I-section flange thickness");
+            if (webThickness >= width || flangeThickness * 2f >= height)
+            {
+                throw new InvalidDataException("I-section thicknesses do not fit the stated section dimensions.");
+            }
+
+            List<Vector2> webRing = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Front,
+                DstvFace.Behind,
+                length,
+                height,
+                options.ArcSegments,
+                warnings);
+            List<Vector2> topRing = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Top,
+                DstvFace.Unknown,
+                length,
+                width,
+                options.ArcSegments,
+                warnings);
+            List<Vector2> bottomRing = ResolveValidatedFaceOuterRing(
+                part.OuterBorders,
+                DstvFace.Bottom,
+                DstvFace.Unknown,
+                length,
+                width,
+                options.ArcSegments,
+                warnings);
+
+            Mesh web = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(webRing, length, height),
+                null,
+                -webThickness * 0.5f,
+                webThickness * 0.5f,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX);
+            Mesh top = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(topRing, length, width),
+                null,
+                height * 0.5f - flangeThickness,
+                height * 0.5f,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY);
+            Mesh bottom = UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                CenterSourceRing(bottomRing, length, width),
+                null,
+                -height * 0.5f,
+                -height * 0.5f + flangeThickness,
+                UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY);
+
+            Mesh combined = RequireBooleanSuccess(
+                BspMeshBoolean.Union(
+                    web,
+                    top,
+                    cancellationToken: options.CancellationToken),
+                "I-section web/top-flange stock union",
+                warnings);
+            combined = RequireBooleanSuccess(
+                BspMeshBoolean.Union(
+                    combined,
+                    bottom,
+                    cancellationToken: options.CancellationToken),
+                "I-section web/bottom-flange stock union",
+                warnings);
+            AddISectionRootRadiusApproximationWarning(header, warnings);
+
+            warnings.Add(new DstvParseWarning
+            {
+                LineNumber = part.OuterBorders.Min(block => block.StartLine),
+                Code = "AK-SOLID-PREVIEW",
+                Message =
+                    $"Applied {part.OuterBorders.Count} face-specific AK contour(s) to the " +
+                    "I-section web/flange stock before BO subtraction."
+            });
+            return combined;
+        }
+
+        private static void AddISectionRootRadiusApproximationWarning(
+            Headerizer header,
+            ICollection<DstvParseWarning> warnings)
+        {
+            if (header.NbRadius <= Epsilon ||
+                warnings.Any(warning =>
+                    warning.Code == "I-ROOT-RADIUS-PREVIEW-APPROXIMATION"))
+            {
+                return;
+            }
+
+            warnings.Add(new DstvParseWarning
+            {
+                LineNumber = 0,
+                Code = "I-ROOT-RADIUS-PREVIEW-APPROXIMATION",
+                Message =
+                    $"The face-integrated I-section solid uses sharp web/flange roots; " +
+                    $"the declared {header.NbRadius:R} mm root radius remains a beta " +
+                    "preview approximation. AK/IK/BO face contours are still applied " +
+                    "to the physical mesh."
+            });
+        }
+
+        private static List<Vector2> ResolveValidatedFaceOuterRing(
+            IReadOnlyList<DstvContourBlock> blocks,
+            DstvFace primaryFace,
+            DstvFace alternateFace,
+            float sourceWidth,
+            float sourceHeight,
+            int arcSegments,
+            List<DstvParseWarning> warnings)
+        {
+            List<DstvContourBlock> candidates = blocks
+                .Where(block => block.Points.Any(point =>
+                    point.Face == primaryFace ||
+                    (alternateFace != DstvFace.Unknown && point.Face == alternateFace)))
+                .ToList();
+            if (candidates.Count == 0)
+            {
+                return BuildDefaultOuter(sourceWidth, sourceHeight);
+            }
+
+            if (candidates.Count > 1)
+            {
+                throw new InvalidDataException(
+                    $"Multiple AK contours target face {primaryFace}; a single unambiguous outer boundary is required.");
+            }
+
+            DstvContourBlock block = candidates[0];
+            List<DstvContourPoint> points = block.Points
+                .Where(point =>
+                    point.Face == primaryFace ||
+                    (alternateFace != DstvFace.Unknown && point.Face == alternateFace))
+                .ToList();
+            List<Vector2> ring = ExpandRawContour(
+                block.Code,
+                points,
+                arcSegments,
+                warnings);
+            if (ring.Count < 3 || Math.Abs(SignedArea(ring)) <= 1e-8)
+            {
+                throw new InvalidDataException(
+                    $"AK contour at line {block.StartLine} is not a valid closed material boundary.");
+            }
+
+            return ring;
+        }
+
+        private static List<Vector2> ExpandRawContour(
+            string code,
+            IReadOnlyList<DstvContourPoint> source,
+            int arcSegments,
+            List<DstvParseWarning> warnings)
+        {
+            List<DstvContourPoint> raw = source.ToList();
+            DstvContourPoint? preparationPoint = raw.FirstOrDefault(point =>
+                Math.Abs(point.BevelPrimaryAngleDeg) > 1e-6 ||
+                Math.Abs(point.BevelPrimaryDepth) > 1e-6 ||
+                Math.Abs(point.BevelSecondaryAngleDeg) > 1e-6 ||
+                Math.Abs(point.BevelSecondaryDepth) > 1e-6);
+            string preparationWarningCode =
+                $"{code}-PREPARATION-PREVIEW-APPROXIMATION";
+            if (preparationPoint is not null &&
+                !warnings.Any(warning =>
+                    warning.Code == preparationWarningCode &&
+                    warning.LineNumber == preparationPoint.LineNumber))
+            {
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = preparationPoint.LineNumber,
+                    Code = preparationWarningCode,
+                    Message =
+                        $"{code} edge-preparation Phi/Y values are retained in the " +
+                        "semantic model but are not depth-lofted by the face-integrated " +
+                        "beta solid; its planar contour footprint is applied."
+                });
+            }
+
+            if (raw.Count > 2)
+            {
+                Vector2 first = new((float)raw[0].X, (float)raw[0].Y);
+                Vector2 last = new((float)raw[^1].X, (float)raw[^1].Y);
+                if (Vector2.DistanceSquared(first, last) <= 1e-8f)
+                {
+                    raw.RemoveAt(raw.Count - 1);
+                }
+            }
+
+            var expanded = new List<Vector2>();
+            if (raw.Count < 3)
+            {
+                return expanded;
+            }
+
+            for (int index = 0; index < raw.Count; index++)
+            {
+                DstvContourPoint current = raw[index];
+                DstvContourPoint next = raw[(index + 1) % raw.Count];
+                Vector2 start = new((float)current.X, (float)current.Y);
+                Vector2 end = new((float)next.X, (float)next.Y);
+                if (expanded.Count == 0)
+                {
+                    expanded.Add(start);
+                }
+
+                if (Math.Abs(current.Radius) > 1e-6 &&
+                    TryBuildArcSegment(
+                        start,
+                        end,
+                        current.Radius,
+                        arcSegments,
+                        out List<Vector2>? arcPoints) &&
+                    arcPoints is not null)
+                {
+                    expanded.AddRange(arcPoints);
+                }
+                else
+                {
+                    if (Math.Abs(current.Radius) > 1e-6)
+                    {
+                        warnings.Add(new DstvParseWarning
+                        {
+                            LineNumber = current.LineNumber,
+                            Code = code,
+                            Message =
+                                "Solid-preview contour arc could not be resolved and was " +
+                                "approximated as a straight segment."
+                        });
+                    }
+
+                    expanded.Add(end);
+                }
+            }
+
+            return NormalizeRing(expanded);
+        }
+
+        private static List<Vector2> CenterSourceRing(
+            IReadOnlyList<Vector2> ring,
+            float sourceWidth,
+            float sourceHeight) =>
+            ring
+                .Select(point => new Vector2(
+                    point.X - sourceWidth * 0.5f,
+                    point.Y - sourceHeight * 0.5f))
+                .ToList();
+
+        private static Mesh BuildValidatedIContourCutter(
+            Headerizer header,
+            DstvContourBlock block,
+            int arcSegments,
+            List<DstvParseWarning> warnings)
+        {
+            if (!string.Equals(header.StCodeProfile, "I", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"IK contour at line {block.StartLine} is currently supported only for I-section validated solids.");
+            }
+
+            DstvFace[] faces = block.Points
+                .Select(point => point.Face)
+                .Where(face => face != DstvFace.Unknown)
+                .Distinct()
+                .ToArray();
+            if (faces.Length != 1)
+            {
+                throw new InvalidDataException(
+                    $"IK contour at line {block.StartLine} must target exactly one supported section face.");
+            }
+
+            float length = RequirePositiveDimension(header.NbLength, "I-section length");
+            float height = RequirePositiveDimension(header.NbProfileHeight, "I-section height");
+            float width = RequirePositiveDimension(header.NbFlangeWidth, "I-section flange width");
+            float webThickness = RequirePositiveDimension(header.NbWebThickness, "I-section web thickness");
+            float flangeThickness = RequirePositiveDimension(header.NbFlangeThickness, "I-section flange thickness");
+            const float overshoot = 0.05f;
+            DstvFace face = faces[0];
+            List<Vector2> ring = ExpandRawContour(
+                block.Code,
+                block.Points,
+                arcSegments,
+                warnings);
+            if (ring.Count < 3)
+            {
+                throw new InvalidDataException(
+                    $"IK contour at line {block.StartLine} has fewer than three usable points.");
+            }
+
+            return face switch
+            {
+                DstvFace.Front or DstvFace.Behind =>
+                    UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                        CenterSourceRing(ring, length, height),
+                        null,
+                        -webThickness * 0.5f - overshoot,
+                        webThickness * 0.5f + overshoot,
+                        UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX),
+                DstvFace.Top =>
+                    UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                        CenterSourceRing(ring, length, width),
+                        null,
+                        height * 0.5f - flangeThickness - overshoot,
+                        height * 0.5f + overshoot,
+                        UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY),
+                DstvFace.Bottom =>
+                    UnifiedProfileMeshBuilder.BuildPlanarRegion(
+                        CenterSourceRing(ring, length, width),
+                        null,
+                        -height * 0.5f - overshoot,
+                        -height * 0.5f + flangeThickness + overshoot,
+                        UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY),
+                _ => throw new InvalidDataException(
+                    $"IK contour face {face} at line {block.StartLine} is unsupported.")
+            };
+        }
+
+        private static Mesh BuildValidatedHoleCutter(
+            HoleCutDescriptor descriptor,
+            int arcSegments)
+        {
+            const float overshoot = 0.05f;
+            float outsidePlane = descriptor.EntryCoord + descriptor.EntrySign * overshoot;
+            float beyondExitPlane =
+                descriptor.EntryCoord - descriptor.EntrySign * (descriptor.Depth + overshoot);
+            float minimumAxis = Math.Min(outsidePlane, beyondExitPlane);
+            float maximumAxis = Math.Max(outsidePlane, beyondExitPlane);
+            int ringSegments = descriptor.IsSlot
+                ? Math.Max(12, arcSegments)
+                : Math.Max(16, arcSegments);
+            List<Vector2> minimumRing = BuildDescriptorFootprintRing(
+                descriptor,
+                minimumAxis,
+                ringSegments);
+            List<Vector2> maximumRing = BuildDescriptorFootprintRing(
+                descriptor,
+                maximumAxis,
+                ringSegments);
+
+            UnifiedProfileMeshBuilder.ExtrusionMapping mapping = descriptor.Axis switch
+            {
+                HoleAxis.X => UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX,
+                HoleAxis.Y => UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY,
+                HoleAxis.Z => UnifiedProfileMeshBuilder.ExtrusionMapping.CrossSectionXyAlongZ,
+                _ => throw new ArgumentOutOfRangeException()
+            };
+
+            return UnifiedProfileMeshBuilder.BuildLoftedRegion(
+                minimumRing,
+                maximumRing,
+                minimumAxis,
+                maximumAxis,
+                mapping);
+        }
+
+        private static Mesh RequireBooleanSuccess(
+            MeshBooleanResult result,
+            string operationDescription,
+            List<DstvParseWarning>? warnings = null)
+        {
+            if (result.Succeeded && result.Mesh is not null)
+            {
+                foreach (string cleanupNote in result.CleanupNotes)
+                {
+                    warnings?.Add(new DstvParseWarning
+                    {
+                        LineNumber = 0,
+                        Code = "MESH-BOOLEAN-CLEANUP",
+                        Message = $"{operationDescription}: {cleanupNote}"
+                    });
+                }
+
+                return result.Mesh;
+            }
+
+            string failure = result.Failure?.ToString() ?? "No Boolean failure detail was returned.";
+            throw new InvalidDataException(
+                $"{operationDescription} failed closed-manifold topology validation: {failure}");
+        }
+
+        private static float RequirePositiveDimension(float value, string name)
+        {
+            if (!float.IsFinite(value) || value <= Epsilon)
+            {
+                throw new InvalidDataException($"{name} must be finite and positive.");
+            }
+
+            return value;
+        }
+
         private static List<TriangleFace> ApplyDirectionalHoleCuts(
             Mesh mesh,
             IReadOnlyList<DstvHoleOperation> holes,
             Headerizer header,
             GeometryBuildOptions options,
             List<DstvParseWarning> warnings,
-            HoleCoordinateMode coordinateMode)
+            HoleCoordinateMode coordinateMode,
+            ISet<int>? previewAppliedOperationLines = null)
         {
             if (holes.Count == 0)
             {
@@ -4260,16 +6102,20 @@ namespace DSTVER.Core.Geometry
             }
 
             var kept = new List<TriangleFace>(triangles.Count);
+            var descriptorApplied = new bool[descriptors.Count];
             foreach (TriangleFace triangle in triangles)
             {
                 bool removeTriangle = false;
 
-                foreach (HoleCutDescriptor descriptor in descriptors)
+                for (int descriptorIndex = 0;
+                     descriptorIndex < descriptors.Count;
+                     descriptorIndex++)
                 {
+                    HoleCutDescriptor descriptor = descriptors[descriptorIndex];
                     if (ShouldCullTriangleForDescriptor(triangle, descriptor))
                     {
                         removeTriangle = true;
-                        break;
+                        descriptorApplied[descriptorIndex] = true;
                     }
                 }
 
@@ -4281,6 +6127,18 @@ namespace DSTVER.Core.Geometry
 
             if (kept.Count == triangles.Count)
             {
+                foreach (HoleCutDescriptor descriptor in descriptors)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = descriptor.Hole.LineNumber,
+                        Code = "BO",
+                        Message =
+                            "Directional BO descriptor did not intersect enough physical " +
+                            "mesh samples and was not applied."
+                    });
+                }
+
                 return new List<TriangleFace>();
             }
 
@@ -4292,12 +6150,60 @@ namespace DSTVER.Core.Geometry
                     Code = "BO",
                     Message = "Directional BO pass would remove the full mesh. It was skipped."
                 });
+                foreach (HoleCutDescriptor descriptor in descriptors)
+                {
+                    warnings.Add(new DstvParseWarning
+                    {
+                        LineNumber = descriptor.Hole.LineNumber,
+                        Code = "BO",
+                        Message =
+                            "Directional BO descriptor was not committed because the combined " +
+                            "pass would remove the full physical mesh."
+                    });
+                }
+
                 return new List<TriangleFace>();
             }
 
             RebuildMeshFromTriangles(mesh, kept);
+            List<HoleCutDescriptor> appliedDescriptors = descriptors
+                .Where((_, index) => descriptorApplied[index])
+                .ToList();
+            for (int descriptorIndex = 0;
+                 descriptorIndex < descriptors.Count;
+                 descriptorIndex++)
+            {
+                if (descriptorApplied[descriptorIndex])
+                {
+                    continue;
+                }
+
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = descriptors[descriptorIndex].Hole.LineNumber,
+                    Code = "BO",
+                    Message =
+                        "Directional BO descriptor did not intersect enough physical " +
+                        "mesh samples and was not applied."
+                });
+            }
+
             var wallMesh = new Mesh();
-            AppendDirectionalHoleWallSurfaces(wallMesh, descriptors, triangles, options, header, overlayDebug);
+            AppendDirectionalHoleWallSurfaces(
+                wallMesh,
+                appliedDescriptors,
+                triangles,
+                options,
+                header,
+                overlayDebug);
+            foreach (HoleCutDescriptor descriptor in appliedDescriptors)
+            {
+                if (descriptor.Hole.LineNumber > 0)
+                {
+                    previewAppliedOperationLines?.Add(descriptor.Hole.LineNumber);
+                }
+            }
+
             return ExtractTriangleSoup(wallMesh);
         }
 
@@ -5519,7 +7425,8 @@ namespace DSTVER.Core.Geometry
             List<List<Vector2>> holesBottom,
             float length,
             float height,
-            float thickness)
+            float thickness,
+            IReadOnlyList<BProfileStagedHoleSurface>? stagedHoleSurfaces = null)
         {
             var mesh = new Mesh();
             float halfT = thickness * 0.5f;
@@ -5593,12 +7500,30 @@ namespace DSTVER.Core.Geometry
             };
 
             int holePairCount = Math.Min(holesTop.Count, holesBottom.Count);
+            IReadOnlyDictionary<int, BProfileStagedHoleSurface> stagedHoleByIndex =
+                (stagedHoleSurfaces ?? Array.Empty<BProfileStagedHoleSurface>())
+                .ToDictionary(surface => surface.HoleIndex);
             for (int holeIndex = 0; holeIndex < holePairCount; holeIndex++)
             {
                 List<Vector2> topHoleRing = NormalizeRing(holesTop[holeIndex]);
                 List<Vector2> bottomHoleRing = NormalizeRing(holesBottom[holeIndex]);
                 if (topHoleRing.Count < 3 || bottomHoleRing.Count < 3 || topHoleRing.Count != bottomHoleRing.Count)
                 {
+                    continue;
+                }
+
+                if (stagedHoleByIndex.TryGetValue(
+                        holeIndex,
+                        out BProfileStagedHoleSurface stagedSurface))
+                {
+                    AppendBProfileStagedHoleWall(
+                        mesh,
+                        topHoleRing,
+                        bottomHoleRing,
+                        stagedSurface,
+                        length,
+                        height,
+                        halfT);
                     continue;
                 }
 
@@ -5609,7 +7534,6 @@ namespace DSTVER.Core.Geometry
             {
                 List<Vector2> topRing = contour.top;
                 List<Vector2> bottomRing = contour.bottom;
-                bool ccw = SignedArea(topRing) > 0;
                 int ringCount = Math.Min(topRing.Count, bottomRing.Count);
                 for (int i = 0; i < ringCount; i++)
                 {
@@ -5624,20 +7548,128 @@ namespace DSTVER.Core.Geometry
                     int b0 = AddVertex(mesh, new Vector3(bottom0.X - length * 0.5f, bottom0.Y - height * 0.5f, -halfT));
                     int b1 = AddVertex(mesh, new Vector3(bottom1.X - length * 0.5f, bottom1.Y - height * 0.5f, -halfT));
 
-                    if (ccw)
-                    {
-                        AddTriangle(mesh, t0, b0, b1);
-                        AddTriangle(mesh, t0, b1, t1);
-                    }
-                    else
-                    {
-                        AddTriangle(mesh, t0, t1, b1);
-                        AddTriangle(mesh, t0, b1, b0);
-                    }
+                    // Top-cap boundaries already follow their oriented ring: CCW for the
+                    // outer perimeter and CW around voids. Traverse the wall's top edge in
+                    // the opposite direction for both cases. Ring orientation itself makes
+                    // the resulting normal point outward for stock and inward for a hole.
+                    AddTriangle(mesh, t0, b0, b1);
+                    AddTriangle(mesh, t0, b1, t1);
                 }
             }
 
             return mesh;
+        }
+
+        private static void AppendBProfileStagedHoleWall(
+            Mesh mesh,
+            IReadOnlyList<Vector2> topRing,
+            IReadOnlyList<Vector2> bottomRing,
+            BProfileStagedHoleSurface stagedSurface,
+            float length,
+            float height,
+            float halfThickness)
+        {
+            float shoulderDepth = Math.Clamp(
+                stagedSurface.ShoulderDepth,
+                Epsilon,
+                halfThickness * 2f - Epsilon);
+            if (stagedSurface.EntryFace == DstvFace.Front)
+            {
+                float shoulderPlane = halfThickness - shoulderDepth;
+                AppendClockwiseBProfileHoleWallSegment(
+                    mesh,
+                    bottomRing,
+                    bottomRing,
+                    -halfThickness,
+                    shoulderPlane,
+                    length,
+                    height);
+                AppendClockwiseBProfileHoleWallSegment(
+                    mesh,
+                    bottomRing,
+                    topRing,
+                    shoulderPlane,
+                    halfThickness,
+                    length,
+                    height);
+                return;
+            }
+
+            float behindShoulderPlane = -halfThickness + shoulderDepth;
+            AppendClockwiseBProfileHoleWallSegment(
+                mesh,
+                bottomRing,
+                topRing,
+                -halfThickness,
+                behindShoulderPlane,
+                length,
+                height);
+            AppendClockwiseBProfileHoleWallSegment(
+                mesh,
+                topRing,
+                topRing,
+                behindShoulderPlane,
+                halfThickness,
+                length,
+                height);
+        }
+
+        private static void AppendClockwiseBProfileHoleWallSegment(
+            Mesh mesh,
+            IReadOnlyList<Vector2> minimumRing,
+            IReadOnlyList<Vector2> maximumRing,
+            float minimumPlane,
+            float maximumPlane,
+            float length,
+            float height)
+        {
+            int ringCount = Math.Min(minimumRing.Count, maximumRing.Count);
+            if (ringCount < 3 ||
+                minimumRing.Count != maximumRing.Count ||
+                maximumPlane - minimumPlane <= Epsilon)
+            {
+                return;
+            }
+
+            for (int index = 0; index < ringCount; index++)
+            {
+                int next = (index + 1) % ringCount;
+                Vector2 minimum0 = minimumRing[index];
+                Vector2 minimum1 = minimumRing[next];
+                Vector2 maximum0 = maximumRing[index];
+                Vector2 maximum1 = maximumRing[next];
+
+                int min0 = AddVertex(
+                    mesh,
+                    new Vector3(
+                        minimum0.X - length * 0.5f,
+                        minimum0.Y - height * 0.5f,
+                        minimumPlane));
+                int min1 = AddVertex(
+                    mesh,
+                    new Vector3(
+                        minimum1.X - length * 0.5f,
+                        minimum1.Y - height * 0.5f,
+                        minimumPlane));
+                int max0 = AddVertex(
+                    mesh,
+                    new Vector3(
+                        maximum0.X - length * 0.5f,
+                        maximum0.Y - height * 0.5f,
+                        maximumPlane));
+                int max1 = AddVertex(
+                    mesh,
+                    new Vector3(
+                        maximum1.X - length * 0.5f,
+                        maximum1.Y - height * 0.5f,
+                        maximumPlane));
+
+                // Hole rings are clockwise in the source plane. Traversing each
+                // minimum-plane edge in that order produces a normal into the void;
+                // the maximum edge is consequently reversed against the top cap.
+                AddTriangle(mesh, min0, min1, max1);
+                AddTriangle(mesh, min0, max1, max0);
+            }
         }
 
         private static void AddContourToTess(Tess tess, List<Vector2> contour, bool outer)
@@ -6029,6 +8061,13 @@ namespace DSTVER.Core.Geometry
                      float.IsNaN(value.Y) ||
                      float.IsInfinity(value.X) ||
                      float.IsInfinity(value.Y));
+        }
+
+        private static bool IsFiniteVector(Vector3 value)
+        {
+            return float.IsFinite(value.X) &&
+                   float.IsFinite(value.Y) &&
+                   float.IsFinite(value.Z);
         }
 
         private static bool TryAlignCorrespondingRings(

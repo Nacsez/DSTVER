@@ -124,25 +124,25 @@ namespace DSTVER.UI.Forms
 
         private async void exportSTLButton_Click(object? sender, EventArgs e)
         {
-            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StlAsciiPreview);
+            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StlValidatedBeta);
         }
 
         private async void exportSTEPButton_Click(object? sender, EventArgs e)
         {
-            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StepWireExperimental);
+            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StepFacetedBeta);
         }
 
         /// <summary>
-        /// The single UI route for explicitly non-certified reference output. Certified
-        /// export remains governed by DocumentStatusResult.Commands.CanExport and is not
-        /// weakened by this separate, permanently labelled preview path.
+        /// The single UI route for approximate display-model output. Certified export
+        /// remains governed by DocumentStatusResult.Commands.CanExport; this separate
+        /// route carries its own topology gate and approximation disclosure.
         /// </summary>
         private async Task ExecutePreviewExportRouteAsync(PreviewExportFormat format)
         {
             RefreshDocumentStatus();
 
-            bool isStep = format == PreviewExportFormat.StepWireExperimental;
-            string formatName = isStep ? "Experimental Wire STEP" : "Preview STL";
+            bool isStep = format == PreviewExportFormat.StepFacetedBeta;
+            string formatName = isStep ? "Faceted STEP (Beta)" : "Validated STL (Beta)";
             SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
                 (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
             if (!CanPreviewExportCurrentPart() || loadedPart is null ||
@@ -164,19 +164,19 @@ namespace DSTVER.UI.Forms
                     ? loadedPart.OperationAccounting
                     : currentGeometryResult.OperationAccounting;
             int omittedOperationCount = accounting.Count(operation => operation.BlocksCertification);
-            string safetyDetails = isStep
-                ? "This writes an EXPERIMENTAL TRIANGLE-WIRE STEP reference. It contains no solid, faces, shell, B-rep, or manufacturing claim."
-                : "This writes the current DISPLAY TRIANGLES as ASCII STL. Millimetres are assumed.";
+            string formatDetails = isStep
+                ? "This writes a shading-capable AP203 FACETED_BREP/CLOSED_SHELL from the validated display mesh. Curves are represented by polygonal facets."
+                : "This writes the validated closed display mesh as deterministic ASCII STL. Millimetres are assumed.";
             DialogResult acknowledgement = MessageBox.Show(
-                $"{PreviewExportRequest.NotForManufacturingStatement}\n\n" +
-                $"{safetyDetails}\n\n" +
+                $"{PreviewExportRequest.DisplayApproximationStatement}\n\n" +
+                $"{formatDetails}\n\n" +
                 "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
-                $"Operations not certified in this preview: {omittedOperationCount}.\n\n" +
+                $"Operations not represented in this display model: {omittedOperationCount}.\n\n" +
                 "Continue and choose an output file?",
                 $"Confirm {formatName}",
                 MessageBoxButtons.OKCancel,
-                MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2);
+                MessageBoxIcon.Information,
+                MessageBoxDefaultButton.Button1);
             if (acknowledgement != DialogResult.OK)
             {
                 SetStatus($"{formatName} cancelled before choosing a destination.");
@@ -186,18 +186,18 @@ namespace DSTVER.UI.Forms
             string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
             using var saveDialog = new SaveFileDialog
             {
-                Title = $"Export {formatName} — NOT FOR MANUFACTURING",
+                Title = $"Export {formatName} Display Model",
                 Filter = isStep
-                    ? "Experimental wire STEP (*.experimental-wire.step)|*.experimental-wire.step|STEP files (*.step)|*.step|All files (*.*)|*.*"
-                    : "Preview STL (*.preview.stl)|*.preview.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
+                    ? "Faceted STEP beta (*.faceted-beta.step)|*.faceted-beta.step|STEP files (*.step;*.stp)|*.step;*.stp|All files (*.*)|*.*"
+                    : "Validated STL beta (*.validated-beta.stl)|*.validated-beta.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
                 DefaultExt = isStep ? "step" : "stl",
                 AddExtension = true,
                 OverwritePrompt = true,
                 CheckPathExists = true,
                 RestoreDirectory = true,
                 FileName = string.IsNullOrWhiteSpace(sourceName)
-                    ? (isStep ? "DSTVER.experimental-wire.step" : "DSTVER.preview.stl")
-                    : sourceName + (isStep ? ".experimental-wire.step" : ".preview.stl")
+                    ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
+                    : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl")
             };
             if (saveDialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -220,7 +220,11 @@ namespace DSTVER.UI.Forms
             SetStatus($"Writing {formatName}: {saveDialog.FileName}");
             Debug.WriteLine(
                 $"[DSTV-PREVIEW-EXPORT-START] Format={format}; Fidelity={request.Fidelity}; " +
-                $"SourceSHA256={request.SourceSha256}; OmittedOperations={request.OmittedOperations.Length}; " +
+                $"SourceSHA256={request.SourceSha256}; " +
+                $"AppliedOperations={request.AppliedOperations.Length}; " +
+                $"PreviewAppliedOperations={request.PreviewAppliedOperations.Length}; " +
+                $"OmittedOperations={request.OmittedOperations.Length}; " +
+                $"OperationAccountingTotal={request.OperationAccountingCount}; " +
                 $"Destination={request.DestinationPath}");
             try
             {
@@ -237,17 +241,28 @@ namespace DSTVER.UI.Forms
                     $"[DSTV-PREVIEW-EXPORT-{report.Outcome.ToString().ToUpperInvariant()}] " +
                     $"Format={format}; Vertices={report.VertexCount}; Triangles={report.TriangleCount}; " +
                     $"GeometrySHA256={report.GeometrySha256 ?? "n/a"}; " +
-                    $"OutputSHA256={report.OutputSha256 ?? "n/a"}; Issues={report.Issues.Length}");
+                    $"OutputSHA256={report.OutputSha256 ?? "n/a"}; " +
+                    $"AppliedOperations={report.AppliedOperations.Length}; " +
+                    $"PreviewAppliedOperations={report.PreviewAppliedOperations.Length}; " +
+                    $"OmittedOperations={report.OmittedOperations.Length}; " +
+                    $"OperationAccountingTotal={report.OperationAccountingCount}; " +
+                    $"Issues={report.Issues.Length}");
 
                 if (report.Succeeded)
                 {
-                    SetStatus($"{formatName} written (NOT FOR MANUFACTURING): {saveDialog.FileName}");
+                    SetStatus($"{formatName} display model written: {saveDialog.FileName}");
                     MessageBox.Show(
                         $"{formatName} written successfully.\n\n" +
-                        $"{PreviewExportRequest.NotForManufacturingStatement}\n" +
+                        $"{PreviewExportRequest.DisplayApproximationStatement}\n" +
                         $"{PreviewExportRequest.UnitsStatement}\n" +
                         $"Overlays excluded: yes\n" +
-                        $"Omitted operations: {report.OmittedOperations.Length}\n" +
+                        $"Canonically applied operations: {report.AppliedOperations.Length}\n" +
+                        $"Preview-applied or partial operations: {report.PreviewAppliedOperations.Length}\n" +
+                        $"Unapplied or unresolved operations: {report.OmittedOperations.Length}\n" +
+                        $"Total source operations: {report.OperationAccountingCount}\n" +
+                        $"Closed-manifold gate: {(report.TopologyValidation?.PassesClosedManifoldGate == true ? "passed" : "failed")}\n" +
+                        $"Boundary edges: {report.TopologyValidation?.BoundaryEdgeCount ?? 0:N0}\n" +
+                        $"Non-manifold edges: {report.TopologyValidation?.NonManifoldEdgeCount ?? 0:N0}\n" +
                         $"Vertices: {report.VertexCount:N0}\n" +
                         $"Triangles: {report.TriangleCount:N0}\n" +
                         $"Output bytes: {report.OutputByteCount:N0}\n" +
@@ -293,12 +308,15 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        private GeometryBuildOptions CreateGeometryBuildOptions()
+        private static GeometryBuildOptions CreateGeometryBuildOptions(
+            int arcSegments,
+            CancellationToken cancellationToken = default)
         {
             return new GeometryBuildOptions
             {
-                ArcSegments = Math.Max(8, appSettings.FeatureArcSegments),
-                LegacyPreviewOperationMode = LegacyPreviewOperationMode.SemanticOverlayOnly
+                ArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(arcSegments),
+                LegacyPreviewOperationMode = LegacyPreviewOperationMode.ValidatedSolidPreview,
+                CancellationToken = cancellationToken
             };
         }
 
@@ -359,8 +377,14 @@ namespace DSTVER.UI.Forms
             return node;
         }
 
-        private void LoadFileData(FileNode fileNode)
+        private void LoadFileData(
+            FileNode fileNode,
+            bool preserveCamera = false,
+            bool forceGeometryRebuild = false)
         {
+            // Cancel before replacing any document references. A superseded worker may
+            // still be unwinding cooperatively, so parsed model objects remain immutable.
+            CancelGeometryProcessing();
             if (projectTreeView.SelectedNode is TreeNode selectedNode && ReferenceEquals(selectedNode.Tag, fileNode))
             {
                 selectedNode.Text = $"{fileNode.FileName} [PROCESSING]";
@@ -413,12 +437,13 @@ namespace DSTVER.UI.Forms
             }
 
             PopulateHeaderInspector(lines);
-            InvalidateGeometryCache();
+            InvalidateGeometryCache(fitCameraOnNextBuild: !preserveCamera);
             UpdateHud();
             if (hasValidPartData)
             {
                 statusLifecycleLabel.Text = "STATE: PROCESSING";
                 hudStatusLabel.Text = "State: PROCESSING";
+                QueueGeometryProcessing(forceGeometryRebuild);
             }
             else
             {
@@ -468,6 +493,7 @@ namespace DSTVER.UI.Forms
 
         private void ClearLoadedData()
         {
+            CancelGeometryProcessing();
             selectedFilePath = string.Empty;
             currentParseResult = null;
             loadedPart = null;
@@ -489,12 +515,9 @@ namespace DSTVER.UI.Forms
             loadedPart = null;
             currentCanonicalResult = null;
             currentGeometryResult = null;
-            headerizer.StCodeProfile = string.Empty;
-            headerizer.NbLength = 0;
-            headerizer.NbWebThickness = 0;
-            headerizer.NbFlangeWidth = 0;
-            headerizer.NbProfileHeight = 0;
-            headerizer.NbFlangeThickness = 0;
+            // Never mutate loadedPart.Header: a cancelled worker can still hold the
+            // previous parsed model while it reaches its next cancellation checkpoint.
+            headerizer = new Headerizer();
         }
 
         private sealed class HeaderInfoPropertyGridModel : ICustomTypeDescriptor
@@ -578,7 +601,10 @@ namespace DSTVER.UI.Forms
                     StringComparison.Ordinal);
                 fileNode.AttachSourceSnapshot(refreshed);
                 fileNode.FileData["lines"] = refreshed.Text;
-                LoadFileData(fileNode);
+                LoadFileData(
+                    fileNode,
+                    preserveCamera: true,
+                    forceGeometryRebuild: true);
                 SetStatus(contentChanged
                     ? $"Reloaded changed source and queued reprocessing: {fileNode.FileName}"
                     : $"Source unchanged; forced reprocessing queued: {fileNode.FileName}");

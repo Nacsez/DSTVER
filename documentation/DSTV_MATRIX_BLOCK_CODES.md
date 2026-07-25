@@ -167,7 +167,12 @@ Reference:
 7. `SC`: zero normals are skipped; cuts that would delete the full mesh are skipped.
 8. `SI`/`S0`-`S9`: represented as single-stroke text overlay polylines (not engraved geometry), scaled by SI text height and anchored from SI insertion coordinates on the active face plane or referenced plane.
 9. `KO`/`PU`/`K0`-`K9`/`P0`-`P9`: represented as closed contour-style overlay polylines (not engraved geometry) on the active face plane or referenced plane.
-10. Non-`B` profile BO directional cuts use adaptive mesh refinement so small holes on long members stay dimensionally faithful.
+10. The release UI's validated non-`B` path applies resolvable through `BO` features to coherent
+profile volumes and requires closed, consistently oriented manifold topology afterward. I sections additionally apply
+supported face-specific `AK` and through `IK` contours. Ambiguous/unsupported features fall
+back to nominal stock plus overlays with an explicit blocking warning.
+11. Adaptive sampled directional cutting remains a compatibility/characterization mode and is
+not the release UI default.
 
 Reference:
 `Core/Geometry/DstvGeometryBuilder.cs`.
