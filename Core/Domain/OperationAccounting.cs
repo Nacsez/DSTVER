@@ -5,6 +5,7 @@ namespace DSTVER.Core.Domain
     public enum OperationAccountingStatus
     {
         Applied,
+        PreviewApplied,
         Blocked,
         Unaccounted,
         DuplicateApplication
@@ -77,7 +78,9 @@ namespace DSTVER.Core.Domain
         public OperationAccountingStatus Status { get; }
         public Diagnostic? Diagnostic { get; }
         public bool IsAccounted =>
-            Status is OperationAccountingStatus.Applied or OperationAccountingStatus.Blocked;
+            Status is OperationAccountingStatus.Applied or
+                OperationAccountingStatus.PreviewApplied or
+                OperationAccountingStatus.Blocked;
         public bool BlocksCertification => Status != OperationAccountingStatus.Applied || Diagnostic?.IsBlocking == true;
 
         public static OperationAccountingRecord Applied(
@@ -111,19 +114,46 @@ namespace DSTVER.Core.Domain
                 diagnostic);
         }
 
+        public static OperationAccountingRecord PreviewApplied(
+            string sourceFeatureId,
+            IEnumerable<SourceSpan> sourceSpans,
+            string semanticKind,
+            IEnumerable<string> geometryResultIds,
+            Diagnostic diagnostic)
+        {
+            return new OperationAccountingRecord(
+                sourceFeatureId,
+                sourceSpans,
+                semanticKind,
+                geometryResultIds,
+                OperationAccountingStatus.PreviewApplied,
+                diagnostic);
+        }
+
         private static void ValidateStatus(
             OperationAccountingStatus status,
             ImmutableArray<string> geometryResultIds,
             Diagnostic? diagnostic)
         {
-            if (status == OperationAccountingStatus.Applied && geometryResultIds.IsEmpty)
+            if (status is OperationAccountingStatus.Applied or
+                    OperationAccountingStatus.PreviewApplied &&
+                geometryResultIds.IsEmpty)
             {
-                throw new ArgumentException("An applied operation requires at least one geometry result ID.");
+                throw new ArgumentException(
+                    "An applied or preview-applied operation requires at least one geometry result ID.");
             }
 
             if (status == OperationAccountingStatus.Applied && diagnostic?.IsBlocking == true)
             {
                 throw new ArgumentException("An applied operation cannot carry a blocking diagnostic.");
+            }
+
+            if (status == OperationAccountingStatus.PreviewApplied &&
+                diagnostic?.IsBlocking != true)
+            {
+                throw new ArgumentException(
+                    "A preview-applied operation requires a blocking diagnostic that preserves " +
+                    "the certification boundary.");
             }
 
             if (status == OperationAccountingStatus.Blocked)

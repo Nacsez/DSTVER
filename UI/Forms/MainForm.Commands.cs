@@ -110,7 +110,7 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "render-shaded",
-                Text = "Shaded",
+                Text = "Inspection Shaded",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D1,
                 ShowInCommandBar = false,
@@ -119,7 +119,7 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "render-flat",
-                Text = "Flat",
+                Text = "Neutral Flat",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D2,
                 ShowInCommandBar = false,
@@ -128,7 +128,7 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "render-colorful",
-                Text = "Colorful",
+                Text = "Face Orientation",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D3,
                 ShowInCommandBar = false,
@@ -145,17 +145,8 @@ namespace DSTVER.UI.Forms
             });
             AddCommand(new UiCommand
             {
-                Id = "render-xray",
-                Text = "X-Ray",
-                Group = "View",
-                Shortcut = Keys.Control | Keys.D5,
-                ShowInCommandBar = true,
-                Execute = () => SetRenderMode(RenderViewMode.XRay)
-            });
-            AddCommand(new UiCommand
-            {
                 Id = "render-studio",
-                Text = "Studio",
+                Text = "Inspection Bands",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D6,
                 ShowInCommandBar = false,
@@ -190,7 +181,7 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-stl",
-                Text = "Preview STL",
+                Text = "Validated STL (Beta)",
                 IconKey = "exportSTLButton.Image",
                 Group = "Export",
                 Shortcut = Keys.Control | Keys.Shift | Keys.S,
@@ -200,7 +191,7 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-step",
-                Text = "Experimental Wire STEP",
+                Text = "Faceted STEP (Beta)",
                 IconKey = "exportSTEPButton.Image",
                 Group = "Export",
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
@@ -256,19 +247,35 @@ namespace DSTVER.UI.Forms
 
             commandStrip.AutoSize = false;
             float fontScale = Math.Clamp(commandStrip.Font.SizeInPoints / 10f, 0.9f, 1.7f);
-            Size buttonSize = GetCommandButtonSize(compact, fontScale);
-            int workspaceTopGap = compact
-                ? Math.Max(6, (int)Math.Round(6 * fontScale))
-                : Math.Max(10, (int)Math.Round(10 * fontScale));
-            commandStrip.Height = buttonSize.Height + (compact
-                ? Math.Max(14, (int)Math.Round(14 * fontScale))
-                : Math.Max(18, (int)Math.Round(18 * fontScale)));
-            commandStrip.MinimumSize = new Size(0, commandStrip.Height);
-            commandStrip.Margin = Padding.Empty;
-            commandStrip.LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow;
             int iconSize = compact
                 ? Math.Max(18, (int)Math.Round(20 * fontScale))
                 : Math.Max(24, (int)Math.Round(28 * fontScale));
+            Size referenceTextSize = TextRenderer.MeasureText(
+                "Ag",
+                commandStrip.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            Size buttonSize = UiLayoutMetrics.CalculateCommandButtonSize(
+                referenceTextSize,
+                new Size(iconSize, iconSize),
+                hasImage: true,
+                compact,
+                fontScale);
+            int workspaceTopGap = compact
+                ? Math.Max(6, (int)Math.Round(6 * fontScale))
+                : Math.Max(10, (int)Math.Round(10 * fontScale));
+            int baseSpacing = Math.Max(4, palette.BaseSpacing);
+            int themeSpacing = compact ? Math.Max(4, baseSpacing - 2) : baseSpacing;
+            int stripVerticalPadding = 2 * (compact
+                ? Math.Max(4, themeSpacing - 2)
+                : Math.Max(6, themeSpacing - 1));
+            int itemVerticalMargin = 2 * (compact
+                ? Math.Max(2, themeSpacing / 2)
+                : Math.Max(3, themeSpacing / 2));
+            commandStrip.Height = buttonSize.Height + stripVerticalPadding + itemVerticalMargin;
+            commandStrip.MinimumSize = new Size(0, commandStrip.Height);
+            commandStrip.Margin = Padding.Empty;
+            commandStrip.LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow;
             commandStrip.ImageScalingSize = new Size(iconSize, iconSize);
 
             if (mainLayout.RowStyles.Count > 0)
@@ -301,6 +308,17 @@ namespace DSTVER.UI.Forms
                 foreach (UiCommand command in groupedCommands[g].Commands)
                 {
                     Image? image = GetCommandImage(command);
+                    Size measuredText = TextRenderer.MeasureText(
+                        command.Text,
+                        commandStrip.Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    Size measuredButton = UiLayoutMetrics.CalculateCommandButtonSize(
+                        measuredText,
+                        new Size(iconSize, iconSize),
+                        image is not null,
+                        compact,
+                        fontScale);
                     var button = new ToolStripButton()
                     {
                         Tag = command.Id,
@@ -312,14 +330,15 @@ namespace DSTVER.UI.Forms
                         TextAlign = ContentAlignment.MiddleCenter,
                         ImageAlign = ContentAlignment.MiddleCenter,
                         ImageScaling = ToolStripItemImageScaling.SizeToFit,
-                        ToolTipText = command.Shortcut == Keys.None ? command.Text : $"{command.Text} ({new KeysConverter().ConvertToString(command.Shortcut)})",
+                        ToolTipText = GetCommandToolTipText(command),
                         Text = command.Text,
                         Font = commandStrip.Font,
                         Enabled = command.IsEnabled,
+                        Checked = command.Id == "toggle-overlays" && showOverlayLines,
+                        CheckOnClick = false,
+                        Overflow = ToolStripItemOverflow.AsNeeded,
                         AutoSize = false,
-                        Size = image == null
-                            ? new Size(Math.Max(88, buttonSize.Width - 6), buttonSize.Height)
-                            : buttonSize
+                        Size = new Size(measuredButton.Width, buttonSize.Height)
                     };
 
                     button.Click += CommandButton_Click;
@@ -347,17 +366,33 @@ namespace DSTVER.UI.Forms
             foreach (ToolStripItem item in commandStrip.Items)
             {
                 if (item is ToolStripButton button && button.Tag is string commandId && commands.TryGetValue(commandId, out UiCommand? command))
+                {
                     button.Enabled = command.IsEnabled;
+                    button.Checked = commandId == "toggle-overlays" && showOverlayLines;
+                    button.ToolTipText = GetCommandToolTipText(command);
+                }
             }
 
             exportSTLInlineButton.Enabled = CanPreviewExportCurrentPart();
             exportSTEPInlineButton.Enabled = CanPreviewExportCurrentPart();
-            exportSTLInlineButton.Text = exportSTLInlineButton.Enabled
-                ? "Export Preview STL (mm assumed)"
-                : "Preview STL (no usable geometry)";
-            exportSTEPInlineButton.Text = exportSTEPInlineButton.Enabled
-                ? "Export Experimental Wire STEP"
-                : "Experimental Wire STEP (no usable geometry)";
+            exportSTLInlineButton.Text = "Validated STL (Beta)";
+            exportSTEPInlineButton.Text = "Faceted STEP (Beta)";
+            captureInlineButton.Text = "Screenshot";
+
+            string unavailableSuffix = " No usable processed geometry is currently selected.";
+            inlineToolTip.SetToolTip(
+                exportSTLInlineButton,
+                "Export topology-validated STL beta (millimetres assumed)." +
+                (exportSTLInlineButton.Enabled ? string.Empty : unavailableSuffix));
+            inlineToolTip.SetToolTip(
+                exportSTEPInlineButton,
+                "Export a shaded, topology-validated faceted STEP beta solid." +
+                (exportSTEPInlineButton.Enabled ? string.Empty : unavailableSuffix));
+            inlineToolTip.SetToolTip(captureInlineButton, "Capture a viewport screenshot.");
+
+            exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
+            exportSTEPInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTEPInlineButton);
+            captureInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(captureInlineButton);
         }
 
         private void ShowCommandSearch()
@@ -385,7 +420,6 @@ namespace DSTVER.UI.Forms
                 RenderViewMode.Flat,
                 RenderViewMode.Colorful,
                 RenderViewMode.Wireframe,
-                RenderViewMode.XRay,
                 RenderViewMode.Studio
             ];
 
@@ -396,16 +430,27 @@ namespace DSTVER.UI.Forms
 
         private void SetRenderMode(RenderViewMode mode, bool announce = true)
         {
-            if (renderViewMode == mode && announce)
+            bool overlayDiagnosticView = mode == RenderViewMode.XRay;
+            if (!overlayDiagnosticView)
+            {
+                lastSolidRenderViewMode = mode;
+                appSettings.LastSolidRenderMode = mode.ToString();
+            }
+
+            bool unchanged =
+                renderViewMode == mode &&
+                showOverlayLines == overlayDiagnosticView;
+            renderViewMode = mode;
+            showOverlayLines = overlayDiagnosticView;
+            appSettings.ViewRenderMode = mode.ToString();
+            UpdateHud();
+            glControl.Invalidate();
+
+            if (unchanged && announce)
             {
                 SetStatus($"Render mode: {GetRenderModeDisplayName(mode)}");
                 return;
             }
-
-            renderViewMode = mode;
-            appSettings.ViewRenderMode = mode.ToString();
-            UpdateHud();
-            glControl.Invalidate();
 
             if (announce)
             {
@@ -415,19 +460,47 @@ namespace DSTVER.UI.Forms
 
         private void ToggleOverlayLines()
         {
-            showOverlayLines = !showOverlayLines;
-            glControl.Invalidate();
-            SetStatus(showOverlayLines ? "Overlays: on" : "Overlays: off");
+            bool enableOverlayView = renderViewMode != RenderViewMode.XRay;
+            SetRenderMode(
+                enableOverlayView
+                    ? RenderViewMode.XRay
+                    : lastSolidRenderViewMode,
+                announce: false);
+            SetStatus(
+                enableOverlayView
+                    ? "Overlay diagnostic view: on"
+                    : "Overlay diagnostic view: off");
         }
 
         private void SyncRenderModeFromSettings()
         {
-            if (!Enum.TryParse(appSettings.ViewRenderMode, true, out RenderViewMode parsedMode))
+            if (!TryParseSolidRenderMode(
+                    appSettings.LastSolidRenderMode,
+                    out lastSolidRenderViewMode))
+            {
+                lastSolidRenderViewMode = RenderViewMode.Shaded;
+                appSettings.LastSolidRenderMode = lastSolidRenderViewMode.ToString();
+            }
+
+            if (!Enum.TryParse(
+                    appSettings.ViewRenderMode,
+                    true,
+                    out RenderViewMode parsedMode) ||
+                !Enum.IsDefined(parsedMode))
             {
                 parsedMode = RenderViewMode.XRay;
             }
 
             SetRenderMode(parsedMode, announce: false);
+        }
+
+        private static bool TryParseSolidRenderMode(
+            string? value,
+            out RenderViewMode mode)
+        {
+            return Enum.TryParse(value, true, out mode) &&
+                Enum.IsDefined(mode) &&
+                mode != RenderViewMode.XRay;
         }
 
         private static int GetTriangleShaderMode(RenderViewMode mode)
@@ -446,19 +519,43 @@ namespace DSTVER.UI.Forms
         {
             return mode switch
             {
-                RenderViewMode.Shaded => "Shaded",
-                RenderViewMode.Flat => "Flat",
-                RenderViewMode.Colorful => "Colorful",
+                RenderViewMode.Shaded => "Inspection Shaded",
+                RenderViewMode.Flat => "Neutral Flat",
+                RenderViewMode.Colorful => "Face Orientation",
                 RenderViewMode.Wireframe => "Wireframe",
-                RenderViewMode.XRay => "X-Ray",
-                RenderViewMode.Studio => "Studio",
-                _ => "Shaded"
+                RenderViewMode.XRay => "Overlay",
+                RenderViewMode.Studio => "Inspection Bands",
+                _ => "Inspection Shaded"
             };
+        }
+
+        private string GetCommandToolTipText(UiCommand command)
+        {
+            string description = command.Id switch
+            {
+                "reset-view" => "Restore the home orientation and fit the selected part in the viewport.",
+                "cycle-render-mode" =>
+                    $"Cycle render modes. Current mode: {GetRenderModeDisplayName(renderViewMode)}.",
+                "toggle-overlays" =>
+                    $"Toggle the combined translucent X-ray and semantic contour overlay view. Currently {(showOverlayLines ? "on" : "off")}.",
+                _ => command.Text
+            };
+
+            if (command.Shortcut == Keys.None)
+            {
+                return description;
+            }
+
+            string shortcut = new KeysConverter().ConvertToString(command.Shortcut) ?? string.Empty;
+            return string.IsNullOrWhiteSpace(shortcut)
+                ? description
+                : $"{description} ({shortcut})";
         }
 
         private bool HasSelectedPart() => projectTreeView.SelectedNode?.Tag is FileNode;
         private bool CanPreviewExportCurrentPart() =>
             !previewExportInProgress &&
+            !geometryBuildInProgress &&
             HasSelectedPart() &&
             hasValidPartData &&
             loadedPart?.SemanticCompleteness != SemanticCompleteness.Invalid &&
@@ -471,17 +568,6 @@ namespace DSTVER.UI.Forms
             } &&
             (currentGeometryResult.SolidMesh.Triangles.Count > 0 ||
              currentGeometryResult.SolidMesh.Indices.Count > 0);
-
-        private static Size GetCommandButtonSize(bool compact, float fontScale)
-        {
-            int width = compact
-                ? Math.Max(80, (int)Math.Round(84 * fontScale))
-                : Math.Max(94, (int)Math.Round(98 * fontScale));
-            int height = compact
-                ? Math.Max(50, (int)Math.Round(54 * fontScale))
-                : Math.Max(66, (int)Math.Round(70 * fontScale));
-            return new Size(width, height);
-        }
 
         private Image? GetCommandImage(UiCommand command)
         {

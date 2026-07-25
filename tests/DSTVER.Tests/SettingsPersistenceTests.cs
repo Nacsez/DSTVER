@@ -1,4 +1,5 @@
 using System.Text;
+using DSTVER.Core.Geometry;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.Tests;
@@ -56,6 +57,206 @@ public sealed class SettingsPersistenceTests
         Assert.Empty(result.Diagnostics);
         Assert.Equal(expected.ImportPath, result.Settings.ImportPath);
         Assert.Contains("[Metadata]\r\nSchemaVersion=1\r\n", Encoding.UTF8.GetString(firstBytes), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-100, AppSettings.MinimumSupportedFontSize)]
+    [InlineData(0, AppSettings.MinimumSupportedFontSize)]
+    [InlineData(7, AppSettings.MinimumSupportedFontSize)]
+    [InlineData(19, AppSettings.MaximumSupportedFontSize)]
+    [InlineData(100, AppSettings.MaximumSupportedFontSize)]
+    public void Save_OutOfRangeFontSize_ClampsSerializedValueAndReportsWarning(
+        int configuredFontSize,
+        int expectedFontSize)
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.FontSize = configuredFontSize;
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-FONT-SIZE-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains(configuredFontSize.ToString(), diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedFontSize.ToString(), diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(expectedFontSize, loadResult.Settings.FontSize);
+        Assert.Empty(loadResult.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("-100", AppSettings.MinimumSupportedFontSize)]
+    [InlineData("7", AppSettings.MinimumSupportedFontSize)]
+    [InlineData("19", AppSettings.MaximumSupportedFontSize)]
+    [InlineData("100", AppSettings.MaximumSupportedFontSize)]
+    public void Load_OutOfRangeFontSize_ClampsRuntimeValueAndReportsWarning(
+        string configuredFontSize,
+        int expectedFontSize)
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            $"[Appearance]\r\nFontSize={configuredFontSize}\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(SettingsSchemaStatus.Current, result.SchemaStatus);
+        Assert.Equal(expectedFontSize, result.Settings.FontSize);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-FONT-SIZE-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains(configuredFontSize, diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedFontSize.ToString(), diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_NonIntegerFontSize_UsesDefaultAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nFontSize=oversized\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(AppSettings.DefaultFontSize, result.Settings.FontSize);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-FONT-SIZE-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("not an integer", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            $"{AppSettings.MinimumSupportedFontSize}-{AppSettings.MaximumSupportedFontSize}",
+            diagnostic.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_MaliciouslyHugeFeatureArcSegments_ClampsToCanonicalMaximumAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            $"[Appearance]\r\nFeatureArcSegments={int.MaxValue}\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(4_096, GeometryTessellationLimits.MaximumSegmentsPerCurve);
+        Assert.Equal(
+            GeometryTessellationLimits.MaximumSegmentsPerCurve,
+            result.Settings.FeatureArcSegments);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(
+            "DSTVER-SETTINGS-FEATURE-ARC-SEGMENTS-NORMALIZED",
+            diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains(int.MaxValue.ToString(), diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            GeometryTessellationLimits.MaximumSegmentsPerCurve.ToString(),
+            diagnostic.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_LegacyFileWithoutLastSolidMode_UsesCurrentSolidMode()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewRenderMode=Studio\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal("Studio", result.Settings.ViewRenderMode);
+        Assert.Equal("Studio", result.Settings.LastSolidRenderMode);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void Load_XRayViewWithStoredSolidMode_PreservesOverlayReturnTarget()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewRenderMode=XRay\r\nLastSolidRenderMode=Wireframe\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal("XRay", result.Settings.ViewRenderMode);
+        Assert.Equal("Wireframe", result.Settings.LastSolidRenderMode);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("XRay")]
+    [InlineData("unsupported")]
+    [InlineData("999")]
+    public void Load_InvalidLastSolidMode_NormalizesToShadedAndReportsWarning(
+        string configuredMode)
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewRenderMode=XRay\r\n" +
+            $"LastSolidRenderMode={configuredMode}\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal("XRay", result.Settings.ViewRenderMode);
+        Assert.Equal("Shaded", result.Settings.LastSolidRenderMode);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(
+            "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
+            diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains(configuredMode, diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("Shaded", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_XRayAsLastSolidMode_WritesShadedAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.ViewRenderMode = "XRay";
+        settings.LastSolidRenderMode = "XRay";
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
+        Assert.Equal(
+            "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
+            diagnostic.Code);
+        Assert.Equal("XRay", loadResult.Settings.ViewRenderMode);
+        Assert.Equal("Shaded", loadResult.Settings.LastSolidRenderMode);
+        Assert.Empty(loadResult.Diagnostics);
+        Assert.Contains(
+            "LastSolidRenderMode=Shaded",
+            File.ReadAllText(path),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -188,7 +389,7 @@ public sealed class SettingsPersistenceTests
 
         SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
         int savedIndex = int.Parse(result.Settings.ImportPath.Split(':')[1]);
-        Assert.Equal(100 + savedIndex, result.Settings.FontSize);
+        Assert.Equal(8 + (savedIndex % 11), result.Settings.FontSize);
         Assert.Equal($"#00{savedIndex:D4}", result.Settings.AccentColor);
         Assert.Equal(SettingsSchemaStatus.Current, result.SchemaStatus);
         AssertNoAtomicArtifacts(temp.Path);
@@ -210,7 +411,8 @@ public sealed class SettingsPersistenceTests
         UseCompactCommandBar = true,
         FeatureArcSegments = 24 + index,
         ViewRenderMode = "Studio",
-        FontSize = 100 + index
+        LastSolidRenderMode = "Studio",
+        FontSize = 8 + (index % 11)
     };
 
     private static void AssertNoAtomicArtifacts(string directory)

@@ -19,7 +19,7 @@ namespace DSTVER.UI.Controls
         private void InitializeComponent()
         {
             layoutRoot = new TableLayoutPanel();
-            searchPanel = new Panel();
+            searchPanel = new TableLayoutPanel();
             lineSearchLabel = new Label();
             lineSearchTextBox = new TextBox();
             lineCountLabel = new Label();
@@ -54,21 +54,32 @@ namespace DSTVER.UI.Controls
             // 
             // searchPanel
             // 
-            searchPanel.Controls.Add(lineSearchLabel);
-            searchPanel.Controls.Add(lineSearchTextBox);
-            searchPanel.Controls.Add(lineCountLabel);
+            searchPanel.AutoSize = true;
+            searchPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            searchPanel.ColumnCount = 2;
+            searchPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            searchPanel.ColumnStyles.Add(new ColumnStyle());
+            searchPanel.Controls.Add(lineSearchLabel, 0, 0);
+            searchPanel.Controls.Add(lineCountLabel, 1, 0);
+            searchPanel.Controls.Add(lineSearchTextBox, 0, 1);
+            searchPanel.SetColumnSpan(lineSearchTextBox, 2);
             searchPanel.Dock = DockStyle.Fill;
             searchPanel.Location = new Point(0, 0);
             searchPanel.Margin = new Padding(0);
             searchPanel.Name = "searchPanel";
             searchPanel.Padding = new Padding(8);
-            searchPanel.Size = new Size(544, 41);
+            searchPanel.RowCount = 2;
+            searchPanel.RowStyles.Add(new RowStyle());
+            searchPanel.RowStyles.Add(new RowStyle());
+            searchPanel.Size = new Size(544, 69);
             searchPanel.TabIndex = 0;
             // 
             // lineSearchLabel
             // 
             lineSearchLabel.AutoSize = true;
-            lineSearchLabel.Location = new Point(8, 12);
+            lineSearchLabel.Anchor = AnchorStyles.Left;
+            lineSearchLabel.Location = new Point(8, 8);
+            lineSearchLabel.Margin = new Padding(0, 0, 8, 4);
             lineSearchLabel.Name = "lineSearchLabel";
             lineSearchLabel.Size = new Size(42, 15);
             lineSearchLabel.TabIndex = 0;
@@ -76,19 +87,24 @@ namespace DSTVER.UI.Controls
             // 
             // lineSearchTextBox
             // 
-            lineSearchTextBox.Location = new Point(58, 8);
+            lineSearchTextBox.Dock = DockStyle.Fill;
+            lineSearchTextBox.Location = new Point(8, 31);
+            lineSearchTextBox.Margin = new Padding(0, 4, 0, 0);
+            lineSearchTextBox.MinimumSize = new Size(80, 0);
             lineSearchTextBox.Name = "lineSearchTextBox";
             lineSearchTextBox.PlaceholderText = "Filter DSTV lines";
-            lineSearchTextBox.Size = new Size(350, 23);
+            lineSearchTextBox.Size = new Size(528, 23);
             lineSearchTextBox.TabIndex = 1;
             lineSearchTextBox.TextChanged += lineSearchTextBox_TextChanged;
             // 
             // lineCountLabel
             // 
-            lineCountLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lineCountLabel.Location = new Point(414, 11);
+            lineCountLabel.Anchor = AnchorStyles.Right;
+            lineCountLabel.AutoSize = true;
+            lineCountLabel.Location = new Point(499, 8);
+            lineCountLabel.Margin = new Padding(8, 0, 0, 4);
             lineCountLabel.Name = "lineCountLabel";
-            lineCountLabel.Size = new Size(122, 17);
+            lineCountLabel.Size = new Size(37, 15);
             lineCountLabel.TabIndex = 2;
             lineCountLabel.Text = "0 lines";
             lineCountLabel.TextAlign = ContentAlignment.MiddleRight;
@@ -100,11 +116,11 @@ namespace DSTVER.UI.Controls
             linesListView.FullRowSelect = true;
             linesListView.GridLines = true;
             linesListView.HideSelection = false;
-            linesListView.Location = new Point(8, 49);
+            linesListView.Location = new Point(8, 77);
             linesListView.Margin = new Padding(8, 8, 8, 8);
             linesListView.MultiSelect = false;
             linesListView.Name = "linesListView";
-            linesListView.Size = new Size(528, 334);
+            linesListView.Size = new Size(528, 306);
             linesListView.TabIndex = 1;
             linesListView.UseCompatibleStateImageBehavior = false;
             linesListView.View = View.Details;
@@ -160,7 +176,7 @@ namespace DSTVER.UI.Controls
         #endregion
 
         private TableLayoutPanel layoutRoot;
-        private Panel searchPanel;
+        private TableLayoutPanel searchPanel;
         private Label lineSearchLabel;
         private TextBox lineSearchTextBox;
         private Label lineCountLabel;

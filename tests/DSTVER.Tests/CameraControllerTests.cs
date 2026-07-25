@@ -223,6 +223,29 @@ public sealed class CameraControllerTests
     }
 
     [Fact]
+    public void RebindSceneBoundsPreservingView_KeepsUserCameraAndRefreshesClipping()
+    {
+        CameraController controller = new();
+        CameraState initial = controller.CreateFitted(CreateOffsetBounds(500d), 1.78d);
+        CameraState moved = controller.PanByPixels(
+            controller.Zoom(initial, 120d),
+            new Vector2(80f, -25f),
+            900d);
+        SceneBounds regeneratedBounds = CreateOffsetBounds(520d);
+
+        CameraState rebound = controller.RebindSceneBoundsPreservingView(
+            moved,
+            regeneratedBounds);
+
+        Assert.Equal(moved.TargetWorld, rebound.TargetWorld);
+        Assert.Equal(moved.Orientation, rebound.Orientation);
+        Assert.Equal(moved.Distance, rebound.Distance);
+        Assert.Equal(regeneratedBounds, rebound.SceneBounds);
+        Assert.NotEqual(moved.Projection.NearPlane, rebound.Projection.NearPlane);
+        Assert.NotEqual(moved.Projection.FarPlane, rebound.Projection.FarPlane);
+    }
+
+    [Fact]
     public void SceneBounds_RejectNonFiniteInputAndGiveDegenerateBoundsScale()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>

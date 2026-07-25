@@ -11,6 +11,14 @@ namespace DSTVER.Tests;
 public sealed class GeometryTests
 {
     [Fact]
+    public void ValidatedDisplayGeometry_HasExplicitCacheInvalidationVersion()
+    {
+        Assert.Equal(
+            "validated-solid-preview-2026.07.25.2",
+            DstvGeometryBuilder.AlgorithmVersion);
+    }
+
+    [Fact]
     public void Build_ForBProfile_ReturnsMeshAndStableWarnings()
     {
         var part = DstvPartParser.Parse(TestPaths.Sample("Sample1__D1__B_PL16X348__L503p16.nc1"));
@@ -214,9 +222,92 @@ public sealed class GeometryTests
                 return Math.Abs(radial - shoulderRadius) <= 2.6f;
             })
             .ToList();
+        List<Vector3> falseCoreEntryRingPoints = points
+            .Where(point =>
+            {
+                if (Math.Abs(point.Z - entryPlane) > 1.1f)
+                {
+                    return false;
+                }
+
+                float dx = point.X - centerX;
+                float dy = point.Y - centerY;
+                float radial = MathF.Sqrt(dx * dx + dy * dy);
+                return Math.Abs(radial - shoulderRadius) <= 1.5f;
+            })
+            .ToList();
 
         Assert.True(entryRingPoints.Count >= 16, $"Missing entry-plane countersink contour samples (count={entryRingPoints.Count}).");
         Assert.True(shoulderRingPoints.Count >= 16, $"Missing shoulder-plane countersink contour samples (count={shoulderRingPoints.Count}).");
+        Assert.Empty(falseCoreEntryRingPoints);
+    }
+
+    [Fact]
+    public void Build_ForBProfile_RejectedCountersinkStage_RetainsIntegratedCoreEntryOverlay()
+    {
+        var part = new DstvPartModel
+        {
+            Header = new Headerizer
+            {
+                StCodeProfile = "B",
+                NbLength = 200f,
+                NbProfileHeight = 100f,
+                NbWebThickness = 10f
+            },
+            Holes =
+            [
+                new DstvHoleOperation
+                {
+                    LineNumber = 201,
+                    Face = DstvFace.Front,
+                    X = 7.5,
+                    Y = 50,
+                    Diameter = 20,
+                    Depth = 3,
+                    IsCountersink = true,
+                    CountersinkAngleDeg = 90
+                },
+                new DstvHoleOperation
+                {
+                    LineNumber = 202,
+                    Face = DstvFace.Front,
+                    X = 7.5,
+                    Y = 50,
+                    Diameter = 14,
+                    Depth = 0
+                }
+            ]
+        };
+
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions { ArcSegments = 32 });
+
+        Assert.Contains(
+            result.BuildWarnings,
+            warning => warning.Message.Contains(
+                "Coaxial countersink/core stages were not integrated",
+                StringComparison.Ordinal));
+        float centerX = 7.5f - part.Header.NbLength * 0.5f;
+        float centerY = 50f - part.Header.NbProfileHeight * 0.5f;
+        List<Vector3> coreEntryPoints = result.ContourOverlays
+            .SelectMany(overlay => overlay.Points)
+            .Where(point =>
+            {
+                if (Math.Abs(point.Z - 5f) > 0.75f)
+                {
+                    return false;
+                }
+
+                float dx = point.X - centerX;
+                float dy = point.Y - centerY;
+                return Math.Abs(MathF.Sqrt(dx * dx + dy * dy) - 7f) <= 0.8f;
+            })
+            .ToList();
+
+        Assert.True(
+            coreEntryPoints.Count >= 16,
+            $"The physically integrated through core lost its entry overlay (count={coreEntryPoints.Count}).");
     }
 
     [Fact]
@@ -304,6 +395,118 @@ public sealed class GeometryTests
         Assert.True(
             conicalOuterBand < cylindricalOuterBand,
             $"Countersink wall should taper inward before mid-depth (conicalOuter={conicalOuterBand}, cylindricalOuter={cylindricalOuterBand}).");
+    }
+
+    [Fact]
+    public void Build_ForBProfile_TopPlateCountersink_RemovesStaleEntryAnnulusFromSolidSurface()
+    {
+        var part = DstvPartParser.Parse(
+            TestPaths.Sample("TopPlate__DNA__B_FB448-21-0-12-7__L762.nc1"));
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions { ArcSegments = 36 });
+
+        DstvHoleOperation countersink = Assert.Single(
+            part.Holes,
+            hole => hole.IsCountersink);
+        DstvHoleOperation core = Assert.Single(
+            part.Holes,
+            hole =>
+                !hole.IsCountersink &&
+                hole.Face == countersink.Face &&
+                Math.Abs(hole.X - countersink.X) <= 0.01 &&
+                Math.Abs(hole.Y - countersink.Y) <= 0.01);
+
+        float centerX = (float)countersink.X - part.Header.NbLength * 0.5f;
+        float centerY = (float)countersink.Y - part.Header.NbProfileHeight * 0.5f;
+        float probeRadius =
+            ((float)countersink.Diameter + (float)core.Diameter) * 0.25f;
+        float entryPlane = (float)ResolveTestPlateThickness(part.Header) * 0.5f;
+        List<Vector2> annulusProbes = Enumerable
+            .Range(0, 16)
+            .Select(index =>
+            {
+                float angle = index * MathF.Tau / 16f;
+                return new Vector2(
+                    centerX + MathF.Cos(angle) * probeRadius,
+                    centerY + MathF.Sin(angle) * probeRadius);
+            })
+            .ToList();
+
+        int coveredProbeCount = CountCoveredCoplanarProbes(
+            result.SolidMesh,
+            entryPlane,
+            annulusProbes);
+
+        Assert.Equal(0, coveredProbeCount);
+        Assert.All(
+            new[] { countersink.LineNumber, core.LineNumber },
+            line => Assert.Contains(
+                result.OperationAccounting,
+                operation =>
+                    operation.Status == OperationAccountingStatus.PreviewApplied &&
+                    operation.SourceSpans.Any(span =>
+                        span.StartLine <= line &&
+                        span.EndLine >= line)));
+    }
+
+    [Theory]
+    [InlineData(DstvFace.Front)]
+    [InlineData(DstvFace.Behind)]
+    public void Build_ForBProfile_CoaxialCountersinkAndThroughCore_IsOneClosedStagedSurface(
+        DstvFace entryFace)
+    {
+        var part = new DstvPartModel
+        {
+            Header = new Headerizer
+            {
+                StCodeProfile = "B",
+                NbLength = 200f,
+                NbProfileHeight = 100f,
+                NbWebThickness = 10f
+            },
+            Holes =
+            [
+                new DstvHoleOperation
+                {
+                    LineNumber = 101,
+                    Face = entryFace,
+                    X = 100,
+                    Y = 50,
+                    Diameter = 20,
+                    Depth = 3,
+                    IsCountersink = true,
+                    CountersinkAngleDeg = 90
+                },
+                new DstvHoleOperation
+                {
+                    LineNumber = 102,
+                    Face = entryFace,
+                    X = 100,
+                    Y = 50,
+                    Diameter = 14,
+                    Depth = 0
+                }
+            ]
+        };
+
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions { ArcSegments = 32 });
+        PrintableMeshTopologyReport topology =
+            PrintableMeshTopologyValidator.Validate(result.SolidMesh);
+
+        Assert.True(topology.PassesClosedManifoldGate, topology.ToDiagnosticText());
+        Assert.Equal(0, topology.BoundaryEdgeCount);
+        Assert.Equal(0, topology.NonManifoldEdgeCount);
+        Assert.Equal(0, topology.WindingConflictCount);
+
+        float entryPlane = entryFace == DstvFace.Front ? 5f : -5f;
+        int coveredProbeCount = CountCoveredCoplanarProbes(
+            result.SolidMesh,
+            entryPlane,
+            [new Vector2(8.5f, 0f)]);
+        Assert.Equal(0, coveredProbeCount);
     }
 
     [Fact]
@@ -487,6 +690,11 @@ public sealed class GeometryTests
 
         Assert.True(result.MarkingOverlays.Count > 1);
         Assert.All(result.MarkingOverlays, overlay => Assert.Equal(2, overlay.Points.Count));
+        Assert.All(
+            result.MarkingOverlays,
+            overlay => Assert.Equal(
+                PolylineDisplayLayer.TextMarking,
+                overlay.DisplayLayer));
 
         List<System.Numerics.Vector3> points = result.MarkingOverlays
             .SelectMany(overlay => overlay.Points)
@@ -1892,6 +2100,101 @@ public sealed class GeometryTests
         return count;
     }
 
+    private static int CountCoveredCoplanarProbes(
+        Mesh mesh,
+        float targetZ,
+        IReadOnlyList<Vector2> probes)
+    {
+        const float planeTolerance = 1e-4f;
+        List<int> indices = mesh.Triangles.Count > 0
+            ? mesh.Triangles
+            : mesh.Indices;
+        int covered = 0;
+        foreach (Vector2 probe in probes)
+        {
+            bool isCovered = false;
+            for (int offset = 0; offset + 2 < indices.Count; offset += 3)
+            {
+                int ia = indices[offset];
+                int ib = indices[offset + 1];
+                int ic = indices[offset + 2];
+                if (ia < 0 || ib < 0 || ic < 0 ||
+                    ia >= mesh.Vertices.Count ||
+                    ib >= mesh.Vertices.Count ||
+                    ic >= mesh.Vertices.Count)
+                {
+                    continue;
+                }
+
+                Vector3 a = mesh.Vertices[ia];
+                Vector3 b = mesh.Vertices[ib];
+                Vector3 c = mesh.Vertices[ic];
+                if (Math.Abs(a.Z - targetZ) > planeTolerance ||
+                    Math.Abs(b.Z - targetZ) > planeTolerance ||
+                    Math.Abs(c.Z - targetZ) > planeTolerance)
+                {
+                    continue;
+                }
+
+                if (IsPointInTriangle(
+                        probe,
+                        new Vector2(a.X, a.Y),
+                        new Vector2(b.X, b.Y),
+                        new Vector2(c.X, c.Y)))
+                {
+                    isCovered = true;
+                    break;
+                }
+            }
+
+            if (isCovered)
+            {
+                covered++;
+            }
+        }
+
+        return covered;
+    }
+
+    private static bool IsPointInTriangle(
+        Vector2 point,
+        Vector2 a,
+        Vector2 b,
+        Vector2 c)
+    {
+        const float tolerance = 1e-4f;
+        static float Cross2(Vector2 left, Vector2 right) =>
+            left.X * right.Y - left.Y * right.X;
+
+        float ab = Cross2(b - a, point - a);
+        float bc = Cross2(c - b, point - b);
+        float ca = Cross2(a - c, point - c);
+        bool hasNegative =
+            ab < -tolerance ||
+            bc < -tolerance ||
+            ca < -tolerance;
+        bool hasPositive =
+            ab > tolerance ||
+            bc > tolerance ||
+            ca > tolerance;
+        return !(hasNegative && hasPositive);
+    }
+
+    private static double ResolveTestPlateThickness(Headerizer header)
+    {
+        if (header.NbWebThickness > 0)
+        {
+            return header.NbWebThickness;
+        }
+
+        if (header.NbFlangeThickness > 0)
+        {
+            return header.NbFlangeThickness;
+        }
+
+        return header.NbFlangeWidth;
+    }
+
     private static int CountOverlayPointsNearRing(
         IReadOnlyList<Vector3> points,
         float centerX,
@@ -1931,7 +2234,16 @@ public sealed class GeometryTests
         Assert.NotNull(method);
 
         IReadOnlyList<int> sourceIndices = mesh.Triangles.Count > 0 ? mesh.Triangles : mesh.Indices;
-        object? result = method!.Invoke(null, new object?[] { mesh, sourceIndices, contourOverlays, null });
+        object? result = method!.Invoke(
+            null,
+            new object?[]
+            {
+                mesh,
+                sourceIndices,
+                contourOverlays,
+                null,
+                CancellationToken.None
+            });
         Assert.IsType<float[]>(result);
         return (float[])result!;
     }

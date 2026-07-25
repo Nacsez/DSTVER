@@ -162,7 +162,7 @@ Use this as a release-blocking milestone. Every checked item needs evidence tied
 
 ## Open-source and release
 
-- [ ] README documents purpose, prerequisites, build/run/publish, support matrix, units/tolerances, limitations, and safety boundary.
+- [ ] README documents purpose, prerequisites, build/run/publish, support matrix, units/tolerances, limitations, and representation boundary.
 - [ ] CONTRIBUTING, SECURITY, code of conduct, changelog/release policy, and architecture/ADRs are present.
 - [ ] Complete third-party notices/license inventory is reviewed.
 - [ ] Fixture/reference provenance and redistribution permission are recorded; sensitive data is sanitized.

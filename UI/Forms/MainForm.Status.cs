@@ -107,7 +107,7 @@ namespace DSTVER.UI.Forms
             statusLifecycleLabel.ToolTipText = currentDocumentStatus?.Badge switch
             {
                 DocumentStatusBadge.Approximate =>
-                    "Processing completed, but one or more DSTV operations or topology checks are not yet certified. Reload & Reprocess refreshes source data; it does not promote fidelity.",
+                    "Processing completed with one or more approximate or overlay-only DSTV features. Beta model exports preserve that disclosure. Reload & Reprocess refreshes source data; it does not change feature support.",
                 DocumentStatusBadge.Validated =>
                     "Processing and the currently claimed canonical validation gates completed.",
                 DocumentStatusBadge.Unsupported =>
@@ -122,6 +122,7 @@ namespace DSTVER.UI.Forms
                 selectedNode.Text = $"{fileNode.FileName} [{badge}]";
             }
 
+            UpdateHud();
             RefreshCommandStates();
         }
 

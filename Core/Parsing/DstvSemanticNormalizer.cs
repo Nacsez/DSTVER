@@ -361,7 +361,7 @@ namespace DSTVER.Core.Parsing
                 row,
                 featureId,
                 "DSTV-CONTOUR-TOPOLOGY-NOT-YET-IMPLEMENTED",
-                "The contour point and line/arc intent are retained, but exact ordered-loop topology is not yet certified.",
+                "The contour point and line/arc intent are retained, but exact ordered-loop topology has not yet been constructed.",
                 diagnostics,
                 unresolved);
 

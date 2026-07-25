@@ -42,6 +42,9 @@ public sealed class MarkingMaterialDomainRegressionTests
 
         Polyline3 marking = Assert.Single(result.MarkingOverlays);
         Assert.False(marking.Closed);
+        Assert.Equal(
+            PolylineDisplayLayer.GeometryMarking,
+            marking.DisplayLayer);
         Assert.True(marking.Points.Count >= 2);
 
         List<Vector2> materialDomain = GetFaceAkDomain(part, DstvFace.Front);
@@ -88,6 +91,12 @@ public sealed class MarkingMaterialDomainRegressionTests
 
         Assert.NotEmpty(frontFaceMarkings);
         Assert.Contains(frontFaceMarkings, polyline => polyline.Points.Count > 2);
+        Assert.Contains(
+            result.MarkingOverlays,
+            overlay => overlay.DisplayLayer == PolylineDisplayLayer.GeometryMarking);
+        Assert.Contains(
+            result.MarkingOverlays,
+            overlay => overlay.DisplayLayer == PolylineDisplayLayer.TextMarking);
         foreach (Polyline3 marking in frontFaceMarkings)
         {
             foreach (Vector3 point in marking.Points)
@@ -111,6 +120,11 @@ public sealed class MarkingMaterialDomainRegressionTests
         GeometryBuildResult result = BuildPreview(part);
 
         Assert.Equal(2, result.MarkingOverlays.Count);
+        Assert.All(
+            result.MarkingOverlays,
+            overlay => Assert.Equal(
+                PolylineDisplayLayer.GeometryMarking,
+                overlay.DisplayLayer));
         float expectedFrontPlane = part.Header.NbWebThickness * 0.5f + 0.2f;
         float expectedBottomPlane = -part.Header.NbProfileHeight * 0.5f - 0.2f;
         Polyline3 front = Assert.Single(

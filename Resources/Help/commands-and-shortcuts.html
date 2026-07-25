@@ -89,7 +89,7 @@
                             <td>Inspect</td>
                             <td>Reload &amp; Reprocess</td>
                             <td><span class="kbd">Ctrl+Shift+R</span></td>
-                            <td>Recaptures the selected file from disk and forces parsing plus geometry-preview generation. An I/O failure preserves the prior immutable snapshot.</td>
+                            <td>Recaptures the selected file from disk and forces parsing plus geometry-preview generation while preserving the current camera. An I/O failure preserves the prior immutable snapshot.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -105,21 +105,21 @@
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Shaded</td>
+                            <td>Inspection Shaded</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>Jumps directly to Shaded mode.</td>
+                            <td>Jumps directly to lightweight inspection lighting.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Flat</td>
+                            <td>Neutral Flat</td>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Jumps directly to Flat mode.</td>
+                            <td>Jumps directly to the neutral unlit solid mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Colorful</td>
+                            <td>Face Orientation</td>
                             <td><span class="kbd">Ctrl+3</span></td>
-                            <td>Jumps directly to Colorful mode.</td>
+                            <td>Jumps directly to translation-invariant normal/axis coloring.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -129,21 +129,15 @@
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>X-Ray</td>
-                            <td><span class="kbd">Ctrl+5</span></td>
-                            <td>Jumps directly to X-Ray mode.</td>
-                        </tr>
-                        <tr>
-                            <td>View</td>
-                            <td>Studio</td>
+                            <td>Inspection Bands</td>
                             <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Jumps directly to Studio mode.</td>
+                            <td>Jumps directly to stepped inspection tones.</td>
                         </tr>
                         <tr>
                             <td>View</td>
                             <td>Overlays</td>
                             <td><span class="kbd">Ctrl+H</span></td>
-                            <td>Toggles contour and feature overlays on top of the rendered geometry.</td>
+                            <td>Toggles the combined translucent X-ray and semantic contour/feature overlay view.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -159,15 +153,15 @@
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Preview STL</td>
+                            <td>Validated STL (Beta)</td>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
-                            <td>Writes an acknowledged, deterministic ASCII display-mesh reference when usable processed preview geometry is selected. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
+                            <td>Writes a deterministic, topology-checked ASCII display model when usable processed geometry is selected. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Experimental Wire STEP</td>
+                            <td>Faceted STEP (Beta)</td>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
-                            <td>Writes an acknowledged product-rooted triangle-wire reference. It contains no faces, shell, B-rep solid, or manufacturing claim.</td>
+                            <td>Writes a product-rooted AP203 FACETED_BREP/CLOSED_SHELL that is shading-capable in CAD applications and follows the processed display mesh.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
@@ -187,10 +181,11 @@
 
             <h2>Notes on Availability</h2>
             <ul>
-                <li>Preview STL and Experimental Wire STEP require usable processed preview geometry and explicit acknowledgement. Both are NOT FOR MANUFACTURING.</li>
-                <li>Preview STL assumes millimetres and excludes display line overlays and unapplied operations. Experimental Wire STEP is triangle-wire only.</li>
-                <li>Certified STL and production STEP require certified canonical source, semantics, topology, capability cells, and independent format validation. No current public cell is certified.</li>
-                <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds; Reset View changes only the camera.</li>
+                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate. Both are labeled as reasonable approximations for display and visualization.</li>
+                <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
+                <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
+                <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
+                <li>The checked Overlays button is the only X-ray/overlay control. It enters the translucent diagnostic view and shows contour, feature, and marking overlays as one state. Turning it off restores the remembered solid mode, even if DSTVER was closed while Overlays was active.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>
             </ul>

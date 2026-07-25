@@ -2,6 +2,10 @@ namespace DSTVER.Infrastructure.Settings
 {
     public class AppSettings
     {
+        public const int MinimumSupportedFontSize = 8;
+        public const int MaximumSupportedFontSize = 18;
+        public const int DefaultFontSize = 10;
+
         public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
         public bool ReverseScrollWheel { get; set; } = false;
@@ -19,7 +23,8 @@ namespace DSTVER.Infrastructure.Settings
         public bool UseCompactCommandBar { get; set; } = false;
         public int FeatureArcSegments { get; set; } = 24;
         public string ViewRenderMode { get; set; } = "XRay";
+        public string LastSolidRenderMode { get; set; } = "Shaded";
 
-        public int FontSize { get; set; } = 10;
+        public int FontSize { get; set; } = DefaultFontSize;
     }
 }

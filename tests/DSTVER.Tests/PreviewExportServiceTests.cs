@@ -14,7 +14,7 @@ public sealed class PreviewExportServiceTests
         "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
 
     [Fact]
-    public async Task StlPreview_IsInvariantDeterministicAndExplicitlyUnsafe()
+    public async Task StlPreview_IsInvariantDeterministicAndIdentifiesDisplayApproximation()
     {
         string directory = CreateTemporaryDirectory();
         string firstPath = Path.Combine(directory, "first.preview.stl");
@@ -47,7 +47,10 @@ public sealed class PreviewExportServiceTests
             Assert.Equal(await File.ReadAllBytesAsync(firstPath), await File.ReadAllBytesAsync(secondPath));
             Assert.Equal(3, first.VertexCount);
             Assert.Equal(1, first.TriangleCount);
-            Assert.True(first.IsNotForManufacturing);
+            Assert.True(first.IsDisplayApproximation);
+            Assert.Equal(
+                PreviewExportRequest.DisplayApproximationStatement,
+                first.DisplayStatement);
             Assert.True(first.ExcludesDisplayOverlays);
             Assert.False(first.IsWireOnly);
             PreviewOmittedOperation omittedReport = Assert.Single(first.OmittedOperations);
@@ -55,7 +58,8 @@ public sealed class PreviewExportServiceTests
             Assert.Equal("DSTV-TEST-OPERATION-BLOCKED", omittedReport.DiagnosticCode);
 
             string text = await File.ReadAllTextAsync(firstPath);
-            Assert.Contains("DSTVER_APPROXIMATE_PREVIEW_NOT_FOR_MANUFACTURING", text, StringComparison.Ordinal);
+            Assert.Contains("DSTVER_DISPLAY_MODEL_APPROXIMATE", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("NOT_FOR_MANUFACTURING", text, StringComparison.Ordinal);
             Assert.Contains("fidelity-ApproximatePreview", text, StringComparison.Ordinal);
             Assert.Contains("omitted-operations-1", text, StringComparison.Ordinal);
             Assert.Contains("millimetres-assumed", text, StringComparison.Ordinal);
@@ -71,6 +75,70 @@ public sealed class PreviewExportServiceTests
         {
             CultureInfo.CurrentCulture = originalCulture;
             CultureInfo.CurrentUICulture = originalUiCulture;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AppliedPreviewAppliedAndOmittedOperations_ReconcileToSourceLedger()
+    {
+        string directory = CreateTemporaryDirectory();
+        string destination = Path.Combine(directory, "preview-applied.stl");
+        var diagnostic = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-APPLIED-APPROXIMATELY",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The source feature is physically present only in approximate preview geometry.",
+            "Certified manufacturing geometry remains unavailable.",
+            "Use a certified feature implementation.",
+            SourceSpan.AtLine(28),
+            "BO-L28");
+        OperationAccountingRecord previewApplied = OperationAccountingRecord.PreviewApplied(
+            "BO-L28",
+            [SourceSpan.AtLine(28)],
+            "BO",
+            ["preview-solid:BO-L28"],
+            diagnostic);
+        OperationAccountingRecord applied = OperationAccountingRecord.Applied(
+            "AK-L27",
+            [SourceSpan.AtLine(27)],
+            "AK",
+            ["canonical-solid:AK-L27"]);
+        OperationAccountingRecord omitted = CreateBlockedOperation("SC-L29", 29, "SC");
+
+        try
+        {
+            PreviewExportReport report = await new PreviewExportService().ExportAsync(
+                CreateRequest(
+                    PreviewExportFormat.StlAsciiPreview,
+                    destination,
+                    [previewApplied, omitted, applied]),
+                CreateTriangle());
+
+            Assert.True(report.Succeeded);
+            CanonicalAppliedOperation canonicalReport = Assert.Single(report.AppliedOperations);
+            Assert.Equal("AK-L27", canonicalReport.SourceFeatureId);
+            Assert.Equal(
+                "canonical-solid:AK-L27",
+                Assert.Single(canonicalReport.GeometryResultIds));
+            PreviewAppliedOperation previewReport = Assert.Single(report.PreviewAppliedOperations);
+            Assert.Equal("BO-L28", previewReport.SourceFeatureId);
+            Assert.Equal("preview-solid:BO-L28", Assert.Single(previewReport.GeometryResultIds));
+            Assert.Equal("SC-L29", Assert.Single(report.OmittedOperations).SourceFeatureId);
+            Assert.Equal(3, report.OperationAccountingCount);
+            Assert.Equal(2, report.RepresentedOperationCount);
+            Assert.Equal(
+                report.OperationAccountingCount,
+                report.AppliedOperations.Length +
+                report.PreviewAppliedOperations.Length +
+                report.OmittedOperations.Length);
+            string text = await File.ReadAllTextAsync(destination);
+            Assert.Contains("applied-operations-1", text, StringComparison.Ordinal);
+            Assert.Contains("preview-applied-operations-1", text, StringComparison.Ordinal);
+            Assert.Contains("omitted-operations-1", text, StringComparison.Ordinal);
+        }
+        finally
+        {
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -181,6 +249,11 @@ public sealed class PreviewExportServiceTests
         string firstPath = Path.Combine(directory, "first.experimental-wire.step");
         string secondPath = Path.Combine(directory, "second.experimental-wire.step");
         OperationAccountingRecord omitted = CreateBlockedOperation("IK-L41", 41, "InnerContour");
+        OperationAccountingRecord applied = OperationAccountingRecord.Applied(
+            "AK-L40",
+            [SourceSpan.AtLine(40)],
+            "OuterContour",
+            ["canonical-solid:AK-L40"]);
 
         try
         {
@@ -189,14 +262,14 @@ public sealed class PreviewExportServiceTests
                 CreateRequest(
                     PreviewExportFormat.StepWireExperimental,
                     firstPath,
-                    [omitted],
+                    [applied, omitted],
                     modelName: "Plate d'angle"),
                 CreateTriangle());
             PreviewExportReport second = await service.ExportAsync(
                 CreateRequest(
                     PreviewExportFormat.StepWireExperimental,
                     secondPath,
-                    [omitted],
+                    [applied, omitted],
                     modelName: "Plate d'angle"),
                 CreateTriangle());
 
@@ -214,9 +287,14 @@ public sealed class PreviewExportServiceTests
             Assert.Contains("FILE_NAME('Plate d''angle.experimental-wire.step'", text, StringComparison.Ordinal);
             Assert.Contains("'1970-01-01T00:00:00'", text, StringComparison.Ordinal);
             Assert.Contains("FILE_SCHEMA(('CONFIG_CONTROL_DESIGN'));", text, StringComparison.Ordinal);
-            Assert.Contains("APPROXIMATE PREVIEW - NOT FOR MANUFACTURING", text, StringComparison.Ordinal);
+            Assert.Contains(
+                PreviewExportRequest.DisplayApproximationStatement,
+                text,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain("NOT FOR MANUFACTURING", text, StringComparison.Ordinal);
             Assert.Contains("WIRE ONLY", text, StringComparison.Ordinal);
             Assert.Contains("Fidelity=ApproximatePreview", text, StringComparison.Ordinal);
+            Assert.Contains("AppliedOperations=1", text, StringComparison.Ordinal);
             Assert.Contains("OmittedOperations=1", text, StringComparison.Ordinal);
             Assert.Contains("OverlaysExcluded=true", text, StringComparison.Ordinal);
             Assert.Contains("SI_UNIT(.MILLI.,.METRE.)", text, StringComparison.Ordinal);

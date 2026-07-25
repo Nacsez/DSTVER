@@ -8,7 +8,6 @@ public sealed class DiagnosticsTests
     [Fact]
     public void OverlayDebugLogger_OptInWritesTempSessionLog()
     {
-#if DEBUG
         string? previous = Environment.GetEnvironmentVariable("DSTVER_OVERLAY_DEBUG");
         string marker = $"diagnostics-probe-{Guid.NewGuid():N}";
         try
@@ -25,8 +24,5 @@ public sealed class DiagnosticsTests
         {
             Environment.SetEnvironmentVariable("DSTVER_OVERLAY_DEBUG", previous);
         }
-#else
-        Assert.False(OverlayDebugLogger.IsEnabled);
-#endif
     }
 }

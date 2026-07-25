@@ -18,6 +18,7 @@ namespace DSTVER.UI.Forms
 
             Text = "Command Search";
             BrandIconProvider.ApplyWindowIcon(this);
+            AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             MaximizeBox = false;

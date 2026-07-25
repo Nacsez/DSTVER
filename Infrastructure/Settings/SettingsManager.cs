@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using DSTVER.Core.Geometry;
 
 namespace DSTVER.Infrastructure.Settings
 {
@@ -7,6 +8,16 @@ namespace DSTVER.Infrastructure.Settings
     {
         private static readonly object IniMigrationLock = new();
         private static bool iniMigrationChecked;
+        private static readonly IReadOnlyDictionary<string, string> SupportedRenderModes =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Shaded"] = "Shaded",
+                ["Flat"] = "Flat",
+                ["Colorful"] = "Colorful",
+                ["Wireframe"] = "Wireframe",
+                ["Studio"] = "Studio",
+                ["XRay"] = "XRay"
+            };
 
         public static void SaveSettings(AppSettings settings, string savePath)
         {
@@ -26,8 +37,11 @@ namespace DSTVER.Infrastructure.Settings
             ArgumentNullException.ThrowIfNull(settings);
             try
             {
-                SaveSettingsCore(settings, savePath);
-                return new SettingsSaveResult(succeeded: true, []);
+                IReadOnlyList<SettingsDiagnostic> normalizationDiagnostics =
+                    SaveSettingsCore(settings, savePath);
+                return new SettingsSaveResult(
+                    succeeded: true,
+                    normalizationDiagnostics);
             }
             catch (InvalidDataException ex)
             {
@@ -49,15 +63,26 @@ namespace DSTVER.Infrastructure.Settings
             }
         }
 
-        private static void SaveSettingsCore(AppSettings settings, string savePath)
+        private static IReadOnlyList<SettingsDiagnostic> SaveSettingsCore(
+            AppSettings settings,
+            string savePath)
         {
+            IReadOnlyList<SettingsDiagnostic> normalizationDiagnostics = [];
             SettingsFileSynchronization.Execute(savePath, canonicalPath =>
             {
                 IniStore data = LoadForUpdate(canonicalPath);
-                WriteAppSettings(data, settings);
+                normalizationDiagnostics = WriteAppSettings(data, settings);
                 SettingsSchema.StampCurrent(data);
                 data.Save(canonicalPath);
             });
+
+            foreach (SettingsDiagnostic diagnostic in normalizationDiagnostics)
+            {
+                Debug.WriteLine(
+                    $"[{diagnostic.Code}] {diagnostic.Message}");
+            }
+
+            return normalizationDiagnostics;
         }
 
         public static AppSettings LoadSettings(string loadPath)
@@ -142,14 +167,15 @@ namespace DSTVER.Infrastructure.Settings
                         inspection.Diagnostic is null ? [] : [inspection.Diagnostic]);
                 }
 
-                AppSettings loaded = ReadAppSettings(data);
+                var valueDiagnostics = new List<SettingsDiagnostic>();
+                AppSettings loaded = ReadAppSettings(data, valueDiagnostics);
                 if (inspection.Disposition == SettingsSchemaDisposition.Current)
                 {
                     return new SettingsLoadResult(
                         loaded,
                         SettingsSchemaStatus.Current,
                         migrationPersisted: true,
-                        []);
+                        valueDiagnostics);
                 }
 
                 var migrationDiagnostics = new List<SettingsDiagnostic>();
@@ -157,6 +183,7 @@ namespace DSTVER.Infrastructure.Settings
                 {
                     migrationDiagnostics.Add(inspection.Diagnostic);
                 }
+                migrationDiagnostics.AddRange(valueDiagnostics);
 
                 bool migrationPersisted;
                 try
@@ -491,8 +518,54 @@ namespace DSTVER.Infrastructure.Settings
             });
         }
 
-        private static void WriteAppSettings(IniStore data, AppSettings settings)
+        private static IReadOnlyList<SettingsDiagnostic> WriteAppSettings(
+            IniStore data,
+            AppSettings settings)
         {
+            var normalizationDiagnostics = new List<SettingsDiagnostic>();
+            int normalizedFontSize = NormalizeFontSize(
+                settings.FontSize,
+                out SettingsDiagnostic? fontSizeDiagnostic);
+            if (fontSizeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(fontSizeDiagnostic);
+            }
+
+            int normalizedFeatureArcSegments = NormalizeFeatureArcSegments(
+                settings.FeatureArcSegments,
+                out SettingsDiagnostic? featureArcSegmentsDiagnostic);
+            if (featureArcSegmentsDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(featureArcSegmentsDiagnostic);
+            }
+
+            string normalizedViewRenderMode = NormalizeRenderMode(
+                settings.ViewRenderMode,
+                allowXRay: true,
+                fallback: "XRay",
+                settingName: "view render mode",
+                diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
+                out SettingsDiagnostic? viewModeDiagnostic);
+            if (viewModeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(viewModeDiagnostic);
+            }
+
+            string lastSolidFallback = IsSolidRenderMode(normalizedViewRenderMode)
+                ? normalizedViewRenderMode
+                : "Shaded";
+            string normalizedLastSolidRenderMode = NormalizeRenderMode(
+                settings.LastSolidRenderMode,
+                allowXRay: false,
+                fallback: lastSolidFallback,
+                settingName: "last solid render mode",
+                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
+                out SettingsDiagnostic? lastSolidModeDiagnostic);
+            if (lastSolidModeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(lastSolidModeDiagnostic);
+            }
+
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
             SetValue(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel.ToString());
@@ -504,17 +577,26 @@ namespace DSTVER.Infrastructure.Settings
             SetValue(data, "Appearance", "ThemeMode", settings.ThemeMode);
             SetValue(data, "Appearance", "AccentColor", settings.AccentColor);
             SetValue(data, "Appearance", "UiDensity", settings.UiDensity);
-            SetValue(data, "Appearance", "FontSize", settings.FontSize.ToString(CultureInfo.InvariantCulture));
+            SetValue(data, "Appearance", "FontSize", normalizedFontSize.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar.ToString());
-            SetValue(data, "Appearance", "FeatureArcSegments", settings.FeatureArcSegments.ToString(CultureInfo.InvariantCulture));
-            SetValue(data, "Appearance", "ViewRenderMode", settings.ViewRenderMode);
+            SetValue(
+                data,
+                "Appearance",
+                "FeatureArcSegments",
+                normalizedFeatureArcSegments.ToString(CultureInfo.InvariantCulture));
+            SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
+            SetValue(data, "Appearance", "LastSolidRenderMode", normalizedLastSolidRenderMode);
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
             SetValue(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout ?? string.Empty);
+
+            return normalizationDiagnostics;
         }
 
-        private static AppSettings ReadAppSettings(IniStore data)
+        private static AppSettings ReadAppSettings(
+            IniStore data,
+            ICollection<SettingsDiagnostic> diagnostics)
         {
             var settings = new AppSettings();
             settings.ImportPath = GetString(data, "Paths", "ImportPath", settings.ImportPath);
@@ -525,15 +607,203 @@ namespace DSTVER.Infrastructure.Settings
             settings.ThemeMode = GetMigratedThemeMode(data, settings.BackgroundColor, settings.WindowColor);
             settings.AccentColor = GetMigratedAccentColor(data, settings.BackgroundColor, settings.AccentColor);
             settings.UiDensity = GetString(data, "Appearance", "UiDensity", settings.UiDensity);
-            settings.FontSize = GetInt(data, "Appearance", "FontSize", settings.FontSize);
+            settings.FontSize = ReadFontSize(data, settings.FontSize, diagnostics);
             settings.UseCompactCommandBar = GetBool(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar);
-            settings.FeatureArcSegments = Math.Max(8, GetInt(data, "Appearance", "FeatureArcSegments", settings.FeatureArcSegments));
-            settings.ViewRenderMode = GetString(data, "Appearance", "ViewRenderMode", settings.ViewRenderMode);
+            settings.FeatureArcSegments = ReadFeatureArcSegments(
+                data,
+                settings.FeatureArcSegments,
+                diagnostics);
+            settings.ViewRenderMode = ReadRenderMode(
+                data,
+                "ViewRenderMode",
+                settings.ViewRenderMode,
+                allowXRay: true,
+                diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
+                diagnostics: diagnostics);
+            string legacyLastSolidFallback = IsSolidRenderMode(settings.ViewRenderMode)
+                ? settings.ViewRenderMode
+                : settings.LastSolidRenderMode;
+            settings.LastSolidRenderMode = ReadRenderMode(
+                data,
+                "LastSolidRenderMode",
+                legacyLastSolidFallback,
+                allowXRay: false,
+                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
+                diagnostics: diagnostics);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
             return settings;
         }
+
+        private static int ReadFontSize(
+            IniStore data,
+            int defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "FontSize", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            if (!int.TryParse(
+                    rawValue,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int parsedValue))
+            {
+                diagnostics.Add(new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-FONT-SIZE-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured font size '{rawValue}' is not an integer. " +
+                    $"The default size {defaultValue} was used; supported sizes are " +
+                    $"{AppSettings.MinimumSupportedFontSize}-{AppSettings.MaximumSupportedFontSize}."));
+                return defaultValue;
+            }
+
+            int normalizedValue = NormalizeFontSize(
+                parsedValue,
+                out SettingsDiagnostic? normalizationDiagnostic);
+            if (normalizationDiagnostic is not null)
+            {
+                diagnostics.Add(normalizationDiagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static int NormalizeFontSize(
+            int requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            int normalizedValue = Math.Clamp(
+                requestedValue,
+                AppSettings.MinimumSupportedFontSize,
+                AppSettings.MaximumSupportedFontSize);
+            diagnostic = normalizedValue == requestedValue
+                ? null
+                : new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-FONT-SIZE-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured font size {requestedValue} is outside the supported range " +
+                    $"{AppSettings.MinimumSupportedFontSize}-{AppSettings.MaximumSupportedFontSize} " +
+                    $"and was clamped to {normalizedValue}.");
+            return normalizedValue;
+        }
+
+        private static int ReadFeatureArcSegments(
+            IniStore data,
+            int defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "FeatureArcSegments", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            if (!int.TryParse(
+                    rawValue,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int parsedValue))
+            {
+                diagnostics.Add(new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-FEATURE-ARC-SEGMENTS-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured feature arc segment count '{rawValue}' is not an integer. " +
+                    $"The default count {defaultValue} was used; supported counts are " +
+                    $"{GeometryTessellationLimits.MinimumSegmentsPerCurve}-" +
+                    $"{GeometryTessellationLimits.MaximumSegmentsPerCurve}."));
+                return defaultValue;
+            }
+
+            int normalizedValue = NormalizeFeatureArcSegments(
+                parsedValue,
+                out SettingsDiagnostic? normalizationDiagnostic);
+            if (normalizationDiagnostic is not null)
+            {
+                diagnostics.Add(normalizationDiagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static int NormalizeFeatureArcSegments(
+            int requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            int normalizedValue =
+                GeometryTessellationLimits.ClampSegmentsPerCurve(requestedValue);
+            diagnostic = normalizedValue == requestedValue
+                ? null
+                : new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-FEATURE-ARC-SEGMENTS-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured feature arc segment count {requestedValue} is outside the " +
+                    $"supported range {GeometryTessellationLimits.MinimumSegmentsPerCurve}-" +
+                    $"{GeometryTessellationLimits.MaximumSegmentsPerCurve} and was clamped " +
+                    $"to {normalizedValue}.");
+            return normalizedValue;
+        }
+
+        private static string ReadRenderMode(
+            IniStore data,
+            string key,
+            string defaultValue,
+            bool allowXRay,
+            string diagnosticCode,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", key, out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            string normalizedValue = NormalizeRenderMode(
+                rawValue,
+                allowXRay,
+                defaultValue,
+                key == "ViewRenderMode" ? "view render mode" : "last solid render mode",
+                diagnosticCode,
+                out SettingsDiagnostic? diagnostic);
+            if (diagnostic is not null)
+            {
+                diagnostics.Add(diagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static string NormalizeRenderMode(
+            string? requestedValue,
+            bool allowXRay,
+            string fallback,
+            string settingName,
+            string diagnosticCode,
+            out SettingsDiagnostic? diagnostic)
+        {
+            string candidate = requestedValue?.Trim() ?? string.Empty;
+            if (SupportedRenderModes.TryGetValue(candidate, out string? canonicalValue) &&
+                (allowXRay || !string.Equals(
+                    canonicalValue,
+                    "XRay",
+                    StringComparison.Ordinal)))
+            {
+                diagnostic = null;
+                return canonicalValue;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                diagnosticCode,
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured {settingName} '{requestedValue}' is unsupported and was " +
+                $"normalized to '{fallback}'.");
+            return fallback;
+        }
+
+        private static bool IsSolidRenderMode(string value) =>
+            SupportedRenderModes.ContainsKey(value) &&
+            !string.Equals(value, "XRay", StringComparison.OrdinalIgnoreCase);
 
         private static void SetValue(IniStore data, string section, string key, string value)
         {
@@ -552,12 +822,6 @@ namespace DSTVER.Infrastructure.Settings
         {
             string raw = GetString(data, section, key, defaultValue.ToString());
             return bool.TryParse(raw, out bool parsed) ? parsed : defaultValue;
-        }
-
-        private static int GetInt(IniStore data, string section, string key, int defaultValue)
-        {
-            string raw = GetString(data, section, key, defaultValue.ToString(CultureInfo.InvariantCulture));
-            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : defaultValue;
         }
 
         private static string GetMigratedThemeMode(IniStore data, string legacyBackgroundColor, string legacyWindowColor)

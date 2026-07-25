@@ -88,6 +88,26 @@ public sealed class CameraController
     }
 
     /// <summary>
+    /// Replaces scene bounds after regenerating the same document while retaining
+    /// the user's target, orientation, and requested distance. Distance is clamped
+    /// only when the new bounds make the prior value unsafe, and clip planes are
+    /// always recomputed for the regenerated geometry.
+    /// </summary>
+    public CameraState RebindSceneBoundsPreservingView(
+        CameraState state,
+        SceneBounds bounds)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return CreateState(
+            bounds,
+            state.TargetWorld,
+            state.Orientation,
+            state.Distance,
+            state.Projection.VerticalFieldOfViewRadians,
+            state.Projection.AspectRatio);
+    }
+
+    /// <summary>
     /// Changes to an exact canonical orientation, recenters on scene bounds,
     /// and recomputes fit distance.
     /// </summary>

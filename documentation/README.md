@@ -1,6 +1,6 @@
 # DSTV Documentation
 
-Last updated: 2026-07-09
+Last updated: 2026-07-25
 
 This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavior.
 
@@ -10,7 +10,10 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/DSTV_MATRIX_BLOCK_CODES.md`: matrix/block code reference with parse-vs-geometry status.
 - `documentation/SOURCES.md`: external and internal references used for research.
 - `documentation/BUILD_VALIDATION.md`: pinned, bounded build/test/startup validation and evidence policy.
-- `documentation/architecture/`: architecture decision records, including the canonical solid-engine gate.
+- `documentation/architecture/`: architecture decisions for the canonical solid engine,
+  topology-gated beta exchange, and responsive exact-geometry presentation.
+- `documentation/validation/`: connected Release evidence, independent export-consumer
+  checks, and the public-beta manual release checklist.
 - `documentation/audits/2026-07-09/`: QA audit, acceptance checklist, implementation decisions, and evidence index.
   `IMPLEMENTATION_STATUS.md` in that directory is the live phase-gate ledger.
 - `documentation/references/dstv_nc_eng.pdf`: canonical local mirror of the DSTV NC1 standard (authoritative).

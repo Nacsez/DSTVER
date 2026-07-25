@@ -136,6 +136,12 @@ public sealed class SourceContractTests
             "Use a certified feature/profile combination.",
             SourceSpan.AtLine(31),
             "bo-31");
+        OperationAccountingRecord previewApplied = OperationAccountingRecord.PreviewApplied(
+            "bo-31",
+            [SourceSpan.AtLine(31)],
+            "ThroughHole",
+            ["preview-solid:bo-31"],
+            blockingDiagnostic);
         OperationAccountingRecord blocked = OperationAccountingRecord.Blocked(
             "bo-31",
             [SourceSpan.AtLine(31)],
@@ -146,11 +152,22 @@ public sealed class SourceContractTests
         Assert.True(blocked.BlocksCertification);
         Assert.Empty(blocked.GeometryResultIds);
         Assert.Same(blockingDiagnostic, blocked.Diagnostic);
+        Assert.Equal(OperationAccountingStatus.PreviewApplied, previewApplied.Status);
+        Assert.True(previewApplied.IsAccounted);
+        Assert.True(previewApplied.BlocksCertification);
+        Assert.Single(previewApplied.GeometryResultIds);
+        Assert.Same(blockingDiagnostic, previewApplied.Diagnostic);
         Assert.Throws<ArgumentException>(() => OperationAccountingRecord.Applied(
             "bo-31",
             [SourceSpan.AtLine(31)],
             "ThroughHole",
             []));
+        Assert.Throws<ArgumentException>(() => OperationAccountingRecord.PreviewApplied(
+            "bo-31",
+            [SourceSpan.AtLine(31)],
+            "ThroughHole",
+            [],
+            blockingDiagnostic));
     }
 
     [Fact]

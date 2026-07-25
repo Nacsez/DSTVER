@@ -19,41 +19,86 @@ published; audit-integration commits do not by themselves constitute a release.
 - Bounds-aware camera controller/integration, DPI-aware cube interaction, atomic versioned
   settings, and cancellable generation/cache foundations.
 - Responsive safe-preview policy, explicit reload/reprocess command, per-node processing labels,
-  direct X-Ray command, and capability-registry-generated help table.
-- Explicitly non-manufacturing Preview STL and Experimental Wire STEP reference output with
-  immutable display-mesh capture, preflight, deterministic serialization, atomic replacement,
-  hashes, and permanent safety metadata.
+  combined Overlay diagnostic view, and capability-registry-generated help table.
+- Topology-gated Validated STL (Beta) and shading-capable Faceted STEP (Beta) display and
+  visualization output with immutable mesh capture, deterministic serialization, atomic
+  replacement, hashes, and role/unit metadata. Legacy preview/wire serializers remain
+  internal compatibility paths.
+- Validated STL now carries a compact ASCII `DISPLAY_MODEL_APPROX_UNITS_MM`
+  marker in the serialized solid name, while export reports reconcile canonical-applied,
+  preview-applied/partial, and unapplied/unresolved source-operation categories.
+- Coherent nominal profile solids, deterministic BSP mesh Boolean operations, bounded numerical
+  sliver repair, and closed-manifold topology reports for release preview and exchange
+  validation.
 - Pinned SDK/dependency locks, bounded validation runner, hardened CI, QA documentation, and
   architecture decision records.
+- A responsive geometry-presentation pipeline: coherent nominal profiles appear immediately,
+  detailed topology builds in a cancellable single background lane, an indeterminate status
+  progress bar remains live, stale generations cannot publish, and completed results are reused
+  from a full-SHA/options/version keyed bounded session cache.
+- Theme-aware manufacturing viewport palettes, lightweight inspection/face-orientation shaders,
+  separate semantic/geometry-marking/text-marking line layers, and one-time OpenGL capability
+  diagnostics.
 
 ### Changed
 
-- Certified UI export remains fail-closed unless the complete certification chain is available.
-  Separate acknowledged reference routes accept only usable processed display geometry and
-  never claim manufacturing fitness.
+- Beta UI export accepts usable processed display geometry after topology preflight and
+  identifies the result as a reasonable approximation for display and visualization.
+- Export operation accounting now reconciles canonically applied, preview-applied/partial,
+  and unapplied/unresolved source rows, so physical BO/AK/IK/SC geometry is no longer
+  mislabeled as omitted while approximate application remains certification-blocking.
 - Legacy geometry and adjacency-derived edges are restricted to preview paths.
-- Normal interactive legacy viewing now uses bounded nominal stock plus entry/exit, slot, and
-  countersink preview contours instead of global sampled triangle deletion; unapplied operations
-  remain explicitly approximate and certification-blocked.
-- X-Ray once again renders translucent surfaces and stronger through-model overlays without
-  depending on leaked GL state. Other hidden lines retain a distinct muted style. Front-face KO
-  marking coordinates now share the positive face-local Y mapping used by hole placement.
+- Normal interactive non-canonical viewing now uses coherent profile volumes and applies
+  supported planar BO/AK/IK footprints physically, including face-specific I-section
+  web/flange contours and through holes. The validated I-section path and both beta export
+  routes enforce their documented closed-manifold gates; declared I-section root radii and
+  AK/IK depth preparations remain source-linked beta approximations with explicit diagnostics.
+- B-profile preview accounting records only individually committed AK/IK/BO/SC operations;
+  secondary, unsupported, invalid, outside-domain, no-effect, and fallback operations stay
+  blocked with source-line diagnostics.
+- The combined Overlay diagnostic view renders translucent surfaces and stronger through-model
+  overlays without depending on leaked GL state. Other hidden lines retain a distinct muted
+  style. Front-face KO marking coordinates now share the positive face-local Y mapping used by
+  hole placement.
+- Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
+  distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
+  diagnostic hidden passes do not write depth, improving grazing-angle readability.
+- The former position-radial Colorful shader is now the translation-invariant **Face
+  Orientation** view. **Inspection Shaded**, **Neutral Flat**, and **Inspection Bands** use
+  inexpensive fixed-function-style normal lighting without textures, shadows, or extra render
+  targets.
 - Directional BO overlays now anchor to the requested local material surface rather than an
   unrelated stock extremum. Compatible KO/PU construction geometry is clipped to its face's AK
   material domain, and completed preview status reads `PROCESSED · APPROXIMATE`.
+- The release UI now exposes one checked Overlays command that combines translucent X-ray
+  presentation with contour, feature, and marking overlays. Turning it off restores the last
+  solid render mode, including across a restart. Reload & Reprocess preserves the user's
+  camera, while Reset View remains the sole command that restores the home orientation and
+  fitted zoom.
+- Command-bar widths are measured from their full captions and overflow as complete buttons.
+  The four-row viewport HUD, DSTV search header, inspector tabs, inline export controls,
+  settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware
+  layout metrics with regression coverage. The documented DPI/font/density matrix remains a
+  manual publication gate for clipping.
 - Overlay diagnostics default off and write outside the repository when explicitly enabled.
 - The workbook-level application launcher reuses restored packages and performs a locked
   restore only when dependency inputs change; it remains independent of tests and smoke runs.
 
 ### Removed
 
-- Any production-solid or manufacturing claim from the experimental wire STEP command.
+- The public Experimental Wire STEP route; the beta STEP route now writes a shading-capable,
+  product-rooted faceted B-rep with explicit display-approximation and non-analytic metadata.
 - Stale serialized WinForms `ImageList` data that triggered BinaryFormatter build warnings.
 
 ### Known incomplete gates
 
 - Canonical B currently certifies only plain rectangular stock and a narrow line-only
   rectangular AK subset; full BO/IK/SC/preparation coverage is pending.
-- Canonical I/L operations, production semantic render integration, fully background UI workflows,
-  accessibility/packaging evidence, external STL reader validation, per-feature STL
-  dimensions, and production STEP are pending.
+- The beta exchange preflight proves its listed closed-manifold, orientation,
+  connectivity, and positive-volume invariants, but does not yet test arbitrary
+  triangle self-intersections or guarantee printer-profile toolpath generation.
+- Canonical I/L certification, analytic production STEP, full blind/countersunk non-canonical
+  solid coverage beyond the supported staged plate feature, remaining non-geometry background
+  workflows, accessibility/packaging evidence, and
+  per-feature manufacturing-dimension certification are pending. Beta exchange files have
+  external FreeCAD/CuraEngine consumer evidence as reasonable display approximations.

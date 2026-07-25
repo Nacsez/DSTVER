@@ -17,6 +17,7 @@ namespace DSTVER.UI.Forms
         private readonly System.Windows.Forms.Timer bannerTimer;
         private readonly ToolStrip commandStrip;
         private readonly ToolStripDropDownButton columnsButton;
+        private bool suppressGridStatePersistence = true;
 
         private readonly Dictionary<DataGridViewColumn, TextBox> filterControls = new();
         private Color filterPlaceholderColor = SystemColors.GrayText;
@@ -55,6 +56,7 @@ namespace DSTVER.UI.Forms
 
             Text = "Parts List";
             BrandIconProvider.ApplyWindowIcon(this);
+            AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             MinimumSize = new Size(760, 420);
@@ -99,11 +101,12 @@ namespace DSTVER.UI.Forms
             filterPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                AutoScroll = true,
+                AutoSize = false,
                 WrapContents = false,
                 Padding = new Padding(8),
-                FlowDirection = FlowDirection.LeftToRight
+                FlowDirection = FlowDirection.LeftToRight,
+                Height = 56
             };
 
             partsGridView = new DataGridView
@@ -119,7 +122,13 @@ namespace DSTVER.UI.Forms
             };
             partsGridView.CellDoubleClick += PartsGridView_CellDoubleClick;
             partsGridView.ColumnDisplayIndexChanged += (_, _) => RebuildFilterPanel();
-            partsGridView.ColumnWidthChanged += (_, _) => SaveColumnSettings();
+            partsGridView.ColumnWidthChanged += (_, _) =>
+            {
+                if (!suppressGridStatePersistence)
+                {
+                    SaveColumnSettings();
+                }
+            };
             partsGridView.Sorted += (_, _) => SaveSortState();
 
             BuildColumns();
@@ -133,6 +142,7 @@ namespace DSTVER.UI.Forms
 
             ApplyStyling();
             LoadGridState();
+            suppressGridStatePersistence = false;
             LoadParts();
 
             FormClosing += PartsListForm_FormClosing;
@@ -521,7 +531,7 @@ namespace DSTVER.UI.Forms
                     if (columnSettings.TryGetValue(column.Name, out var set))
                     {
                         column.DisplayIndex = set.DisplayIndex;
-                        column.Width = set.Width;
+                        column.Width = Math.Max(column.MinimumWidth, set.Width);
                     }
                 }
             }
@@ -627,6 +637,24 @@ namespace DSTVER.UI.Forms
             int spacing = compact ? Math.Max(4, palette.BaseSpacing - 2) : Math.Max(6, palette.BaseSpacing);
             filterPanel.Padding = new Padding(spacing);
             bannerLabel.Padding = new Padding(spacing + 4, Math.Max(2, spacing / 2), spacing + 4, Math.Max(2, spacing / 2));
+            int measuredTextHeight = TextRenderer.MeasureText(
+                "Ag",
+                font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            bannerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                measuredTextHeight,
+                compact ? 5 : 7,
+                compact ? 30 : 34);
+            int filterControlHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                measuredTextHeight,
+                compact ? 4 : 6,
+                compact ? 28 : 32);
+            filterPanel.Height =
+                filterControlHeight +
+                filterPanel.Padding.Vertical +
+                SystemInformation.HorizontalScrollBarHeight +
+                (compact ? 6 : 10);
 
             foreach (var kvp in filterControls)
             {
@@ -642,6 +670,29 @@ namespace DSTVER.UI.Forms
                 {
                     box.ForeColor = filterActiveColor;
                 }
+            }
+
+            ApplyMinimumColumnWidths();
+        }
+
+        private void ApplyMinimumColumnWidths()
+        {
+            foreach (DataGridViewColumn column in partsGridView.Columns)
+            {
+                int measuredHeaderWidth = TextRenderer.MeasureText(
+                    column.HeaderText,
+                    partsGridView.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPrefix |
+                    TextFormatFlags.NoPadding).Width;
+                int minimumWidth = UiLayoutMetrics.CalculateTextControlWidth(
+                    measuredHeaderWidth,
+                    partsGridView.ColumnHeadersDefaultCellStyle.Padding.Horizontal,
+                    chromeWidth: 22,
+                    minimumWidth: 72);
+                column.MinimumWidth = minimumWidth;
+                column.Width = Math.Max(column.Width, minimumWidth);
             }
         }
 

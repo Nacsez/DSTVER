@@ -198,6 +198,46 @@ public sealed class DocumentStatusEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_PreviewAppliedOperationIsPresentButRemainsFailClosed()
+    {
+        SourceSnapshot snapshot = CreateSnapshot();
+        PartLifecycleStatus lifecycle = CreateLifecycle(
+            snapshot,
+            SemanticCompleteness.Incomplete,
+            GeometryFidelity.ApproximatePreview,
+            PreviewBlocked());
+        var diagnostic = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-APPLIED-APPROXIMATELY",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The hole is present in approximate beta geometry but is not certified.",
+            "Certified geometry remains unavailable.",
+            "Use a certified feature implementation.",
+            OperationSpan,
+            "bo-31");
+        OperationAccountingRecord previewApplied = OperationAccountingRecord.PreviewApplied(
+            "bo-31",
+            [OperationSpan],
+            "Hole",
+            ["preview-solid:bo-31"],
+            diagnostic);
+
+        DocumentStatusResult result = new DocumentStatusEvaluator().Evaluate(
+            snapshot,
+            lifecycle,
+            [previewApplied],
+            DocumentValidationEvidence.NotPerformed());
+
+        Assert.Equal(DocumentStatusBadge.Approximate, result.Badge);
+        DocumentStatusReason reason = Assert.Single(
+            result.Reasons,
+            candidate => candidate.Code == DocumentStatusDiagnosticCodes.OperationPreviewApplied);
+        Assert.Equal(diagnostic.Code, reason.RelatedDiagnosticCode);
+        Assert.False(result.Commands.CanMeasure);
+        Assert.False(result.Commands.CanExport);
+    }
+
+    [Fact]
     public void Evaluate_PreviewRemainsApproximateAndOrdersPipelineReasons()
     {
         SourceSnapshot snapshot = CreateSnapshot();

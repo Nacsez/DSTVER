@@ -1,5 +1,6 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
@@ -25,9 +26,15 @@ namespace DSTVER.UI.Forms
                 layout(location = 0) in vec3 aPosition;
                 layout(location = 1) in vec3 aColor;
                 uniform mat4 mvp;
+                uniform float clipDepthBias;
                 out vec3 vColor;
                 out vec3 vPosition;
-                void main(){ gl_Position = mvp * vec4(aPosition, 1.0); vColor = aColor; vPosition = aPosition; }
+                void main(){
+                    gl_Position = mvp * vec4(aPosition, 1.0);
+                    gl_Position.z -= clipDepthBias * gl_Position.w;
+                    vColor = aColor;
+                    vPosition = aPosition;
+                }
             ";
 
             string fs = @"
@@ -40,45 +47,56 @@ namespace DSTVER.UI.Forms
                 uniform float baseAlpha;
                 uniform int useForcedColor;
                 uniform vec3 forcedColor;
+                uniform vec3 cameraPosition;
+                uniform vec3 surfaceBaseColor;
+                uniform vec3 orientationXColor;
+                uniform vec3 orientationYColor;
+                uniform vec3 orientationZColor;
                 out vec4 fragColor;
                 void main(){
                     vec3 baseColor = useForcedColor == 1 ? forcedColor : vColor;
-                    if (renderMode == 2)
+                    if (renderMode >= 1)
                     {
-                        vec3 p = normalize(abs(vPosition) + vec3(0.001));
-                        baseColor = 0.25 + 0.75 * vec3(p.z, p.y, p.x);
-                    }
+                        vec3 dx = dFdx(vPosition);
+                        vec3 dy = dFdy(vPosition);
+                        vec3 n = normalize(cross(dx, dy));
+                        vec3 keyDirection = normalize(vec3(0.35, 0.82, 0.45));
+                        vec3 fillDirection = normalize(vec3(-0.80, 0.25, 0.54));
+                        float key = abs(dot(n, keyDirection));
+                        float fill = abs(dot(n, fillDirection));
+                        float inspection = clamp(0.34 + 0.52 * key + 0.14 * fill, 0.0, 1.0);
 
-                    if (renderMode == 1)
-                    {
-                        vec3 dx = dFdx(vPosition);
-                        vec3 dy = dFdy(vPosition);
-                        vec3 n = normalize(cross(dx, dy));
-                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
-                        float light = clamp(ambientStrength + (1.0 - ambientStrength) * diffuse, 0.0, 1.0);
-                        fragColor = vec4(baseColor * light, 1.0);
-                    }
-                    else if (renderMode == 3)
-                    {
-                        vec3 dx = dFdx(vPosition);
-                        vec3 dy = dFdy(vPosition);
-                        vec3 n = normalize(cross(dx, dy));
-                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
-                        float stepped = floor(diffuse * 4.0) / 3.0;
-                        float rim = pow(1.0 - abs(n.z), 2.0) * 0.18;
-                        float light = clamp(ambientStrength + (1.0 - ambientStrength) * stepped + rim, 0.0, 1.0);
-                        vec3 studioColor = vec3(0.88, 0.9, 0.94) * light;
-                        fragColor = vec4(studioColor, 1.0);
-                    }
-                    else if (renderMode == 4)
-                    {
-                        vec3 dx = dFdx(vPosition);
-                        vec3 dy = dFdy(vPosition);
-                        vec3 n = normalize(cross(dx, dy));
-                        float diffuse = max(abs(dot(n, normalize(lightDirection))), 0.0);
-                        float light = clamp((ambientStrength * 0.7) + (1.0 - ambientStrength) * diffuse, 0.0, 1.0);
-                        vec3 xrayTint = vec3(0.38, 0.88, 0.95);
-                        fragColor = vec4(mix(baseColor, xrayTint, 0.75) * light, baseAlpha);
+                        if (renderMode == 1)
+                        {
+                            fragColor = vec4(surfaceBaseColor * inspection, 1.0);
+                        }
+                        else if (renderMode == 2)
+                        {
+                            vec3 weights = n * n;
+                            vec3 orientationColor =
+                                orientationXColor * weights.x +
+                                orientationYColor * weights.y +
+                                orientationZColor * weights.z;
+                            fragColor = vec4(orientationColor, 1.0);
+                        }
+                        else if (renderMode == 3)
+                        {
+                            vec3 viewDirection = normalize(cameraPosition - vPosition);
+                            float silhouette = pow(
+                                1.0 - clamp(abs(dot(n, viewDirection)), 0.0, 1.0),
+                                2.0);
+                            float stepped = floor(inspection * 5.0) / 4.0;
+                            float tone = clamp(0.18 + stepped * 0.86 - silhouette * 0.10, 0.0, 1.0);
+                            fragColor = vec4(surfaceBaseColor * tone, 1.0);
+                        }
+                        else
+                        {
+                            vec3 xrayTint = mix(
+                                surfaceBaseColor,
+                                orientationZColor,
+                                0.38);
+                            fragColor = vec4(xrayTint * inspection, baseAlpha);
+                        }
                     }
                     else
                     {
@@ -95,9 +113,16 @@ namespace DSTVER.UI.Forms
             baseAlphaUniformLocation = GL.GetUniformLocation(shaderProgram, "baseAlpha");
             useForcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "useForcedColor");
             forcedColorUniformLocation = GL.GetUniformLocation(shaderProgram, "forcedColor");
+            clipDepthBiasUniformLocation = GL.GetUniformLocation(shaderProgram, "clipDepthBias");
+            cameraPositionUniformLocation = GL.GetUniformLocation(shaderProgram, "cameraPosition");
+            surfaceBaseUniformLocation = GL.GetUniformLocation(shaderProgram, "surfaceBaseColor");
+            orientationXUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationXColor");
+            orientationYUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationYColor");
+            orientationZUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationZColor");
             meshRenderer = new RenderMesh();
             renderCube = new RenderCube();
             GL.Enable(EnableCap.LineSmooth);
+            LogOpenGlDiagnostics();
             glInitialized = true;
         }
 
@@ -174,7 +199,14 @@ namespace DSTVER.UI.Forms
             RenderModeVisualProfile modeProfile = GetRenderModeVisualProfile(renderViewMode);
             GL.Uniform3(lightDirectionUniformLocation, modeProfile.LightDirection);
             GL.Uniform1(ambientUniformLocation, modeProfile.AmbientStrength);
-            GL.Uniform1(useForcedColorUniformLocation, 0);
+            GL.Uniform3(cameraPositionUniformLocation, ToOpenTk(cameraState.Position));
+            GL.Uniform3(surfaceBaseUniformLocation, ToOpenTk(viewportVisualPalette.SurfaceBase));
+            GL.Uniform3(orientationXUniformLocation, ToOpenTk(viewportVisualPalette.OrientationX));
+            GL.Uniform3(orientationYUniformLocation, ToOpenTk(viewportVisualPalette.OrientationY));
+            GL.Uniform3(orientationZUniformLocation, ToOpenTk(viewportVisualPalette.OrientationZ));
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
+            GL.Uniform1(useForcedColorUniformLocation, 1);
+            GL.Uniform3(forcedColorUniformLocation, ToOpenTk(viewportVisualPalette.SurfaceBase));
 
             GL.Enable(EnableCap.PolygonOffsetFill);
             GL.PolygonOffset(1.2f, 1.2f);
@@ -216,10 +248,11 @@ namespace DSTVER.UI.Forms
             if (showOverlayLines)
             {
                 DrawOverlayPasses(meshRenderer, modeProfile);
+                DrawMarkingPass(meshRenderer, modeProfile);
             }
-            DrawMarkingPass(meshRenderer);
             GL.Uniform1(useForcedColorUniformLocation, 0);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
             GL.BindVertexArray(0);
 
             GL.GetInteger(GetPName.Viewport, savedViewport);
@@ -242,6 +275,7 @@ namespace DSTVER.UI.Forms
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 0);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
             renderCube.Draw();
             GL.BindVertexArray(0);
             GL.UseProgram(0);
@@ -253,6 +287,8 @@ namespace DSTVER.UI.Forms
         {
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0.000010f);
+            GL.DepthMask(false);
             GL.DepthFunc(DepthFunction.Lequal);
             float obscuredAlpha = modeProfile.HiddenOverlayAlpha;
             if (obscuredAlpha > 0f)
@@ -260,29 +296,74 @@ namespace DSTVER.UI.Forms
                 GL.Enable(EnableCap.Blend);
                 GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
                 GL.Disable(EnableCap.DepthTest);
-                GL.Uniform3(forcedColorUniformLocation, modeProfile.HiddenOverlayColor);
+                GL.Uniform3(
+                    forcedColorUniformLocation,
+                    ToOpenTk(viewportVisualPalette.HiddenContour));
                 GL.Uniform1(baseAlphaUniformLocation, obscuredAlpha);
                 renderer.DrawLineOverlays(modeProfile.HiddenOverlayWidth);
                 GL.Enable(EnableCap.DepthTest);
-                GL.Disable(EnableCap.Blend);
             }
 
-            GL.Uniform3(forcedColorUniformLocation, modeProfile.VisibleOverlayColor);
+            GL.DepthFunc(DepthFunction.Lequal);
+            GL.Uniform3(
+                forcedColorUniformLocation,
+                ToOpenTk(viewportVisualPalette.SemanticContour));
             GL.Uniform1(baseAlphaUniformLocation, modeProfile.VisibleOverlayAlpha);
             renderer.DrawLineOverlays(modeProfile.VisibleOverlayWidth);
+            GL.DepthMask(true);
+            GL.Disable(EnableCap.Blend);
             GL.DepthFunc(DepthFunction.Less);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
         }
 
         internal static DepthFunction ResolveSurfaceColorDepthFunction(bool depthPrepassCompleted) =>
             depthPrepassCompleted ? DepthFunction.Lequal : DepthFunction.Less;
 
-        private void DrawMarkingPass(RenderMesh renderer)
+        private void DrawMarkingPass(
+            RenderMesh renderer,
+            RenderModeVisualProfile modeProfile)
         {
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
-            GL.Uniform3(forcedColorUniformLocation, new Vector3(0.95f, 0.78f, 0.22f));
+            GL.Enable(EnableCap.Blend);
+            GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+            GL.DepthMask(false);
+
+            float hiddenAlpha = Math.Clamp(
+                modeProfile.HiddenOverlayAlpha * 0.62f,
+                0.12f,
+                0.42f);
+            GL.Disable(EnableCap.DepthTest);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0.000020f);
+            GL.Uniform3(
+                forcedColorUniformLocation,
+                ToOpenTk(viewportVisualPalette.GeometryMarking));
+            GL.Uniform1(baseAlphaUniformLocation, hiddenAlpha);
+            renderer.DrawMarkingOverlays(2.0f);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0.000030f);
+            GL.Uniform3(
+                forcedColorUniformLocation,
+                ToOpenTk(viewportVisualPalette.TextMarking));
+            renderer.DrawTextMarkingOverlays(2.1f);
+
+            GL.Enable(EnableCap.DepthTest);
+            GL.DepthFunc(DepthFunction.Lequal);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
-            renderer.DrawMarkingOverlays(2.2f);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0.000020f);
+            GL.Uniform3(
+                forcedColorUniformLocation,
+                ToOpenTk(viewportVisualPalette.GeometryMarking));
+            renderer.DrawMarkingOverlays(2.5f);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0.000030f);
+            GL.Uniform3(
+                forcedColorUniformLocation,
+                ToOpenTk(viewportVisualPalette.TextMarking));
+            renderer.DrawTextMarkingOverlays(2.6f);
+
+            GL.DepthMask(true);
+            GL.Disable(EnableCap.Blend);
+            GL.DepthFunc(DepthFunction.Less);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
         }
 
         private static RenderModeVisualProfile GetRenderModeVisualProfile(RenderViewMode mode)
@@ -518,10 +599,18 @@ namespace DSTVER.UI.Forms
             }
 
             int headerSignature = CalculateHeaderSignature();
-            if (headerSignature != lastBuiltHeaderSignature)
+            if (loadedPart is not null)
             {
-                geometryDirty = true;
-                cameraFitPending = true;
+                if (headerSignature != requestedGeometryHeaderSignature &&
+                    !mainFormClosing)
+                {
+                    QueueGeometryProcessing();
+                }
+
+                // CPU topology is produced on a worker. Paint performs only the GL upload
+                // of already-prepared CPU meshes and the normal draw calls.
+                ApplyPendingGeometryWork();
+                return;
             }
 
             if (!geometryDirty)
@@ -529,102 +618,20 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            if (loadedPart is not null)
-            {
-                bool canonicalDisplayed = TryBuildCanonicalPresentation();
-                if (!canonicalDisplayed)
-                {
-                    currentGeometryResult = DstvGeometryBuilder.Build(loadedPart, CreateGeometryBuildOptions());
-                    meshRenderer.BuildFromMesh(
-                        currentGeometryResult.SolidMesh,
-                        currentGeometryResult.ContourOverlays,
-                        currentGeometryResult.MarkingOverlays,
-                        loadedPart.Header.StCodeProfile,
-                        deriveFeatureEdges: currentGeometryResult.ProfileBoundarySourceMesh is not null,
-                        featureEdgeSourceMesh: currentGeometryResult.ProfileBoundarySourceMesh);
-                }
-
-                if (cameraFitPending)
-                {
-                    FitCameraToMesh(currentGeometryResult!.SolidMesh);
-                }
-
-                int additionalWarnings = currentCanonicalResult is null
-                    ? Math.Max(0, currentGeometryResult!.BuildWarnings.Count - loadedPart.Warnings.Count)
-                    : currentCanonicalResult.Diagnostics.Count(diagnostic => diagnostic.IsBlocking);
-                if (additionalWarnings > 0)
-                {
-                    SetStatus($"Geometry has {additionalWarnings} blocking diagnostic(s).", true);
-                }
-
-                RefreshDocumentStatus();
-            }
-            else
-            {
-                meshRenderer.BuildProfileMesh(
-                    headerizer.StCodeProfile,
-                    headerizer.NbLength,
-                    headerizer.NbWebThickness,
-                    headerizer.NbFlangeWidth,
-                    headerizer.NbProfileHeight,
-                    headerizer.NbFlangeThickness);
-                currentGeometryResult = null;
-                currentCanonicalResult = null;
-            }
+            meshRenderer.BuildProfileMesh(
+                headerizer.StCodeProfile,
+                headerizer.NbLength,
+                headerizer.NbWebThickness,
+                headerizer.NbFlangeWidth,
+                headerizer.NbProfileHeight,
+                headerizer.NbFlangeThickness);
+            currentGeometryResult = null;
+            currentCanonicalResult = null;
 
             lastBuiltHeaderSignature = headerSignature;
             geometryDirty = false;
             cameraFitPending = false;
-        }
-
-        private bool TryBuildCanonicalPresentation()
-        {
-            currentCanonicalResult = null;
-            if (currentParseResult is null ||
-                !canonicalEngineRegistry.TryResolve(
-                    currentParseResult.Part.Header.StCodeProfile,
-                    out ICanonicalSolidEngine engine))
-            {
-                return false;
-            }
-
-            currentCanonicalResult = engine.Build(
-                currentParseResult,
-                new CanonicalBuildOptions(
-                    minimumCurveSegments: Math.Max(8, appSettings.FeatureArcSegments)));
-            if (!currentCanonicalResult.IsExactValidated ||
-                currentCanonicalResult.Topology is null ||
-                currentCanonicalResult.Validation?.IsValid != true)
-            {
-                return false;
-            }
-
-            try
-            {
-                CanonicalPresentationSnapshot presentation =
-                    CanonicalPresentationAdapter.Create(currentCanonicalResult);
-                currentGeometryResult = new GeometryBuildResult
-                {
-                    SolidMesh = presentation.SurfaceMesh,
-                    Fidelity = currentCanonicalResult.Fidelity,
-                    Diagnostics = currentCanonicalResult.Diagnostics,
-                    OperationAccounting = currentCanonicalResult.OperationAccounting,
-                    ContourOverlays = presentation.SemanticEdgeOverlays.ToList()
-                };
-                meshRenderer!.BuildFromMesh(
-                    presentation.SurfaceMesh,
-                    presentation.SemanticEdgeOverlays,
-                    markingOverlays: null,
-                    debugProfileCode: currentParseResult.Part.Header.StCodeProfile,
-                    deriveFeatureEdges: false);
-                return true;
-            }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException)
-            {
-                currentCanonicalResult = null;
-                SetStatus($"Canonical presentation blocked: {ex.Message}");
-                return false;
-            }
+            preserveCameraOnNextGeometryBuild = false;
         }
 
         private void FitCameraToMesh(Mesh mesh)
@@ -647,6 +654,36 @@ namespace DSTVER.UI.Forms
             catch (ArgumentException ex)
             {
                 SetStatus($"Camera fit skipped: {ex.Message}", true);
+            }
+        }
+
+        private void RebindCameraToMeshPreservingView(Mesh mesh)
+        {
+            if (mesh.Vertices.Count == 0)
+            {
+                Debug.WriteLine(
+                    "[DSTV-CAMERA-REPROCESS-PRESERVE-SKIPPED] Regenerated display geometry is empty.");
+                return;
+            }
+
+            try
+            {
+                SceneBounds bounds = SceneBounds.FromPoints(mesh.Vertices);
+                double previousDistance = cameraState.Distance;
+                cameraState = cameraController.RebindSceneBoundsPreservingView(cameraState, bounds);
+                Debug.WriteLine(
+                    "[DSTV-CAMERA-REPROCESS-PRESERVED] " +
+                    $"DistanceBefore={previousDistance:0.###}; " +
+                    $"DistanceAfter={cameraState.Distance:0.###}; " +
+                    $"DistanceClamped={!previousDistance.Equals(cameraState.Distance)}; " +
+                    $"Target={cameraState.TargetWorld}; " +
+                    $"BoundsCenter={bounds.Center}; BoundsRadius={bounds.Radius:0.###}");
+                UpdateHud();
+            }
+            catch (ArgumentException ex)
+            {
+                Debug.WriteLine(
+                    $"[DSTV-CAMERA-REPROCESS-PRESERVE-SKIPPED] Invalid regenerated bounds: {ex.Message}");
             }
         }
 
@@ -708,7 +745,9 @@ namespace DSTVER.UI.Forms
                 if (loadedPart is not null)
                 {
                     int featureHash = loadedPart.ContentHash;
-                    featureHash = featureHash * 23 + Math.Max(8, appSettings.FeatureArcSegments).GetHashCode();
+                    int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                        appSettings.FeatureArcSegments);
+                    featureHash = featureHash * 23 + arcSegments.GetHashCode();
                     return featureHash;
                 }
 
@@ -723,13 +762,38 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        private void InvalidateGeometryCache()
+        private void InvalidateGeometryCache(bool fitCameraOnNextBuild = true)
         {
             geometryDirty = true;
-            cameraFitPending = true;
+            cameraFitPending = fitCameraOnNextBuild;
+            preserveCameraOnNextGeometryBuild = !fitCameraOnNextBuild;
             lastBuiltHeaderSignature = int.MinValue;
+            requestedGeometryHeaderSignature = int.MinValue;
             currentCanonicalResult = null;
             currentGeometryResult = null;
+        }
+
+        private static void LogOpenGlDiagnostics()
+        {
+            try
+            {
+                var lineWidthRange = new float[2];
+                GL.GetFloat(GetPName.AliasedLineWidthRange, lineWidthRange);
+                GL.GetInteger(GetPName.DepthBits, out int depthBits);
+                Debug.WriteLine(
+                    "[DSTV-OPENGL-CAPABILITIES] " +
+                    $"Vendor={GL.GetString(StringName.Vendor)}; " +
+                    $"Renderer={GL.GetString(StringName.Renderer)}; " +
+                    $"Version={GL.GetString(StringName.Version)}; " +
+                    $"GLSL={GL.GetString(StringName.ShadingLanguageVersion)}; " +
+                    $"DepthBits={depthBits}; " +
+                    $"AliasedLineWidth={lineWidthRange[0]:0.##}..{lineWidthRange[1]:0.##}");
+            }
+            catch (Exception exception)
+            {
+                Debug.WriteLine(
+                    $"[DSTV-OPENGL-CAPABILITIES-UNAVAILABLE] {exception.Message}");
+            }
         }
 
         private int CreateShaderProgram(string vertexSource, string fragmentSource)

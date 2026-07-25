@@ -118,17 +118,17 @@
             </ul>
 
             <h2>Warnings and Partial Results</h2>
-            <p>Parsing, semantic completeness, canonical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or approximate preview while a source-linked diagnostic blocks measurement or certified manufacturing export.</p>
+            <p>Parsing, semantic completeness, physical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or approximate visualization while a source-linked diagnostic explains a measurement or export limitation.</p>
 
-            <p>Newly imported rows show <strong>NOT PROCESSED</strong> until selected. The selected row briefly shows <strong>PROCESSING</strong>, then receives its completed state. <strong>PROCESSED &middot; APPROXIMATE</strong> means processing completed and produced usable preview stock and bounded operation overlays, while one or more certified semantics or canonical manufacturing operations remain incomplete. <strong>UNSUPPORTED</strong> is reserved for documents that have no usable geometry implementation.</p>
+            <p>Newly imported rows show <strong>NOT PROCESSED</strong> until selected. The selected row briefly shows <strong>PROCESSING</strong>, then receives its completed state. <strong>PROCESSED &middot; APPROXIMATE</strong> means processing completed and produced usable display geometry while one or more source operations remain approximate or overlay-only; beta model exports preserve that disclosure. <strong>UNSUPPORTED</strong> is reserved for documents that have no usable geometry implementation.</p>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>Reference export versus certified export</strong>
-                <p>A usable processed preview may write an acknowledged <strong>Preview STL</strong> or <strong>Experimental Wire STEP</strong> file labeled <strong>NOT FOR MANUFACTURING</strong>. Preview STL assumes millimetres and excludes display overlays and unapplied operations; Experimental Wire STEP contains triangle wires, not a solid. Certified STL and production STEP remain blocked until their independent gates pass.</p>
+                <strong>Display and visualization exports</strong>
+                <p>A processed model that passes the closed-manifold exchange gate may be written as <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong>, labeled as a <strong>REASONABLE APPROXIMATION FOR DISPLAY AND VISUALIZATION</strong>. Validated STL assumes millimetres; both exclude display overlays and unapplied operations. Faceted STEP supplies a shading-capable closed faceted solid that follows the displayed mesh rather than reconstructing an editable analytic feature model.</p>
             </div>
 
             <h2>Reloading a Changed File</h2>
-            <p>Select the part and use <strong>Reload &amp; Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. This captures a new immutable snapshot from disk. Reprocessing unchanged bytes is deterministic; it does not turn an unsupported operation into certified geometry and is not an upgrade from <strong>APPROXIMATE</strong>.</p>
+            <p>Select the part and use <strong>Reload &amp; Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. This captures a new immutable snapshot from disk. Reprocessing unchanged bytes is deterministic; it refreshes the result but does not change which source operations the current geometry engine supports.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

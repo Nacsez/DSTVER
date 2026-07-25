@@ -32,7 +32,7 @@
 
                 <div class="kb-note">
                     <strong>Review Faster</strong>
-                    <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to reset the camera.</p>
+                    <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to run the single Reset View command.</p>
                 </div>
             </div>
         </div>
@@ -74,7 +74,7 @@
                         <tr>
                             <td>Snap to a major face</td>
                             <td>Click the orientation cube</td>
-                            <td>Jumps to Front, Right, Back, Left, Top, or Bottom and resets zoom and viewport offset.</td>
+                            <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -85,7 +85,7 @@
 
             <div class="kb-callout">
                 <strong>Visible versus hidden lines</strong>
-                <p>Visible preview boundaries use the primary overlay color. Normal solid modes use a muted hidden-line color and opacity. X-Ray is the default diagnostic mode and intentionally uses a stronger amber through-model overlay so entry/exit and internal preview contours remain readable.</p>
+                <p>The combined Overlay diagnostic view uses translucent surfaces and faint through-model lines. Semantic shape/operation contours, KO/PU geometry markings, and SI/Sn text markings use three distinct theme-aware colors. Visible lines are strongest; occluded evidence remains lighter so entry, exit, and internal intent can still be traced.</p>
             </div>
 
             <h2>Render Modes</h2>
@@ -100,19 +100,19 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Shaded</td>
+                            <td>Inspection Shaded</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>General solid review with lighting that helps read form and depth.</td>
+                            <td>General solid review with inexpensive two-direction lighting that separates adjacent manufactured surfaces.</td>
                         </tr>
                         <tr>
-                            <td>Flat</td>
+                            <td>Neutral Flat</td>
                             <td><span class="kbd">Ctrl+2</span></td>
                             <td>Simple face-color review when lighting should not influence the reading.</td>
                         </tr>
                         <tr>
-                            <td>Colorful</td>
+                            <td>Face Orientation</td>
                             <td><span class="kbd">Ctrl+3</span></td>
-                            <td>Orientation-first review where color variation helps separate surfaces quickly.</td>
+                            <td>Normal-based axis coloring that follows faces and curved walls. Moving the part does not change its colors.</td>
                         </tr>
                         <tr>
                             <td>Wireframe</td>
@@ -120,14 +120,9 @@
                             <td>Edge-focused inspection and light silhouette checking.</td>
                         </tr>
                         <tr>
-                            <td>X-Ray</td>
-                            <td><span class="kbd">Ctrl+5</span></td>
-                            <td>Default deep review mode for seeing overlays and internal relationships through translucent faces.</td>
-                        </tr>
-                        <tr>
-                            <td>Studio</td>
+                            <td>Inspection Bands</td>
                             <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Presentation-friendly screenshots with stylized lighting.</td>
+                            <td>Stepped inspection tones and a subtle view-aware silhouette for quick surface separation.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -135,7 +130,12 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>Use the visible <strong>X-Ray</strong> command or <span class="kbd">Ctrl+5</span> to enter X-Ray directly. Use <span class="kbd">Ctrl+H</span> to toggle contour and feature overlays. Keep overlays on for geometry validation and off for cleaner screenshots or silhouette review.</p>
+                <p>The checked <strong>Overlays</strong> command is the single control for the translucent X-ray presentation and its contour, feature, and marking overlays; <span class="kbd">Ctrl+H</span> toggles that same combined state. Turning it off restores the last solid render mode, including after restarting DSTVER while Overlays was active. Keep it on for geometry validation and off for cleaner screenshots or silhouette review.</p>
+            </div>
+
+            <div class="kb-callout">
+                <strong>Detailed geometry processing</strong>
+                <p>A coherent nominal profile appears immediately while complex topology is built in the background. The status-bar progress indicator remains active and the workspace stays usable. Export remains disabled until the detailed result is published. Returning to a processed part in the same session reuses its cached geometry; Reload &amp; Reprocess intentionally rebuilds it.</p>
             </div>
 
             <h2>Inspector Tabs</h2>
@@ -150,34 +150,35 @@
                 </div>
                 <div class="kb-card">
                     <h3>Export</h3>
-                    <p>Provides acknowledged Preview STL and Experimental Wire STEP reference output for usable processed meshes, plus viewport screenshot capture. Reference geometry is NOT FOR MANUFACTURING; certified STL and production STEP remain fail-closed.</p>
+                    <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are reasonable faceted approximations for display, visualization, and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
                 </div>
             </div>
 
             <h2>DSTV Tab Details</h2>
             <ul>
                 <li>Line numbers can be turned on or off from the Interaction tab in Settings.</li>
+                <li>The responsive search header keeps its query field and line count separate even when the inspector is narrow or the UI font is enlarged.</li>
                 <li>The search box filters visible rows by substring match.</li>
                 <li>The detail panel helps when you need to confirm whether a source row is complete, empty, or unusually formatted.</li>
             </ul>
 
             <h2>Resetting the View</h2>
-            <p>The <span class="kb-command-highlight">Reset View</span> command restores the default camera angle, zoom, target, and viewport offset, then rebuilds geometry if needed. Use it when navigation has drifted too far from the part or after a heavy review sequence.</p>
+            <p>The <span class="kb-command-highlight">Reset View</span> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reload &amp; Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
 
             <h2>Common Review Tasks</h2>
             <div class="kb-panel">
                 <h3>Check Hole Placement</h3>
-                <p>Switch to X-Ray, keep overlays on, and use the DSTV tab to trace suspect hole rows back to their source line.</p>
+                <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line.</p>
             </div>
 
             <div class="kb-panel">
                 <h3>Review Profile Shape Quickly</h3>
-                <p>Use Wireframe or Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
+                <p>Use Wireframe or Neutral Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
             </div>
 
             <div class="kb-panel">
                 <h3>Prepare a Screenshot for Review</h3>
-                <p>Move to Studio or Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
+                <p>Move to Inspection Bands or Inspection Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
             </div>
 
             <h2>See Also</h2>

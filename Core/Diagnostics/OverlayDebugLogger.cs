@@ -110,7 +110,6 @@ namespace DSTVER.Core.Diagnostics
 
         private static bool ParseEnabledFlag()
         {
-#if DEBUG
             string? raw = Environment.GetEnvironmentVariable("DSTVER_OVERLAY_DEBUG");
             if (string.IsNullOrWhiteSpace(raw))
             {
@@ -123,9 +122,6 @@ namespace DSTVER.Core.Diagnostics
             }
 
             return false;
-#else
-            return false;
-#endif
         }
 
         private static HashSet<string> ParseProfileFilter()

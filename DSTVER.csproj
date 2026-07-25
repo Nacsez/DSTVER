@@ -23,9 +23,12 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <Compile Remove="tests\**\*.cs" />
+    <Compile Remove="artifacts\**\*.cs" />
     <Compile Remove=".temp_probe\**\*.cs" />
     <EmbeddedResource Remove="tests\**\*" />
+    <EmbeddedResource Remove="artifacts\**\*" />
     <EmbeddedResource Remove=".temp_probe\**\*" />
+    <None Remove="artifacts\**\*" />
     <None Remove=".temp_probe\**\*" />
   </ItemGroup>
 
