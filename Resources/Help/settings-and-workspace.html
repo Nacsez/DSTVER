@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Settings and Workspace</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>Settings and Workspace</h1>
+        <p class="kb-subtitle">Control the appearance, preferred folders, interaction behavior, and workspace layout that DSTVER restores between sessions.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav">
+                <h2>Browse Articles</h2>
+                <ul>
+                    <li><a href="index.html">Help Home</a></li>
+                    <li><a href="getting-started.html">Getting Started</a></li>
+                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                    <li><a href="parts-list.html">Parts List</a></li>
+                    <li><a href="exporting.html">Exporting</a></li>
+                    <li><a class="active" href="settings-and-workspace.html">Settings and Workspace</a></li>
+                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                </ul>
+
+                <div class="kb-note">
+                    <strong>Quick Access</strong>
+                    <p>Open Settings with <span class="kbd">Ctrl+,</span>. Changes are applied after you save and return to the main window.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
+
+            <h2>Appearance Tab</h2>
+            <div class="kb-card-grid">
+                <div class="kb-card">
+                    <h3>Theme Mode</h3>
+                    <p>Choose Light or Dark mode for the main application surfaces, command bar, grids, and help window styling.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Accent Color</h3>
+                    <p>Enter a hex color or pick one with the color dialog to personalize highlights, emphasis, and action elements.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>UI Density and Font Size</h3>
+                    <p>Adjust spacing and typography for either a denser information layout or a roomier presentation layout. Supported UI font sizes are 8&ndash;18 pt; persisted values outside that range or malformed values are normalized safely and reported in the application log.</p>
+                </div>
+            </div>
+
+            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, accent, density, and font size together.</p>
+
+            <h2>Paths Tab</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Setting</th>
+                            <th>What It Controls</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Import Path</td>
+                            <td>Stores a preferred import location in the configuration. It is useful as an organizational reference for your workflow.</td>
+                        </tr>
+                        <tr>
+                            <td>Parts Path</td>
+                            <td>Defines the folder scanned by the Parts List form when it loads <span class="kbd">.nc1</span> files.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Interaction Tab</h2>
+            <ul>
+                <li><strong>Reverse scroll wheel for zoom</strong>: flips the direction of mouse-wheel zoom in the viewport.</li>
+                <li><strong>Show line numbers in DSTV inspector</strong>: shows or hides the line-number column in the DSTV tab.</li>
+                <li><strong>Show status hints in status bar</strong>: controls whether informational hints from splitter moves and tab changes appear in the status bar.</li>
+            </ul>
+
+            <h2>Workspace Tab</h2>
+            <ul>
+                <li><strong>Use compact ribbon layout</strong>: switches the command bar to a smaller, denser layout.</li>
+                <li><strong>Reset workspace layout on save</strong>: clears the stored layout so splitter positions and related state return to default behavior.</li>
+            </ul>
+
+            <h2>Workspace Persistence</h2>
+            <div class="kb-panel">
+                <h3>What DSTVER Remembers</h3>
+                <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact-ribbon state, and Parts List layout preferences such as columns and filters.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>How Screen Safety Works</h3>
+                <p>Saved window positions are restored only when they are still visible on an attached display. If a monitor configuration changes, DSTVER recenters the window instead of restoring it off-screen.</p>
+            </div>
+
+            <div class="kb-callout">
+                <strong>Settings Storage</strong>
+                <p>DSTVER stores application and dialog settings in INI files under your local application data area so preferences survive upgrades and restarts without living beside the executable.</p>
+            </div>
+
+            <h2>Common Use Cases</h2>
+            <div class="kb-panel">
+                <h3>Set Up a Review Station</h3>
+                <p>Choose theme, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Recover From a Bad Layout</h3>
+                <p>If panes feel cramped or a screen configuration has changed, enable <strong>Reset workspace layout on save</strong>, save, and reopen the relevant window.</p>
+            </div>
+
+            <h2>See Also</h2>
+            <ul class="kb-link-list">
+                <li><a href="parts-list.html">Parts List</a> for the direct effect of Parts Path on the library browser.</li>
+                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by interaction settings.</li>
+                <li><a href="troubleshooting.html">Troubleshooting</a> for layout reset and off-screen window recovery.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

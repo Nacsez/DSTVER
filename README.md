@@ -1,10 +1,132 @@
 # DSTVER
-DSTV File Reader, Parser and Visualizer
 
-## Export formats
+DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer for engineers,
+operators, and technicians who need to review individual parts and groups of jobs at a
+glance. Its reports, display models, STL files, and STEP files facilitate information
+sharing around the NC1 programs that are run at the machine.
 
-The application can export meshes to both STL and STEP (AP203) files. The
-STEP writer produces a tessellated representation that stores each triangle as a
-polyline loop. Downstream CAD tools will therefore treat the output as a
-triangulated shell instead of a parametric solid. Colours, assemblies, and other
-high-level B-Rep constructs are not included in the generated STEP file.
+The public beta reports `VALIDATED`, `APPROXIMATE`, `UNSUPPORTED`, or `INVALID` document
+state and records how each source operation is represented. A usable processed model can
+be exported as a reasonable faceted approximation for display and visualization.
+
+## Current geometry and exchange posture
+
+- One immutable `SourceSnapshot` captures exact bytes, text, encoding/newlines, line
+  index, file metadata, canonical path, and SHA-256. Inspector and parser consume that
+  same snapshot.
+- Lossless lexemes retain raw fields, suffixes, signs, fabrication codes, and source
+  spans. Unsupported standard semantics produce source-linked blocking diagnostics.
+- Every manufacturing data row has exactly one operation-accounting record.
+- Canonical topology is immutable, double precision, source-owned, and validated with a
+  recorded 0.05 mm dimensional tolerance distinct from display chord tolerance.
+- UI export routes are centralized. The public-beta `Validated STL` and `Faceted STEP`
+  routes capture one immutable mesh and write only after coordinate-welded
+  preflight proves one closed, consistently oriented, two-manifold component with positive
+  volume. Open, duplicate-face/non-manifold, disconnected, or inconsistently wound meshes
+  are blocked before destination replacement.
+- Both beta outputs are labeled `REASONABLE APPROXIMATION FOR DISPLAY AND
+  VISUALIZATION`. Display overlays and unapplied operations are excluded. STL coordinates
+  use the millimetre convention; STEP carries an explicit millimetre representation context.
+- Export reports reconcile every source row into canonically applied,
+  preview-applied/partial, or unapplied/unresolved operation categories; preview-applied
+  records make beta approximations visible instead of silently implying exact feature
+  history.
+- Faceted STEP is a product-rooted, shading-capable AP203 faceted B-rep. It contains planar
+  triangle faces, one closed shell, and a solid representation, but no analytic
+  cylinders/cones, parametric sketches, or editable feature history. Actual shaded-mode
+  behavior remains a target-CAD manual release check.
+- The legacy
+  Preview STL and Experimental Wire STEP serializers remain covered as compatibility paths,
+  while the topology-gated beta routes are the normal exchange path.
+- Deterministic ASCII/binary STL serialization, internal read-back, cancellation,
+  progress, atomic replacement, and output hashing are implemented as a candidate
+  pipeline. Independent consumer and per-feature dimensional evidence remain documented
+  release-quality signals.
+
+`PROCESSED · APPROXIMATE` means processing completed successfully and produced a usable
+review model, with one or more disclosed faceted or partial approximations. Reloading and
+reprocessing unchanged source deterministically rebuilds the same geometry evidence.
+
+The live gate ledger is
+[`documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md`](documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md).
+
+## Build and test
+
+Requirements:
+
+- Windows x64;
+- the .NET 8 SDK version pinned by `global.json`;
+- PowerShell for the bounded validation runner.
+
+```powershell
+dotnet restore DSTVER.sln --locked-mode
+dotnet build DSTVER.sln -c Release --no-restore -warnaserror
+dotnet test tests/DSTVER.Tests/DSTVER.Tests.csproj -c Release --no-build --filter "FixtureSource!=Local"
+```
+
+The canonical repository-local validation command adds bounded timeouts, process-tree
+cleanup, locked restore, warning-as-error build, test artifacts, and a startup smoke:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release
+```
+
+See [`documentation/BUILD_VALIDATION.md`](documentation/BUILD_VALIDATION.md) for evidence
+locations, filters, timeout policy, and diagnostic logging controls.
+The latest real-profile interoperability record is the
+[`HEB400 validated-solid consumer check`](documentation/validation/2026-07-23-heb400-consumer-validation.md).
+
+## Repository layout
+
+- `App/`: application entry point and startup wiring.
+- `Core/Domain/`: source snapshot, diagnostics, lifecycle, and operation accounting.
+- `Core/Parsing/` and `Core/Semantics/`: lossless source model and typed manufacturing semantics.
+- `Core/Geometry/Topology/`: canonical topology, tolerances, and fail-closed validation.
+- `Core/Rendering/Camera/`: pure bounds-aware camera and interaction math.
+- `Core/Export/`: export contracts/preflight and candidate STL pipeline.
+- `UI/`: WinForms presentation and centralized command routing.
+- `Infrastructure/`: settings, theming, and application services.
+- `tests/DSTVER.Tests/`: redistributable synthetic tests plus local-fixture characterization.
+- `documentation/`: architecture, QA handoff, standards mapping, decisions, and evidence.
+
+## Fixture and provenance policy
+
+Project/customer-like NC1 files, generated exports, screenshots, raw logs, and local
+standard mirrors are retained locally and excluded from redistributed CI until provenance
+and redistribution rights are approved. Tests marked `FixtureSource=Local` exercise that
+evidence only on authorized development machines. Synthetic tests and safe minimal cases
+remain redistributable.
+
+## Architecture decisions
+
+- [`ADR-0001: Canonical Solid Engine`](documentation/architecture/ADR-0001-canonical-solid-engine.md)
+- [`ADR-0002: Topology-Gated Beta Mesh Exchange`](documentation/architecture/ADR-0002-topology-gated-beta-mesh-exchange.md)
+- [`ADR-0003: Responsive Geometry Presentation`](documentation/architecture/ADR-0003-responsive-geometry-presentation.md)
+- [`QA implementation decisions`](documentation/audits/2026-07-09/IMPLEMENTATION_DECISIONS.md)
+- [`Audit evidence index`](documentation/audits/2026-07-09/EVIDENCE_INDEX.md)
+
+No push, pull request, release tag, or publication is part of the local audit integration
+work without separate authorization.
+
+## Project governance
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- [`SECURITY.md`](SECURITY.md)
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- [`CHANGELOG.md`](CHANGELOG.md)
+- [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+
+## Run the interactive application
+
+The application launcher is independent of smoke tests and unit tests. From the workbook
+folder, double-click `Launch-DSTVER.cmd`, or run:
+
+```powershell
+.\Launch-DSTVER.cmd
+```
+
+When the workbook folder is open in VS Code, select **DSTVER: Run application** in the
+Run and Debug view and press F5. Both routes target only `DSTVER.csproj`; they do not invoke
+the solution test project or the bounded smoke runner. The launcher reuses restored packages
+for normal starts and performs a locked restore only when the project or package lock changes.

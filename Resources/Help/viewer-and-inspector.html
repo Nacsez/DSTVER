@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Viewer and Inspector</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>Viewer and Inspector</h1>
+        <p class="kb-subtitle">Use the viewport, render modes, overlays, HUD, and inspector tabs together to validate model shape, confirm source values, and trace visible features back to their DSTV rows.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav">
+                <h2>Browse Articles</h2>
+                <ul>
+                    <li><a href="index.html">Help Home</a></li>
+                    <li><a href="getting-started.html">Getting Started</a></li>
+                    <li><a class="active" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                    <li><a href="parts-list.html">Parts List</a></li>
+                    <li><a href="exporting.html">Exporting</a></li>
+                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                </ul>
+
+                <div class="kb-note">
+                    <strong>Review Faster</strong>
+                    <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to run the single Reset View command.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Viewer and Inspector</div>
+
+            <h2>Viewport Controls</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Action</th>
+                            <th>Input</th>
+                            <th>Result</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Orbit camera</td>
+                            <td>Left mouse drag</td>
+                            <td>Rotates around the active target to inspect profile shape, cut ends, and feature placement.</td>
+                        </tr>
+                        <tr>
+                            <td>Pan target</td>
+                            <td>Right mouse drag</td>
+                            <td>Moves the view target across the model space for localized inspection.</td>
+                        </tr>
+                        <tr>
+                            <td>Screen-space reframe</td>
+                            <td>Middle mouse drag</td>
+                            <td>Shifts the viewport overlay position for quick review without changing the camera orientation.</td>
+                        </tr>
+                        <tr>
+                            <td>Zoom</td>
+                            <td>Mouse wheel</td>
+                            <td>Moves closer or farther from the model. Direction can be reversed in Settings.</td>
+                        </tr>
+                        <tr>
+                            <td>Snap to a major face</td>
+                            <td>Click the orientation cube</td>
+                            <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>HUD Readout</h2>
+            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. Include that context when capturing or communicating review evidence.</p>
+
+            <div class="kb-callout">
+                <strong>Visible versus hidden lines</strong>
+                <p>The combined Overlay diagnostic view uses translucent surfaces and faint through-model lines. Semantic shape/operation contours, KO/PU geometry markings, and SI/Sn text markings use three distinct theme-aware colors. Visible lines are strongest; occluded evidence remains lighter so entry, exit, and internal intent can still be traced.</p>
+            </div>
+
+            <h2>Render Modes</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Mode</th>
+                            <th>Shortcut</th>
+                            <th>Best For</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Inspection Shaded</td>
+                            <td><span class="kbd">Ctrl+1</span></td>
+                            <td>General solid review with inexpensive two-direction lighting that separates adjacent manufactured surfaces.</td>
+                        </tr>
+                        <tr>
+                            <td>Neutral Flat</td>
+                            <td><span class="kbd">Ctrl+2</span></td>
+                            <td>Simple face-color review when lighting should not influence the reading.</td>
+                        </tr>
+                        <tr>
+                            <td>Face Orientation</td>
+                            <td><span class="kbd">Ctrl+3</span></td>
+                            <td>Normal-based axis coloring that follows faces and curved walls. Moving the part does not change its colors.</td>
+                        </tr>
+                        <tr>
+                            <td>Wireframe</td>
+                            <td><span class="kbd">Ctrl+4</span></td>
+                            <td>Edge-focused inspection and light silhouette checking.</td>
+                        </tr>
+                        <tr>
+                            <td>Inspection Bands</td>
+                            <td><span class="kbd">Ctrl+6</span></td>
+                            <td>Stepped inspection tones and a subtle view-aware silhouette for quick surface separation.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="kb-callout">
+                <strong>Overlay Control</strong>
+                <p>The checked <strong>Overlays</strong> command is the single control for the translucent X-ray presentation and its contour, feature, and marking overlays; <span class="kbd">Ctrl+H</span> toggles that same combined state. Turning it off restores the last solid render mode, including after restarting DSTVER while Overlays was active. Keep it on for geometry validation and off for cleaner screenshots or silhouette review.</p>
+            </div>
+
+            <div class="kb-callout">
+                <strong>Detailed geometry processing</strong>
+                <p>A coherent nominal profile appears immediately while complex topology is built in the background. The status-bar progress indicator remains active and the workspace stays usable. Export remains disabled until the detailed result is published. Returning to a processed part in the same session reuses its cached geometry; Reload &amp; Reprocess intentionally rebuilds it.</p>
+            </div>
+
+            <h2>Inspector Tabs</h2>
+            <div class="kb-card-grid">
+                <div class="kb-card">
+                    <h3>Header Info</h3>
+                    <p>Displays labeled values for the 26-line DSTV header, such as piece identification, steel quality, profile, length, flange dimensions, and text lines.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>DSTV</h3>
+                    <p>Shows the source file line by line with search filtering. Selecting a line reveals its line number, character length, token count, and full content.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Export</h3>
+                    <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are reasonable faceted approximations for display, visualization, and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
+                </div>
+            </div>
+
+            <h2>DSTV Tab Details</h2>
+            <ul>
+                <li>Line numbers can be turned on or off from the Interaction tab in Settings.</li>
+                <li>The responsive search header keeps its query field and line count separate even when the inspector is narrow or the UI font is enlarged.</li>
+                <li>The search box filters visible rows by substring match.</li>
+                <li>The detail panel helps when you need to confirm whether a source row is complete, empty, or unusually formatted.</li>
+            </ul>
+
+            <h2>Resetting the View</h2>
+            <p>The <span class="kb-command-highlight">Reset View</span> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reload &amp; Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
+
+            <h2>Common Review Tasks</h2>
+            <div class="kb-panel">
+                <h3>Check Hole Placement</h3>
+                <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Review Profile Shape Quickly</h3>
+                <p>Use Wireframe or Neutral Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Prepare a Screenshot for Review</h3>
+                <p>Move to Inspection Bands or Inspection Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
+            </div>
+
+            <h2>See Also</h2>
+            <ul class="kb-link-list">
+                <li><a href="exporting.html">Exporting</a> for output format behavior and limitations.</li>
+                <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a> for direct render-mode commands and command search.</li>
+                <li><a href="dstv-content-support.html">DSTV Content Support</a> for the exact block types and face codes the viewer can interpret.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

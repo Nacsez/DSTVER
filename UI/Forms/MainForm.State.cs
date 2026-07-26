@@ -1,0 +1,122 @@
+﻿using OpenTK.Graphics.OpenGL;
+using OpenTK.Mathematics;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using DSTVER.Core.Domain;
+using DSTVER.Core.Execution;
+using DSTVER.Core.Export;
+using DSTVER.Core.Geometry;
+using DSTVER.Core.Geometry.Canonical;
+using DSTVER.Core.Parsing;
+using DSTVER.Core.Rendering;
+using DSTVER.Core.Rendering.Camera;
+using DSTVER.Core.Status;
+using DSTVER.Infrastructure.Branding;
+using DSTVER.Infrastructure.Settings;
+using DSTVER.UI.Commands;
+
+namespace DSTVER.UI.Forms
+{
+    public partial class MainForm : Form
+    {
+        private int shaderProgram;
+        private int mvpUniformLocation = -1;
+        private int renderModeUniformLocation = -1;
+        private int lightDirectionUniformLocation = -1;
+        private int ambientUniformLocation = -1;
+        private int baseAlphaUniformLocation = -1;
+        private int useForcedColorUniformLocation = -1;
+        private int forcedColorUniformLocation = -1;
+        private int clipDepthBiasUniformLocation = -1;
+        private int cameraPositionUniformLocation = -1;
+        private int surfaceBaseUniformLocation = -1;
+        private int orientationXUniformLocation = -1;
+        private int orientationYUniformLocation = -1;
+        private int orientationZUniformLocation = -1;
+        private readonly int[] savedViewport = new int[4];
+        private RenderMesh? meshRenderer;
+        private RenderCube? renderCube;
+        private bool geometryDirty = true;
+        private int lastBuiltHeaderSignature = int.MinValue;
+        private int requestedGeometryHeaderSignature = int.MinValue;
+        private long geometryRequestVersion;
+        private bool geometryBuildInProgress;
+        private GeometryPreviewUpload? pendingGeometryPreview;
+        private GeometryFinalUpload? pendingGeometryUpload;
+        private readonly GenerationWorkCoordinator geometryWorkCoordinator;
+        private readonly BoundedLruCache<string, GeometryPresentationBuild> geometryBuildCache;
+        private readonly SemaphoreSlim geometryBuildSemaphore = new(1, 1);
+        private bool mainFormClosing;
+        private bool glInitialized;
+        private bool cameraFitPending = true;
+        private bool preserveCameraOnNextGeometryBuild;
+        private readonly CameraController cameraController;
+        private readonly CameraNavigationAdapter cameraNavigation;
+        private CameraState cameraState;
+        private Point lastPointerPosition;
+        private OrientationCubePointerPress? orientationCubePress;
+
+        private string selectedFilePath = string.Empty;
+        private string appConfigPath = string.Empty;
+        private AppSettings appSettings;
+        private ThemePalette palette;
+        private ViewportVisualPalette viewportVisualPalette;
+        private Headerizer headerizer;
+        private DstvParseResult? currentParseResult;
+        private DstvPartModel? loadedPart;
+        private CanonicalSolidBuildResult? currentCanonicalResult;
+        private GeometryBuildResult? currentGeometryResult;
+        private DocumentStatusResult? currentDocumentStatus;
+        private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
+        private readonly PreviewExportService previewExportService = new();
+        private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;
+        private bool hasValidPartData;
+        private bool previewExportInProgress;
+        private RenderViewMode renderViewMode = RenderViewMode.XRay;
+        private RenderViewMode lastSolidRenderViewMode = RenderViewMode.Shaded;
+        private bool showOverlayLines = true;
+
+        private readonly Dictionary<string, UiCommand> commands = new();
+        private readonly List<string> commandOrder = new();
+
+        private enum RenderViewMode
+        {
+            Shaded,
+            Flat,
+            Colorful,
+            Wireframe,
+            XRay,
+            Studio
+        }
+
+        public MainForm()
+        {
+            geometryWorkCoordinator = new GenerationWorkCoordinator(
+                new DebugExecutionLogSink());
+            geometryBuildCache = new BoundedLruCache<string, GeometryPresentationBuild>(
+                maximumItemCount: 8,
+                maximumByteWeight: 256L * 1024L * 1024L,
+                onEvicted: LogGeometryCacheEviction,
+                comparer: StringComparer.Ordinal);
+            cameraController = new CameraController();
+            cameraNavigation = new CameraNavigationAdapter(cameraController);
+            appSettings = new AppSettings();
+            palette = ThemeManager.GetPalette(appSettings);
+            viewportVisualPalette = ViewportVisualContract.ForTheme(
+                palette.Mode == ThemeMode.Dark
+                    ? ViewportTheme.Dark
+                    : ViewportTheme.Light);
+            cameraState = cameraController.CreateFitted(
+                SceneBounds.Create(
+                    new System.Numerics.Vector3(-0.5f),
+                    new System.Numerics.Vector3(0.5f)),
+                aspectRatio: 1d);
+            InitializeComponent();
+            BrandIconProvider.ApplyWindowIcon(this);
+            headerizer = new Headerizer();
+            InitializeCommands();
+            BuildCommandStrip();
+        }
+
+    }
+}
