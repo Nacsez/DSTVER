@@ -1,0 +1,139 @@
+using DSTVER.Core.Domain;
+using DSTVER.Core.Rendering.Camera;
+using DSTVER.Core.Status;
+
+namespace DSTVER.UI.Forms
+{
+    public partial class MainForm : Form
+    {
+        private void splitWorkspace_SplitterMoved(object sender, SplitterEventArgs e) => SetStatus($"Workspace left pane width: {splitWorkspace.SplitterDistance}px", true);
+        private void splitCenterRight_SplitterMoved(object sender, SplitterEventArgs e) => SetStatus($"Inspector pane width: {splitCenterRight.Panel2.Width}px", true);
+        private void inspectorTabControl_SelectedIndexChanged(object sender, EventArgs e) => SetStatus($"Inspector: {inspectorTabControl.SelectedTab?.Text}", true);
+
+        private void openHelpFormButton_Click(object? sender, EventArgs e)
+        {
+            using var helpForm = new HelpForm(appSettings);
+            helpForm.ShowDialog(this);
+        }
+
+        private void SetStatus(string message, bool hint = false)
+        {
+            if (hint && !appSettings.ShowStatusHints) return;
+            statusLabel.Text = message;
+        }
+
+        private void UpdateHud()
+        {
+            hudViewLabel.Text = $"View: {GetViewName()} | Mode: {GetRenderModeDisplayName(renderViewMode)} | Ovl: {(showOverlayLines ? "On" : "Off")}";
+            hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
+            string selectionName = Path.GetFileName(selectedFilePath);
+            hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
+            hudStatusLabel.Text = $"State: {currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT"}";
+            UpdateViewportHudLayout();
+        }
+
+        private void RefreshDocumentStatus()
+        {
+            SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
+                (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
+            if (loadedPart is null || snapshot is null)
+            {
+                currentDocumentStatus = null;
+                ApplyDocumentStatusPresentation();
+                return;
+            }
+
+            if (currentCanonicalResult is not null)
+            {
+                PartLifecycleStatus canonicalLifecycle = currentCanonicalResult.LifecycleStatus;
+                ExportEligibility consumerEligibility = canonicalLifecycle.ExportEligibility.IsEligible
+                    ? ExportEligibility.Blocked(
+                        new ExportBlockReason(
+                            "DSTV-STL-EXTERNAL-VALIDATION-PENDING",
+                            "Canonical geometry is validated, but the separately pinned STL reader gate is incomplete."),
+                        new ExportBlockReason(
+                            "DSTV-STL-FEATURE-DIMENSIONS-PENDING",
+                            "Independent per-feature STL dimension validation is not implemented."))
+                    : canonicalLifecycle.ExportEligibility;
+                bool isCanonicalDisplay = currentCanonicalResult.IsExactValidated &&
+                                          currentGeometryResult?.Fidelity == GeometryFidelity.ExactValidated;
+                GeometryFidelity presentedFidelity = isCanonicalDisplay
+                    ? canonicalLifecycle.GeometryFidelity
+                    : currentGeometryResult?.Fidelity ?? canonicalLifecycle.GeometryFidelity;
+                var lifecycle = new PartLifecycleStatus(
+                    canonicalLifecycle.SourceSha256,
+                    canonicalLifecycle.SemanticCompleteness,
+                    presentedFidelity,
+                    consumerEligibility);
+                DocumentValidationEvidence validation = !isCanonicalDisplay || currentCanonicalResult.Validation is null
+                    ? DocumentValidationEvidence.NotPerformed()
+                    : DocumentValidationEvidence.FromTopologyReport(currentCanonicalResult.Validation);
+                currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                    snapshot,
+                    lifecycle,
+                    currentCanonicalResult.OperationAccounting,
+                    validation);
+            }
+            else
+            {
+                GeometryFidelity fidelity = currentGeometryResult?.Fidelity ?? GeometryFidelity.ApproximatePreview;
+                var lifecycle = new PartLifecycleStatus(
+                    snapshot.Sha256,
+                    loadedPart.SemanticCompleteness,
+                    fidelity,
+                    ExportEligibility.Blocked(new ExportBlockReason(
+                        "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
+                        "A validated canonical export snapshot is not connected to this document.")));
+
+                IEnumerable<OperationAccountingRecord> accounting =
+                    currentGeometryResult is { OperationAccounting.IsEmpty: false }
+                        ? currentGeometryResult.OperationAccounting
+                        : loadedPart.OperationAccounting;
+
+                currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                    snapshot,
+                    lifecycle,
+                    accounting,
+                    DocumentValidationEvidence.NotPerformed());
+            }
+            ApplyDocumentStatusPresentation();
+        }
+
+        private void ApplyDocumentStatusPresentation()
+        {
+            string badge = currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT";
+            statusLifecycleLabel.Text = $"STATE: {badge}";
+            hudStatusLabel.Text = $"State: {badge}";
+            statusLifecycleLabel.ToolTipText = currentDocumentStatus?.Badge switch
+            {
+                DocumentStatusBadge.Approximate =>
+                    "Processing completed with one or more approximate or overlay-only DSTV features. Beta model exports preserve that disclosure. Reload & Reprocess refreshes source data; it does not change feature support.",
+                DocumentStatusBadge.Validated =>
+                    "Processing and the currently claimed canonical validation gates completed.",
+                DocumentStatusBadge.Unsupported =>
+                    "Processing completed, but no usable geometry path supports this document.",
+                DocumentStatusBadge.Invalid =>
+                    "Processing completed and found blocking source or geometry errors.",
+                _ => string.Empty
+            };
+
+            if (projectTreeView.SelectedNode is TreeNode selectedNode && selectedNode.Tag is FileNode fileNode)
+            {
+                selectedNode.Text = $"{fileNode.FileName} [{badge}]";
+            }
+
+            UpdateHud();
+            RefreshCommandStates();
+        }
+
+        private string GetViewName()
+        {
+            const double canonicalToleranceRadians = Math.PI / 360d;
+            return cameraState.Orientation.TryGetCanonicalView(
+                canonicalToleranceRadians,
+                out CanonicalCameraView view)
+                ? view.ToString()
+                : "Custom";
+        }
+    }
+}

@@ -1,6 +1,14 @@
 # Build outputs
 bin/
 obj/
+build-temp*/
+build-logs/
+TestResults/
+**/test-results/
+*.trx
+*.binlog
+*.coverage
+coverage*.xml
 
 # Visual Studio
 .vs/
@@ -22,6 +30,15 @@ packages/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+
+# Local manufacturing evidence pending provenance review
+testdata/dstv-samples/
+testdata/stl-exports/
+documentation/references/
+
+# Accidental nested test/build workspaces
+tests/DSTVER.Tests/tests/
+tests/**/build-temp*/
 
 # Build and diagnostic caches
 *.cache

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parts List</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>Parts List</h1>
+        <p class="kb-subtitle">Use the Parts List form as a searchable library browser for the configured parts directory, then import one or many members back into the main viewer for inspection.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav">
+                <h2>Browse Articles</h2>
+                <ul>
+                    <li><a href="index.html">Help Home</a></li>
+                    <li><a href="getting-started.html">Getting Started</a></li>
+                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                    <li><a class="active" href="parts-list.html">Parts List</a></li>
+                    <li><a href="exporting.html">Exporting</a></li>
+                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                </ul>
+
+                <div class="kb-note">
+                    <strong>Quick Access</strong>
+                    <p>Open the Parts List with <span class="kbd">Ctrl+L</span>. The form reads <span class="kbd">.nc1</span> files from the configured <strong>Parts Path</strong>.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Parts List</div>
+
+            <h2>What the Parts List Reads</h2>
+            <p>The Parts List scans the folder defined by <strong>Parts Path</strong> in Settings and loads every <span class="kbd">.nc1</span> file it finds there. For each file, it extracts file name, creation date, and a focused set of header fields such as order id, drawing id, piece id, profile, profile dimensions, and weight-related values.</p>
+
+            <div class="kb-callout kb-callout-warning">
+                <strong>Important</strong>
+                <p>If the parts folder does not exist, the Parts List shows an error banner instead of loading rows. Update the folder in <a href="settings-and-workspace.html">Settings and Workspace</a> before trying again.</p>
+            </div>
+
+            <h2>Toolbar Commands</h2>
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <thead>
+                        <tr>
+                            <th>Command</th>
+                            <th>What It Does</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Import Selected</td>
+                            <td>Imports all currently selected rows back into the main form. Multi-select is supported.</td>
+                        </tr>
+                        <tr>
+                            <td>Refresh</td>
+                            <td>Reloads the folder and resets filter boxes to their placeholder state.</td>
+                        </tr>
+                        <tr>
+                            <td>Columns</td>
+                            <td>Opens the column selector menu so you can show, hide, or search available columns.</td>
+                        </tr>
+                        <tr>
+                            <td>Clear Filters</td>
+                            <td>Restores all visible filters to their default placeholder values and shows every row again.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Filtering and Column Management</h2>
+            <div class="kb-card-grid">
+                <div class="kb-card">
+                    <h3>Per-Column Filters</h3>
+                    <p>Every visible column gets its own filter box. Type any substring to keep only rows containing that value.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Persistent Layout</h3>
+                    <p>Column widths, display order, sort direction, filter values, and visible columns are remembered between sessions.</p>
+                </div>
+                <div class="kb-card">
+                    <h3>Column Selector Search</h3>
+                    <p>The Columns menu includes a search field plus Select All and Select None actions for fast layout changes.</p>
+                </div>
+            </div>
+
+            <h2>Import Behavior</h2>
+            <ul>
+                <li>Double-clicking a row selects it, imports it, and closes the Parts List window.</li>
+                <li>Using <strong>Import Selected</strong> keeps the form open so you can continue importing additional rows.</li>
+                <li>If a selected file is already loaded in the main window, DSTVER focuses the existing session entry instead of creating a duplicate.</li>
+            </ul>
+
+            <h2>Good Use Cases</h2>
+            <div class="kb-panel">
+                <h3>Find by Piece Mark</h3>
+                <p>Show the <strong>Piece Identification</strong> column, type a partial mark in its filter box, then import the matching part for 3D review.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Review by Profile Family</h3>
+                <p>Make the <strong>Profile</strong> and <strong>Code Profile</strong> columns visible, filter by the target section family, and import a subset for comparison.</p>
+            </div>
+
+            <div class="kb-panel">
+                <h3>Audit New Deliveries</h3>
+                <p>Sort by date or file name, refresh the grid, and then import the newest set of parts received into the configured folder.</p>
+            </div>
+
+            <h2>Persistence and Window State</h2>
+            <p>The Parts List remembers its size, position, sort order, filters, and column layout. When reopening on a system with different monitors, DSTVER restores the window only if the saved bounds are still visible on an attached screen.</p>
+
+            <h2>See Also</h2>
+            <ul class="kb-link-list">
+                <li><a href="getting-started.html">Getting Started</a> for session import behavior after a row is brought into the main form.</li>
+                <li><a href="settings-and-workspace.html">Settings and Workspace</a> for the Parts Path configuration used by this form.</li>
+                <li><a href="troubleshooting.html">Troubleshooting</a> for empty grids and missing folder issues.</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
