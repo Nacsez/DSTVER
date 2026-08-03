@@ -364,5 +364,17 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("[PROCESSING ERROR]", processing, StringComparison.Ordinal);
         Assert.DoesNotContain("[CACHED]", processing, StringComparison.Ordinal);
         Assert.Contains("documentProcessingStateOverride", status, StringComparison.Ordinal);
+        Assert.Contains(
+            "currentGeometryResult is null && documentProcessingStateOverride is not null",
+            status,
+            StringComparison.Ordinal);
+
+        string partsList = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "PartsListForm.cs"));
+        Assert.Contains("RangeSelectionCommitted", partsList, StringComparison.Ordinal);
+        Assert.Contains("protected override void OnMouseUp", partsList, StringComparison.Ordinal);
     }
 }
