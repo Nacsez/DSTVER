@@ -132,9 +132,9 @@ public sealed class UiLayoutMetricsTests
         bool[] densities = [false, true];
         string[] commandCaptions =
         [
-            "Reload & Reprocess",
-            "Validated STL (Beta)",
-            "Faceted STEP (Beta)",
+            "Reprocess",
+            "Export STL",
+            "Export STEP",
             "Command Search"
         ];
         string[] headerCaptions =

@@ -1,50 +1,51 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
+using DSTVER.UI.Controls;
 
 namespace DSTVER.UI.Forms
 {
     public class PartsListForm : Form
     {
+        private static readonly (string Title, int SourceLine)[] PartFields =
+        [
+            ("Order Identification", 3), ("Drawing Identification", 4),
+            ("Phase Identification", 5), ("Piece Identification", 6),
+            ("Steel Quality", 7), ("Quantity Of Pieces", 8), ("Profile", 9),
+            ("Code Profile", 10), ("Length", 11), ("Profile Height", 12),
+            ("Flange Width", 13), ("Flange Thickness", 14), ("Web Thickness", 15),
+            ("Radius", 16), ("Weight By Meter", 17), ("Painting Surface By Meter", 18),
+            ("Web Start Cut", 19), ("Web End Cut", 20), ("Flange Start Cut", 21),
+            ("Flange End Cut", 22)
+        ];
+
         private readonly AppSettings appSettings;
         private readonly string appConfigPath;
-
-        private readonly DataGridView partsGridView;
-        private readonly FlowLayoutPanel filterPanel;
+        private readonly AntdUI.Table partsGridView;
+        private readonly Panel filterPanel;
+        private readonly Panel filterCanvas;
         private readonly Panel bannerPanel;
         private readonly Label bannerLabel;
         private readonly System.Windows.Forms.Timer bannerTimer;
-        private readonly ToolStrip commandStrip;
-        private readonly ToolStripDropDownButton columnsButton;
+        private readonly TableLayoutPanel partsPathBar;
+        private readonly AntdUI.Input partsPathInput;
+        private readonly AntdUI.Button browsePartsPathButton;
+        private readonly AntdUI.Button refreshButton;
+        private readonly FlowLayoutPanel commandStrip;
+        private readonly AntdUI.Button columnsButton;
+        private readonly AntdUI.Button bestFitButton;
+        private readonly ContextMenuStrip columnsMenu;
+        private readonly System.Windows.Forms.Timer filterLayoutTimer;
+        private readonly Panel footerPanel;
+        private readonly Label footerSummaryLabel;
+        private readonly Label footerSelectionLabel;
+        private readonly ToolTip toolTip;
+        private readonly Dictionary<AntdUI.Column, AntdUI.Input> filterControls = new();
+        private List<PartRow> allRows = new();
+        private List<PartRow> visibleRows = new();
         private bool suppressGridStatePersistence = true;
-
-        private readonly Dictionary<DataGridViewColumn, TextBox> filterControls = new();
-        private Color filterPlaceholderColor = SystemColors.GrayText;
-        private Color filterActiveColor = SystemColors.WindowText;
-        private readonly Dictionary<string, int> fieldMappings = new()
-        {
-            {"Order Identification", 3},
-            {"Drawing Identification", 4},
-            {"Phase Identification", 5},
-            {"Piece Identification", 6},
-            {"Steel Quality", 7},
-            {"Quantity Of Pieces", 8},
-            {"Profile", 9},
-            {"Code Profile", 10},
-            {"Length", 11},
-            {"Profile Height", 12},
-            {"Flange Width", 13},
-            {"Flange Thickness", 14},
-            {"Web Thickness", 15},
-            {"Radius", 16},
-            {"Weight By Meter", 17},
-            {"Painting Surface By Meter", 18},
-            {"Web Start Cut", 19},
-            {"Web End Cut", 20},
-            {"Flange Start Cut", 21},
-            {"Flange End Cut", 22}
-        };
+        private int lastFilterLayoutSignature;
+        private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
 
         public event Action<string>? FileImported;
         public event Action<IReadOnlyList<string>>? FilesImported;
@@ -53,7 +54,6 @@ namespace DSTVER.UI.Forms
         {
             appSettings = settings;
             appConfigPath = configPath;
-
             Text = "Parts List";
             BrandIconProvider.ApplyWindowIcon(this);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -62,480 +62,666 @@ namespace DSTVER.UI.Forms
             MinimumSize = new Size(760, 420);
 
             var sizeSettings = SettingsManager.LoadDialogIntSettings("PartsListForm:main");
-            var defaultBounds = new Rectangle(Location, new Size(1200, 700));
-            var restoredBounds = GetRestoredWindowBounds(sizeSettings, defaultBounds, MinimumSize);
-
-            bool hasSavedPosition = sizeSettings.ContainsKey("X") && sizeSettings.ContainsKey("Y");
-            if (hasSavedPosition)
+            var restoredBounds = GetRestoredWindowBounds(sizeSettings, new Rectangle(Location, new Size(1200, 700)), MinimumSize);
+            if (sizeSettings.ContainsKey("X") && sizeSettings.ContainsKey("Y"))
             {
                 StartPosition = FormStartPosition.Manual;
                 Bounds = restoredBounds;
             }
-            else
-            {
-                Size = restoredBounds.Size;
-            }
-
+            else Size = restoredBounds.Size;
             var stateSettings = SettingsManager.LoadDialogSettings("PartsListForm:main");
-            WindowState = stateSettings.TryGetValue("Maximized", out bool max) && max
+            WindowState = stateSettings.TryGetValue("Maximized", out bool maximized) && maximized
                 ? FormWindowState.Maximized
                 : FormWindowState.Normal;
 
-            commandStrip = new ToolStrip { Dock = DockStyle.Top };
-            var importButton = new ToolStripButton("Import Selected");
+            toolTip = new ToolTip { ShowAlways = true };
+
+            partsPathBar = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 54,
+                Padding = new Padding(8),
+                Margin = Padding.Empty,
+                ColumnCount = 4,
+                RowCount = 1
+            };
+            partsPathBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            partsPathBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            partsPathBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44f));
+            partsPathBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            partsPathBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            var partsPathLabel = new Label
+            {
+                Text = "Parts folder",
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Margin = new Padding(0, 0, 12, 0)
+            };
+            partsPathInput = new AntdUI.Input
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 8, 0),
+                PlaceholderText = "Folder containing NC1 parts",
+                AllowClear = true,
+                Radius = 6
+            };
+            partsPathInput.Text = SettingsManager.LoadSettings(appConfigPath).PartsPath;
+            partsPathInput.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                RefreshPartsFromPath();
+            };
+            browsePartsPathButton = new AntdUI.Button
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 8, 0),
+                Radius = 6,
+                BorderWidth = 1f,
+                WaveSize = 0,
+                AccessibleName = "Select parts folder"
+            };
+            toolTip.SetToolTip(browsePartsPathButton, "Select parts folder");
+            browsePartsPathButton.Click += (_, _) => BrowseForPartsFolder();
+            refreshButton = CreateCommandButton("Refresh");
+            refreshButton.Dock = DockStyle.Fill;
+            refreshButton.Margin = Padding.Empty;
+            refreshButton.Click += (_, _) => RefreshPartsFromPath();
+            partsPathBar.Controls.Add(partsPathLabel, 0, 0);
+            partsPathBar.Controls.Add(partsPathInput, 1, 0);
+            partsPathBar.Controls.Add(browsePartsPathButton, 2, 0);
+            partsPathBar.Controls.Add(refreshButton, 3, 0);
+
+            commandStrip = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 52,
+                Padding = new Padding(8),
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight
+            };
+            var importButton = CreateCommandButton("Import selected", primary: true);
+            columnsButton = CreateCommandButton("Columns");
+            bestFitButton = CreateCommandButton("Use Best Fit");
+            var clearButton = CreateCommandButton("Clear filters");
             importButton.Click += ImportSelectedFile;
-            var refreshButton = new ToolStripButton("Refresh");
-            refreshButton.Click += (_, _) => ReloadAndResetFilters();
-            columnsButton = new ToolStripDropDownButton("Columns");
-            var clearButton = new ToolStripButton("Clear Filters");
+            bestFitButton.Click += (_, _) => UseBestFitColumns();
             clearButton.Click += (_, _) => ClearFilters();
-            commandStrip.Items.AddRange(new ToolStripItem[] { importButton, refreshButton, columnsButton, clearButton });
+            commandStrip.Controls.Add(importButton);
+            commandStrip.Controls.Add(CreateCommandSeparator());
+            commandStrip.Controls.Add(columnsButton);
+            commandStrip.Controls.Add(bestFitButton);
+            commandStrip.Controls.Add(CreateCommandSeparator());
+            commandStrip.Controls.Add(clearButton);
+
+            columnsMenu = new ContextMenuStrip { ShowImageMargin = false };
+            columnsButton.Click += (_, _) => columnsMenu.Show(columnsButton, new Point(0, columnsButton.Height));
 
             bannerLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 4, 12, 4) };
-            bannerPanel = new Panel { Dock = DockStyle.Top, Height = 30, Visible = false };
+            bannerPanel = new Panel { Dock = DockStyle.Top, Height = 32, Visible = false };
             bannerPanel.Controls.Add(bannerLabel);
-
             bannerTimer = new System.Windows.Forms.Timer { Interval = 2800 };
             bannerTimer.Tick += (_, _) => { bannerTimer.Stop(); bannerPanel.Visible = false; };
 
-            filterPanel = new FlowLayoutPanel
+            filterPanel = new Panel
             {
                 Dock = DockStyle.Top,
-                AutoScroll = true,
-                AutoSize = false,
-                WrapContents = false,
-                Padding = new Padding(8),
-                FlowDirection = FlowDirection.LeftToRight,
-                Height = 56
+                Height = 54,
+                Padding = Padding.Empty
             };
-
-            partsGridView = new DataGridView
+            filterCanvas = new Panel { Location = Point.Empty, Margin = Padding.Empty };
+            filterPanel.Controls.Add(filterCanvas);
+            filterPanel.Resize += (_, _) => SynchronizeFilterLayout(force: true);
+            filterLayoutTimer = new System.Windows.Forms.Timer { Interval = 50 };
+            filterLayoutTimer.Tick += (_, _) => SynchronizeFilterLayout();
+            partsGridView = new AntdUI.Table
             {
                 Dock = DockStyle.Fill,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                AllowUserToResizeColumns = true,
-                AllowUserToOrderColumns = true,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = true,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                MultipleRows = true,
+                ColumnDragSort = true,
+                EnableHeaderResizing = true,
+                AutoSizeColumnsMode = AntdUI.ColumnsMode.Auto,
+                FixedHeader = true,
+                EmptyText = "No NC1 parts found",
+                ClipboardCopy = true,
+                EnableFocusNavigation = true,
+                FocusNavigationAutoSelectRow = true
             };
-            partsGridView.CellDoubleClick += PartsGridView_CellDoubleClick;
-            partsGridView.ColumnDisplayIndexChanged += (_, _) => RebuildFilterPanel();
-            partsGridView.ColumnWidthChanged += (_, _) =>
+            partsGridView.ScrollBar.ValueXChanged += (_, _) => SynchronizeFilterLayout(force: true);
+            partsGridView.DoubleClick += PartsGridView_DoubleClick;
+            partsGridView.MouseUp += (_, _) =>
             {
-                if (!suppressGridStatePersistence)
-                {
-                    SaveColumnSettings();
-                }
+                SynchronizeFilterLayout(force: true);
+                if (!suppressGridStatePersistence) SaveColumnSettings();
             };
-            partsGridView.Sorted += (_, _) => SaveSortState();
+            partsGridView.ColumnIndexChanged += (_, _) =>
+            {
+                RebuildFilterPanel();
+                if (!suppressGridStatePersistence) SaveColumnSettings();
+            };
+            footerSummaryLabel = new Label
+            {
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Text = "Total parts: 0    Showing: 0",
+                TextAlign = ContentAlignment.MiddleLeft,
+                Margin = Padding.Empty
+            };
+            footerSelectionLabel = new Label
+            {
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Text = "Selected: 0",
+                TextAlign = ContentAlignment.MiddleRight,
+                Margin = Padding.Empty
+            };
+            var footerLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            footerLayout.Controls.Add(footerSummaryLabel, 0, 0);
+            footerLayout.Controls.Add(footerSelectionLabel, 1, 0);
+            footerPanel = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 30,
+                Padding = new Padding(10, 4, 10, 4),
+                Margin = Padding.Empty
+            };
+            footerPanel.Controls.Add(footerLayout);
+            partsGridView.SelectIndexChanged += (_, _) => UpdateFooter();
 
             BuildColumns();
             BuildColumnSelectorMenu();
             BuildFilters();
-
             Controls.Add(partsGridView);
             Controls.Add(filterPanel);
             Controls.Add(bannerPanel);
             Controls.Add(commandStrip);
+            Controls.Add(partsPathBar);
+            Controls.Add(footerPanel);
 
             ApplyStyling();
+            NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyStyling);
             LoadGridState();
+            EnsureHeadersFit();
             suppressGridStatePersistence = false;
             LoadParts();
-
+            Shown += (_, _) =>
+            {
+                SynchronizeFilterLayout(force: true);
+                filterLayoutTimer.Start();
+            };
             FormClosing += PartsListForm_FormClosing;
         }
 
         private void BuildColumns()
         {
             partsGridView.Columns.Clear();
-            partsGridView.Columns.Add("FileName", "File Name");
-            partsGridView.Columns.Add("DateCreated", "Date Created");
-
-            foreach (var field in fieldMappings.Keys)
+            var visibility = SettingsManager.LoadDialogSettings("PartsListForm:columnSelectorMenu");
+            var columns = new List<AntdUI.Column>
             {
-                partsGridView.Columns.Add(new DataGridViewTextBoxColumn
+                new(nameof(PartRow.FileName), "File name") { Width = "180", Ellipsis = true, SortMode = (AntdUI.SortMode)0 },
+                new(nameof(PartRow.DateCreated), "Date created") { Width = "150", Ellipsis = true, SortMode = (AntdUI.SortMode)0 }
+            };
+            for (int index = 0; index < PartFields.Length; index++)
+            {
+                string key = $"Field{index:00}";
+                columns.Add(new AntdUI.Column(key, PartFields[index].Title)
                 {
-                    Name = field,
-                    HeaderText = field,
-                    Visible = false,
-                    SortMode = DataGridViewColumnSortMode.Automatic
+                    Width = "150",
+                    Ellipsis = true,
+                    Visible = visibility.TryGetValue(PartFields[index].Title, out bool visible) && visible,
+                    SortMode = (AntdUI.SortMode)0
                 });
             }
 
-            foreach (DataGridViewColumn column in partsGridView.Columns)
+            var savedOrder = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
+            foreach (AntdUI.Column column in PartsListViewLogic.OrderBySavedDisplayIndex(
+                columns,
+                column => column.Key,
+                savedOrder))
             {
-                column.SortMode = DataGridViewColumnSortMode.Automatic;
-            }
-
-            var visibilitySettings = SettingsManager.LoadDialogSettings("PartsListForm:columnSelectorMenu");
-            foreach (DataGridViewColumn col in partsGridView.Columns)
-            {
-                if (col.Name is "FileName" or "DateCreated") continue;
-                col.Visible = visibilitySettings.TryGetValue(col.Name, out bool visible) && visible;
+                partsGridView.Columns.Add(column);
             }
         }
 
         private void BuildFilters()
         {
             filterControls.Clear();
-            foreach (DataGridViewColumn column in partsGridView.Columns)
+            foreach (AntdUI.Column column in partsGridView.Columns)
             {
-                var box = CreateFilterBox(column);
-                filterControls[column] = box;
+                var input = new AntdUI.Input
+                {
+                    Height = 34,
+                    Margin = Padding.Empty,
+                    PlaceholderText = column.Title,
+                    AllowClear = true,
+                    Radius = 6,
+                    Tag = column
+                };
+                input.TextChanged += ApplyFilters;
+                filterControls[column] = input;
+                filterCanvas.Controls.Add(input);
             }
-
             RebuildFilterPanel();
-        }
-
-        private TextBox CreateFilterBox(DataGridViewColumn column)
-        {
-            var filterBox = new TextBox
-            {
-                Width = GetFilterBoxWidth(UiStyler.IsCompact(appSettings)),
-                Margin = new Padding(6),
-                Tag = column,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            SetPlaceholder(filterBox, column);
-
-            filterBox.GotFocus += (_, _) =>
-            {
-                if (IsPlaceholder(filterBox, column))
-                {
-                    filterBox.Clear();
-                    filterBox.ForeColor = filterActiveColor;
-                }
-            };
-
-            filterBox.LostFocus += (_, _) =>
-            {
-                if (string.IsNullOrWhiteSpace(filterBox.Text))
-                {
-                    SetPlaceholder(filterBox, column);
-                }
-            };
-
-            filterBox.TextChanged += ApplyFilters;
-            return filterBox;
         }
 
         private void RebuildFilterPanel()
         {
-            filterPanel.SuspendLayout();
-            filterPanel.Controls.Clear();
-
-            foreach (var column in partsGridView.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex))
+            foreach ((AntdUI.Column column, AntdUI.Input input) in filterControls)
             {
-                filterPanel.Controls.Add(filterControls[column]);
+                input.Visible = column.Visible;
             }
-
-            filterPanel.ResumeLayout();
+            SynchronizeFilterLayout(force: true);
         }
 
         private void BuildColumnSelectorMenu()
         {
-            columnsButton.DropDownItems.Clear();
-
-            var searchBox = new ToolStripTextBox { Text = string.Empty };
+            columnsMenu.Items.Clear();
+            var searchBox = new ToolStripTextBox { ToolTipText = "Find column" };
             searchBox.TextChanged += (_, _) => FilterColumnMenu(searchBox.Text);
-            columnsButton.DropDownItems.Add(searchBox);
-            columnsButton.DropDownItems.Add(new ToolStripSeparator());
-
-            var selectAll = new ToolStripMenuItem("Select All");
+            columnsMenu.Items.Add(searchBox);
+            columnsMenu.Items.Add(new ToolStripSeparator());
+            var selectAll = new ToolStripMenuItem("Select all");
+            var selectNone = new ToolStripMenuItem("Select none");
             selectAll.Click += (_, _) => SetAllColumnsVisible(true);
-            var selectNone = new ToolStripMenuItem("Select None");
             selectNone.Click += (_, _) => SetAllColumnsVisible(false);
-            columnsButton.DropDownItems.Add(selectAll);
-            columnsButton.DropDownItems.Add(selectNone);
-            columnsButton.DropDownItems.Add(new ToolStripSeparator());
-
-            foreach (DataGridViewColumn column in partsGridView.Columns)
+            columnsMenu.Items.Add(selectAll);
+            columnsMenu.Items.Add(selectNone);
+            columnsMenu.Items.Add(new ToolStripSeparator());
+            foreach (AntdUI.Column column in partsGridView.Columns.Where(column =>
+                column.Key is not nameof(PartRow.FileName) and not nameof(PartRow.DateCreated)))
             {
-                if (column.Name is "FileName" or "DateCreated") continue;
-
-                var menuItem = new ToolStripMenuItem(column.HeaderText)
+                var item = new ToolStripMenuItem(column.Title)
                 {
-                    Name = $"col_{column.Name}",
+                    Name = $"col_{column.Key}",
                     Checked = column.Visible,
                     CheckOnClick = true,
                     Tag = column
                 };
-
-                menuItem.CheckedChanged += (_, _) =>
+                item.CheckedChanged += (_, _) =>
                 {
-                    column.Visible = menuItem.Checked;
+                    column.Visible = item.Checked;
                     SaveColumnVisibilitySettings();
                     RebuildFilterPanel();
                 };
-
-                columnsButton.DropDownItems.Add(menuItem);
+                columnsMenu.Items.Add(item);
             }
         }
 
         private void FilterColumnMenu(string query)
         {
-            query = query.Trim();
-            foreach (ToolStripItem item in columnsButton.DropDownItems)
+            foreach (ToolStripItem item in columnsMenu.Items)
             {
-                if (item is not ToolStripMenuItem menuItem || menuItem.Tag is not DataGridViewColumn) continue;
-                string menuText = menuItem.Text ?? string.Empty;
-                menuItem.Visible = string.IsNullOrEmpty(query) || menuText.Contains(query, StringComparison.OrdinalIgnoreCase);
+                if (item is ToolStripMenuItem menu && menu.Tag is AntdUI.Column)
+                    menu.Visible = string.IsNullOrWhiteSpace(query) || (menu.Text ?? string.Empty).Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
             }
         }
 
         private void SetAllColumnsVisible(bool visible)
         {
-            foreach (ToolStripItem item in columnsButton.DropDownItems)
+            foreach (ToolStripItem item in columnsMenu.Items)
             {
-                if (item is ToolStripMenuItem menuItem && menuItem.Tag is DataGridViewColumn)
-                {
-                    menuItem.Checked = visible;
-                }
+                if (item is ToolStripMenuItem menu && menu.Tag is AntdUI.Column) menu.Checked = visible;
             }
-
             SaveColumnVisibilitySettings();
             RebuildFilterPanel();
         }
 
-        private void ReloadAndResetFilters()
+        private bool LoadParts()
         {
-            foreach (var kvp in filterControls)
+            string partsPath = partsPathInput.Text?.Trim() ?? string.Empty;
+            if (!TryApplyPartsPath(partsPath, out string normalizedPath))
             {
-                SetPlaceholder(kvp.Value, kvp.Key);
+                allRows.Clear();
+                visibleRows.Clear();
+                partsGridView.DataSource = null;
+                UpdateFooter();
+                return false;
             }
 
-            LoadParts();
-            ShowBanner("Parts list refreshed.", false);
-        }
-
-        private void LoadParts()
-        {
-            partsGridView.Rows.Clear();
-
-            var conf = SettingsManager.LoadSettings(appConfigPath);
-            string partsPath = conf.PartsPath;
-            if (!Directory.Exists(partsPath))
-            {
-                ShowBanner("Parts folder does not exist. Update path in settings.", true);
-                return;
-            }
-
-            var files = Directory.GetFiles(partsPath, "*.nc1")
-                .Select(f => new
-                {
-                    Name = Path.GetFileName(f),
-                    CreatedDate = File.GetCreationTime(f).ToString("yyyy-MM-dd HH:mm:ss"),
-                    Data = ExtractFileData(f)
-                })
-                .OrderBy(f => f.Name)
+            allRows = Directory.GetFiles(normalizedPath, "*.nc1")
+                .Select(path => new PartRow(
+                    Path.GetFileName(path),
+                    File.GetCreationTime(path).ToString("yyyy-MM-dd HH:mm:ss"),
+                    ExtractFileData(path)))
+                .OrderBy(row => row.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-
-            foreach (var file in files)
-            {
-                var row = new List<object> { file.Name, file.CreatedDate };
-                row.AddRange(file.Data);
-                partsGridView.Rows.Add(row.ToArray());
-            }
-
             ApplyFilters(this, EventArgs.Empty);
             RestoreSortState();
+            UpdateFooter();
+            return true;
         }
 
-        private List<string> ExtractFileData(string filePath)
+        private bool TryApplyPartsPath(string candidate, out string normalizedPath)
         {
-            var data = new List<string>();
+            normalizedPath = string.Empty;
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                ShowBanner("Choose a parts folder before refreshing.", true);
+                return false;
+            }
+
             try
             {
-                var lines = File.ReadAllLines(filePath);
-                foreach (var field in fieldMappings)
+                normalizedPath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(candidate.Trim()));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                ShowBanner("The parts folder path is not valid.", true);
+                return false;
+            }
+
+            if (!Directory.Exists(normalizedPath))
+            {
+                ShowBanner("The selected parts folder does not exist.", true);
+                return false;
+            }
+
+            partsPathInput.Text = normalizedPath;
+            if (!string.Equals(appSettings.PartsPath, normalizedPath, StringComparison.OrdinalIgnoreCase))
+            {
+                appSettings.PartsPath = normalizedPath;
+                SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, appConfigPath);
+                if (!saveResult.Succeeded)
                 {
-                    int lineIndex = field.Value - 1;
-                    data.Add(lineIndex < lines.Length ? lines[lineIndex].Trim() : "N/A");
+                    ShowBanner("The folder was opened, but the preference could not be saved.", true);
                 }
+            }
+            return true;
+        }
+
+        private void BrowseForPartsFolder()
+        {
+            using var folderDialog = new FolderBrowserDialog
+            {
+                Description = "Select Parts Folder",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true,
+                SelectedPath = Directory.Exists(partsPathInput.Text) ? partsPathInput.Text : string.Empty
+            };
+            if (folderDialog.ShowDialog(this) == DialogResult.OK)
+            {
+                partsPathInput.Text = folderDialog.SelectedPath;
+                partsPathInput.Focus();
+            }
+        }
+
+        private void UseBestFitColumns()
+        {
+            UseWaitCursor = true;
+            try
+            {
+                foreach (AntdUI.Column column in partsGridView.Columns)
+                {
+                    int width = PartsListViewLogic.CalculateBestFitWidth(
+                        column.Title,
+                        allRows.Select(row => row.GetValue(column.Key)),
+                        text => MeasureColumnText(text),
+                        minimumWidth: 96,
+                        maximumWidth: 4096);
+                    SetColumnWidth(column, width);
+                }
+
+                partsGridView.LoadLayout();
+                partsGridView.Refresh();
+                SynchronizeFilterLayout(force: true);
+                SaveColumnSettings();
+                ShowBanner("Columns resized to their best fit.", false);
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
+        }
+
+        private void EnsureHeadersFit()
+        {
+            bool changed = false;
+            foreach (AntdUI.Column column in partsGridView.Columns)
+            {
+                int minimum = PartsListViewLogic.CalculateBestFitWidth(
+                    column.Title,
+                    Array.Empty<string>(),
+                    text => MeasureColumnText(text),
+                    minimumWidth: 96,
+                    maximumWidth: 420);
+                int current = GetColumnWidth(column);
+                if (current < minimum)
+                {
+                    SetColumnWidth(column, minimum);
+                    changed = true;
+                }
+            }
+
+            if (changed) partsGridView.LoadLayout();
+            partsGridView.Refresh();
+            SynchronizeFilterLayout(force: true);
+        }
+
+        private int MeasureColumnText(string text) => TextRenderer.MeasureText(
+            text ?? string.Empty,
+            partsGridView.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
+
+        private static int GetColumnWidth(AntdUI.Column column)
+        {
+            if (column.WidthPixel > 0) return column.WidthPixel;
+            return int.TryParse(column.Width, out int configuredWidth) ? Math.Max(72, configuredWidth) : 150;
+        }
+
+        private static void SetColumnWidth(AntdUI.Column column, int width)
+        {
+            int normalized = Math.Max(72, width);
+            column.Width = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private void SynchronizeFilterLayout(bool force = false)
+        {
+            if (filterPanel.IsDisposed || filterCanvas.IsDisposed) return;
+
+            AntdUI.Column[] visibleColumns = GetColumnsInDisplayOrder()
+                .Where(column => column.Visible)
+                .ToArray();
+            int scrollX = Math.Max(0, partsGridView.ScrollBar.ValueX);
+            var signatureBuilder = new HashCode();
+            signatureBuilder.Add(scrollX);
+            signatureBuilder.Add(filterPanel.ClientSize);
+            foreach (AntdUI.Column column in visibleColumns)
+            {
+                signatureBuilder.Add(column.Key);
+                signatureBuilder.Add(GetColumnWidth(column));
+            }
+            int signature = signatureBuilder.ToHashCode();
+            if (!force && signature == lastFilterLayoutSignature) return;
+            lastFilterLayoutSignature = signature;
+
+            int x = 0;
+            int inputHeight = filterControls.Values.FirstOrDefault()?.Height ?? 34;
+            int y = Math.Max(0, (filterPanel.ClientSize.Height - inputHeight) / 2);
+            foreach (AntdUI.Column column in visibleColumns)
+            {
+                int width = GetColumnWidth(column);
+                if (filterControls.TryGetValue(column, out AntdUI.Input? input))
+                {
+                    input.Visible = true;
+                    input.Bounds = new Rectangle(x + 4, y, Math.Max(64, width - 8), inputHeight);
+                }
+                x += width;
+            }
+            foreach ((AntdUI.Column column, AntdUI.Input input) in filterControls)
+            {
+                if (!column.Visible) input.Visible = false;
+            }
+
+            filterCanvas.Bounds = new Rectangle(
+                -scrollX,
+                0,
+                Math.Max(x, filterPanel.ClientSize.Width + scrollX),
+                filterPanel.ClientSize.Height);
+        }
+
+        private static string[] ExtractFileData(string filePath)
+        {
+            try
+            {
+                string[] lines = File.ReadAllLines(filePath);
+                return PartFields.Select(field => field.SourceLine - 1 < lines.Length ? lines[field.SourceLine - 1].Trim() : "N/A").ToArray();
             }
             catch
             {
-                data.AddRange(Enumerable.Repeat("Error", fieldMappings.Count));
+                return Enumerable.Repeat("Error", PartFields.Length).ToArray();
             }
-
-            return data;
         }
 
         private void ApplyFilters(object? sender, EventArgs e)
         {
-            foreach (DataGridViewRow row in partsGridView.Rows)
-            {
-                if (row.IsNewRow) continue;
-
-                bool visible = true;
-                foreach (DataGridViewColumn column in partsGridView.Columns)
-                {
-                    if (!column.Visible || !filterControls.TryGetValue(column, out TextBox? box)) continue;
-                    string filterText = box.Text.Trim();
-                    if (string.IsNullOrEmpty(filterText) || IsPlaceholder(box, column)) continue;
-
-                    string value = row.Cells[column.Index].Value?.ToString() ?? string.Empty;
-                    if (!value.Contains(filterText, StringComparison.OrdinalIgnoreCase))
-                    {
-                        visible = false;
-                        break;
-                    }
-                }
-
-                row.Visible = visible;
-            }
-
+            PartsListFilter[] filters = filterControls
+                .Select(pair => new PartsListFilter(pair.Key.Key, pair.Key.Visible, pair.Value.Text ?? string.Empty))
+                .ToArray();
+            visibleRows = allRows
+                .Where(row => PartsListViewLogic.MatchesFilters(filters, row.GetValue))
+                .ToList();
+            partsGridView.DataSource = visibleRows;
             SaveFilterState();
+            UpdateFooter();
         }
 
         private void ClearFilters()
         {
-            foreach (var kvp in filterControls)
-            {
-                SetPlaceholder(kvp.Value, kvp.Key);
-            }
-
+            foreach (AntdUI.Input input in filterControls.Values) input.Text = string.Empty;
             ApplyFilters(this, EventArgs.Empty);
             ShowBanner("Filters cleared.", false);
         }
 
+        private void RefreshPartsFromPath()
+        {
+            if (LoadParts()) ShowBanner("Parts list refreshed.", false);
+        }
+
+        private void UpdateFooter()
+        {
+            int selectedCount = partsGridView.SelectedIndexsReal()
+                .Where(index => index > 0 && index <= visibleRows.Count)
+                .Distinct()
+                .Count();
+            footerSummaryLabel.Text = $"Total parts: {allRows.Count:N0}    Showing: {visibleRows.Count:N0}";
+            footerSelectionLabel.Text = $"Selected: {selectedCount:N0}";
+        }
+
         private void ImportSelectedFile(object? sender, EventArgs e)
         {
-            if (partsGridView.SelectedRows.Count == 0)
+            int[] selectedRealRows = partsGridView.SelectedIndexsReal();
+            if (selectedRealRows.Length == 0)
             {
                 ShowBanner("Select one or more rows to import.", true);
                 return;
             }
 
-            var conf = SettingsManager.LoadSettings(appConfigPath);
-            string partsPath = conf.PartsPath;
-
-            var selectedPaths = new List<string>(partsGridView.SelectedRows.Count);
-            foreach (DataGridViewRow row in partsGridView.SelectedRows)
+            string partsPath = appSettings.PartsPath;
+            IReadOnlyList<PartRow> selectedRows = PartsListViewLogic.ResolveSelectedRows(visibleRows, selectedRealRows);
+            if (selectedRows.Count == 0)
             {
-                string fileName = row.Cells["FileName"].Value?.ToString() ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(fileName)) continue;
-                selectedPaths.Add(Path.Combine(partsPath, fileName));
+                ShowBanner("Select one or more rows to import.", true);
+                return;
             }
 
-            if (FilesImported is not null)
-            {
-                FilesImported.Invoke(selectedPaths);
-            }
-            else
-            {
-                foreach (string path in selectedPaths)
-                {
-                    FileImported?.Invoke(path);
-                }
-            }
-
-            ShowBanner($"Imported {partsGridView.SelectedRows.Count} file(s).", false);
+            var selectedPaths = selectedRows
+                .Select(row => Path.Combine(partsPath, row.FileName))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (FilesImported is not null) FilesImported.Invoke(selectedPaths);
+            else foreach (string path in selectedPaths) FileImported?.Invoke(path);
+            ShowBanner($"Imported {selectedPaths.Count} file(s).", false);
         }
 
-        private void PartsGridView_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        private void PartsGridView_DoubleClick(object? sender, EventArgs e)
         {
-            if (e.RowIndex < 0) return;
-            partsGridView.ClearSelection();
-            partsGridView.Rows[e.RowIndex].Selected = true;
+            if (partsGridView.SelectedIndex <= 0) return;
             ImportSelectedFile(sender, EventArgs.Empty);
             Close();
         }
 
         private void SaveColumnVisibilitySettings()
         {
-            var settings = new Dictionary<string, bool>();
-            foreach (DataGridViewColumn column in partsGridView.Columns)
-            {
-                if (column.Name is "FileName" or "DateCreated") continue;
-                settings[column.Name] = column.Visible;
-            }
-
-            SettingsManager.SaveDialogSettings("PartsListForm:columnSelectorMenu", settings);
+            SettingsManager.SaveDialogSettings(
+                "PartsListForm:columnSelectorMenu",
+                partsGridView.Columns
+                    .Where(column => column.Key is not nameof(PartRow.FileName) and not nameof(PartRow.DateCreated))
+                    .ToDictionary(column => column.Title, column => column.Visible));
         }
 
         private void SaveColumnSettings()
         {
             var settings = new Dictionary<string, (int DisplayIndex, int Width)>();
-            foreach (DataGridViewColumn column in partsGridView.Columns)
+            int index = 0;
+            foreach (AntdUI.Column column in GetColumnsInDisplayOrder())
             {
-                settings[column.Name] = (column.DisplayIndex, column.Width);
+                settings[column.Key] = (index++, Math.Max(72, GetColumnWidth(column)));
             }
-
             SettingsManager.SaveDialogColumnSettings("PartsListForm:partsGridView", settings);
         }
 
+        private IReadOnlyList<AntdUI.Column> GetColumnsInDisplayOrder() =>
+            PartsListViewLogic.OrderByVisibleIndex(
+                partsGridView.Columns.ToArray(),
+                column => column.VisibleIndex);
+
         private void SaveSortState()
         {
-            if (partsGridView.SortedColumn == null || partsGridView.SortOrder == SortOrder.None) return;
-            var settings = new Dictionary<string, string>
+            AntdUI.Column? sorted = partsGridView.Columns.FirstOrDefault(column => (int)column.SortMode != 0);
+            if (sorted is null) return;
+            SettingsManager.SaveDialogStringSettings("PartsListForm:sort", new Dictionary<string, string>
             {
-                ["SortColumn"] = partsGridView.SortedColumn.Name,
-                ["SortDirection"] = partsGridView.SortOrder == SortOrder.Descending ? "Desc" : "Asc"
-            };
-            SettingsManager.SaveDialogStringSettings("PartsListForm:sort", settings);
+                ["SortColumn"] = sorted.Key,
+                ["SortDirection"] = sorted.SortMode == AntdUI.SortMode.DESC ? "Desc" : "Asc"
+            });
         }
 
         private void RestoreSortState()
         {
             var settings = SettingsManager.LoadDialogStringSettings("PartsListForm:sort");
-            if (!settings.TryGetValue("SortColumn", out string? columnName)) return;
-            if (!partsGridView.Columns.Contains(columnName)) return;
-            ListSortDirection direction = settings.TryGetValue("SortDirection", out string? dir) && dir == "Desc"
-                ? ListSortDirection.Descending
-                : ListSortDirection.Ascending;
-            partsGridView.Sort(partsGridView.Columns[columnName], direction);
+            if (!settings.TryGetValue("SortColumn", out string? key)) return;
+            AntdUI.Column? column = partsGridView.Columns.FirstOrDefault(candidate => candidate.Key == key);
+            if (column is null) return;
+            column.SortMode = settings.TryGetValue("SortDirection", out string? direction) && direction == "Desc"
+                ? AntdUI.SortMode.DESC
+                : AntdUI.SortMode.ASC;
         }
 
         private void SaveFilterState()
         {
-            var settings = new Dictionary<string, string>();
-            foreach (var kvp in filterControls)
-            {
-                bool active = !IsPlaceholder(kvp.Value, kvp.Key) && !string.IsNullOrWhiteSpace(kvp.Value.Text);
-                settings[$"Filter:{kvp.Key.Name}"] = active ? kvp.Value.Text : string.Empty;
-            }
-            SettingsManager.SaveDialogStringSettings("PartsListForm:filters", settings);
+            SettingsManager.SaveDialogStringSettings(
+                "PartsListForm:filters",
+                filterControls.ToDictionary(pair => $"Filter:{pair.Key.Key}", pair => pair.Value.Text ?? string.Empty));
         }
 
         private void RestoreFilterState()
         {
             var settings = SettingsManager.LoadDialogStringSettings("PartsListForm:filters");
-            foreach (var kvp in filterControls)
+            foreach ((AntdUI.Column column, AntdUI.Input input) in filterControls)
             {
-                string key = $"Filter:{kvp.Key.Name}";
-                if (settings.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value))
-                {
-                    kvp.Value.Text = value;
-                    kvp.Value.ForeColor = filterActiveColor;
-                }
-                else
-                {
-                    SetPlaceholder(kvp.Value, kvp.Key);
-                }
+                if (settings.TryGetValue($"Filter:{column.Key}", out string? value)) input.Text = value;
             }
-            ApplyFilters(this, EventArgs.Empty);
         }
 
         private void LoadGridState()
         {
-            var columnSettings = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
-            if (columnSettings.Count > 0)
+            var saved = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
+            foreach (AntdUI.Column column in partsGridView.Columns)
             {
-                partsGridView.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
-                foreach (DataGridViewColumn column in partsGridView.Columns)
-                {
-                    if (columnSettings.TryGetValue(column.Name, out var set))
-                    {
-                        column.DisplayIndex = set.DisplayIndex;
-                        column.Width = Math.Max(column.MinimumWidth, set.Width);
-                    }
-                }
+                if (saved.TryGetValue(column.Key, out var setting)) SetColumnWidth(column, setting.Width);
             }
-
             RestoreFilterState();
             RestoreSortState();
             RebuildFilterPanel();
@@ -543,176 +729,174 @@ namespace DSTVER.UI.Forms
 
         private void PartsListForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
-            Rectangle boundsToSave = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            filterLayoutTimer.Stop();
+            Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             SettingsManager.SaveDialogIntSettings("PartsListForm:main", new Dictionary<string, int>
             {
-                ["Width"] = boundsToSave.Width,
-                ["Height"] = boundsToSave.Height,
-                ["X"] = boundsToSave.X,
-                ["Y"] = boundsToSave.Y
+                ["Width"] = bounds.Width, ["Height"] = bounds.Height, ["X"] = bounds.X, ["Y"] = bounds.Y
             });
             SettingsManager.SaveDialogSettings("PartsListForm:main", new Dictionary<string, bool>
             {
                 ["Maximized"] = WindowState == FormWindowState.Maximized
             });
-
             SaveColumnSettings();
             SaveSortState();
             SaveFilterState();
         }
 
-        private static Rectangle GetRestoredWindowBounds(Dictionary<string, int> windowSettings, Rectangle fallbackBounds, Size minimumSize)
-        {
-            int minWidth = Math.Max(100, minimumSize.Width);
-            int minHeight = Math.Max(100, minimumSize.Height);
-
-            int width = windowSettings.TryGetValue("Width", out int savedWidth)
-                ? Math.Max(minWidth, savedWidth)
-                : Math.Max(minWidth, fallbackBounds.Width);
-            int height = windowSettings.TryGetValue("Height", out int savedHeight)
-                ? Math.Max(minHeight, savedHeight)
-                : Math.Max(minHeight, fallbackBounds.Height);
-
-            int x = windowSettings.TryGetValue("X", out int savedX) ? savedX : fallbackBounds.X;
-            int y = windowSettings.TryGetValue("Y", out int savedY) ? savedY : fallbackBounds.Y;
-
-            var candidate = new Rectangle(x, y, width, height);
-            if (IsBoundsVisibleOnAnyScreen(candidate))
-            {
-                return candidate;
-            }
-
-            Rectangle workingArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
-            width = Math.Min(width, workingArea.Width);
-            height = Math.Min(height, workingArea.Height);
-            int centeredX = workingArea.Left + (workingArea.Width - width) / 2;
-            int centeredY = workingArea.Top + (workingArea.Height - height) / 2;
-            return new Rectangle(centeredX, centeredY, width, height);
-        }
-
-        private static bool IsBoundsVisibleOnAnyScreen(Rectangle bounds)
-        {
-            const int MinVisiblePixels = 80;
-
-            foreach (Screen screen in Screen.AllScreens)
-            {
-                Rectangle visibleArea = Rectangle.Intersect(screen.WorkingArea, bounds);
-                if (visibleArea.Width >= MinVisiblePixels && visibleArea.Height >= MinVisiblePixels)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private void ShowBanner(string message, bool isError)
         {
-            bannerLabel.Text = message;
-            bannerPanel.BackColor = isError ? palette.Danger : palette.Success;
-            bannerLabel.ForeColor = Color.White;
+            bannerLabel.Text = $"{(isError ? "!" : "✓")}  {message}";
+            bannerPanel.BackColor = isError ? palette.DangerBackground : palette.SuccessBackground;
+            bannerLabel.ForeColor = isError ? palette.Danger : palette.Success;
             bannerPanel.Visible = true;
             bannerTimer.Stop();
             bannerTimer.Start();
         }
 
-        private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
-
         private void ApplyStyling()
         {
-            palette = ThemeManager.GetPalette(appSettings);
-            bool compact = UiStyler.IsCompact(appSettings);
-            Font font = new("Segoe UI", appSettings.FontSize);
-            FontManager.ApplyGlobalFont(this, font);
-            UiStyler.ApplyTheme(this, palette, compact);
-            UiStyler.ApplyToolStripTheme(commandStrip, palette, compact);
-            UiStyler.ApplyDataGridTheme(partsGridView, palette, compact);
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            palette = theme.Palette;
+            ThemeManager.ConfigureAntdUi(theme);
+            NativeWindowTheme.Apply(this, theme);
+            FontManager.ApplyGlobalFont(this, theme.CreateFont());
+            UiStyler.ApplyTheme(this, palette, theme.Compact);
+            commandStrip.BackColor = palette.Chrome;
+            foreach (Panel separator in commandStrip.Controls.OfType<Panel>()) separator.BackColor = palette.Separator;
             filterPanel.BackColor = palette.Chrome;
-            filterPanel.ForeColor = palette.TextPrimary;
+            filterCanvas.BackColor = palette.Chrome;
             bannerLabel.BackColor = Color.Transparent;
-
-            filterPlaceholderColor = palette.TextMuted;
-            filterActiveColor = palette.TextPrimary;
-
-            int spacing = compact ? Math.Max(4, palette.BaseSpacing - 2) : Math.Max(6, palette.BaseSpacing);
-            filterPanel.Padding = new Padding(spacing);
-            bannerLabel.Padding = new Padding(spacing + 4, Math.Max(2, spacing / 2), spacing + 4, Math.Max(2, spacing / 2));
-            int measuredTextHeight = TextRenderer.MeasureText(
+            partsGridView.BackColor = palette.Card;
+            partsGridView.ForeColor = palette.TextPrimary;
+            partsGridView.ColumnBack = palette.Chrome;
+            partsGridView.ColumnFore = palette.TextPrimary;
+            partsGridView.BorderColor = palette.SoftBorder;
+            partsGridView.RowHoverBg = palette.Hover;
+            partsGridView.RowSelectedBg = palette.Selection;
+            partsGridView.RowSelectedFore = palette.TextPrimary;
+            partsGridView.CellFocusedBg = palette.Selection;
+            partsGridView.CellFocusedBorder = palette.Focus;
+            int textHeight = TextRenderer.MeasureText(
                 "Ag",
-                font,
+                theme.CreateFont(),
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
-            bannerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
-                measuredTextHeight,
-                compact ? 5 : 7,
-                compact ? 30 : 34);
-            int filterControlHeight = UiLayoutMetrics.CalculateTextControlHeight(
-                measuredTextHeight,
-                compact ? 4 : 6,
-                compact ? 28 : 32);
-            filterPanel.Height =
-                filterControlHeight +
-                filterPanel.Padding.Vertical +
-                SystemInformation.HorizontalScrollBarHeight +
-                (compact ? 6 : 10);
+            int rowHeight = Math.Max(
+                theme.Compact ? palette.CompactRowHeight : palette.RowHeight,
+                textHeight + (theme.Compact ? 6 : 10));
+            partsGridView.RowHeight = rowHeight;
+            partsGridView.RowHeightHeader = rowHeight + (theme.Compact ? 6 : 8);
+            UiStyler.ApplyToolStripTheme(columnsMenu, palette, theme.Compact);
 
-            foreach (var kvp in filterControls)
+            partsPathBar.BackColor = palette.Chrome;
+            partsPathInput.BackColor = palette.InputSurface;
+            partsPathInput.ForeColor = palette.TextPrimary;
+            partsPathInput.BorderColor = palette.Border;
+            partsPathInput.BorderHover = palette.Hover;
+            partsPathInput.BorderActive = palette.Focus;
+            partsPathInput.Radius = theme.Compact ? 4 : 6;
+            browsePartsPathButton.IconSvg = FluentIconCatalog.Get("open-file", palette.TextPrimary);
+            browsePartsPathButton.IconRatio = 0.65f;
+            ApplyButtonTheme(browsePartsPathButton, theme);
+            ApplyButtonTheme(refreshButton, theme);
+            footerPanel.BackColor = palette.Chrome;
+            footerSummaryLabel.BackColor = Color.Transparent;
+            footerSelectionLabel.BackColor = Color.Transparent;
+            footerSummaryLabel.ForeColor = palette.TextMuted;
+            footerSelectionLabel.ForeColor = palette.TextMuted;
+
+            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>()) ApplyButtonTheme(button, theme);
+            foreach (AntdUI.Input input in filterControls.Values)
             {
-                DataGridViewColumn column = kvp.Key;
-                TextBox box = kvp.Value;
-                box.Width = GetFilterBoxWidth(compact);
-                box.Margin = new Padding(Math.Max(4, spacing - 2));
-                if (string.IsNullOrWhiteSpace(box.Text) || string.Equals(box.Text, column.HeaderText, StringComparison.Ordinal))
-                {
-                    SetPlaceholder(box, column);
-                }
-                else
-                {
-                    box.ForeColor = filterActiveColor;
-                }
+                input.Height = Math.Max(34, textHeight + 14);
+                input.BackColor = palette.InputSurface;
+                input.ForeColor = palette.TextPrimary;
+                input.BorderColor = palette.Border;
+                input.BorderHover = palette.Hover;
+                input.BorderActive = palette.Focus;
+                input.Radius = theme.Compact ? 4 : 6;
             }
-
-            ApplyMinimumColumnWidths();
-        }
-
-        private void ApplyMinimumColumnWidths()
-        {
-            foreach (DataGridViewColumn column in partsGridView.Columns)
+            int controlHeight = Math.Max(36, textHeight + 14);
+            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
             {
-                int measuredHeaderWidth = TextRenderer.MeasureText(
-                    column.HeaderText,
-                    partsGridView.Font,
-                    Size.Empty,
-                    TextFormatFlags.SingleLine |
-                    TextFormatFlags.NoPrefix |
-                    TextFormatFlags.NoPadding).Width;
-                int minimumWidth = UiLayoutMetrics.CalculateTextControlWidth(
-                    measuredHeaderWidth,
-                    partsGridView.ColumnHeadersDefaultCellStyle.Padding.Horizontal,
-                    chromeWidth: 22,
-                    minimumWidth: 72);
-                column.MinimumWidth = minimumWidth;
-                column.Width = Math.Max(column.Width, minimumWidth);
+                int width = Math.Max(124, TextRenderer.MeasureText(button.Text, button.Font).Width + 28);
+                button.Size = new Size(width, controlHeight);
             }
+            commandStrip.Height = controlHeight + 20;
+            foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
+                separator.Height = Math.Max(20, controlHeight - 8);
+            partsPathBar.Height = controlHeight + 18;
+            partsPathInput.Height = controlHeight;
+            browsePartsPathButton.Size = new Size(controlHeight, controlHeight);
+            refreshButton.Height = controlHeight;
+            refreshButton.Width = Math.Max(104, TextRenderer.MeasureText(refreshButton.Text, refreshButton.Font).Width + 28);
+            footerPanel.Height = Math.Max(theme.Compact ? 28 : 32, textHeight + 8);
+            filterPanel.Height = Math.Max(controlHeight, filterControls.Values.DefaultIfEmpty().Max(input => input?.Height ?? 0)) + 16;
+            EnsureHeadersFit();
         }
 
-        private int GetFilterBoxWidth(bool compact)
+        private static void ApplyButtonTheme(AntdUI.Button button, ThemeContext theme)
         {
-            float scale = Math.Clamp(appSettings.FontSize / 10f, 0.85f, 1.8f);
-            int baseWidth = compact ? 148 : 170;
-            return Math.Max(130, (int)Math.Round(baseWidth * scale));
+            ThemePalette palette = theme.Palette;
+            bool primary = button.Type == AntdUI.TTypeMini.Primary;
+            button.Radius = theme.Compact ? 4 : 6;
+            button.BackColor = primary ? palette.Accent : palette.Card;
+            button.BackHover = palette.Hover;
+            button.BackActive = palette.Pressed;
+            button.ForeColor = primary ? ThemeManager.GetReadableTextColor(palette.Accent) : palette.TextPrimary;
+            button.DefaultBorderColor = palette.Border;
+            button.BorderWidth = 1f;
         }
 
-        private bool IsPlaceholder(TextBox filterBox, DataGridViewColumn column)
+        private static AntdUI.Button CreateCommandButton(string text, bool primary = false) => new()
         {
-            return filterBox.ForeColor.ToArgb() == filterPlaceholderColor.ToArgb() &&
-                string.Equals(filterBox.Text, column.HeaderText, StringComparison.Ordinal);
+            Text = text,
+            Size = new Size(124, 36),
+            Margin = new Padding(0, 0, 8, 0),
+            Radius = 6,
+            Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default
+        };
+
+        private static Panel CreateCommandSeparator() => new()
+        {
+            Size = new Size(1, 28),
+            Margin = new Padding(4, 4, 12, 0)
+        };
+
+        private static Rectangle GetRestoredWindowBounds(Dictionary<string, int> settings, Rectangle fallback, Size minimum)
+        {
+            int width = settings.TryGetValue("Width", out int savedWidth) ? Math.Max(minimum.Width, savedWidth) : Math.Max(minimum.Width, fallback.Width);
+            int height = settings.TryGetValue("Height", out int savedHeight) ? Math.Max(minimum.Height, savedHeight) : Math.Max(minimum.Height, fallback.Height);
+            int x = settings.TryGetValue("X", out int savedX) ? savedX : fallback.X;
+            int y = settings.TryGetValue("Y", out int savedY) ? savedY : fallback.Y;
+            var candidate = new Rectangle(x, y, width, height);
+            if (Screen.AllScreens.Any(screen => Rectangle.Intersect(screen.WorkingArea, candidate) is { Width: >= 80, Height: >= 80 })) return candidate;
+            Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
+            width = Math.Min(width, area.Width);
+            height = Math.Min(height, area.Height);
+            return new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
         }
 
-        private void SetPlaceholder(TextBox filterBox, DataGridViewColumn column)
+        private sealed class PartRow
         {
-            filterBox.ForeColor = filterPlaceholderColor;
-            filterBox.Text = column.HeaderText;
+            private readonly string[] values;
+            public PartRow(string fileName, string dateCreated, string[] values) { FileName = fileName; DateCreated = dateCreated; this.values = values; }
+            public string FileName { get; }
+            public string DateCreated { get; }
+            public string Field00 => values[0]; public string Field01 => values[1]; public string Field02 => values[2];
+            public string Field03 => values[3]; public string Field04 => values[4]; public string Field05 => values[5];
+            public string Field06 => values[6]; public string Field07 => values[7]; public string Field08 => values[8];
+            public string Field09 => values[9]; public string Field10 => values[10]; public string Field11 => values[11];
+            public string Field12 => values[12]; public string Field13 => values[13]; public string Field14 => values[14];
+            public string Field15 => values[15]; public string Field16 => values[16]; public string Field17 => values[17];
+            public string Field18 => values[18]; public string Field19 => values[19]; public string Field20 => values[20];
+            public string GetValue(string key) => key switch
+            {
+                nameof(FileName) => FileName, nameof(DateCreated) => DateCreated,
+                _ when key.StartsWith("Field", StringComparison.Ordinal) && int.TryParse(key.AsSpan(5), out int index) && index >= 0 && index < values.Length => values[index],
+                _ => string.Empty
+            };
         }
     }
 }

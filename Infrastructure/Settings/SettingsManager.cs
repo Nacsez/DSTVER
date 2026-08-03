@@ -569,6 +569,7 @@ namespace DSTVER.Infrastructure.Settings
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
             SetValue(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel.ToString());
+            SetValue(data, "System Options", "ProcessAllPartsOnImport", settings.ProcessAllPartsOnImport.ToString());
 
             // Legacy keys maintained so older versions do not break when reading the same INI.
             SetValue(data, "Appearance", "BackgroundColor", settings.BackgroundColor);
@@ -602,6 +603,11 @@ namespace DSTVER.Infrastructure.Settings
             settings.ImportPath = GetString(data, "Paths", "ImportPath", settings.ImportPath);
             settings.PartsPath = GetString(data, "Paths", "PartsPath", settings.PartsPath);
             settings.ReverseScrollWheel = GetBool(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel);
+            settings.ProcessAllPartsOnImport = GetBool(
+                data,
+                "System Options",
+                "ProcessAllPartsOnImport",
+                settings.ProcessAllPartsOnImport);
             settings.BackgroundColor = GetString(data, "Appearance", "BackgroundColor", settings.BackgroundColor);
             settings.WindowColor = GetString(data, "Appearance", "WindowColor", settings.WindowColor);
             settings.ThemeMode = GetMigratedThemeMode(data, settings.BackgroundColor, settings.WindowColor);
@@ -827,7 +833,8 @@ namespace DSTVER.Infrastructure.Settings
         private static string GetMigratedThemeMode(IniStore data, string legacyBackgroundColor, string legacyWindowColor)
         {
             string configuredMode = GetString(data, "Appearance", "ThemeMode", string.Empty);
-            if (string.Equals(configuredMode, "Light", StringComparison.OrdinalIgnoreCase) ||
+            if (string.Equals(configuredMode, "System", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(configuredMode, "Light", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(configuredMode, "Dark", StringComparison.OrdinalIgnoreCase))
             {
                 return char.ToUpperInvariant(configuredMode[0]) + configuredMode[1..].ToLowerInvariant();
@@ -840,7 +847,12 @@ namespace DSTVER.Infrastructure.Settings
                 return ThemeMode.Dark.ToString();
             }
 
-            return ThemeMode.Light.ToString();
+            bool hasLegacyAppearance =
+                data.TryGetValue("Appearance", "BackgroundColor", out _) ||
+                data.TryGetValue("Appearance", "WindowColor", out _);
+            return hasLegacyAppearance
+                ? ThemeMode.Light.ToString()
+                : ThemeMode.System.ToString();
         }
 
         private static string GetMigratedAccentColor(IniStore data, string legacyBackgroundColor, string defaultAccent)

@@ -5,6 +5,7 @@ project links were read from the locked package manifests in the local NuGet cac
 
 | Package | Locked version | Use | License |
 | --- | --- | --- | --- |
+| AntdUI | 2.4.3 | Modern WinForms controls, menus, messages, and modal surfaces | Apache-2.0 |
 | LibTessDotNet | 1.1.15 | Runtime tessellation used by legacy geometry | MIT |
 | OpenTK | 4.9.4 | Runtime OpenGL/windowing bindings | MIT |
 | OpenTK.GLControl | 4.0.2 | Runtime WinForms GL control | MIT |
@@ -16,12 +17,20 @@ project links were read from the locked package manifests in the local NuGet cac
 
 Project pages:
 
+- AntdUI: <https://github.com/AntdUI/AntdUI>
 - LibTessDotNet: <https://github.com/speps/LibTessDotNet>
 - OpenTK: <https://github.com/opentk/opentk>
 - OpenTK GLControl: <https://github.com/opentk/GLControl>
 - coverlet: <https://github.com/coverlet-coverage/coverlet>
 - Microsoft VSTest: <https://github.com/microsoft/vstest>
 - xUnit.net: <https://github.com/xunit/xunit>
+
+The command surface embeds only the required 24 px regular SVG paths from Microsoft
+Fluent UI System Icons. They are tinted at runtime from DSTVER theme tokens and are
+distributed under the MIT license.
+
+- Fluent UI System Icons: <https://github.com/microsoft/fluentui-system-icons>
+- Fluent UI System Icons license: <https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE>
 
 Transitive packages and their exact hashes are recorded in `packages.lock.json` files. This
 document is not a substitute for the release SBOM or bundled license texts. Before publishing

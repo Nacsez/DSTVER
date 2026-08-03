@@ -8,6 +8,7 @@ using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Rendering;
 using DSTVER.Core.Rendering.Camera;
+using DSTVER.UI.Controls;
 using NumericsVector2 = System.Numerics.Vector2;
 using NumericsVector3 = System.Numerics.Vector3;
 
@@ -548,7 +549,7 @@ namespace DSTVER.UI.Forms
                 int height = glControl.Height;
                 if (width <= 0 || height <= 0)
                 {
-                    MessageBox.Show("Unable to capture the viewport because it has no size.", "Screenshot Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ThemedDialog.Warning(this, "Screenshot Error", "Unable to capture the viewport because it has no size.");
                     return;
                 }
 
@@ -584,10 +585,11 @@ namespace DSTVER.UI.Forms
 
                 bitmap.Save(saveDialog.FileName, format);
                 SetStatus($"Screenshot saved: {saveDialog.FileName}");
+                ThemedDialog.ToastSuccess(this, $"Screenshot saved: {Path.GetFileName(saveDialog.FileName)}");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to capture screenshot:\n{ex.Message}", "Screenshot Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ThemedDialog.Error(this, "Screenshot Error", $"Failed to capture screenshot:\n{ex.Message}");
             }
         }
 

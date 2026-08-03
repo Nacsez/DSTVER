@@ -50,6 +50,24 @@ reprocessing unchanged source deterministically rebuilds the same geometry evide
 The live gate ledger is
 [`documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md`](documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md).
 
+## Appearance and workspace
+
+DSTVER uses a modern, VS Code-inspired CAD workspace without changing the familiar project
+explorer, OpenGL viewport, and inspector layout. The command bar keeps the primary file and
+view actions large; contextual and output actions move into a stable **More** menu when space
+is constrained. Pane widths, collapsed panes, and the active inspector tab remain persistent.
+
+Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
+Comfortable or Compact density, and a custom accent. New installations follow the Windows app
+theme; an explicit Light or Dark choice remains fixed. Accent interaction colors are derived
+automatically. Windows High Contrast uses system colors. The live preview is isolated until
+**Save**, so Cancel leaves the owning workspace unchanged.
+
+The native Windows frame remains enabled for snapping, resizing, minimizing, and maximizing.
+On supported Windows 10/11 builds, its non-client title bar follows the effective dark theme.
+See the [`manual UI validation checklist`](documentation/UI_VALIDATION_CHECKLIST.md) for the
+theme, DPI, density, font-size, keyboard, and lifecycle-state review matrix.
+
 ## Build and test
 
 Requirements:

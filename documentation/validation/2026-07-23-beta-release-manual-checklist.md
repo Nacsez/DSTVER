@@ -42,7 +42,7 @@ match those records. The TopPlate generation and independent-consumer measuremen
 5. Select a non-default solid render mode, turn **Overlays** on, close DSTVER while Overlays
    remains active, and restart it. Turn **Overlays** off and confirm the remembered solid mode
    returns across the application restart.
-6. Change the camera orientation and zoom, then use **Reload & Reprocess**. Confirm the camera
+6. Change the camera orientation and zoom, then use **Reprocess**. Confirm the camera
    is preserved.
 7. Use **Reset View**. Confirm it alone restores the home orientation and fitted zoom; confirm
    there is no second Home/Reset command and no separate public X-Ray command.

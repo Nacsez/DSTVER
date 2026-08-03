@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Diagnostics;
 using DSTVER.Core.Rendering;
 using DSTVER.Infrastructure.Settings;
+using DSTVER.UI.Controls;
 
 namespace DSTVER.UI.Forms
 {
@@ -24,6 +25,7 @@ namespace DSTVER.UI.Forms
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             mainFormClosing = true;
+            importBatchProcessingCancellation?.Cancel();
             geometryWorkCoordinator.Dispose();
             geometryBuildCache.Dispose();
             SaveSettingsOnClose();
@@ -214,8 +216,8 @@ namespace DSTVER.UI.Forms
             if (!splitCenterRight.Panel2Collapsed)
                 splitCenterRight.SplitterDistance = Math.Max(350, Math.Min(layout.CenterPaneWidth, Math.Max(351, splitCenterRight.Width - 220)));
 
-            if (layout.InspectorTabIndex >= 0 && inspectorTabControl.TabCount > 0)
-                inspectorTabControl.SelectedIndex = Math.Min(layout.InspectorTabIndex, inspectorTabControl.TabCount - 1);
+            if (layout.InspectorTabIndex >= 0 && inspectorTabControl.Pages.Count > 0)
+                inspectorTabControl.SelectedIndex = Math.Min(layout.InspectorTabIndex, inspectorTabControl.Pages.Count - 1);
 
             if (!string.IsNullOrWhiteSpace(appSettings.LastWorkspaceLayout))
             {
@@ -225,33 +227,71 @@ namespace DSTVER.UI.Forms
 
         private void ApplyAppTheme()
         {
-            palette = ThemeManager.GetPalette(appSettings);
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            palette = theme.Palette;
+            ThemeManager.ConfigureAntdUi(theme);
+            NativeWindowTheme.Apply(this, theme);
             viewportVisualPalette = ViewportVisualContract.ForTheme(
-                palette.Mode == ThemeMode.Dark
+                theme.EffectiveMode == ThemeMode.Dark
                     ? ViewportTheme.Dark
                     : ViewportTheme.Light);
-            bool compact = UiStyler.IsCompact(appSettings);
-            Font font = new("Segoe UI", appSettings.FontSize);
+            bool compact = theme.Compact;
+            Font font = theme.CreateFont();
             FontManager.ApplyGlobalFont(this, font);
             BuildCommandStrip();
             UiStyler.ApplyTheme(this, palette, compact);
-            UiStyler.ApplyCommandBarTheme(commandStrip, palette, compact);
+            commandStrip.ApplyTheme(theme);
+            statusBar.ApplyTheme(theme);
+            inspectorTabControl.Fill = palette.Accent;
+            inspectorTabControl.FillActive = palette.Pressed;
+            inspectorTabControl.FillHover = palette.Hover;
+            inspectorTabControl.ForeColor = palette.TextPrimary;
+            inspectorTabControl.ScrollBack = palette.InputSurface;
+            inspectorTabControl.ScrollBackHover = palette.Hover;
+            inspectorTabControl.ScrollFore = palette.TextMuted;
+            inspectorTabControl.ScrollForeHover = palette.TextPrimary;
+            inspectorTabControl.Type = AntdUI.TabType.Line;
+            ApplyTreeTheme(projectTreeView, palette, compact);
+            ApplyTreeTheme(importQueueListBox, palette, compact);
             dstvFileReader.ApplyTheme(palette, compact);
             dstvFileReader.SetLineNumbersVisible(appSettings.ShowLineNumbers);
-            propertiesGrid.Font = new Font(font.FontFamily, font.SizeInPoints + 1f, FontStyle.Regular);
+            propertiesGrid.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Regular);
+            propertiesGrid.BackColor = palette.Card;
+            propertiesGrid.ForeColor = palette.TextPrimary;
+            propertiesGrid.ColumnBack = palette.Chrome;
+            propertiesGrid.ColumnFore = palette.TextPrimary;
+            propertiesGrid.BorderColor = palette.SoftBorder;
+            propertiesGrid.RowHoverBg = palette.Hover;
+            propertiesGrid.RowSelectedBg = palette.Selection;
+            propertiesGrid.RowSelectedFore = palette.TextPrimary;
+            propertiesGrid.CellFocusedBg = palette.Selection;
+            propertiesGrid.CellFocusedBorder = palette.Focus;
+            propertiesGrid.RowHeight = compact ? palette.CompactRowHeight : palette.RowHeight;
+            propertiesGrid.RowHeightHeader = compact ? palette.CompactRowHeight + 4 : palette.RowHeight + 6;
 
             splitWorkspace.Panel1.BackColor = palette.Surface;
             splitWorkspace.Panel2.BackColor = palette.Surface;
+            splitWorkspace.SplitterBack = palette.Separator;
+            splitWorkspace.SplitterBackMove = palette.Hover;
+            splitWorkspace.ArrowColor = palette.TextMuted;
+            splitWorkspace.ArrawColorHover = palette.TextPrimary;
             splitCenterRight.Panel1.BackColor = palette.Surface;
             splitCenterRight.Panel2.BackColor = palette.Surface;
+            splitCenterRight.SplitterBack = palette.Separator;
+            splitCenterRight.SplitterBackMove = palette.Hover;
+            splitCenterRight.ArrowColor = palette.TextMuted;
+            splitCenterRight.ArrawColorHover = palette.TextPrimary;
             viewportHostPanel.BackColor = palette.ViewportBackground;
             exportButtonsFlow.BackColor = palette.Surface;
             int exportPadding = compact ? 6 : 10;
             exportButtonsFlow.Padding = new Padding(exportPadding);
             UiStyler.ApplyCardStyle(viewportHudPanel, palette, compact);
-            UiStyler.ApplySecondaryButtonStyle(exportSTLInlineButton, palette, compact);
-            UiStyler.ApplySecondaryButtonStyle(exportSTEPInlineButton, palette, compact);
-            UiStyler.ApplySecondaryButtonStyle(captureInlineButton, palette, compact);
+            ApplyInlineActionTheme(exportSTLInlineButton, theme, "export-stl");
+            ApplyInlineActionTheme(exportSTEPInlineButton, theme, "export-step");
+            ApplyInlineActionTheme(captureInlineButton, theme, "screenshot");
+            exportSTLDescriptionLabel.ForeColor = exportSTLInlineButton.Enabled ? palette.TextMuted : palette.DisabledText;
+            exportSTEPDescriptionLabel.ForeColor = exportSTEPInlineButton.Enabled ? palette.TextMuted : palette.DisabledText;
+            captureDescriptionLabel.ForeColor = palette.TextMuted;
             UpdateExportButtonLayout();
 
             hudViewLabel.ForeColor = palette.TextPrimary;
@@ -259,7 +299,6 @@ namespace DSTVER.UI.Forms
             hudSelectionLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
-            statusLifecycleLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
             projectLabel.Text = "PROJECT EXPLORER";
             queueLabel.Text = "IMPORT QUEUE";
             projectLabel.ForeColor = palette.TextMuted;
@@ -279,6 +318,31 @@ namespace DSTVER.UI.Forms
             }
 
             RefreshCommandStates();
+        }
+
+        private static void ApplyTreeTheme(AntdUI.Tree tree, ThemePalette palette, bool compact)
+        {
+            tree.BackColor = palette.Card;
+            tree.ForeColor = palette.TextPrimary;
+            tree.ForeActive = palette.TextPrimary;
+            tree.BackActive = palette.Selection;
+            tree.BackHover = palette.Hover;
+            tree.Radius = compact ? 4 : 6;
+            tree.Gap = compact ? 2 : 4;
+        }
+
+        private static void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
+        {
+            ThemePalette palette = theme.Palette;
+            button.IconSvg = FluentIconCatalog.Get(iconId, button.Enabled ? palette.TextPrimary : palette.DisabledText);
+            button.IconPosition = AntdUI.TAlignMini.Left;
+            button.Radius = theme.Compact ? 4 : 6;
+            button.BorderWidth = 1f;
+            button.DefaultBorderColor = palette.Border;
+            button.BackColor = palette.Card;
+            button.BackHover = palette.Hover;
+            button.BackActive = palette.Pressed;
+            button.ForeColor = button.Enabled ? palette.TextPrimary : palette.DisabledText;
         }
 
         private void UpdateViewportHudLayout()
@@ -345,7 +409,7 @@ namespace DSTVER.UI.Forms
             int targetWidth = Math.Max(contentMinimumWidth, availableWidth);
             int verticalGap = Math.Max(8, (int)Math.Ceiling(appSettings.FontSize * 0.7f));
 
-            foreach (Button button in buttons)
+            foreach (AntdUI.Button button in buttons)
             {
                 button.MinimumSize = new Size(contentMinimumWidth, targetHeight);
                 button.Margin = new Padding(0, 0, 0, verticalGap);

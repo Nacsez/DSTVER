@@ -13,6 +13,7 @@ public sealed class SettingsTests
             ImportPath = @"C:\temp\import",
             PartsPath = @"C:\temp\parts",
             ReverseScrollWheel = true,
+            ProcessAllPartsOnImport = true,
             BackgroundColor = "DarkGray",
             WindowColor = "Black",
             ThemeMode = "Dark",
@@ -40,6 +41,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.ImportPath, loaded.ImportPath);
             Assert.Equal(settings.PartsPath, loaded.PartsPath);
             Assert.Equal(settings.ReverseScrollWheel, loaded.ReverseScrollWheel);
+            Assert.Equal(settings.ProcessAllPartsOnImport, loaded.ProcessAllPartsOnImport);
             Assert.Equal(settings.BackgroundColor, loaded.BackgroundColor);
             Assert.Equal(settings.WindowColor, loaded.WindowColor);
             Assert.Equal(settings.ThemeMode, loaded.ThemeMode);

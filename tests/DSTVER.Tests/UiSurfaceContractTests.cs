@@ -155,7 +155,7 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
-    public void InlineExportCaptions_NameValidatedBetaFormatsAndKeepDetailsInTooltips()
+    public void InlineExportCaptions_UseSimpleActionNamesAndKeepDetailsInTooltips()
     {
         string source = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
@@ -163,12 +163,43 @@ public sealed class UiSurfaceContractTests
             "Forms",
             "MainForm.Commands.cs"));
 
-        Assert.Contains("exportSTLInlineButton.Text = \"Validated STL (Beta)\";", source, StringComparison.Ordinal);
-        Assert.Contains("exportSTEPInlineButton.Text = \"Faceted STEP (Beta)\";", source, StringComparison.Ordinal);
+        Assert.Contains("exportSTLInlineButton.Text = \"Export STL\";", source, StringComparison.Ordinal);
+        Assert.Contains("exportSTEPInlineButton.Text = \"Export STEP\";", source, StringComparison.Ordinal);
         Assert.Contains("captureInlineButton.Text = \"Screenshot\";", source, StringComparison.Ordinal);
         Assert.Contains("\"Export topology-validated STL beta (millimetres assumed).\"", source, StringComparison.Ordinal);
         Assert.Contains("\"Export a shaded, topology-validated faceted STEP beta solid.\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Experimental Wire STEP", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PartsListBestFit_RebuildsRenderedWidthsAndProvidesFolderAndFooterSurfaces()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "PartsListForm.cs"));
+
+        Assert.Contains("CreateCommandButton(\"Use Best Fit\")", source, StringComparison.Ordinal);
+        Assert.Contains("partsGridView.LoadLayout();", source, StringComparison.Ordinal);
+        Assert.Contains("maximumWidth: 4096", source, StringComparison.Ordinal);
+        Assert.Contains("AccessibleName = \"Select parts folder\"", source, StringComparison.Ordinal);
+        Assert.Contains("Total parts: 0    Showing: 0", source, StringComparison.Ordinal);
+        Assert.Contains("Selected: 0", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProcessAllPartsOnImport_IsSharedByEveryBulkImportEntryPoint()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+
+        Assert.Equal(3, source.Split("await FinalizeImportedNodesAsync(importedNodes);", StringSplitOptions.None).Length - 1);
+        Assert.Contains("appSettings.ProcessAllPartsOnImport", source, StringComparison.Ordinal);
+        Assert.Contains("WaitForImportedPartProcessingAsync", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -206,6 +237,11 @@ public sealed class UiSurfaceContractTests
             "UI",
             "Forms",
             "MainForm.Designer.cs"));
+        string modernStatus = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Controls",
+            "ModernStatusBar.cs"));
 
         Match ensure = Regex.Match(
             rendering,
@@ -232,8 +268,9 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("CanonicalWeight(presentation.CanonicalResult)", processing, StringComparison.Ordinal);
         Assert.Contains("OverlayDebugLogger.Write(message)", processing, StringComparison.Ordinal);
         Assert.Contains("forceRebuild", processing, StringComparison.Ordinal);
-        Assert.Contains("geometryProgressBar", designer, StringComparison.Ordinal);
-        Assert.Contains("ProgressBarStyle.Marquee", designer, StringComparison.Ordinal);
+        Assert.Contains("statusBar = new ModernStatusBar()", designer, StringComparison.Ordinal);
+        Assert.Contains("private readonly AntdUI.Progress progress", modernStatus, StringComparison.Ordinal);
+        Assert.Contains("progress.Loading = !fraction.HasValue", modernStatus, StringComparison.Ordinal);
         Assert.Contains("PrepareDetailedRenderBuffers", processing, StringComparison.Ordinal);
         Assert.Contains("BuildFromPreparedBuffers", processing, StringComparison.Ordinal);
         Assert.Contains(

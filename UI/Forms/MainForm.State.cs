@@ -47,6 +47,7 @@ namespace DSTVER.UI.Forms
         private readonly BoundedLruCache<string, GeometryPresentationBuild> geometryBuildCache;
         private readonly SemaphoreSlim geometryBuildSemaphore = new(1, 1);
         private bool mainFormClosing;
+        private CancellationTokenSource? importBatchProcessingCancellation;
         private bool glInitialized;
         private bool cameraFitPending = true;
         private bool preserveCameraOnNextGeometryBuild;
@@ -116,6 +117,7 @@ namespace DSTVER.UI.Forms
             headerizer = new Headerizer();
             InitializeCommands();
             BuildCommandStrip();
+            NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyAppTheme);
         }
 
     }

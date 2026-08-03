@@ -1,3 +1,4 @@
+using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Forms;
 
 namespace DSTVER.App
@@ -13,6 +14,7 @@ namespace DSTVER.App
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
+            ThemeManager.ConfigureAntdUi(ThemeManager.GetContext(new AppSettings()));
             Application.Run(new MainForm());
         }
     }

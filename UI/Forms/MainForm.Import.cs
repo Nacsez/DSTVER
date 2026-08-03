@@ -1,10 +1,10 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Status;
+using DSTVER.UI.Controls;
 
 namespace DSTVER.UI.Forms
 {
@@ -40,20 +40,20 @@ namespace DSTVER.UI.Forms
             "Text Info On Piece 4"
         ];
 
-        private void glControl_DragDrop(object sender, DragEventArgs e)
+        private async void glControl_DragDrop(object sender, DragEventArgs e)
         {
             if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files) return;
-            TreeNode? lastImported = null;
+            var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in files)
             {
                 if (filePath.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-                    lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+                {
+                    AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                    if (imported is not null) importedNodes.Add(imported);
+                }
             }
 
-            if (lastImported is not null)
-            {
-                projectTreeView.SelectedNode = lastImported;
-            }
+            await FinalizeImportedNodesAsync(importedNodes);
         }
 
         private void glControl_DragEnter(object sender, DragEventArgs e)
@@ -64,25 +64,23 @@ namespace DSTVER.UI.Forms
             e.Effect = ok ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
-        private void projectTreeView_AfterSelect(object sender, TreeViewEventArgs e)
+        private void projectTreeView_AfterSelect()
         {
-            if (e.Node?.Tag is FileNode fileNode) LoadFileData(fileNode);
+            if (projectTreeView.SelectItem?.Tag is FileNode fileNode) LoadFileData(fileNode);
             RefreshCommandStates();
         }
 
-        private void openFileButton_Click(object? sender, EventArgs e)
+        private async void openFileButton_Click(object? sender, EventArgs e)
         {
             if (importFileDialog.ShowDialog() != DialogResult.OK) return;
-            TreeNode? lastImported = null;
+            var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in importFileDialog.FileNames)
             {
-                lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+                AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                if (imported is not null) importedNodes.Add(imported);
             }
 
-            if (lastImported is not null)
-            {
-                projectTreeView.SelectedNode = lastImported;
-            }
+            await FinalizeImportedNodesAsync(importedNodes);
         }
 
         private void openPartsListFormButton_Click(object? sender, EventArgs e)
@@ -94,17 +92,17 @@ namespace DSTVER.UI.Forms
 
         private void clearPartButton_Click(object? sender, EventArgs e)
         {
-            TreeNode? selectedNode = projectTreeView.SelectedNode;
+            AntdUI.TreeItem? selectedNode = projectTreeView.SelectItem;
             if (selectedNode == null) { SetStatus("No part selected.", true); return; }
 
-            TreeNode? nextNode = selectedNode.NextNode ?? selectedNode.PrevNode;
-            projectTreeView.Nodes.Remove(selectedNode);
+            int removedIndex = selectedNode.Index;
+            projectTreeView.Items.Remove(selectedNode);
 
-            if (nextNode?.Tag is FileNode)
+            if (projectTreeView.Items.Count > 0)
             {
-                projectTreeView.SelectedNode = nextNode;
+                projectTreeView.SelectItem = projectTreeView.Items[Math.Min(removedIndex, projectTreeView.Items.Count - 1)];
             }
-            else if (projectTreeView.Nodes.Count == 0)
+            else
             {
                 ClearLoadedData();
             }
@@ -115,7 +113,7 @@ namespace DSTVER.UI.Forms
 
         private void clearAllPartsButton_Click(object? sender, EventArgs e)
         {
-            projectTreeView.Nodes.Clear();
+            projectTreeView.Items.Clear();
             importQueueListBox.Items.Clear();
             ClearLoadedData();
             SetStatus("All parts removed.");
@@ -142,20 +140,16 @@ namespace DSTVER.UI.Forms
             RefreshDocumentStatus();
 
             bool isStep = format == PreviewExportFormat.StepFacetedBeta;
-            string formatName = isStep ? "Faceted STEP (Beta)" : "Validated STL (Beta)";
+            string formatName = isStep ? "Export STEP" : "Export STL";
             SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
-                (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
+                (projectTreeView.SelectItem?.Tag as FileNode)?.SourceSnapshot;
             if (!CanPreviewExportCurrentPart() || loadedPart is null ||
                 currentGeometryResult is null || snapshot is null)
             {
                 const string reason =
                     "No usable, processed display geometry is available. Select a part and wait for processing/rendering to finish.";
                 SetStatus($"{formatName} blocked: {reason}");
-                MessageBox.Show(
-                    $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.",
-                    $"{formatName} Unavailable",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                ThemedDialog.Warning(this, $"{formatName} Unavailable", $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.");
                 return;
             }
 
@@ -167,17 +161,16 @@ namespace DSTVER.UI.Forms
             string formatDetails = isStep
                 ? "This writes a shading-capable AP203 FACETED_BREP/CLOSED_SHELL from the validated display mesh. Curves are represented by polygonal facets."
                 : "This writes the validated closed display mesh as deterministic ASCII STL. Millimetres are assumed.";
-            DialogResult acknowledgement = MessageBox.Show(
+            bool acknowledged = ThemedDialog.Confirm(
+                this,
+                $"Confirm {formatName}",
                 $"{PreviewExportRequest.DisplayApproximationStatement}\n\n" +
                 $"{formatDetails}\n\n" +
                 "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
                 $"Operations not represented in this display model: {omittedOperationCount}.\n\n" +
                 "Continue and choose an output file?",
-                $"Confirm {formatName}",
-                MessageBoxButtons.OKCancel,
-                MessageBoxIcon.Information,
-                MessageBoxDefaultButton.Button1);
-            if (acknowledgement != DialogResult.OK)
+                "Choose output file");
+            if (!acknowledged)
             {
                 SetStatus($"{formatName} cancelled before choosing a destination.");
                 return;
@@ -251,7 +244,9 @@ namespace DSTVER.UI.Forms
                 if (report.Succeeded)
                 {
                     SetStatus($"{formatName} display model written: {saveDialog.FileName}");
-                    MessageBox.Show(
+                    ThemedDialog.Success(
+                        this,
+                        $"{formatName} Complete",
                         $"{formatName} written successfully.\n\n" +
                         $"{PreviewExportRequest.DisplayApproximationStatement}\n" +
                         $"{PreviewExportRequest.UnitsStatement}\n" +
@@ -267,10 +262,7 @@ namespace DSTVER.UI.Forms
                         $"Triangles: {report.TriangleCount:N0}\n" +
                         $"Output bytes: {report.OutputByteCount:N0}\n" +
                         $"SHA-256: {report.OutputSha256}\n\n" +
-                        saveDialog.FileName,
-                        $"{formatName} Complete",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+                        saveDialog.FileName);
                     return;
                 }
 
@@ -280,25 +272,21 @@ namespace DSTVER.UI.Forms
                         ? "blocked by mesh preflight"
                         : "failed";
                 SetStatus($"{formatName} {outcome}; no destination was replaced.");
-                MessageBox.Show(
-                    $"{formatName} {outcome}.\n\n{issueSummary}\n\n" +
-                    "No destination was created or replaced.",
-                    $"{formatName} {report.Outcome}",
-                    MessageBoxButtons.OK,
-                    report.Outcome == PreviewExportOutcome.Cancelled
-                        ? MessageBoxIcon.Information
-                        : MessageBoxIcon.Error);
+                string outcomeMessage = $"{formatName} {outcome}.\n\n{issueSummary}\n\nNo destination was created or replaced.";
+                if (report.Outcome == PreviewExportOutcome.Cancelled)
+                    ThemedDialog.Info(this, $"{formatName} {report.Outcome}", outcomeMessage);
+                else
+                    ThemedDialog.Error(this, $"{formatName} {report.Outcome}", outcomeMessage);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-UI-FAILED] {ex}");
                 SetStatus($"{formatName} failed; no destination was intentionally replaced.");
-                MessageBox.Show(
-                    $"{formatName} failed.\n\n{ex.Message}\n\n" +
-                    "The export did not complete. If an older destination existed, the atomic writer preserves it.",
+                ThemedDialog.Error(
+                    this,
                     $"{formatName} Failed",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                    $"{formatName} failed.\n\n{ex.Message}\n\n" +
+                    "The export did not complete. If an older destination existed, the atomic writer preserves it.");
             }
             finally
             {
@@ -320,24 +308,24 @@ namespace DSTVER.UI.Forms
             };
         }
 
-        private TreeNode? ImportFile(string filePath, bool selectAfterImport = true)
+        private AntdUI.TreeItem? ImportFile(string filePath, bool selectAfterImport = true)
         {
             if (!File.Exists(filePath))
             {
-                MessageBox.Show($"Could not find file:\n{filePath}", "Import Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ThemedDialog.Error(this, "Import Error", $"Could not find file:\n{filePath}");
                 return null;
             }
 
-            var existingNode = projectTreeView.Nodes.Cast<TreeNode>()
+            var existingNode = projectTreeView.Items.Cast<AntdUI.TreeItem>()
                 .FirstOrDefault(n => n.Tag is FileNode fn && string.Equals(fn.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
             if (existingNode != null)
             {
                 if (selectAfterImport)
                 {
-                    projectTreeView.SelectedNode = existingNode;
+                    projectTreeView.SelectItem = existingNode;
                 }
 
-                SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reload & Reprocess to recapture disk changes.", true);
+                SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reprocess to recapture disk changes.", true);
                 return existingNode;
             }
 
@@ -348,11 +336,7 @@ namespace DSTVER.UI.Forms
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(
-                    $"Could not capture an immutable source snapshot:\n{filePath}\n\n{ex.Message}",
-                    "Import Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                ThemedDialog.Error(this, "Import Error", $"Could not capture an immutable source snapshot:\n{filePath}\n\n{ex.Message}");
                 SetStatus($"Import blocked: unable to snapshot {Path.GetFileName(filePath)}");
                 return null;
             }
@@ -362,14 +346,14 @@ namespace DSTVER.UI.Forms
             // authoritative content and preserves the exact original bytes/newlines.
             fileNode.FileData["lines"] = snapshot.Text;
 
-            var node = new TreeNode($"{fileNode.FileName} [NOT PROCESSED]") { Tag = fileNode };
-            projectTreeView.Nodes.Add(node);
+            var node = new AntdUI.TreeItem($"{fileNode.FileName} [NOT PROCESSED]") { Tag = fileNode };
+            projectTreeView.Items.Add(node);
             if (selectAfterImport)
             {
-                projectTreeView.SelectedNode = node;
+                projectTreeView.SelectItem = node;
             }
 
-            importQueueListBox.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {fileNode.FileName}");
+            importQueueListBox.Items.Insert(0, new AntdUI.TreeItem($"{DateTime.Now:HH:mm:ss}  {fileNode.FileName}"));
             if (importQueueListBox.Items.Count > 200) importQueueListBox.Items.RemoveAt(importQueueListBox.Items.Count - 1);
 
             SetStatus($"Imported: {fileNode.FileName}");
@@ -385,13 +369,13 @@ namespace DSTVER.UI.Forms
             // Cancel before replacing any document references. A superseded worker may
             // still be unwinding cooperatively, so parsed model objects remain immutable.
             CancelGeometryProcessing();
-            if (projectTreeView.SelectedNode is TreeNode selectedNode && ReferenceEquals(selectedNode.Tag, fileNode))
+            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode && ReferenceEquals(selectedNode.Tag, fileNode))
             {
                 selectedNode.Text = $"{fileNode.FileName} [PROCESSING]";
             }
 
             currentDocumentStatus = null;
-            statusLifecycleLabel.Text = "STATE: PROCESSING";
+            statusBar.SetLifecycle("PROCESSING");
             hudStatusLabel.Text = "State: PROCESSING";
             selectedFilePath = fileNode.FilePath;
             string[] lines = GetSourceLines(fileNode);
@@ -430,7 +414,7 @@ namespace DSTVER.UI.Forms
                 currentDocumentStatus = null;
                 ResetHeaderizer();
                 SetStatus($"Unable to parse header for {fileNode.FileName}: {ex.Message}");
-                if (projectTreeView.SelectedNode is TreeNode failedNode && ReferenceEquals(failedNode.Tag, fileNode))
+                if (projectTreeView.SelectItem is AntdUI.TreeItem failedNode && ReferenceEquals(failedNode.Tag, fileNode))
                 {
                     failedNode.Text = $"{fileNode.FileName} [INVALID]";
                 }
@@ -441,13 +425,13 @@ namespace DSTVER.UI.Forms
             UpdateHud();
             if (hasValidPartData)
             {
-                statusLifecycleLabel.Text = "STATE: PROCESSING";
+                statusBar.SetLifecycle("PROCESSING");
                 hudStatusLabel.Text = "State: PROCESSING";
                 QueueGeometryProcessing(forceGeometryRebuild);
             }
             else
             {
-                statusLifecycleLabel.Text = "STATE: INVALID";
+                statusBar.SetLifecycle("INVALID", Core.Status.DocumentStatusBadge.Invalid);
                 hudStatusLabel.Text = "State: INVALID";
             }
             glControl.Invalidate();
@@ -469,7 +453,9 @@ namespace DSTVER.UI.Forms
                 rows.Add((HeaderFieldLabels[i], string.Empty));
             }
 
-            propertiesGrid.SelectedObject = new HeaderInfoPropertyGridModel(rows);
+            propertiesGrid.DataSource = rows
+                .Select(row => new HeaderInspectorRow(row.Field, row.Value))
+                .ToList();
         }
 
         private static string[] GetSourceLines(FileNode fileNode)
@@ -502,7 +488,7 @@ namespace DSTVER.UI.Forms
             currentDocumentStatus = null;
             hasValidPartData = false;
             dstvFileReader.Clear();
-            propertiesGrid.SelectedObject = null;
+            propertiesGrid.DataSource = null;
             ResetHeaderizer();
             InvalidateGeometryCache();
             UpdateHud();
@@ -520,73 +506,75 @@ namespace DSTVER.UI.Forms
             headerizer = new Headerizer();
         }
 
-        private sealed class HeaderInfoPropertyGridModel : ICustomTypeDescriptor
+        private sealed record HeaderInspectorRow(string Field, string Value);
+
+        private async void HandleFilesImport(IReadOnlyList<string> filePaths)
         {
-            private readonly PropertyDescriptorCollection properties;
-
-            public HeaderInfoPropertyGridModel(IReadOnlyList<(string Field, string Value)> rows)
-            {
-                var descriptors = new PropertyDescriptor[rows.Count];
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    (string field, string value) = rows[i];
-                    descriptors[i] = new HeaderInfoPropertyDescriptor(field, value);
-                }
-
-                properties = new PropertyDescriptorCollection(descriptors, true);
-            }
-
-            public AttributeCollection GetAttributes() => AttributeCollection.Empty;
-            public string? GetClassName() => null;
-            public string? GetComponentName() => null;
-            public TypeConverter GetConverter() => TypeDescriptor.GetConverter(this, true);
-            public EventDescriptor? GetDefaultEvent() => null;
-            public PropertyDescriptor? GetDefaultProperty() => null;
-            public object? GetEditor(Type editorBaseType) => null;
-            public EventDescriptorCollection GetEvents() => EventDescriptorCollection.Empty;
-            public EventDescriptorCollection GetEvents(Attribute[]? attributes) => EventDescriptorCollection.Empty;
-            public PropertyDescriptorCollection GetProperties() => properties;
-            public PropertyDescriptorCollection GetProperties(Attribute[]? attributes) => properties;
-            public object GetPropertyOwner(PropertyDescriptor? pd) => this;
-        }
-
-        private sealed class HeaderInfoPropertyDescriptor : PropertyDescriptor
-        {
-            private readonly string value;
-
-            public HeaderInfoPropertyDescriptor(string field, string value)
-                : base(field, null)
-            {
-                this.value = value;
-            }
-
-            public override Type ComponentType => typeof(HeaderInfoPropertyGridModel);
-            public override bool IsReadOnly => true;
-            public override Type PropertyType => typeof(string);
-            public override bool CanResetValue(object component) => false;
-            public override object GetValue(object? component) => value;
-            public override void ResetValue(object component) { }
-            public override void SetValue(object? component, object? value) { }
-            public override bool ShouldSerializeValue(object component) => false;
-        }
-
-        private void HandleFilesImport(IReadOnlyList<string> filePaths)
-        {
-            TreeNode? lastImported = null;
+            var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in filePaths)
             {
-                lastImported = ImportFile(filePath, selectAfterImport: false) ?? lastImported;
+                AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                if (imported is not null) importedNodes.Add(imported);
             }
 
-            if (lastImported is not null)
+            await FinalizeImportedNodesAsync(importedNodes);
+        }
+
+        private async Task FinalizeImportedNodesAsync(IReadOnlyList<AntdUI.TreeItem> importedNodes)
+        {
+            IReadOnlyList<AntdUI.TreeItem> processingOrder = ImportProcessingPlanner.CreateProcessingOrder(
+                importedNodes,
+                appSettings.ProcessAllPartsOnImport);
+            if (processingOrder.Count == 0) return;
+
+            importBatchProcessingCancellation?.Cancel();
+            var batchCancellation = new CancellationTokenSource();
+            importBatchProcessingCancellation = batchCancellation;
+            try
             {
-                projectTreeView.SelectedNode = lastImported;
+                for (int index = 0; index < processingOrder.Count; index++)
+                {
+                    batchCancellation.Token.ThrowIfCancellationRequested();
+                    AntdUI.TreeItem node = processingOrder[index];
+                    if (!projectTreeView.Items.Contains(node)) continue;
+
+                    projectTreeView.SelectItem = node;
+                    await WaitForImportedPartProcessingAsync(node, batchCancellation.Token);
+                }
+
+                if (appSettings.ProcessAllPartsOnImport && processingOrder.Count > 1)
+                {
+                    SetStatus($"Finished import processing for {processingOrder.Count:N0} parts.");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer import batch or application shutdown superseded this batch.
+            }
+            finally
+            {
+                if (ReferenceEquals(importBatchProcessingCancellation, batchCancellation))
+                    importBatchProcessingCancellation = null;
+                batchCancellation.Dispose();
+            }
+        }
+
+        private async Task WaitForImportedPartProcessingAsync(
+            AntdUI.TreeItem node,
+            CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            while (!mainFormClosing &&
+                   ReferenceEquals(projectTreeView.SelectItem, node) &&
+                   geometryBuildInProgress)
+            {
+                await Task.Delay(50, cancellationToken);
             }
         }
 
         private void ReloadAndReprocessSelected()
         {
-            if (projectTreeView.SelectedNode?.Tag is not FileNode fileNode)
+            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode)
             {
                 SetStatus("No part selected.", true);
                 return;
@@ -612,11 +600,7 @@ namespace DSTVER.UI.Forms
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 SetStatus($"Reload failed; previous snapshot preserved: {ex.Message}");
-                MessageBox.Show(
-                    $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}",
-                    "Reload & Reprocess Failed",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                ThemedDialog.Error(this, "Reprocess Failed", $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}");
             }
         }
     }

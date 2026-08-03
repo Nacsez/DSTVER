@@ -113,6 +113,9 @@ Without a custom path, opt-in logs are written below the operating-system tempor
 
 ## Manual UI release matrix
 
+Use the focused [`UI validation checklist`](UI_VALIDATION_CHECKLIST.md) for the complete
+System/Light/Dark/High Contrast state matrix and screenshot naming guidance.
+
 Run the release candidate at 100%, 150%, and 200% display scaling with UI fonts
 8, 13, and 18 point in both Comfortable and Compact density. At minimum,
 default, and maximized window sizes, verify:
@@ -125,13 +128,13 @@ default, and maximized window sizes, verify:
 - Header Info, DSTV, and Export tab captions remain complete, including when tabs use multiple rows;
 - the DSTV search label/count never overlaps its full-width query field;
 - Settings rows/footer/preview and Parts List banners, filters, rows, and headers do not clip;
-- Reload & Reprocess retains the current camera angle, target, and zoom, while Reset View alone
+- Reprocess retains the current camera angle, target, and zoom, while Reset View alone
   restores the home orientation and fitted zoom.
 - on a cold HEB/I-section selection, a coherent nominal profile appears first, the status-bar
   geometry progress indicator continues animating, and orbit/resize/render-mode/file-selection
   input remains responsive until the detailed shape replaces it;
 - after switching to another part and back, the prior detailed shape returns from the session
-  cache without another multi-second build; Reload & Reprocess still performs an intentional
+  cache without another multi-second build; Reprocess still performs an intentional
   rebuild;
 - Inspection Shaded, Neutral Flat, Face Orientation, and Inspection Bands separate adjacent
   faces in both light and dark themes. Face Orientation follows surface normals rather than
