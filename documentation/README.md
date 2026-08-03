@@ -11,6 +11,8 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/SOURCES.md`: external and internal references used for research.
 - `documentation/BUILD_VALIDATION.md`: pinned, bounded build/test/startup validation and evidence policy.
 - `documentation/UI_VALIDATION_CHECKLIST.md`: Light/Dark/System/High Contrast and DPI/font/density UI review matrix.
+- `documentation/RELEASE_PACKAGING.md`: offline installer, release workflow, package evidence,
+  and install/uninstall validation.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, and responsive exact-geometry presentation.
 - `documentation/validation/`: connected Release evidence, independent export-consumer
