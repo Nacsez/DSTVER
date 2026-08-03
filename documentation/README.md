@@ -15,6 +15,8 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
   for application and command icon assets.
 - `documentation/RELEASE_PACKAGING.md`: offline installer, release workflow, package evidence,
   and install/uninstall validation.
+- `documentation/validation/2026-08-03-beta2-installer-validation.md`: exact beta.2 source,
+  command, checksums, test count, payload gates, and disposable install/uninstall result.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, and responsive exact-geometry presentation.
 - `documentation/validation/`: connected Release evidence, independent export-consumer
