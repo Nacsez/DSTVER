@@ -689,6 +689,7 @@ namespace DSTVER.UI.Forms
             if (selection.Length == 0) return;
 
             partsGridView.SelectedIndexs = selection;
+            partsGridView.RangeSelectionCommitted = true;
             dragSelectionLastRow = row;
         }
 
@@ -724,6 +725,7 @@ namespace DSTVER.UI.Forms
             dragSelectionAnchorRow = -1;
             dragSelectionLastRow = -1;
             partsGridView.RangeSelectionActive = false;
+            partsGridView.RangeSelectionCommitted = false;
         }
 
         private void SaveColumnVisibilitySettings()
@@ -971,9 +973,28 @@ namespace DSTVER.UI.Forms
         private sealed class RangeSelectableTable : AntdUI.Table
         {
             public bool RangeSelectionActive { get; set; }
+            public bool RangeSelectionCommitted { get; set; }
 
             protected override bool OnTouchMove(int x, int y) =>
                 RangeSelectionActive || base.OnTouchMove(x, y);
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                // AntdUI performs its native click selection during mouse-up. Preserve a range
+                // already committed by our mouse-move adapter so that native click handling
+                // cannot collapse the drag back to one row. A click with no drag remains native.
+                int[]? committedRange =
+                    e.Button == MouseButtons.Left && RangeSelectionActive && RangeSelectionCommitted
+                        ? SelectedIndexs.ToArray()
+                        : null;
+
+                base.OnMouseUp(e);
+
+                if (committedRange is { Length: > 0 })
+                {
+                    SelectedIndexs = committedRange;
+                }
+            }
         }
 
         private sealed class PartRow

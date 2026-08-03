@@ -37,6 +37,16 @@ namespace DSTVER.UI.Forms
 
         private void RefreshDocumentStatus()
         {
+            // Export commands may request a refresh while geometry is still building or after
+            // the worker failed. Without a completed geometry result there is no evidence for a
+            // processed state, so preserve the explicit PROCESSING / PROCESSING ERROR state.
+            if (currentGeometryResult is null && documentProcessingStateOverride is not null)
+            {
+                UpdateHud();
+                RefreshCommandStates();
+                return;
+            }
+
             SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
                 (projectTreeView.SelectItem?.Tag as FileNode)?.SourceSnapshot;
             if (loadedPart is null || snapshot is null)
