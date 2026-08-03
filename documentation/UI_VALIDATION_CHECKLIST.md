@@ -1,5 +1,7 @@
 # Modern CAD UI manual validation checklist
 
+Last updated: 2026-08-03
+
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
 density, font size, window state, and screenshot path for each run. A blank result is not a
 pass. Do not treat this checklist as completed until evidence has been captured from the built
@@ -13,6 +15,9 @@ form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact den
 10, 14, and 18 pt fonts. At minimum, default, and maximized window sizes verify:
 
 - primary commands never clip; secondary commands enter **More** in a stable order;
+- None removes command images without hiding actions; Small images measure approximately
+  two-thirds of adjacent text height; Large images measure approximately one-and-a-half times
+  text height; both light/dark PNG sets remain crisp at each tested DPI;
 - keyboard focus is visible, Tab order is usable, Ctrl+K opens command search, Enter executes,
   and Escape closes dialogs and the command search;
 - there are no white client borders, tab frames, dropdown arrows, progress tracks, menus,
@@ -25,6 +30,8 @@ form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact den
   resize/reorder, and persisted layout behave as before;
 - Settings preview updates immediately, Cancel leaves the owner unchanged, and Save applies all
   appearance, path, interaction, and workspace choices;
+- the **Pre-render all imported parts** tooltip and accessible description explain sequential
+  background work, faster later selection, longer imports, and session-cache use;
 - viewport orbit, pan, zoom, reset, render modes, overlays, geometry colors, and geometry output
   are unchanged; the HUD remains compact and readable over the viewport;
 - native open/save/folder dialogs remain Windows-owned and the native frame still snaps,

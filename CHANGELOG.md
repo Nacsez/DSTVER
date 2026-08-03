@@ -7,6 +7,15 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Added
 
+- A persisted command-icon display setting with None, Small (approximately two-thirds of text
+  height), and Large (approximately one-and-a-half times text height) options, plus a live
+  settings preview and DPI/font-relative layout sizing.
+- A real tooltip and accessible description for the retained multi-file pre-render option,
+  explaining sequential background processing, faster later selections, and batch/cache costs.
+- Exact PNG asset hashes/dimension regression coverage and documented asset provenance.
+- Apache-2.0 project metadata, `NOTICE`, and a release-time legal payload that bundles and
+  hashes applicable dependency and self-contained-runtime license notices.
+
 - Immutable SHA-256 source snapshots, structured diagnostics/lifecycle state, and operation
   accounting.
 - Lossless DSTV lexer/parser modes, named dialect attribution, typed hole/contour semantics,
@@ -41,6 +50,11 @@ published; audit-integration commits do not by themselves constitute a release.
   diagnostics.
 
 ### Changed
+
+- The modern command bar, overflow menu, inline export actions, and parts-folder control use the
+  reviewed 64x64 light/dark DSTVER PNGs instead of the temporary embedded Fluent SVG subset.
+- Project licensing changed from MIT to Apache-2.0 by maintainer decision; third-party
+  components remain under their own listed terms.
 
 - Beta UI export accepts usable processed display geometry after topology preflight and
   identifies the result as a reasonable approximation for display and visualization.

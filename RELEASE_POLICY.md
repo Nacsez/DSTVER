@@ -15,6 +15,7 @@ Every release candidate must have:
 - locked restore, warning-as-error Debug/Release builds, focused suites, redistributable
   suite, authorized local-fixture suite, and bounded startup/smoke evidence;
 - exact SDK/dependency/action versions, online advisory check, SBOM, third-party notices,
+  project `LICENSE`/`NOTICE`, bundled runtime legal texts, legal-payload checksums, distribution
   checksums, and artifact provenance;
 - capability matrix and diagnostic/export behavior generated from the same machine-readable
   policy used by the application;

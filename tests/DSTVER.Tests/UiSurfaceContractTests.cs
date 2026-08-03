@@ -203,6 +203,33 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
+    public void Settings_ExposeIconModesAndDescribePreRenderingAccessibly()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "SettingsForm.cs"));
+
+        Assert.Contains(
+            "IconDisplayChoices = [\"None\", \"Small\", \"Large\"]",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("CommandIconDisplay", source, StringComparison.Ordinal);
+        Assert.Contains("Pre-render all imported parts", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "settingsToolTip.SetToolTip(processAllPartsOnImportCheckBox, preRenderToolTip)",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "processAllPartsOnImportCheckBox.AccessibleDescription = preRenderToolTip",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("later selections open faster", source, StringComparison.Ordinal);
+        Assert.Contains("session-cache memory", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReloadAndReprocess_PreservesCameraWhileNewSelectionsStillFit()
     {
         string source = File.ReadAllText(Path.Combine(

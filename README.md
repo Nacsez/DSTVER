@@ -58,10 +58,19 @@ view actions large; contextual and output actions move into a stable **More** me
 is constrained. Pane widths, collapsed panes, and the active inspector tab remain persistent.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
-Comfortable or Compact density, and a custom accent. New installations follow the Windows app
-theme; an explicit Light or Dark choice remains fixed. Accent interaction colors are derived
-automatically. Windows High Contrast uses system colors. The live preview is isolated until
-**Save**, so Cancel leaves the owning workspace unchanged.
+Comfortable or Compact density, a custom accent, and **None**, **Small**, or **Large** command
+icons. Small icons are approximately two-thirds of the rendered text height; Large icons are
+approximately one-and-a-half times the text height and are the default. Transparent PNG margins
+are normalized at render time without modifying the reviewed source files. The reprocess action
+remains text-only until a matching project PNG is approved. New installations follow
+the Windows app theme; an explicit Light or Dark choice remains fixed. Accent interaction colors
+are derived automatically. Windows High Contrast uses system colors. The live preview is
+isolated until **Save**, so Cancel leaves the owning workspace unchanged.
+
+Open **Settings → Workspace** to opt into pre-rendering every part in a multi-file import.
+Pre-rendering processes parts sequentially in the background and retains completed geometry in
+the bounded session cache, making later selections faster at the cost of longer batch imports
+and additional session-cache use.
 
 The native Windows frame remains enabled for snapping, resizing, minimizing, and maximizing.
 On supported Windows 10/11 builds, its non-client title bar follows the effective dark theme.
@@ -141,6 +150,14 @@ work without separate authorization.
 - [`CHANGELOG.md`](CHANGELOG.md)
 - [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+- [`Asset provenance and regression gate`](documentation/ASSET_PROVENANCE.md)
+
+## License
+
+DSTVER is licensed under the [Apache License 2.0](LICENSE). Project attribution is recorded in
+[NOTICE](NOTICE). Bundled dependencies remain under their respective licenses; the reviewed
+inventory and release-payload process are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Run the interactive application
 

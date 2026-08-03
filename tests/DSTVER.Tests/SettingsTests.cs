@@ -19,6 +19,7 @@ public sealed class SettingsTests
             ThemeMode = "Dark",
             AccentColor = "#123456",
             UiDensity = "Compact",
+            CommandIconDisplay = IconDisplayMode.Small,
             ShowLineNumbers = false,
             ShowStatusHints = false,
             LastWorkspaceLayout = "{\"LeftPaneWidth\":300}",
@@ -47,6 +48,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.ThemeMode, loaded.ThemeMode);
             Assert.Equal(settings.AccentColor, loaded.AccentColor);
             Assert.Equal(settings.UiDensity, loaded.UiDensity);
+            Assert.Equal(settings.CommandIconDisplay, loaded.CommandIconDisplay);
             Assert.Equal(settings.ShowLineNumbers, loaded.ShowLineNumbers);
             Assert.Equal(settings.ShowStatusHints, loaded.ShowStatusHints);
             Assert.Equal(settings.LastWorkspaceLayout, loaded.LastWorkspaceLayout);

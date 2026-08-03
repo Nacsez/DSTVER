@@ -59,3 +59,9 @@ looks plausible.
 - Call out compatibility changes, new diagnostics, tolerance changes, and capability-cell
   promotions explicitly.
 - Do not push, tag, publish, or rewrite history unless that action is separately authorized.
+
+## Contribution license
+
+Unless you explicitly mark a submission as **Not a Contribution**, any contribution
+intentionally submitted for inclusion in DSTVER is provided under the Apache License 2.0,
+without additional terms or conditions, as described by section 5 of `LICENSE`.

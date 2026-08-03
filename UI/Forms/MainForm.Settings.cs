@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Diagnostics;
 using DSTVER.Core.Rendering;
+using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
 
@@ -331,11 +332,23 @@ namespace DSTVER.UI.Forms
             tree.Gap = compact ? 2 : 4;
         }
 
-        private static void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
+        private void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
         {
             ThemePalette palette = theme.Palette;
-            button.IconSvg = FluentIconCatalog.Get(iconId, button.Enabled ? palette.TextPrimary : palette.DisabledText);
+            int textHeight = TextRenderer.MeasureText(
+                "Ag",
+                button.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            bool hasIcon = BrandIconProvider.ApplyCommandIcon(
+                button,
+                iconId,
+                palette,
+                appSettings.CommandIconDisplay,
+                textHeight);
             button.IconPosition = AntdUI.TAlignMini.Left;
+            button.TextCenterHasIcon = true;
+            button.IconGap = hasIcon ? 0.35f : 0f;
             button.Radius = theme.Compact ? 4 : 6;
             button.BorderWidth = 1f;
             button.DefaultBorderColor = palette.Border;
@@ -399,9 +412,15 @@ namespace DSTVER.UI.Forms
                 measuredTextHeight,
                 UiStyler.IsCompact(appSettings) ? 8 : 10,
                 UiStyler.IsCompact(appSettings) ? 44 : 52);
+            int iconPixels = IconDisplaySettings.CalculatePixelSize(
+                appSettings.CommandIconDisplay,
+                measuredTextHeight);
+            int iconGap = iconPixels > 0 ? Math.Max(4, measuredTextHeight / 3) : 0;
+            targetHeight = Math.Max(targetHeight, iconPixels + 20);
             int contentMinimumWidth = Math.Max(
                 140,
-                measuredTextWidth + buttons.Max(button => button.Padding.Horizontal) + 12);
+                measuredTextWidth + iconPixels + iconGap +
+                buttons.Max(button => button.Padding.Horizontal) + 12);
             int availableWidth = exportButtonsFlow.ClientSize.Width -
                 exportButtonsFlow.Padding.Horizontal -
                 SystemInformation.VerticalScrollBarWidth -

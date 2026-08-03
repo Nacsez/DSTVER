@@ -3,10 +3,14 @@
 The installer consumes the validated `win-x64` self-contained publish directory. It never
 downloads application files or the .NET runtime on the target computer.
 
+The validated payload includes the Apache-2.0 project `LICENSE`, project `NOTICE`, dependency
+inventory, and a SHA-256-manifested `THIRD_PARTY_LICENSES` directory assembled from locked
+repository notices and exact restored runtime-package legal files.
+
 Use the release orchestrator from the repository root:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.2
 ```
 
 Release candidates normally require a clean Git worktree. `-AllowDirty` exists only for local
