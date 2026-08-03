@@ -400,6 +400,7 @@ public sealed class SettingsPersistenceTests
         ImportPath = $"writer:{index}",
         PartsPath = $"parts:{index}",
         ReverseScrollWheel = index % 2 == 0,
+        ProcessAllPartsOnImport = index % 2 != 0,
         BackgroundColor = "DarkGray",
         WindowColor = "Black",
         ThemeMode = "Dark",

@@ -62,7 +62,7 @@ namespace DSTVER.UI.Forms
                 ShowGeometryProgress(
                     "Loading cached geometry",
                     "Detailed geometry is already processed; preparing the viewport.");
-                if (projectTreeView.SelectedNode is TreeNode cachedNode &&
+                if (projectTreeView.SelectItem is AntdUI.TreeItem cachedNode &&
                     cachedNode.Tag is FileNode cachedFile)
                 {
                     cachedNode.Text = $"{cachedFile.FileName} [CACHED]";
@@ -266,10 +266,10 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            geometryProgressStatusLabel.Text = result.Value!.FromCache
+            statusBar.ShowProgress(result.Value!.FromCache
                 ? "Loading cached geometry"
-                : "Uploading geometry";
-            statusLabel.Text = result.Value.FromCache
+                : "Uploading geometry");
+            statusBar.Message = result.Value.FromCache
                 ? "Detailed geometry cache hit; preparing the viewport."
                 : "Detailed geometry finished in the background; preparing the viewport.";
             glControl.Invalidate();
@@ -505,10 +505,10 @@ namespace DSTVER.UI.Forms
             pendingGeometryUpload = null;
             HideGeometryProgress();
             string message = exception?.Message ?? "Unknown geometry processing error.";
-            statusLifecycleLabel.Text = "STATE: GEOMETRY ERROR";
+            statusBar.SetLifecycle("GEOMETRY ERROR");
             hudStatusLabel.Text = "State: GEOMETRY ERROR";
             SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
-            if (projectTreeView.SelectedNode is TreeNode selectedNode &&
+            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode &&
                 selectedNode.Tag is FileNode fileNode)
             {
                 selectedNode.Text = $"{fileNode.FileName} [GEOMETRY ERROR]";
@@ -522,19 +522,15 @@ namespace DSTVER.UI.Forms
 
         private void ShowGeometryProgress(string stage, string detail)
         {
-            geometryProgressStatusLabel.Text = stage;
-            geometryProgressStatusLabel.Visible = true;
-            geometryProgressBar.Style = ProgressBarStyle.Marquee;
-            geometryProgressBar.MarqueeAnimationSpeed = 24;
-            geometryProgressBar.Visible = true;
-            statusLabel.Text = detail;
-            statusLifecycleLabel.Text = "STATE: PROCESSING";
+            statusBar.ShowProgress(stage);
+            statusBar.Message = detail;
+            statusBar.SetLifecycle("PROCESSING");
             hudStatusLabel.Text = "State: PROCESSING";
         }
 
         private void UpdateGeometryProgress(GenerationWorkProgress update)
         {
-            geometryProgressStatusLabel.Text = update.Stage switch
+            string stage = update.Stage switch
             {
                 GenerationWorkStage.Queued => "Queued",
                 GenerationWorkStage.Building => "Building geometry",
@@ -543,31 +539,13 @@ namespace DSTVER.UI.Forms
                 GenerationWorkStage.Completed => "Geometry ready",
                 _ => "Processing geometry"
             };
-            if (update.TotalUnits > 0)
-            {
-                geometryProgressBar.Style = ProgressBarStyle.Blocks;
-                geometryProgressBar.MarqueeAnimationSpeed = 0;
-                geometryProgressBar.Minimum = 0;
-                geometryProgressBar.Maximum = 100;
-                geometryProgressBar.Value = Math.Clamp(
-                    (int)Math.Round(update.Fraction * 100d),
-                    0,
-                    100);
-            }
-            else
-            {
-                geometryProgressBar.Style = ProgressBarStyle.Marquee;
-                geometryProgressBar.MarqueeAnimationSpeed = 24;
-            }
-
-            statusLabel.Text = update.Message;
+            statusBar.ShowProgress(stage, update.TotalUnits > 0 ? update.Fraction : null);
+            statusBar.Message = update.Message;
         }
 
         private void HideGeometryProgress()
         {
-            geometryProgressBar.MarqueeAnimationSpeed = 0;
-            geometryProgressBar.Visible = false;
-            geometryProgressStatusLabel.Visible = false;
+            statusBar.HideProgress();
         }
 
         private void CancelGeometryProcessing()

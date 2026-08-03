@@ -4,6 +4,7 @@ namespace DSTVER.Infrastructure.Settings
 {
     public enum ThemeMode
     {
+        System,
         Light,
         Dark
     }
@@ -22,7 +23,13 @@ namespace DSTVER.Infrastructure.Settings
         SoftBorder,
         Separator,
         Danger,
-        Success
+        Success,
+        Warning,
+        Hover,
+        Pressed,
+        Selection,
+        Focus,
+        DisabledText
     }
 
     public sealed class ThemePalette
@@ -41,10 +48,31 @@ namespace DSTVER.Infrastructure.Settings
         public required Color Separator { get; init; }
         public required Color Danger { get; init; }
         public required Color Success { get; init; }
+        public required Color Warning { get; init; }
+        public required Color Hover { get; init; }
+        public required Color Pressed { get; init; }
+        public required Color Selection { get; init; }
+        public required Color Focus { get; init; }
+        public required Color DisabledText { get; init; }
+        public required Color SuccessBackground { get; init; }
+        public required Color WarningBackground { get; init; }
+        public required Color DangerBackground { get; init; }
         public required Color ViewportBackground { get; init; }
         public int BaseSpacing { get; init; } = 8;
         public int RowHeight { get; init; } = 30;
         public int CompactRowHeight { get; init; } = 24;
+    }
+
+    public sealed record ThemeContext(
+        ThemeMode Preference,
+        ThemeMode EffectiveMode,
+        ThemePalette Palette,
+        bool Compact,
+        string FontFamilyName,
+        float FontSize)
+    {
+        public Font CreateFont(FontStyle style = FontStyle.Regular) =>
+            new(FontFamilyName, FontSize, style);
     }
 
     public sealed class WorkspaceLayoutState

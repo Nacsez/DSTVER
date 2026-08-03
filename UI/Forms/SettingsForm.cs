@@ -1,34 +1,40 @@
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
+using DSTVER.UI.Controls;
 
 namespace DSTVER.UI.Forms
 {
     public partial class SettingsForm : Form
     {
+        private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
+        private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
+
         private readonly AppSettings appSettings;
         private readonly string iniFilePath;
-
-        private readonly TabControl tabs;
-
-        private readonly ComboBox themeModeCombo;
-        private readonly TextBox accentColorTextBox;
-        private readonly Button accentPickButton;
-        private readonly ComboBox densityCombo;
-        private readonly ComboBox fontSizeCombo;
+        private readonly AntdUI.Tabs tabs;
+        private readonly AntdUI.Select themeModeCombo;
+        private readonly AntdUI.Input accentColorTextBox;
+        private readonly AntdUI.ColorPicker accentPicker;
+        private readonly AntdUI.Select densityCombo;
+        private readonly AntdUI.Select fontSizeCombo;
+        private readonly TableLayoutPanel appearanceLayout;
+        private readonly TableLayoutPanel pathsLayout;
         private readonly Panel previewPanel;
         private readonly Label previewHeader;
         private readonly Label previewBody;
-        private readonly Button previewButton;
-
-        private readonly TextBox importPathTextBox;
-        private readonly TextBox partsPathTextBox;
-
-        private readonly CheckBox reverseScrollCheckBox;
-        private readonly CheckBox showLineNumbersCheckBox;
-        private readonly CheckBox showStatusHintsCheckBox;
-
-        private readonly CheckBox compactCommandBarCheckBox;
-        private readonly CheckBox resetLayoutCheckBox;
+        private readonly AntdUI.Input previewInput;
+        private readonly AntdUI.Checkbox previewCheck;
+        private readonly AntdUI.Button previewButton;
+        private readonly AntdUI.Input importPathTextBox;
+        private readonly AntdUI.Input partsPathTextBox;
+        private readonly AntdUI.Checkbox reverseScrollCheckBox;
+        private readonly AntdUI.Checkbox showLineNumbersCheckBox;
+        private readonly AntdUI.Checkbox showStatusHintsCheckBox;
+        private readonly AntdUI.Checkbox compactCommandBarCheckBox;
+        private readonly AntdUI.Checkbox processAllPartsOnImportCheckBox;
+        private readonly AntdUI.Checkbox resetLayoutCheckBox;
+        private readonly AntdUI.Button saveButton;
+        private readonly AntdUI.Button cancelButton;
 
         public SettingsForm(AppSettings settings, string iniPath)
         {
@@ -42,303 +48,314 @@ namespace DSTVER.UI.Forms
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(820, 560);
-            MinimumSize = new Size(760, 520);
+            ClientSize = new Size(860, 680);
+            MinimumSize = new Size(760, 640);
 
-            tabs = new TabControl { Dock = DockStyle.Fill };
+            var root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62f));
+            Controls.Add(root);
 
-            var appearanceTab = new TabPage("Appearance");
-            var pathsTab = new TabPage("Paths");
-            var interactionTab = new TabPage("Interaction");
-            var workspaceTab = new TabPage("Workspace");
+            tabs = new AntdUI.Tabs
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(8),
+                Gap = 8
+            };
+            var appearanceTab = new AntdUI.TabPage { Text = "Appearance", Padding = new Padding(16) };
+            var pathsTab = new AntdUI.TabPage { Text = "Paths", Padding = new Padding(16) };
+            var interactionTab = new AntdUI.TabPage { Text = "Interaction", Padding = new Padding(16) };
+            var workspaceTab = new AntdUI.TabPage { Text = "Workspace", Padding = new Padding(16) };
+            tabs.Pages.Add(appearanceTab);
+            tabs.Pages.Add(pathsTab);
+            tabs.Pages.Add(interactionTab);
+            tabs.Pages.Add(workspaceTab);
+            root.Controls.Add(tabs, 0, 0);
 
-            tabs.TabPages.AddRange(new[] { appearanceTab, pathsTab, interactionTab, workspaceTab });
-            Controls.Add(tabs);
-
-            using Font sizingFont = new("Segoe UI", appSettings.FontSize);
-            int measuredTextHeight = TextRenderer.MeasureText(
-                "Ag",
-                sizingFont,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
-            bool compactLayout = UiStyler.IsCompact(appSettings);
-            int styledButtonPaddingVertical = compactLayout ? 10 : 14;
-            int actionButtonHeight = UiLayoutMetrics.CalculateOccupiedTextControlHeight(
-                measuredTextHeight,
-                styledButtonPaddingVertical,
-                externalMarginVertical: 0,
-                borderHeight: 2,
-                minimumHeight: 34);
-            int footerHeight = Math.Max(64, actionButtonHeight + 30);
-            var footer = new Panel { Dock = DockStyle.Bottom, Height = footerHeight, Padding = new Padding(12) };
+            var footer = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = false,
+                Height = 62,
+                Padding = new Padding(12, 10, 12, 12),
+                Margin = Padding.Empty
+            };
             var footerFlow = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
                 AutoSize = true,
                 FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false
+                WrapContents = false,
+                Margin = Padding.Empty
             };
-
-            var saveButton = new Button { Text = "Save", Size = new Size(100, actionButtonHeight), DialogResult = DialogResult.OK };
-            var cancelButton = new Button { Text = "Cancel", Size = new Size(100, actionButtonHeight), DialogResult = DialogResult.Cancel };
+            saveButton = new AntdUI.Button
+            {
+                Text = "Save",
+                Size = new Size(104, 38),
+                Type = AntdUI.TTypeMini.Primary,
+                DialogResult = DialogResult.OK,
+                Radius = 6
+            };
+            cancelButton = new AntdUI.Button
+            {
+                Text = "Cancel",
+                Size = new Size(104, 38),
+                DialogResult = DialogResult.Cancel,
+                Radius = 6,
+                Margin = new Padding(0, 0, 8, 0)
+            };
             saveButton.Click += SaveButton_Click;
             footerFlow.Controls.Add(saveButton);
             footerFlow.Controls.Add(cancelButton);
             footer.Controls.Add(footerFlow);
-            Controls.Add(footer);
-
+            root.Controls.Add(footer, 0, 1);
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            // Appearance tab
-            var appLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 6,
-                Padding = new Padding(18, 16, 18, 16)
-            };
-            int rowHeight = UiLayoutMetrics.CalculateOccupiedTextControlHeight(
-                measuredTextHeight,
-                styledButtonPaddingVertical,
-                externalMarginVertical: 12,
-                borderHeight: 2,
-                minimumHeight: 40);
-            appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
-            appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            appLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, Math.Max(30, rowHeight - 8)));
-            appLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            appearanceTab.Controls.Add(appLayout);
-
-            themeModeCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(6, 6, 6, 6) };
-            themeModeCombo.Items.AddRange(new object[] { "Light", "Dark" });
+            appearanceLayout = CreateFormLayout(rowCount: 6);
+            appearanceTab.Controls.Add(appearanceLayout);
+            themeModeCombo = CreateSelect(ThemeChoices);
+            accentColorTextBox = CreateInput("#007ACC");
+            accentPicker = new AntdUI.ColorPicker { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
+            densityCombo = CreateSelect(DensityChoices);
+            fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
             themeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
-
-            accentColorTextBox = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "#0F6CBD", Margin = new Padding(6, 6, 6, 6) };
-            accentColorTextBox.TextChanged += (_, _) => ApplyPreview();
-            accentPickButton = new Button { Text = "Pick...", Dock = DockStyle.Fill, Margin = new Padding(0, 6, 6, 6) };
-            accentPickButton.Click += AccentPickButton_Click;
-
-            densityCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(6, 6, 6, 6) };
-            densityCombo.Items.AddRange(new object[] { "Comfortable", "Compact" });
             densityCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
-
-            fontSizeCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(6, 6, 6, 6) };
-            for (int pt = 8; pt <= 18; pt++) fontSizeCombo.Items.Add(pt.ToString());
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            accentColorTextBox.TextChanged += (_, _) => SyncAccentAndPreview(fromPicker: false);
+            accentPicker.ValueChanged += (_, _) => SyncAccentAndPreview(fromPicker: true);
 
-            previewPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14), Margin = new Padding(0, 4, 0, 0) };
-            previewHeader = new Label { Text = "Preview Header", AutoSize = true, Font = new Font("Segoe UI", 11, FontStyle.Bold) };
-            previewBody = new Label
-            {
-                AutoSize = true,
-                Text = "Industrial CAD style preview with current theme tokens."
-            };
-            previewButton = new Button
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                MinimumSize = new Size(130, actionButtonHeight),
-                Text = "Action"
-            };
+            previewPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16), Margin = new Padding(4, 8, 4, 4) };
+            previewHeader = new Label { Text = "Component preview", AutoSize = true };
+            previewBody = new Label { Text = "CAD workspace surfaces use a quiet neutral hierarchy.", AutoSize = true };
+            previewInput = CreateInput("Search parts and DSTV lines");
+            previewInput.Text = "W12×26 - BEAM-104";
+            previewInput.Dock = DockStyle.None;
+            previewInput.Size = new Size(320, 36);
+            previewCheck = new AntdUI.Checkbox { Text = "Show viewport overlays", Checked = true, AutoSize = true };
+            previewButton = new AntdUI.Button { Text = "Primary action", Type = AntdUI.TTypeMini.Primary, Size = new Size(150, 38), Radius = 6 };
             var previewLayout = new FlowLayoutPanel
             {
-                AutoScroll = true,
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
-                WrapContents = false
+                WrapContents = false,
+                AutoScroll = false,
+                Padding = Padding.Empty
             };
-            previewHeader.Margin = new Padding(0, 0, 0, 8);
+            previewHeader.Margin = new Padding(0, 0, 0, 6);
             previewBody.Margin = new Padding(0, 0, 0, 12);
-            previewButton.Margin = Padding.Empty;
+            previewInput.Margin = new Padding(0, 0, 0, 10);
+            previewCheck.Margin = new Padding(0, 0, 0, 12);
             previewLayout.Controls.Add(previewHeader);
             previewLayout.Controls.Add(previewBody);
+            previewLayout.Controls.Add(previewInput);
+            previewLayout.Controls.Add(previewCheck);
             previewLayout.Controls.Add(previewButton);
             previewPanel.Controls.Add(previewLayout);
 
-            appLayout.Controls.Add(new Label { Text = "Theme Mode", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 10, 8, 0) }, 0, 0);
-            appLayout.Controls.Add(themeModeCombo, 1, 0);
-            appLayout.SetColumnSpan(themeModeCombo, 2);
+            AddFormRow(appearanceLayout, 0, "Theme mode", themeModeCombo, span: 2);
+            AddFormRow(appearanceLayout, 1, "Accent color", accentColorTextBox, accentPicker);
+            AddFormRow(appearanceLayout, 2, "UI density", densityCombo, span: 2);
+            AddFormRow(appearanceLayout, 3, "Font size", fontSizeCombo, span: 2);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 4);
+            appearanceLayout.Controls.Add(previewPanel, 0, 5);
+            appearanceLayout.SetColumnSpan(previewPanel, 3);
 
-            appLayout.Controls.Add(new Label { Text = "Accent Color", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 10, 8, 0) }, 0, 1);
-            appLayout.Controls.Add(accentColorTextBox, 1, 1);
-            appLayout.Controls.Add(accentPickButton, 2, 1);
-
-            appLayout.Controls.Add(new Label { Text = "UI Density", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 10, 8, 0) }, 0, 2);
-            appLayout.Controls.Add(densityCombo, 1, 2);
-            appLayout.SetColumnSpan(densityCombo, 2);
-
-            appLayout.Controls.Add(new Label { Text = "Font Size", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 10, 8, 0) }, 0, 3);
-            appLayout.Controls.Add(fontSizeCombo, 1, 3);
-            appLayout.SetColumnSpan(fontSizeCombo, 2);
-
-            appLayout.Controls.Add(new Label { Text = "Live Preview", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 8, 0) }, 0, 4);
-            appLayout.SetColumnSpan(previewPanel, 3);
-            appLayout.Controls.Add(previewPanel, 0, 5);
-
-            // Paths tab
-            var pathsLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 3,
-                Padding = new Padding(16)
-            };
-            pathsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
-            pathsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            pathsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+            pathsLayout = CreateFormLayout(rowCount: 2, fillLastRow: false);
+            pathsLayout.Dock = DockStyle.Top;
+            pathsLayout.AutoSize = true;
             pathsTab.Controls.Add(pathsLayout);
-
-            importPathTextBox = new TextBox { Dock = DockStyle.Fill };
-            partsPathTextBox = new TextBox { Dock = DockStyle.Fill };
-            var browseImportButton = new Button { Text = "Browse...", Dock = DockStyle.Fill };
-            var browsePartsButton = new Button { Text = "Browse...", Dock = DockStyle.Fill };
+            importPathTextBox = CreateInput("Folder containing NC1 files");
+            partsPathTextBox = CreateInput("Parts-list folder");
+            var browseImportButton = CreateSecondaryButton("Browse…");
+            var browsePartsButton = CreateSecondaryButton("Browse…");
             browseImportButton.Click += (_, _) => BrowseFolderInto(importPathTextBox, "Select Import Path");
             browsePartsButton.Click += (_, _) => BrowseFolderInto(partsPathTextBox, "Select Parts Path");
+            AddFormRow(pathsLayout, 0, "Import path", importPathTextBox, browseImportButton);
+            AddFormRow(pathsLayout, 1, "Parts path", partsPathTextBox, browsePartsButton);
 
-            pathsLayout.Controls.Add(new Label { Text = "Import Path", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
-            pathsLayout.Controls.Add(importPathTextBox, 1, 0);
-            pathsLayout.Controls.Add(browseImportButton, 2, 0);
-
-            pathsLayout.Controls.Add(new Label { Text = "Parts Path", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
-            pathsLayout.Controls.Add(partsPathTextBox, 1, 1);
-            pathsLayout.Controls.Add(browsePartsButton, 2, 1);
-
-            // Interaction tab
-            var interactionLayout = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Padding = new Padding(16),
-                AutoScroll = true
-            };
+            var interactionLayout = CreateOptionsLayout();
             interactionTab.Controls.Add(interactionLayout);
-
-            reverseScrollCheckBox = new CheckBox { Text = "Reverse scroll wheel for zoom", AutoSize = true };
-            showLineNumbersCheckBox = new CheckBox { Text = "Show line numbers in DSTV inspector", AutoSize = true };
-            showStatusHintsCheckBox = new CheckBox { Text = "Show status hints in status bar", AutoSize = true };
-            var shortcutLabel = new Label
-            {
-                AutoSize = true,
-                Text = "Shortcuts: Ctrl+O Open Files, Ctrl+K Command Search, F12 Screenshot"
-            };
-
+            reverseScrollCheckBox = CreateCheckbox("Reverse scroll wheel for zoom");
+            showLineNumbersCheckBox = CreateCheckbox("Show line numbers in DSTV inspector");
+            showStatusHintsCheckBox = CreateCheckbox("Show status hints in status bar");
             interactionLayout.Controls.Add(reverseScrollCheckBox);
             interactionLayout.Controls.Add(showLineNumbersCheckBox);
             interactionLayout.Controls.Add(showStatusHintsCheckBox);
-            interactionLayout.Controls.Add(new Label { Height = 10, Width = 10 });
-            interactionLayout.Controls.Add(shortcutLabel);
-
-            // Workspace tab
-            var workspaceLayout = new FlowLayoutPanel
+            interactionLayout.Controls.Add(new Label
             {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Padding = new Padding(16),
-                AutoScroll = true
-            };
+                AutoSize = true,
+                Margin = new Padding(0, 14, 0, 0),
+                Text = "Shortcuts: Ctrl+O Open Files  ·  Ctrl+K Command Search  ·  F12 Screenshot"
+            });
+
+            var workspaceLayout = CreateOptionsLayout();
             workspaceTab.Controls.Add(workspaceLayout);
-
-            compactCommandBarCheckBox = new CheckBox { Text = "Use compact ribbon layout", AutoSize = true };
-            resetLayoutCheckBox = new CheckBox { Text = "Reset workspace layout on save", AutoSize = true };
-
+            compactCommandBarCheckBox = CreateCheckbox("Use compact command-bar layout");
+            processAllPartsOnImportCheckBox = CreateCheckbox("Process all parts on import");
+            resetLayoutCheckBox = CreateCheckbox("Reset workspace layout on save");
             workspaceLayout.Controls.Add(compactCommandBarCheckBox);
+            workspaceLayout.Controls.Add(processAllPartsOnImportCheckBox);
+            workspaceLayout.Controls.Add(new Label
+            {
+                AutoSize = true,
+                MaximumSize = new Size(680, 0),
+                Margin = new Padding(24, 0, 0, 12),
+                Text = "Sequentially processes every part in a multi-file import. Large batches may take longer."
+            });
             workspaceLayout.Controls.Add(resetLayoutCheckBox);
 
             LoadCurrentSettingsIntoControls();
             ApplyThemeFromSettings();
+            NativeWindowTheme.TrackSystemTheme(this, BuildPreviewSettings, ApplyPreview);
             ApplyPreview();
+            FormClosed += (_, _) => ThemeManager.ConfigureAntdUi(ThemeManager.GetContext(appSettings));
         }
 
         private void LoadCurrentSettingsIntoControls()
         {
-            themeModeCombo.SelectedItem = appSettings.ThemeMode;
-            if (themeModeCombo.SelectedIndex < 0) themeModeCombo.SelectedIndex = 0;
-
+            SelectValue(themeModeCombo, ThemeChoices, appSettings.ThemeMode, fallbackIndex: 0);
             accentColorTextBox.Text = appSettings.AccentColor;
-
-            densityCombo.SelectedItem = appSettings.UiDensity;
-            if (densityCombo.SelectedIndex < 0) densityCombo.SelectedItem = "Comfortable";
-
-            fontSizeCombo.SelectedItem = appSettings.FontSize.ToString();
-            if (fontSizeCombo.SelectedIndex < 0) fontSizeCombo.SelectedItem = "10";
-
+            if (ThemeManager.TryParseHexColor(appSettings.AccentColor, out Color accent)) accentPicker.Value = accent;
+            SelectValue(densityCombo, DensityChoices, appSettings.UiDensity, fallbackIndex: 0);
+            SelectValue(fontSizeCombo, Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray(), appSettings.FontSize.ToString(), fallbackIndex: 2);
             importPathTextBox.Text = appSettings.ImportPath;
             partsPathTextBox.Text = appSettings.PartsPath;
-
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
             showStatusHintsCheckBox.Checked = appSettings.ShowStatusHints;
-
             compactCommandBarCheckBox.Checked = appSettings.UseCompactCommandBar;
+            processAllPartsOnImportCheckBox.Checked = appSettings.ProcessAllPartsOnImport;
             resetLayoutCheckBox.Checked = false;
         }
 
-        private void AccentPickButton_Click(object? sender, EventArgs e)
+        private void SyncAccentAndPreview(bool fromPicker)
         {
-            using var dialog = new ColorDialog();
-            if (!ThemeManager.TryParseHexColor(accentColorTextBox.Text, out Color current))
+            if (fromPicker)
             {
-                current = ColorTranslator.FromHtml("#0F6CBD");
+                string value = $"#{accentPicker.Value.R:X2}{accentPicker.Value.G:X2}{accentPicker.Value.B:X2}";
+                if (!string.Equals(accentColorTextBox.Text, value, StringComparison.OrdinalIgnoreCase)) accentColorTextBox.Text = value;
             }
-            dialog.Color = current;
+            else if (ThemeManager.TryParseHexColor(accentColorTextBox.Text, out Color color) && accentPicker.Value != color)
+            {
+                accentPicker.Value = color;
+            }
 
-            if (dialog.ShowDialog() == DialogResult.OK)
-            {
-                accentColorTextBox.Text = $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
-            }
+            ApplyPreview();
         }
 
-        private void BrowseFolderInto(TextBox box, string description)
+        private void BrowseFolderInto(AntdUI.Input box, string description)
         {
             using var folderDialog = new FolderBrowserDialog { Description = description };
-            if (folderDialog.ShowDialog() == DialogResult.OK)
-            {
-                box.Text = folderDialog.SelectedPath;
-            }
+            if (folderDialog.ShowDialog() == DialogResult.OK) box.Text = folderDialog.SelectedPath;
         }
 
         private void ApplyPreview()
         {
-            var previewSettings = new AppSettings
-            {
-                ThemeMode = themeModeCombo.SelectedItem?.ToString() ?? "Light",
-                AccentColor = accentColorTextBox.Text,
-                UiDensity = densityCombo.SelectedItem?.ToString() ?? "Comfortable",
-                FontSize = int.TryParse(fontSizeCombo.SelectedItem?.ToString(), out int fs) ? fs : 10
-            };
-
-            var palette = ThemeManager.GetPalette(previewSettings);
-            bool compact = UiStyler.IsCompact(previewSettings);
-
+            AppSettings previewSettings = BuildPreviewSettings();
+            ThemeContext theme = ThemeManager.GetContext(previewSettings);
+            ThemePalette palette = theme.Palette;
+            bool compact = theme.Compact;
+            ApplySettingsTheme(theme);
             UiStyler.ApplyCardStyle(previewPanel, palette, compact);
-            previewHeader.ForeColor = palette.TextPrimary;
+            int previewPadding = theme.FontSize >= 14f ? 10 : 16;
+            previewPanel.Padding = new Padding(previewPadding);
+            previewHeader.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 4 : 6);
+            previewBody.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 8 : 12);
+            previewInput.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 6 : 10);
+            previewCheck.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 8 : 12);
             previewHeader.BackColor = Color.Transparent;
-            previewBody.ForeColor = palette.TextMuted;
+            previewHeader.ForeColor = palette.TextPrimary;
             previewBody.BackColor = Color.Transparent;
-            UiStyler.ApplyPrimaryButtonStyle(previewButton, palette, compact);
-
-            Font previewFont = new Font("Segoe UI", previewSettings.FontSize);
-            previewHeader.Font = new Font(previewFont, FontStyle.Bold);
-            previewBody.Font = previewFont;
-            previewButton.Font = previewFont;
+            previewBody.ForeColor = palette.TextMuted;
+            previewHeader.Font = new Font(theme.FontFamilyName, theme.FontSize + 1f, FontStyle.Bold);
+            previewBody.Font = theme.CreateFont();
+            ApplyInputTheme(previewInput, palette, compact);
+            ApplyCheckboxTheme(previewCheck, palette);
+            ApplyButtonTheme(previewButton, palette, compact, primary: true);
+            previewButton.Width = Math.Max(150, TextRenderer.MeasureText(previewButton.Text, previewButton.Font).Width + 28);
         }
+
+        private AppSettings BuildPreviewSettings() => new()
+        {
+            ThemeMode = SelectedText(themeModeCombo, "System"),
+            AccentColor = accentColorTextBox.Text,
+            UiDensity = SelectedText(densityCombo, "Comfortable"),
+            FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10
+        };
 
         private void ApplyThemeFromSettings()
         {
-            var palette = ThemeManager.GetPalette(appSettings);
-            bool compact = UiStyler.IsCompact(appSettings);
-            Font font = new Font("Segoe UI", appSettings.FontSize);
-            FontManager.ApplyGlobalFont(this, font);
-            UiStyler.ApplyTheme(this, palette, compact);
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            ApplySettingsTheme(theme);
+        }
+
+        private void ApplySettingsTheme(ThemeContext theme)
+        {
+            ThemePalette palette = theme.Palette;
+            ThemeManager.ConfigureAntdUi(theme);
+            NativeWindowTheme.Apply(this, theme);
+            FontManager.ApplyGlobalFont(this, theme.CreateFont());
+            UiStyler.ApplyTheme(this, palette, theme.Compact);
+
+            tabs.Fill = palette.Accent;
+            tabs.FillActive = palette.Pressed;
+            tabs.FillHover = palette.Hover;
+            tabs.ForeColor = palette.TextPrimary;
+            tabs.Type = AntdUI.TabType.Line;
+            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
+            foreach (AntdUI.Checkbox checkbox in new[] { reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
+            ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
+            ApplyButtonTheme(cancelButton, palette, theme.Compact, primary: false);
+
+            int textHeight = TextRenderer.MeasureText(
+                "Ag",
+                theme.CreateFont(),
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            int fieldRowHeight = Math.Max(42, textHeight + 16);
+            appearanceLayout.ColumnStyles[0].Width = Math.Max(
+                160,
+                TextRenderer.MeasureText("Theme mode", theme.CreateFont()).Width + 32);
+            for (int row = 0; row < appearanceLayout.RowCount - 1; row++)
+            {
+                appearanceLayout.RowStyles[row].SizeType = SizeType.Absolute;
+                appearanceLayout.RowStyles[row].Height = fieldRowHeight;
+            }
+            int pathRowHeight = Math.Max(48, textHeight + 18);
+            pathsLayout.ColumnStyles[0].Width = Math.Max(
+                160,
+                TextRenderer.MeasureText("Parts path", theme.CreateFont()).Width + 32);
+            pathsLayout.ColumnStyles[2].Width = Math.Max(
+                116,
+                TextRenderer.MeasureText("Browse…", theme.CreateFont()).Width + 32);
+            foreach (RowStyle rowStyle in pathsLayout.RowStyles)
+            {
+                rowStyle.SizeType = SizeType.Absolute;
+                rowStyle.Height = pathRowHeight;
+            }
+            pathsLayout.Height = pathRowHeight * pathsLayout.RowCount;
+            int heightExpansion = Math.Max(0, (int)Math.Ceiling((theme.FontSize - 10f) * 8f));
+            MinimumSize = new Size(760, 640 + heightExpansion);
+            int requiredClientHeight = 680 + heightExpansion;
+            if (ClientSize.Height < requiredClientHeight)
+            {
+                ClientSize = new Size(ClientSize.Width, requiredClientHeight);
+            }
+            int buttonHeight = Math.Max(38, textHeight + 14);
+            saveButton.Height = buttonHeight;
+            cancelButton.Height = buttonHeight;
+            previewInput.Height = Math.Max(36, textHeight + 14);
+            previewButton.Height = buttonHeight;
         }
 
         private void SaveButton_Click(object? sender, EventArgs e)
@@ -346,43 +363,150 @@ namespace DSTVER.UI.Forms
             string accent = accentColorTextBox.Text.Trim();
             if (!ThemeManager.TryParseHexColor(accent, out _))
             {
-                MessageBox.Show("Accent color must be a valid hex color (example: #0F6CBD).", "Invalid Accent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ThemedDialog.Warning(this, "Invalid Accent", "Accent color must be a valid hex color (example: #007ACC).");
                 DialogResult = DialogResult.None;
                 return;
             }
 
-            appSettings.ThemeMode = themeModeCombo.SelectedItem?.ToString() ?? "Light";
+            appSettings.ThemeMode = SelectedText(themeModeCombo, "System");
             appSettings.AccentColor = accent;
-            appSettings.UiDensity = densityCombo.SelectedItem?.ToString() ?? "Comfortable";
-            appSettings.FontSize = int.TryParse(fontSizeCombo.SelectedItem?.ToString(), out int fontSize) ? fontSize : appSettings.FontSize;
-
+            appSettings.UiDensity = SelectedText(densityCombo, "Comfortable");
+            appSettings.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : appSettings.FontSize;
             appSettings.ImportPath = importPathTextBox.Text;
             appSettings.PartsPath = partsPathTextBox.Text;
-
             appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;
             appSettings.ShowLineNumbers = showLineNumbersCheckBox.Checked;
             appSettings.ShowStatusHints = showStatusHintsCheckBox.Checked;
             appSettings.UseCompactCommandBar = compactCommandBarCheckBox.Checked;
-
-            if (resetLayoutCheckBox.Checked)
-            {
-                appSettings.LastWorkspaceLayout = string.Empty;
-            }
+            appSettings.ProcessAllPartsOnImport = processAllPartsOnImportCheckBox.Checked;
+            if (resetLayoutCheckBox.Checked) appSettings.LastWorkspaceLayout = string.Empty;
 
             SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, iniFilePath);
             if (!saveResult.Succeeded)
             {
-                string message = string.Join(
-                    Environment.NewLine,
-                    saveResult.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
-                MessageBox.Show(
-                    this,
-                    $"Settings were not saved. The previous file was preserved.{Environment.NewLine}{Environment.NewLine}{message}",
-                    "Settings Save Failed",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                string message = string.Join(Environment.NewLine, saveResult.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
+                ThemedDialog.Error(this, "Settings Save Failed", $"Settings were not saved. The previous file was preserved.{Environment.NewLine}{Environment.NewLine}{message}");
                 DialogResult = DialogResult.None;
             }
+        }
+
+        private static TableLayoutPanel CreateFormLayout(int rowCount, bool fillLastRow = true)
+        {
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = rowCount, Padding = Padding.Empty };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+            for (int index = 0; index < rowCount; index++)
+            {
+                bool isFillRow = fillLastRow && index == rowCount - 1;
+                layout.RowStyles.Add(isFillRow
+                    ? new RowStyle(SizeType.Percent, 100f)
+                    : new RowStyle(SizeType.Absolute, 48));
+            }
+            return layout;
+        }
+
+        private static FlowLayoutPanel CreateOptionsLayout() => new()
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = false,
+            Padding = new Padding(4)
+        };
+
+        private static AntdUI.Select CreateSelect(IEnumerable<string> items)
+        {
+            var select = new AntdUI.Select { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
+            foreach (string item in items) select.Items.Add(item);
+            return select;
+        }
+
+        private static AntdUI.Input CreateInput(string placeholder) => new()
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4),
+            PlaceholderText = placeholder,
+            AllowClear = true,
+            Radius = 6
+        };
+
+        private static AntdUI.Button CreateSecondaryButton(string text) => new()
+        {
+            Text = text,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4),
+            Radius = 6
+        };
+
+        private static AntdUI.Checkbox CreateCheckbox(string text) => new()
+        {
+            Text = text,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 12)
+        };
+
+        private static Label CreateLabel(string text) => new()
+        {
+            Text = text,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(4, 8, 8, 4)
+        };
+
+        private static void AddFormRow(TableLayoutPanel layout, int row, string label, Control input, Control? action = null, int span = 1)
+        {
+            layout.Controls.Add(CreateLabel(label), 0, row);
+            layout.Controls.Add(input, 1, row);
+            if (action is not null) layout.Controls.Add(action, 2, row);
+            else if (span > 1) layout.SetColumnSpan(input, span);
+        }
+
+        private static void SelectValue(AntdUI.Select select, IReadOnlyList<string> options, string value, int fallbackIndex)
+        {
+            int selected = -1;
+            for (int index = 0; index < options.Count; index++)
+            {
+                if (string.Equals(options[index], value, StringComparison.OrdinalIgnoreCase))
+                {
+                    selected = index;
+                    break;
+                }
+            }
+            select.SelectedIndex = selected >= 0 ? selected : Math.Clamp(fallbackIndex, 0, options.Count - 1);
+        }
+
+        private static string SelectedText(AntdUI.Select select, string fallback) =>
+            select.SelectedValue?.ToString() ?? select.Text ?? fallback;
+
+        private static void ApplyInputTheme(AntdUI.Input input, ThemePalette palette, bool compact)
+        {
+            input.BackColor = palette.InputSurface;
+            input.ForeColor = palette.TextPrimary;
+            input.BorderColor = palette.Border;
+            input.BorderHover = palette.Hover;
+            input.BorderActive = palette.Focus;
+            input.Radius = compact ? 4 : 6;
+        }
+
+        private static void ApplyCheckboxTheme(AntdUI.Checkbox checkbox, ThemePalette palette)
+        {
+            checkbox.BackColor = Color.Transparent;
+            checkbox.ForeColor = palette.TextPrimary;
+        }
+
+        private static void ApplyButtonTheme(AntdUI.Button button, ThemePalette palette, bool compact, bool primary)
+        {
+            button.Radius = compact ? 4 : 6;
+            button.Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default;
+            button.BackColor = primary ? palette.Accent : palette.Card;
+            button.BackHover = primary ? palette.Hover : palette.Hover;
+            button.BackActive = primary ? palette.Pressed : palette.Pressed;
+            button.ForeColor = primary ? ThemeManager.GetReadableTextColor(palette.Accent) : palette.TextPrimary;
+            button.ForeHover = palette.TextPrimary;
+            button.ForeActive = palette.TextPrimary;
+            button.BorderWidth = 1f;
+            button.DefaultBorderColor = palette.Border;
         }
     }
 }

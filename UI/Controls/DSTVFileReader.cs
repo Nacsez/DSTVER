@@ -5,6 +5,7 @@ namespace DSTVER.UI.Controls
     public partial class DSTVFileReader : UserControl
     {
         private readonly List<(int Number, string Text)> allLines = new();
+        private List<LineRow> visibleLines = new();
         private bool showLineNumbers = true;
 
         public event EventHandler<int>? LineSelected;
@@ -32,8 +33,9 @@ namespace DSTVER.UI.Controls
         public void Clear()
         {
             allLines.Clear();
-            linesListView.Items.Clear();
-            lineDetailTextBox.Clear();
+            visibleLines.Clear();
+            linesListView.DataSource = null;
+            lineDetailTextBox.Text = string.Empty;
             lineCountLabel.Text = "0 lines";
         }
 
@@ -48,14 +50,13 @@ namespace DSTVER.UI.Controls
         {
             get
             {
-                if (linesListView.SelectedItems.Count == 0)
+                int rowIndex = linesListView.SelectedIndex - 1;
+                if (rowIndex < 0 || rowIndex >= visibleLines.Count)
                 {
                     return null;
                 }
 
-                return linesListView.SelectedItems[0].SubItems.Count > 1
-                    ? linesListView.SelectedItems[0].SubItems[1].Text
-                    : null;
+                return visibleLines[rowIndex].Text;
             }
         }
 
@@ -69,12 +70,32 @@ namespace DSTVER.UI.Controls
             lineCountLabel.ForeColor = palette.TextMuted;
             detailHeaderLabel.ForeColor = palette.TextMuted;
             lineSearchTextBox.BackColor = palette.InputSurface;
+            lineSearchTextBox.ForeColor = palette.TextPrimary;
+            lineSearchTextBox.BorderColor = palette.Border;
+            lineSearchTextBox.BorderHover = palette.Hover;
+            lineSearchTextBox.BorderActive = palette.Focus;
+            lineSearchTextBox.Radius = compact ? 4 : 6;
             lineDetailTextBox.BackColor = palette.Card;
+            lineDetailTextBox.ForeColor = palette.TextPrimary;
+            lineDetailTextBox.BorderColor = palette.SoftBorder;
+            lineDetailTextBox.BorderHover = palette.SoftBorder;
+            lineDetailTextBox.BorderActive = palette.Focus;
+            lineDetailTextBox.Radius = compact ? 4 : 6;
             linesListView.BackColor = palette.Card;
             linesListView.ForeColor = palette.TextPrimary;
-            linesListView.BorderStyle = BorderStyle.None;
-            linesListView.GridLines = false;
-            linesListView.OwnerDraw = false;
+            linesListView.ColumnBack = palette.Chrome;
+            linesListView.ColumnFore = palette.TextPrimary;
+            linesListView.BorderColor = palette.SoftBorder;
+            linesListView.RowHoverBg = palette.Hover;
+            linesListView.RowSelectedBg = palette.Selection;
+            linesListView.RowSelectedFore = palette.TextPrimary;
+            linesListView.CellFocusedBg = palette.Selection;
+            linesListView.CellFocusedBorder = palette.Focus;
+            int rowHeight = Math.Max(
+                compact ? palette.CompactRowHeight : palette.RowHeight,
+                TextRenderer.MeasureText("Ag", Font).Height + (compact ? 6 : 10));
+            linesListView.RowHeight = rowHeight;
+            linesListView.RowHeightHeader = rowHeight + (compact ? 4 : 6);
             UpdateResponsiveMetrics();
         }
 
@@ -85,15 +106,16 @@ namespace DSTVER.UI.Controls
 
         private void linesListView_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (linesListView.SelectedItems.Count == 0)
+            int rowIndex = linesListView.SelectedIndex - 1;
+            if (rowIndex < 0 || rowIndex >= visibleLines.Count)
             {
-                lineDetailTextBox.Clear();
+                lineDetailTextBox.Text = string.Empty;
                 return;
             }
 
-            ListViewItem item = linesListView.SelectedItems[0];
-            int lineNumber = (int)item.Tag!;
-            string lineText = item.SubItems.Count > 1 ? item.SubItems[1].Text : string.Empty;
+            LineRow item = visibleLines[rowIndex];
+            int lineNumber = item.SourceNumber;
+            string lineText = item.Text;
 
             lineDetailTextBox.Text =
                 $"Line: {lineNumber}{Environment.NewLine}" +
@@ -114,27 +136,14 @@ namespace DSTVER.UI.Controls
                 filtered = filtered.Where(l => l.Text.Contains(query, StringComparison.OrdinalIgnoreCase));
             }
 
-            var filteredList = filtered.ToList();
-
-            linesListView.BeginUpdate();
-            linesListView.Items.Clear();
-
-            foreach (var line in filteredList)
-            {
-                string lineNumberText = showLineNumbers ? line.Number.ToString() : string.Empty;
-                var item = new ListViewItem(lineNumberText)
-                {
-                    Tag = line.Number
-                };
-                item.SubItems.Add(line.Text);
-                linesListView.Items.Add(item);
-            }
-
-            linesListView.EndUpdate();
-            lineCountLabel.Text = $"{filteredList.Count} lines";
+            visibleLines = filtered
+                .Select(line => new LineRow(showLineNumbers ? line.Number.ToString() : string.Empty, line.Text, line.Number))
+                .ToList();
+            linesListView.DataSource = visibleLines;
+            lineCountLabel.Text = $"{visibleLines.Count} lines";
             UpdateColumnWidths();
 
-            if (filteredList.Count == 0)
+            if (visibleLines.Count == 0)
             {
                 lineDetailTextBox.Text = string.Empty;
             }
@@ -159,24 +168,11 @@ namespace DSTVER.UI.Controls
 
         private void UpdateColumnWidths()
         {
-            int largestLineNumber = Math.Max(1, allLines.Count);
-            int lineNumberWidth = showLineNumbers
-                ? Math.Max(
-                    55,
-                    TextRenderer.MeasureText(
-                        largestLineNumber.ToString(),
-                        linesListView.Font,
-                        Size.Empty,
-                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width + 20)
-                : 0;
-            lineNoColumn.Width = lineNumberWidth;
-
-            int availableWidth =
-                linesListView.ClientSize.Width -
-                lineNumberWidth -
-                SystemInformation.VerticalScrollBarWidth -
-                6;
-            lineTextColumn.Width = Math.Max(120, availableWidth);
+            AntdUI.Column numberColumn = linesListView.Columns[0];
+            numberColumn.Visible = showLineNumbers;
+            numberColumn.Width = showLineNumbers ? "64" : "0";
         }
+
+        private sealed record LineRow(string Number, string Text, int SourceNumber);
     }
 }

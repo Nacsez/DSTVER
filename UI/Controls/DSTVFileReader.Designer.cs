@@ -21,13 +21,11 @@ namespace DSTVER.UI.Controls
             layoutRoot = new TableLayoutPanel();
             searchPanel = new TableLayoutPanel();
             lineSearchLabel = new Label();
-            lineSearchTextBox = new TextBox();
+            lineSearchTextBox = new AntdUI.Input();
             lineCountLabel = new Label();
-            linesListView = new ListView();
-            lineNoColumn = new ColumnHeader();
-            lineTextColumn = new ColumnHeader();
+            linesListView = new AntdUI.Table();
             detailHeaderLabel = new Label();
-            lineDetailTextBox = new TextBox();
+            lineDetailTextBox = new AntdUI.Input();
             layoutRoot.SuspendLayout();
             searchPanel.SuspendLayout();
             SuspendLayout();
@@ -111,30 +109,19 @@ namespace DSTVER.UI.Controls
             // 
             // linesListView
             // 
-            linesListView.Columns.AddRange(new ColumnHeader[] { lineNoColumn, lineTextColumn });
+            linesListView.Columns.Add(new AntdUI.Column("Number", "#") { Width = "64" });
+            linesListView.Columns.Add(new AntdUI.Column("Text", "Line") { Width = "auto" });
             linesListView.Dock = DockStyle.Fill;
-            linesListView.FullRowSelect = true;
-            linesListView.GridLines = true;
-            linesListView.HideSelection = false;
+            linesListView.EmptyText = "No matching DSTV lines";
+            linesListView.FixedHeader = true;
             linesListView.Location = new Point(8, 77);
             linesListView.Margin = new Padding(8, 8, 8, 8);
-            linesListView.MultiSelect = false;
+            linesListView.MultipleRows = false;
             linesListView.Name = "linesListView";
             linesListView.Size = new Size(528, 306);
             linesListView.TabIndex = 1;
-            linesListView.UseCompatibleStateImageBehavior = false;
-            linesListView.View = View.Details;
-            linesListView.SelectedIndexChanged += linesListView_SelectedIndexChanged;
-            // 
-            // lineNoColumn
-            // 
-            lineNoColumn.Text = "#";
-            lineNoColumn.Width = 55;
-            // 
-            // lineTextColumn
-            // 
-            lineTextColumn.Text = "Line";
-            lineTextColumn.Width = 450;
+            linesListView.VirtualMode = true;
+            linesListView.SelectIndexChanged += linesListView_SelectedIndexChanged;
             // 
             // detailHeaderLabel
             // 
@@ -154,7 +141,6 @@ namespace DSTVER.UI.Controls
             lineDetailTextBox.Multiline = true;
             lineDetailTextBox.Name = "lineDetailTextBox";
             lineDetailTextBox.ReadOnly = true;
-            lineDetailTextBox.ScrollBars = ScrollBars.Vertical;
             lineDetailTextBox.Size = new Size(528, 103);
             lineDetailTextBox.TabIndex = 3;
             // 
@@ -178,12 +164,10 @@ namespace DSTVER.UI.Controls
         private TableLayoutPanel layoutRoot;
         private TableLayoutPanel searchPanel;
         private Label lineSearchLabel;
-        private TextBox lineSearchTextBox;
+        private AntdUI.Input lineSearchTextBox;
         private Label lineCountLabel;
-        private ListView linesListView;
-        private ColumnHeader lineNoColumn;
-        private ColumnHeader lineTextColumn;
+        private AntdUI.Table linesListView;
         private Label detailHeaderLabel;
-        private TextBox lineDetailTextBox;
+        private AntdUI.Input lineDetailTextBox;
     }
 }

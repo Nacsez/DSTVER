@@ -1,57 +1,252 @@
+using Microsoft.Win32;
 using System.Drawing;
 
 namespace DSTVER.Infrastructure.Settings
 {
     public static class ThemeManager
     {
+        private const string DefaultAccent = "#007ACC";
+
+        public static ThemeContext GetContext(AppSettings settings, Func<bool>? systemDarkMode = null)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            ThemeMode preference = ParseThemeMode(settings.ThemeMode);
+            ThemeMode effectiveMode = ResolveEffectiveMode(preference, systemDarkMode);
+            ThemePalette palette = GetPalette(settings, effectiveMode);
+            return new ThemeContext(
+                preference,
+                effectiveMode,
+                palette,
+                UiStyler.IsCompact(settings),
+                "Segoe UI",
+                settings.FontSize);
+        }
+
         public static ThemePalette GetPalette(AppSettings settings)
         {
-            ThemeMode mode = ParseThemeMode(settings.ThemeMode);
-            Color accent = TryParseHexColor(settings.AccentColor, out Color parsedAccent)
-                ? parsedAccent
-                : ColorTranslator.FromHtml("#0F6CBD");
+            ThemeMode preference = ParseThemeMode(settings.ThemeMode);
+            return GetPalette(settings, ResolveEffectiveMode(preference));
+        }
 
-            if (mode == ThemeMode.Dark)
+        public static ThemePalette GetPalette(AppSettings settings, ThemeMode effectiveMode)
+        {
+            if (SystemInformation.HighContrast)
             {
+                return GetHighContrastPalette(effectiveMode);
+            }
+
+            Color accentSeed = TryParseHexColor(settings.AccentColor, out Color parsedAccent)
+                ? parsedAccent
+                : ColorTranslator.FromHtml(DefaultAccent);
+            Color accent = EnsureAccentContrast(
+                accentSeed,
+                effectiveMode == ThemeMode.Dark
+                    ? ColorTranslator.FromHtml("#181818")
+                    : Color.White,
+                minimumContrast: 3d);
+
+            if (effectiveMode == ThemeMode.Dark)
+            {
+                Color surface = ColorTranslator.FromHtml("#181818");
+                Color surfaceAlt = ColorTranslator.FromHtml("#1F1F1F");
+                Color chrome = ColorTranslator.FromHtml("#252526");
+                Color card = ColorTranslator.FromHtml("#252526");
+                Color input = ColorTranslator.FromHtml("#2D2D30");
+                Color border = ColorTranslator.FromHtml("#3C3C3C");
+                Color text = ColorTranslator.FromHtml("#F1F1F1");
+                Color muted = ColorTranslator.FromHtml("#A6A6A6");
+                Color success = ColorTranslator.FromHtml("#6CCB8E");
+                Color warning = ColorTranslator.FromHtml("#E5B85C");
+                Color danger = ColorTranslator.FromHtml("#F07178");
+
                 return new ThemePalette
                 {
-                    Mode = mode,
-                    Surface = ColorTranslator.FromHtml("#17191D"),
-                    SurfaceAlt = ColorTranslator.FromHtml("#1F2329"),
-                    Chrome = ColorTranslator.FromHtml("#20252C"),
-                    Card = ColorTranslator.FromHtml("#272D35"),
-                    InputSurface = ColorTranslator.FromHtml("#2B313A"),
-                    TextPrimary = ColorTranslator.FromHtml("#EEF1F4"),
-                    TextMuted = ColorTranslator.FromHtml("#AEB6C1"),
+                    Mode = ThemeMode.Dark,
+                    Surface = surface,
+                    SurfaceAlt = surfaceAlt,
+                    Chrome = chrome,
+                    Card = card,
+                    InputSurface = input,
+                    TextPrimary = text,
+                    TextMuted = muted,
                     Accent = accent,
-                    Border = ColorTranslator.FromHtml("#454C58"),
-                    SoftBorder = ColorTranslator.FromHtml("#343943"),
-                    Separator = ColorTranslator.FromHtml("#2B3038"),
-                    Danger = ColorTranslator.FromHtml("#E05D5D"),
-                    Success = ColorTranslator.FromHtml("#6CBF84"),
+                    Border = border,
+                    SoftBorder = ColorTranslator.FromHtml("#333337"),
+                    Separator = ColorTranslator.FromHtml("#2B2B2D"),
+                    Danger = danger,
+                    Success = success,
+                    Warning = warning,
+                    Hover = BlendColors(input, accent, 0.14d),
+                    Pressed = BlendColors(input, accent, 0.24d),
+                    Selection = BlendColors(surfaceAlt, accent, 0.34d),
+                    Focus = accent,
+                    DisabledText = ColorTranslator.FromHtml("#737373"),
+                    SuccessBackground = BlendColors(surface, success, 0.18d),
+                    WarningBackground = BlendColors(surface, warning, 0.18d),
+                    DangerBackground = BlendColors(surface, danger, 0.18d),
                     ViewportBackground = ColorTranslator.FromHtml("#101215")
                 };
             }
 
+            Color lightSurface = ColorTranslator.FromHtml("#F3F3F3");
+            Color lightSurfaceAlt = Color.White;
+            Color lightChrome = ColorTranslator.FromHtml("#F3F3F3");
+            Color lightInput = Color.White;
+            Color lightBorder = ColorTranslator.FromHtml("#D0D0D0");
+            Color lightText = ColorTranslator.FromHtml("#1F1F1F");
+            Color lightMuted = ColorTranslator.FromHtml("#616161");
+            Color lightSuccess = ColorTranslator.FromHtml("#217346");
+            Color lightWarning = ColorTranslator.FromHtml("#8A6100");
+            Color lightDanger = ColorTranslator.FromHtml("#C42B1C");
+
             return new ThemePalette
             {
-                Mode = mode,
-                Surface = ColorTranslator.FromHtml("#F3F5F8"),
-                SurfaceAlt = ColorTranslator.FromHtml("#FFFFFF"),
-                Chrome = ColorTranslator.FromHtml("#EDF1F5"),
-                Card = ColorTranslator.FromHtml("#FAFBFD"),
-                InputSurface = ColorTranslator.FromHtml("#FFFFFF"),
-                TextPrimary = ColorTranslator.FromHtml("#17181A"),
-                TextMuted = ColorTranslator.FromHtml("#66707B"),
+                Mode = ThemeMode.Light,
+                Surface = lightSurface,
+                SurfaceAlt = lightSurfaceAlt,
+                Chrome = lightChrome,
+                Card = lightSurfaceAlt,
+                InputSurface = lightInput,
+                TextPrimary = lightText,
+                TextMuted = lightMuted,
                 Accent = accent,
-                Border = ColorTranslator.FromHtml("#D5DBE3"),
-                SoftBorder = ColorTranslator.FromHtml("#E5EAF0"),
-                Separator = ColorTranslator.FromHtml("#D9E0E8"),
-                Danger = ColorTranslator.FromHtml("#B33A3A"),
-                Success = ColorTranslator.FromHtml("#2D7D46"),
+                Border = lightBorder,
+                SoftBorder = ColorTranslator.FromHtml("#E1E1E1"),
+                Separator = ColorTranslator.FromHtml("#DDDDDD"),
+                Danger = lightDanger,
+                Success = lightSuccess,
+                Warning = lightWarning,
+                Hover = BlendColors(lightInput, accent, 0.08d),
+                Pressed = BlendColors(lightInput, accent, 0.16d),
+                Selection = BlendColors(lightSurfaceAlt, accent, 0.16d),
+                Focus = accent,
+                DisabledText = ColorTranslator.FromHtml("#9A9A9A"),
+                SuccessBackground = BlendColors(lightSurfaceAlt, lightSuccess, 0.1d),
+                WarningBackground = BlendColors(lightSurfaceAlt, lightWarning, 0.1d),
+                DangerBackground = BlendColors(lightSurfaceAlt, lightDanger, 0.1d),
                 ViewportBackground = ColorTranslator.FromHtml("#D9E0E8")
             };
         }
+
+        private static ThemePalette GetHighContrastPalette(ThemeMode effectiveMode)
+        {
+            Color surface = SystemColors.Window;
+            Color chrome = SystemColors.Control;
+            Color text = SystemColors.WindowText;
+            Color muted = SystemColors.GrayText;
+            Color accent = SystemColors.Highlight;
+            return new ThemePalette
+            {
+                Mode = effectiveMode,
+                Surface = surface,
+                SurfaceAlt = surface,
+                Chrome = chrome,
+                Card = surface,
+                InputSurface = surface,
+                TextPrimary = text,
+                TextMuted = muted,
+                Accent = accent,
+                Border = SystemColors.WindowFrame,
+                SoftBorder = SystemColors.ControlDark,
+                Separator = SystemColors.ControlDark,
+                Danger = text,
+                Success = text,
+                Warning = text,
+                Hover = SystemColors.HotTrack,
+                Pressed = accent,
+                Selection = accent,
+                Focus = accent,
+                DisabledText = muted,
+                SuccessBackground = surface,
+                WarningBackground = surface,
+                DangerBackground = surface,
+                ViewportBackground = surface,
+                BaseSpacing = 8,
+                RowHeight = 30,
+                CompactRowHeight = 24
+            };
+        }
+
+        public static ThemeMode ResolveEffectiveMode(
+            ThemeMode preference,
+            Func<bool>? systemDarkMode = null)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                return IsDark(SystemColors.Window) ? ThemeMode.Dark : ThemeMode.Light;
+            }
+
+            if (preference != ThemeMode.System)
+            {
+                return preference;
+            }
+
+            return (systemDarkMode ?? IsSystemDarkMode)()
+                ? ThemeMode.Dark
+                : ThemeMode.Light;
+        }
+
+        public static bool IsSystemDarkMode()
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                object? value = key?.GetValue("AppsUseLightTheme");
+                return value is int intValue && intValue == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void ConfigureAntdUi(ThemeContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            ThemePalette palette = context.Palette;
+
+            AntdUI.Config.Animation = false;
+            AntdUI.Config.Mode = context.EffectiveMode == ThemeMode.Dark
+                ? AntdUI.TMode.Dark
+                : AntdUI.TMode.Light;
+            AntdUI.Config.Theme()
+                .Light(palette.Surface, palette.TextPrimary)
+                .Dark(palette.Surface, palette.TextPrimary)
+                .Header(palette.Chrome, palette.Chrome);
+
+            AntdUI.Style.Clear();
+            SetAntdColor(AntdUI.Colour.Primary, palette.Accent);
+            SetAntdColor(AntdUI.Colour.PrimaryColor, GetReadableTextColor(palette.Accent));
+            SetAntdColor(AntdUI.Colour.PrimaryHover, palette.Hover);
+            SetAntdColor(AntdUI.Colour.PrimaryActive, palette.Pressed);
+            SetAntdColor(AntdUI.Colour.PrimaryBg, palette.Selection);
+            SetAntdColor(AntdUI.Colour.PrimaryBgHover, palette.Hover);
+            SetAntdColor(AntdUI.Colour.PrimaryBorder, palette.Focus);
+            SetAntdColor(AntdUI.Colour.PrimaryBorderHover, palette.Focus);
+            SetAntdColor(AntdUI.Colour.TextBase, palette.TextPrimary);
+            SetAntdColor(AntdUI.Colour.Text, palette.TextPrimary);
+            SetAntdColor(AntdUI.Colour.TextSecondary, palette.TextMuted);
+            SetAntdColor(AntdUI.Colour.TextTertiary, palette.DisabledText);
+            SetAntdColor(AntdUI.Colour.BgBase, palette.Surface);
+            SetAntdColor(AntdUI.Colour.BgLayout, palette.Surface);
+            SetAntdColor(AntdUI.Colour.BgContainer, palette.Card);
+            SetAntdColor(AntdUI.Colour.BgElevated, palette.InputSurface);
+            SetAntdColor(AntdUI.Colour.BorderColor, palette.Border);
+            SetAntdColor(AntdUI.Colour.BorderColorDisable, palette.SoftBorder);
+            SetAntdColor(AntdUI.Colour.Split, palette.Separator);
+            SetAntdColor(AntdUI.Colour.HoverBg, palette.Hover);
+            SetAntdColor(AntdUI.Colour.Success, palette.Success);
+            SetAntdColor(AntdUI.Colour.SuccessBg, palette.SuccessBackground);
+            SetAntdColor(AntdUI.Colour.Warning, palette.Warning);
+            SetAntdColor(AntdUI.Colour.WarningBg, palette.WarningBackground);
+            SetAntdColor(AntdUI.Colour.Error, palette.Danger);
+            SetAntdColor(AntdUI.Colour.ErrorBg, palette.DangerBackground);
+        }
+
+        private static void SetAntdColor(AntdUI.Colour token, Color color) =>
+            AntdUI.Style.Set(token, color);
 
         public static Color ResolveColor(ThemeColorToken token, ThemePalette palette)
         {
@@ -70,6 +265,12 @@ namespace DSTVER.Infrastructure.Settings
                 ThemeColorToken.Separator => palette.Separator,
                 ThemeColorToken.Danger => palette.Danger,
                 ThemeColorToken.Success => palette.Success,
+                ThemeColorToken.Warning => palette.Warning,
+                ThemeColorToken.Hover => palette.Hover,
+                ThemeColorToken.Pressed => palette.Pressed,
+                ThemeColorToken.Selection => palette.Selection,
+                ThemeColorToken.Focus => palette.Focus,
+                ThemeColorToken.DisabledText => palette.DisabledText,
                 _ => palette.Surface
             };
         }
@@ -81,7 +282,7 @@ namespace DSTVER.Infrastructure.Settings
                 return mode;
             }
 
-            return ThemeMode.Light;
+            return ThemeMode.System;
         }
 
         public static bool TryParseHexColor(string? hex, out Color color)
@@ -92,16 +293,75 @@ namespace DSTVER.Infrastructure.Settings
                 return false;
             }
 
-            try
-            {
-                color = ColorTranslator.FromHtml(hex.Trim());
-                return true;
-            }
-            catch
+            string value = hex.Trim();
+            if (value.Length != 7 || value[0] != '#' ||
+                !int.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _))
             {
                 return false;
             }
+
+            color = ColorTranslator.FromHtml(value);
+            return true;
         }
+
+        public static Color EnsureAccentContrast(Color accent, Color background, double minimumContrast)
+        {
+            if (GetContrastRatio(accent, background) >= minimumContrast)
+            {
+                return accent;
+            }
+
+            bool lighten = GetRelativeLuminance(background) < 0.5d;
+            Color candidate = accent;
+            Color target = lighten ? Color.White : Color.Black;
+            for (int step = 1; step <= 20; step++)
+            {
+                candidate = BlendColors(accent, target, step / 20d);
+                if (GetContrastRatio(candidate, background) >= minimumContrast)
+                {
+                    return candidate;
+                }
+            }
+
+            return target;
+        }
+
+        public static double GetContrastRatio(Color first, Color second)
+        {
+            double light = Math.Max(GetRelativeLuminance(first), GetRelativeLuminance(second));
+            double dark = Math.Min(GetRelativeLuminance(first), GetRelativeLuminance(second));
+            return (light + 0.05d) / (dark + 0.05d);
+        }
+
+        public static Color BlendColors(Color baseColor, Color mixColor, double mixAmount)
+        {
+            double amount = Math.Clamp(mixAmount, 0d, 1d);
+            return Color.FromArgb(
+                (int)Math.Round(baseColor.A + ((mixColor.A - baseColor.A) * amount)),
+                (int)Math.Round(baseColor.R + ((mixColor.R - baseColor.R) * amount)),
+                (int)Math.Round(baseColor.G + ((mixColor.G - baseColor.G) * amount)),
+                (int)Math.Round(baseColor.B + ((mixColor.B - baseColor.B) * amount)));
+        }
+
+        public static Color GetReadableTextColor(Color background) =>
+            GetContrastRatio(Color.White, background) >= 4.5d ? Color.White : Color.Black;
+
+        private static double GetRelativeLuminance(Color color)
+        {
+            static double Linearize(byte component)
+            {
+                double channel = component / 255d;
+                return channel <= 0.03928d
+                    ? channel / 12.92d
+                    : Math.Pow((channel + 0.055d) / 1.055d, 2.4d);
+            }
+
+            return (0.2126d * Linearize(color.R)) +
+                (0.7152d * Linearize(color.G)) +
+                (0.0722d * Linearize(color.B));
+        }
+
+        private static bool IsDark(Color color) => GetRelativeLuminance(color) < 0.5d;
 
         // Legacy compatibility helper.
         public static Color GetBackgroundColor(string colorName)

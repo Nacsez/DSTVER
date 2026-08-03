@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
+using DSTVER.UI.Controls;
 
 namespace DSTVER.UI.Forms
 {
@@ -17,6 +18,7 @@ namespace DSTVER.UI.Forms
             appSettings = settings ?? new AppSettings();
             helpStartPagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Help", "index.html");
             helpBrowser.DocumentCompleted += helpBrowser_DocumentCompleted;
+            NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyTheme);
         }
 
         private void HelpForm_Load(object? sender, EventArgs e)
@@ -27,9 +29,12 @@ namespace DSTVER.UI.Forms
 
         private void ApplyTheme()
         {
-            ThemePalette palette = ThemeManager.GetPalette(appSettings);
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            ThemePalette palette = theme.Palette;
+            ThemeManager.ConfigureAntdUi(theme);
+            NativeWindowTheme.Apply(this, theme);
             BackColor = palette.Surface;
-            Font font = new("Segoe UI", appSettings.FontSize);
+            Font font = theme.CreateFont();
             FontManager.ApplyGlobalFont(this, font);
             UiStyler.ApplyTheme(this, palette, UiStyler.IsCompact(appSettings));
         }
@@ -216,7 +221,7 @@ namespace DSTVER.UI.Forms
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, $"Unable to open the requested link.{Environment.NewLine}{ex.Message}", "Navigation Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    ThemedDialog.Error(this, "Navigation Error", $"Unable to open the requested link.{Environment.NewLine}{ex.Message}");
                 }
             }
         }

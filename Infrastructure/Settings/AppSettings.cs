@@ -9,13 +9,14 @@ namespace DSTVER.Infrastructure.Settings
         public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
         public bool ReverseScrollWheel { get; set; } = false;
+        public bool ProcessAllPartsOnImport { get; set; } = false;
 
         // Legacy keys kept for migration compatibility.
         public string BackgroundColor { get; set; } = "LightGray";
         public string WindowColor { get; set; } = "LightGray";
 
-        public string ThemeMode { get; set; } = "Light";
-        public string AccentColor { get; set; } = "#0F6CBD";
+        public string ThemeMode { get; set; } = "System";
+        public string AccentColor { get; set; } = "#007ACC";
         public string UiDensity { get; set; } = "Comfortable";
         public bool ShowLineNumbers { get; set; } = true;
         public bool ShowStatusHints { get; set; } = true;

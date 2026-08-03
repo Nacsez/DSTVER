@@ -1,7 +1,6 @@
 ﻿using System.Drawing;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Status;
-using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
 
@@ -36,8 +35,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = "open-file",
                 Text = "Open Files",
-                IconKey = "openFileButton.Image",
                 Group = "File",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.O,
                 Execute = () => openFileButton_Click(this, EventArgs.Empty)
             });
@@ -45,8 +44,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = "parts-list",
                 Text = "Parts List",
-                IconKey = "openPartsListFormButton.Image",
                 Group = "File",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.L,
                 Execute = () => openPartsListFormButton_Click(this, EventArgs.Empty)
             });
@@ -54,8 +53,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = "settings",
                 Text = "Settings",
-                IconKey = "openSettingsFormButton.Image",
                 Group = "File",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.Oemcomma,
                 Execute = () => openSettingsFormButton_Click(this, EventArgs.Empty)
             });
@@ -64,8 +63,9 @@ namespace DSTVER.UI.Forms
             {
                 Id = "remove-part",
                 Text = "Remove Part",
-                IconKey = "clearPartButton.Image",
                 Group = "Inspect",
+                Presentation = CommandPresentation.Contextual,
+                OverflowPriority = 300,
                 Shortcut = Keys.Delete,
                 CanExecute = HasSelectedPart,
                 Execute = () => clearPartButton_Click(this, EventArgs.Empty)
@@ -74,17 +74,20 @@ namespace DSTVER.UI.Forms
             {
                 Id = "clear-all",
                 Text = "Clear All",
-                IconKey = "clearAllPartsButton.Image",
                 Group = "Inspect",
+                Presentation = CommandPresentation.Contextual,
+                OverflowPriority = 320,
                 Shortcut = Keys.Control | Keys.Delete,
-                CanExecute = () => projectTreeView.Nodes.Count > 0,
+                CanExecute = () => projectTreeView.Items.Count > 0,
                 Execute = () => clearAllPartsButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
             {
                 Id = "reload-reprocess",
-                Text = "Reload & Reprocess",
+                Text = "Reprocess",
                 Group = "Inspect",
+                Presentation = CommandPresentation.Contextual,
+                OverflowPriority = 280,
                 Shortcut = Keys.Control | Keys.Shift | Keys.R,
                 CanExecute = HasSelectedPart,
                 Execute = ReloadAndReprocessSelected
@@ -94,8 +97,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = "reset-view",
                 Text = "Reset View",
-                IconKey = "redrawButton.Image",
                 Group = "View",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.R,
                 Execute = () => redrawButton_Click(this, EventArgs.Empty)
             });
@@ -104,6 +107,7 @@ namespace DSTVER.UI.Forms
                 Id = "cycle-render-mode",
                 Text = "Render Mode",
                 Group = "View",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.M,
                 Execute = CycleRenderMode
             });
@@ -157,6 +161,7 @@ namespace DSTVER.UI.Forms
                 Id = "toggle-overlays",
                 Text = "Overlays",
                 Group = "View",
+                Presentation = CommandPresentation.Primary,
                 Shortcut = Keys.Control | Keys.H,
                 Execute = ToggleOverlayLines
             });
@@ -181,9 +186,10 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-stl",
-                Text = "Validated STL (Beta)",
-                IconKey = "exportSTLButton.Image",
+                Text = "Export STL",
                 Group = "Export",
+                Presentation = CommandPresentation.Output,
+                OverflowPriority = 220,
                 Shortcut = Keys.Control | Keys.Shift | Keys.S,
                 CanExecute = CanPreviewExportCurrentPart,
                 Execute = () => exportSTLButton_Click(this, EventArgs.Empty)
@@ -191,9 +197,10 @@ namespace DSTVER.UI.Forms
             AddCommand(new UiCommand
             {
                 Id = "export-step",
-                Text = "Faceted STEP (Beta)",
-                IconKey = "exportSTEPButton.Image",
+                Text = "Export STEP",
                 Group = "Export",
+                Presentation = CommandPresentation.Output,
+                OverflowPriority = 230,
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
                 CanExecute = CanPreviewExportCurrentPart,
                 Execute = () => exportSTEPButton_Click(this, EventArgs.Empty)
@@ -202,8 +209,9 @@ namespace DSTVER.UI.Forms
             {
                 Id = "screenshot",
                 Text = "Screenshot",
-                IconKey = "printScreenButton.Image",
                 Group = "Export",
+                Presentation = CommandPresentation.Output,
+                OverflowPriority = 200,
                 Shortcut = Keys.F12,
                 Execute = () => printScreenButton_Click(this, EventArgs.Empty)
             });
@@ -212,8 +220,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = "help",
                 Text = "Help",
-                IconKey = "openHelpFormButton.Image",
                 Group = "Help",
+                Presentation = CommandPresentation.Utility,
                 Shortcut = Keys.F1,
                 Execute = () => openHelpFormButton_Click(this, EventArgs.Empty)
             });
@@ -228,55 +236,17 @@ namespace DSTVER.UI.Forms
 
         private void BuildCommandStrip()
         {
-            commandStrip.SuspendLayout();
-            commandStrip.Items.Clear();
-
-            string[] groups = ["File", "Inspect", "View", "Export", "Help"];
-            bool compact = appSettings?.UseCompactCommandBar ?? false;
-            var groupedCommands = groups
-                .Select(group => new
-                {
-                    Group = group,
-                    Commands = commandOrder
-                        .Select(id => commands[id])
-                        .Where(c => c.Group == group && c.ShowInCommandBar)
-                        .ToList()
-                })
-                .Where(x => x.Commands.Count > 0)
-                .ToList();
-
-            commandStrip.AutoSize = false;
-            float fontScale = Math.Clamp(commandStrip.Font.SizeInPoints / 10f, 0.9f, 1.7f);
-            int iconSize = compact
-                ? Math.Max(18, (int)Math.Round(20 * fontScale))
-                : Math.Max(24, (int)Math.Round(28 * fontScale));
-            Size referenceTextSize = TextRenderer.MeasureText(
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            int workspaceTopGap = theme.Compact ? 4 : 6;
+            int textHeight = TextRenderer.MeasureText(
                 "Ag",
-                commandStrip.Font,
+                theme.CreateFont(),
                 Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            Size buttonSize = UiLayoutMetrics.CalculateCommandButtonSize(
-                referenceTextSize,
-                new Size(iconSize, iconSize),
-                hasImage: true,
-                compact,
-                fontScale);
-            int workspaceTopGap = compact
-                ? Math.Max(6, (int)Math.Round(6 * fontScale))
-                : Math.Max(10, (int)Math.Round(10 * fontScale));
-            int baseSpacing = Math.Max(4, palette.BaseSpacing);
-            int themeSpacing = compact ? Math.Max(4, baseSpacing - 2) : baseSpacing;
-            int stripVerticalPadding = 2 * (compact
-                ? Math.Max(4, themeSpacing - 2)
-                : Math.Max(6, themeSpacing - 1));
-            int itemVerticalMargin = 2 * (compact
-                ? Math.Max(2, themeSpacing / 2)
-                : Math.Max(3, themeSpacing / 2));
-            commandStrip.Height = buttonSize.Height + stripVerticalPadding + itemVerticalMargin;
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            int primaryButtonHeight = Math.Max(theme.Compact ? 54 : 64, textHeight + 32);
+            commandStrip.Height = primaryButtonHeight + (theme.Compact ? 10 : 14);
             commandStrip.MinimumSize = new Size(0, commandStrip.Height);
             commandStrip.Margin = Padding.Empty;
-            commandStrip.LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow;
-            commandStrip.ImageScalingSize = new Size(iconSize, iconSize);
 
             if (mainLayout.RowStyles.Count > 0)
             {
@@ -285,73 +255,12 @@ namespace DSTVER.UI.Forms
             }
 
             splitWorkspace.Margin = new Padding(0, workspaceTopGap, 0, 0);
-
-            for (int g = 0; g < groupedCommands.Count; g++)
-            {
-                if (g > 0)
-                {
-                    commandStrip.Items.Add(new ToolStripSeparator
-                    {
-                        Tag = "group-separator",
-                        AutoSize = false,
-                        Size = new Size(
-                            compact ? Math.Max(14, (int)Math.Round(16 * fontScale)) : Math.Max(18, (int)Math.Round(20 * fontScale)),
-                            Math.Max(40, buttonSize.Height - (compact ? 10 : 12))),
-                        Margin = new Padding(
-                            compact ? 4 : 6,
-                            compact ? 6 : 8,
-                            compact ? 4 : 6,
-                            compact ? 6 : 8)
-                    });
-                }
-
-                foreach (UiCommand command in groupedCommands[g].Commands)
-                {
-                    Image? image = GetCommandImage(command);
-                    Size measuredText = TextRenderer.MeasureText(
-                        command.Text,
-                        commandStrip.Font,
-                        Size.Empty,
-                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-                    Size measuredButton = UiLayoutMetrics.CalculateCommandButtonSize(
-                        measuredText,
-                        new Size(iconSize, iconSize),
-                        image is not null,
-                        compact,
-                        fontScale);
-                    var button = new ToolStripButton()
-                    {
-                        Tag = command.Id,
-                        Image = image,
-                        DisplayStyle = image == null
-                            ? ToolStripItemDisplayStyle.Text
-                            : ToolStripItemDisplayStyle.ImageAndText,
-                        TextImageRelation = TextImageRelation.ImageAboveText,
-                        TextAlign = ContentAlignment.MiddleCenter,
-                        ImageAlign = ContentAlignment.MiddleCenter,
-                        ImageScaling = ToolStripItemImageScaling.SizeToFit,
-                        ToolTipText = GetCommandToolTipText(command),
-                        Text = command.Text,
-                        Font = commandStrip.Font,
-                        Enabled = command.IsEnabled,
-                        Checked = command.Id == "toggle-overlays" && showOverlayLines,
-                        CheckOnClick = false,
-                        Overflow = ToolStripItemOverflow.AsNeeded,
-                        AutoSize = false,
-                        Size = new Size(measuredButton.Width, buttonSize.Height)
-                    };
-
-                    button.Click += CommandButton_Click;
-                    commandStrip.Items.Add(button);
-                }
-            }
-
-            commandStrip.ResumeLayout();
-        }
-
-        private void CommandButton_Click(object? sender, EventArgs e)
-        {
-            if (sender is ToolStripButton button && button.Tag is string commandId) ExecuteCommand(commandId);
+            commandStrip.Render(
+                commandOrder.Select(id => commands[id]),
+                GetCommandToolTipText,
+                ExecuteCommand,
+                commandId => commandId == "toggle-overlays" && showOverlayLines,
+                theme);
         }
 
         private void ExecuteCommand(string commandId)
@@ -363,31 +272,37 @@ namespace DSTVER.UI.Forms
 
         private void RefreshCommandStates()
         {
-            foreach (ToolStripItem item in commandStrip.Items)
-            {
-                if (item is ToolStripButton button && button.Tag is string commandId && commands.TryGetValue(commandId, out UiCommand? command))
-                {
-                    button.Enabled = command.IsEnabled;
-                    button.Checked = commandId == "toggle-overlays" && showOverlayLines;
-                    button.ToolTipText = GetCommandToolTipText(command);
-                }
-            }
+            commandStrip.RefreshStates();
 
-            exportSTLInlineButton.Enabled = CanPreviewExportCurrentPart();
-            exportSTEPInlineButton.Enabled = CanPreviewExportCurrentPart();
-            exportSTLInlineButton.Text = "Validated STL (Beta)";
-            exportSTEPInlineButton.Text = "Faceted STEP (Beta)";
+            string? exportUnavailableReason = GetPreviewExportUnavailableReason();
+            bool canExportPreview = exportUnavailableReason is null;
+            exportSTLInlineButton.Enabled = canExportPreview;
+            exportSTEPInlineButton.Enabled = canExportPreview;
+            ThemeContext theme = ThemeManager.GetContext(appSettings);
+            ApplyInlineActionTheme(exportSTLInlineButton, theme, "export-stl");
+            ApplyInlineActionTheme(exportSTEPInlineButton, theme, "export-step");
+            ApplyInlineActionTheme(captureInlineButton, theme, "screenshot");
+            exportSTLInlineButton.Text = "Export STL";
+            exportSTEPInlineButton.Text = "Export STEP";
             captureInlineButton.Text = "Screenshot";
+            exportSTLDescriptionLabel.Text = exportSTLInlineButton.Enabled
+                ? "Topology-validated display mesh · millimetres"
+                : $"Unavailable: {exportUnavailableReason}";
+            exportSTEPDescriptionLabel.Text = exportSTEPInlineButton.Enabled
+                ? "Faceted AP203 solid · polygonal curves"
+                : $"Unavailable: {exportUnavailableReason}";
 
-            string unavailableSuffix = " No usable processed geometry is currently selected.";
+            string unavailableSuffix = exportUnavailableReason is null
+                ? string.Empty
+                : $" Unavailable: {exportUnavailableReason}.";
             inlineToolTip.SetToolTip(
                 exportSTLInlineButton,
                 "Export topology-validated STL beta (millimetres assumed)." +
-                (exportSTLInlineButton.Enabled ? string.Empty : unavailableSuffix));
+                unavailableSuffix);
             inlineToolTip.SetToolTip(
                 exportSTEPInlineButton,
                 "Export a shaded, topology-validated faceted STEP beta solid." +
-                (exportSTEPInlineButton.Enabled ? string.Empty : unavailableSuffix));
+                unavailableSuffix);
             inlineToolTip.SetToolTip(captureInlineButton, "Capture a viewport screenshot.");
 
             exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
@@ -397,7 +312,7 @@ namespace DSTVER.UI.Forms
 
         private void ShowCommandSearch()
         {
-            using var paletteForm = new CommandPaletteForm(commands.Values.Where(c => c.IsEnabled));
+            using var paletteForm = new CommandPaletteForm(commands.Values.Where(c => c.IsEnabled), appSettings);
             UiStyler.ApplyTheme(paletteForm, palette, UiStyler.IsCompact(appSettings));
             FontManager.ApplyGlobalFont(paletteForm, new Font("Segoe UI", appSettings.FontSize));
             if (paletteForm.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(paletteForm.SelectedCommandId)) return;
@@ -541,6 +456,12 @@ namespace DSTVER.UI.Forms
                 _ => command.Text
             };
 
+            string? unavailableReason = GetCommandUnavailableReason(command.Id);
+            if (unavailableReason is not null)
+            {
+                description = $"{description} Unavailable: {unavailableReason}.";
+            }
+
             if (command.Shortcut == Keys.None)
             {
                 return description;
@@ -552,26 +473,42 @@ namespace DSTVER.UI.Forms
                 : $"{description} ({shortcut})";
         }
 
-        private bool HasSelectedPart() => projectTreeView.SelectedNode?.Tag is FileNode;
-        private bool CanPreviewExportCurrentPart() =>
-            !previewExportInProgress &&
-            !geometryBuildInProgress &&
-            HasSelectedPart() &&
-            hasValidPartData &&
-            loadedPart?.SemanticCompleteness != SemanticCompleteness.Invalid &&
-            currentDocumentStatus?.Badge is
-                DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated &&
-            currentGeometryResult is
-            {
-                Fidelity: not GeometryFidelity.Unsupported and not GeometryFidelity.Failed,
-                SolidMesh.Vertices.Count: > 0
-            } &&
-            (currentGeometryResult.SolidMesh.Triangles.Count > 0 ||
-             currentGeometryResult.SolidMesh.Indices.Count > 0);
+        private bool HasSelectedPart() => projectTreeView.SelectItem?.Tag is FileNode;
+        private bool CanPreviewExportCurrentPart() => GetPreviewExportUnavailableReason() is null;
 
-        private Image? GetCommandImage(UiCommand command)
+        private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
-            return BrandIconProvider.GetRibbonIcon(command.Id, palette);
+            "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Project Explorer",
+            "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
+            "export-stl" or "export-step" => GetPreviewExportUnavailableReason(),
+            _ => null
+        };
+
+        private string? GetPreviewExportUnavailableReason()
+        {
+            if (previewExportInProgress) return "an export is already running";
+            if (geometryBuildInProgress) return "geometry is still processing";
+            if (!HasSelectedPart()) return "select a part in Project Explorer";
+            if (!hasValidPartData || loadedPart is null) return "the selected part did not parse successfully";
+            if (loadedPart.SemanticCompleteness == SemanticCompleteness.Invalid)
+                return "the selected part has invalid semantic data";
+            if (currentDocumentStatus?.Badge is not
+                (DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated))
+                return currentDocumentStatus?.Badge switch
+                {
+                    DocumentStatusBadge.Unsupported => "the selected part uses unsupported geometry",
+                    DocumentStatusBadge.Invalid => "the selected part failed validation",
+                    _ => "processed geometry is not ready"
+                };
+            if (currentGeometryResult is null) return "processed geometry is not ready";
+            if (currentGeometryResult.Fidelity is GeometryFidelity.Unsupported or GeometryFidelity.Failed)
+                return "the selected part has no exportable solid geometry";
+            if (currentGeometryResult.SolidMesh.Vertices.Count == 0 ||
+                (currentGeometryResult.SolidMesh.Triangles.Count == 0 &&
+                 currentGeometryResult.SolidMesh.Indices.Count == 0))
+                return "the processed solid mesh is empty";
+            return null;
         }
+
     }
 }

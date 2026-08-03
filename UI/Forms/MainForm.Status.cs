@@ -19,7 +19,7 @@ namespace DSTVER.UI.Forms
         private void SetStatus(string message, bool hint = false)
         {
             if (hint && !appSettings.ShowStatusHints) return;
-            statusLabel.Text = message;
+            statusBar.Message = message;
         }
 
         private void UpdateHud()
@@ -35,7 +35,7 @@ namespace DSTVER.UI.Forms
         private void RefreshDocumentStatus()
         {
             SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
-                (projectTreeView.SelectedNode?.Tag as FileNode)?.SourceSnapshot;
+                (projectTreeView.SelectItem?.Tag as FileNode)?.SourceSnapshot;
             if (loadedPart is null || snapshot is null)
             {
                 currentDocumentStatus = null;
@@ -102,12 +102,10 @@ namespace DSTVER.UI.Forms
         private void ApplyDocumentStatusPresentation()
         {
             string badge = currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT";
-            statusLifecycleLabel.Text = $"STATE: {badge}";
-            hudStatusLabel.Text = $"State: {badge}";
-            statusLifecycleLabel.ToolTipText = currentDocumentStatus?.Badge switch
+            string lifecycleDescription = currentDocumentStatus?.Badge switch
             {
                 DocumentStatusBadge.Approximate =>
-                    "Processing completed with one or more approximate or overlay-only DSTV features. Beta model exports preserve that disclosure. Reload & Reprocess refreshes source data; it does not change feature support.",
+                    "Processing completed with one or more approximate or overlay-only DSTV features. Beta model exports preserve that disclosure. Reprocess refreshes source data; it does not change feature support.",
                 DocumentStatusBadge.Validated =>
                     "Processing and the currently claimed canonical validation gates completed.",
                 DocumentStatusBadge.Unsupported =>
@@ -116,8 +114,10 @@ namespace DSTVER.UI.Forms
                     "Processing completed and found blocking source or geometry errors.",
                 _ => string.Empty
             };
+            statusBar.SetLifecycle(badge, currentDocumentStatus?.Badge, lifecycleDescription);
+            hudStatusLabel.Text = $"State: {badge}";
 
-            if (projectTreeView.SelectedNode is TreeNode selectedNode && selectedNode.Tag is FileNode fileNode)
+            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode && selectedNode.Tag is FileNode fileNode)
             {
                 selectedNode.Text = $"{fileNode.FileName} [{badge}]";
             }
