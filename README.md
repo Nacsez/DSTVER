@@ -76,6 +76,13 @@ locations, filters, timeout policy, and diagnostic logging controls.
 The latest real-profile interoperability record is the
 [`HEB400 validated-solid consumer check`](documentation/validation/2026-07-23-heb400-consumer-validation.md).
 
+## Offline installer and release packages
+
+The release pipeline produces a self-contained Windows x64 Inno Setup installer. The installer
+includes the .NET 8 desktop runtime and application dependencies, so target computers do not
+download application prerequisites. Build and verification instructions are in
+[`documentation/RELEASE_PACKAGING.md`](documentation/RELEASE_PACKAGING.md).
+
 ## Repository layout
 
 - `App/`: application entry point and startup wiring.

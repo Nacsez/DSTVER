@@ -10,6 +10,8 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/DSTV_MATRIX_BLOCK_CODES.md`: matrix/block code reference with parse-vs-geometry status.
 - `documentation/SOURCES.md`: external and internal references used for research.
 - `documentation/BUILD_VALIDATION.md`: pinned, bounded build/test/startup validation and evidence policy.
+- `documentation/RELEASE_PACKAGING.md`: offline installer, release workflow, package evidence,
+  and install/uninstall validation.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, and responsive exact-geometry presentation.
 - `documentation/validation/`: connected Release evidence, independent export-consumer
