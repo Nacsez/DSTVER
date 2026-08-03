@@ -42,6 +42,20 @@ namespace DSTVER.UI.Forms
                 .ToArray();
         }
 
+        public static int[] BuildOneBasedDragRange(
+            int anchorRow,
+            int currentRow,
+            int rowCount)
+        {
+            if (rowCount <= 0 ||
+                anchorRow <= 0 || anchorRow > rowCount ||
+                currentRow <= 0 || currentRow > rowCount) return [];
+
+            int first = Math.Min(anchorRow, currentRow);
+            int last = Math.Max(anchorRow, currentRow);
+            return Enumerable.Range(first, (last - first) + 1).ToArray();
+        }
+
         public static IReadOnlyList<T> OrderByVisibleIndex<T>(
             IReadOnlyList<T> items,
             Func<T, int> visibleIndexSelector)

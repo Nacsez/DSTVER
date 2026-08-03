@@ -14,6 +14,7 @@ namespace DSTVER.UI.Forms
         private readonly string iniFilePath;
         private readonly AntdUI.Tabs tabs;
         private readonly AntdUI.Select themeModeCombo;
+        private readonly AntdUI.Select viewportBackgroundCombo;
         private readonly AntdUI.Input accentColorTextBox;
         private readonly AntdUI.ColorPicker accentPicker;
         private readonly AntdUI.Select densityCombo;
@@ -130,15 +131,17 @@ namespace DSTVER.UI.Forms
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            appearanceLayout = CreateFormLayout(rowCount: 7);
+            appearanceLayout = CreateFormLayout(rowCount: 8);
             appearanceTab.Controls.Add(appearanceLayout);
             themeModeCombo = CreateSelect(ThemeChoices);
+            viewportBackgroundCombo = CreateSelect(ViewportBackgroundSettings.Choices);
             accentColorTextBox = CreateInput("#007ACC");
             accentPicker = new AntdUI.ColorPicker { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
             densityCombo = CreateSelect(DensityChoices);
             fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
             iconDisplayCombo = CreateSelect(IconDisplayChoices);
             themeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            viewportBackgroundCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             densityCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             iconDisplayCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
@@ -174,12 +177,13 @@ namespace DSTVER.UI.Forms
             previewPanel.Controls.Add(previewLayout);
 
             AddFormRow(appearanceLayout, 0, "Theme mode", themeModeCombo, span: 2);
-            AddFormRow(appearanceLayout, 1, "Accent color", accentColorTextBox, accentPicker);
-            AddFormRow(appearanceLayout, 2, "UI density", densityCombo, span: 2);
-            AddFormRow(appearanceLayout, 3, "Font size", fontSizeCombo, span: 2);
-            AddFormRow(appearanceLayout, 4, "Command icons", iconDisplayCombo, span: 2);
-            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 5);
-            appearanceLayout.Controls.Add(previewPanel, 0, 6);
+            AddFormRow(appearanceLayout, 1, "Viewport background", viewportBackgroundCombo, span: 2);
+            AddFormRow(appearanceLayout, 2, "Accent color", accentColorTextBox, accentPicker);
+            AddFormRow(appearanceLayout, 3, "UI density", densityCombo, span: 2);
+            AddFormRow(appearanceLayout, 4, "Font size", fontSizeCombo, span: 2);
+            AddFormRow(appearanceLayout, 5, "Command icons", iconDisplayCombo, span: 2);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 6);
+            appearanceLayout.Controls.Add(previewPanel, 0, 7);
             appearanceLayout.SetColumnSpan(previewPanel, 3);
 
             pathsLayout = CreateFormLayout(rowCount: 2, fillLastRow: false);
@@ -246,6 +250,11 @@ namespace DSTVER.UI.Forms
         private void LoadCurrentSettingsIntoControls()
         {
             SelectValue(themeModeCombo, ThemeChoices, appSettings.ThemeMode, fallbackIndex: 0);
+            SelectValue(
+                viewportBackgroundCombo,
+                ViewportBackgroundSettings.Choices,
+                appSettings.ViewportBackground,
+                fallbackIndex: 0);
             accentColorTextBox.Text = appSettings.AccentColor;
             if (ThemeManager.TryParseHexColor(appSettings.AccentColor, out Color accent)) accentPicker.Value = accent;
             SelectValue(densityCombo, DensityChoices, appSettings.UiDensity, fallbackIndex: 0);
@@ -294,6 +303,8 @@ namespace DSTVER.UI.Forms
             bool compact = theme.Compact;
             ApplySettingsTheme(theme);
             UiStyler.ApplyCardStyle(previewPanel, palette, compact);
+            previewPanel.BackColor = palette.ViewportBackground;
+            Color previewTextColor = ThemeManager.GetReadableTextColor(palette.ViewportBackground);
             int previewPadding = theme.FontSize >= 14f ? 10 : 16;
             previewPanel.Padding = new Padding(previewPadding);
             previewHeader.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 4 : 6);
@@ -301,13 +312,14 @@ namespace DSTVER.UI.Forms
             previewInput.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 6 : 10);
             previewCheck.Margin = new Padding(0, 0, 0, theme.FontSize >= 14f ? 8 : 12);
             previewHeader.BackColor = Color.Transparent;
-            previewHeader.ForeColor = palette.TextPrimary;
+            previewHeader.ForeColor = previewTextColor;
             previewBody.BackColor = Color.Transparent;
-            previewBody.ForeColor = palette.TextMuted;
+            previewBody.ForeColor = previewTextColor;
             previewHeader.Font = new Font(theme.FontFamilyName, theme.FontSize + 1f, FontStyle.Bold);
             previewBody.Font = theme.CreateFont();
             ApplyInputTheme(previewInput, palette, compact);
             ApplyCheckboxTheme(previewCheck, palette);
+            previewCheck.ForeColor = previewTextColor;
             ApplyButtonTheme(previewButton, palette, compact, primary: true);
             int previewTextHeight = TextRenderer.MeasureText(
                 "Ag",
@@ -346,6 +358,9 @@ namespace DSTVER.UI.Forms
             {
                 ThemeMode = SelectedText(themeModeCombo, "System"),
                 AccentColor = accentColorTextBox.Text,
+                ViewportBackground = SelectedText(
+                    viewportBackgroundCombo,
+                    ViewportBackgroundSettings.Default),
                 UiDensity = SelectedText(densityCombo, "Comfortable"),
                 FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10,
                 CommandIconDisplay = iconDisplay
@@ -371,7 +386,7 @@ namespace DSTVER.UI.Forms
             tabs.FillHover = palette.Hover;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Type = AntdUI.TabType.Line;
-            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo, iconDisplayCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Select select in new[] { themeModeCombo, viewportBackgroundCombo, densityCombo, fontSizeCombo, iconDisplayCombo }) ApplyInputTheme(select, palette, theme.Compact);
             foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
             foreach (AntdUI.Checkbox checkbox in new[] { reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
             ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
@@ -385,7 +400,7 @@ namespace DSTVER.UI.Forms
             int fieldRowHeight = Math.Max(42, textHeight + 16);
             appearanceLayout.ColumnStyles[0].Width = Math.Max(
                 160,
-                TextRenderer.MeasureText("Theme mode", theme.CreateFont()).Width + 32);
+                TextRenderer.MeasureText("Viewport background", theme.CreateFont()).Width + 32);
             for (int row = 0; row < appearanceLayout.RowCount - 1; row++)
             {
                 appearanceLayout.RowStyles[row].SizeType = SizeType.Absolute;
@@ -430,6 +445,9 @@ namespace DSTVER.UI.Forms
 
             appSettings.ThemeMode = SelectedText(themeModeCombo, "System");
             appSettings.AccentColor = accent;
+            appSettings.ViewportBackground = SelectedText(
+                viewportBackgroundCombo,
+                ViewportBackgroundSettings.Default);
             appSettings.UiDensity = SelectedText(densityCombo, "Comfortable");
             appSettings.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : appSettings.FontSize;
             appSettings.CommandIconDisplay = IconDisplaySettings.TryParse(

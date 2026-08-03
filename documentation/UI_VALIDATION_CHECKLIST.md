@@ -15,8 +15,8 @@ form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact den
 10, 14, and 18 pt fonts. At minimum, default, and maximized window sizes verify:
 
 - primary commands never clip; secondary commands enter **More** in a stable order;
-- None removes command images without hiding actions; Small images measure approximately
-  two-thirds of adjacent text height; Large images measure approximately one-and-a-half times
+- None removes command images without hiding actions; Small images target two-thirds of
+  adjacent text height; Large images target one-and-a-half times
   text height; both light/dark PNG sets remain crisp at each tested DPI;
 - keyboard focus is visible, Tab order is usable, Ctrl+K opens command search, Enter executes,
   and Escape closes dialogs and the command search;
@@ -30,6 +30,8 @@ form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact den
   resize/reorder, and persisted layout behave as before;
 - Settings preview updates immediately, Cancel leaves the owner unchanged, and Save applies all
   appearance, path, interaction, and workspace choices;
+- Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
+  apply independently of the readable System/Light/Dark application chrome;
 - the **Pre-render all imported parts** tooltip and accessible description explain sequential
   background work, faster later selection, longer imports, and session-cache use;
 - viewport orbit, pan, zoom, reset, render modes, overlays, geometry colors, and geometry output
@@ -39,8 +41,8 @@ form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact den
 
 ## State and accessibility coverage
 
-Capture empty, processing, validated, approximate, unsupported, and invalid document states,
-plus enabled, disabled, hovered, focused, and selected controls. Confirm every lifecycle state
+Capture empty, not-processed, processing, processed, and processing-error states, plus enabled,
+disabled, hovered, focused, and selected controls. Confirm every lifecycle state
 has a symbol and text as well as color. Check text at WCAG AA contrast, interactive boundaries
 at 3:1, selection text readability, error/warning/success distinction, and complete keyboard
 operation. In High Contrast, confirm DSTVER uses Windows system colors rather than its custom

@@ -215,6 +215,8 @@ public sealed class UiSurfaceContractTests
             "IconDisplayChoices = [\"None\", \"Small\", \"Large\"]",
             source,
             StringComparison.Ordinal);
+        Assert.Contains("ViewportBackgroundSettings.Choices", source, StringComparison.Ordinal);
+        Assert.Contains("Viewport background", source, StringComparison.Ordinal);
         Assert.Contains("CommandIconDisplay", source, StringComparison.Ordinal);
         Assert.Contains("Pre-render all imported parts", source, StringComparison.Ordinal);
         Assert.Contains(
@@ -330,5 +332,37 @@ public sealed class UiSurfaceContractTests
             "headerizer = new Headerizer();",
             import,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PartStatusPresentation_UsesSimpleStatesAndKeepsFidelityOutOfUiLabels()
+    {
+        string status = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Status.cs"));
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        string processing = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.GeometryProcessing.cs"));
+
+        Assert.Contains("ProcessingStateText", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProcessedBadgeText", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("PROCESSED ·", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("DisplayApproximationStatement", import, StringComparison.Ordinal);
+        Assert.Contains("DisplayModelReviewStatement", import, StringComparison.Ordinal);
+        Assert.Contains("[NOT PROCESSED]", import, StringComparison.Ordinal);
+        Assert.Contains("[PROCESSING]", import, StringComparison.Ordinal);
+        Assert.Contains("[PROCESSING ERROR]", import, StringComparison.Ordinal);
+        Assert.Contains("[PROCESSING ERROR]", processing, StringComparison.Ordinal);
+        Assert.DoesNotContain("[CACHED]", processing, StringComparison.Ordinal);
+        Assert.Contains("documentProcessingStateOverride", status, StringComparison.Ordinal);
     }
 }

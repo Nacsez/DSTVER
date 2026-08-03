@@ -68,6 +68,7 @@ namespace DSTVER.UI.Forms
         private CanonicalSolidBuildResult? currentCanonicalResult;
         private GeometryBuildResult? currentGeometryResult;
         private DocumentStatusResult? currentDocumentStatus;
+        private string? documentProcessingStateOverride;
         private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
         private readonly PreviewExportService previewExportService = new();
         private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;

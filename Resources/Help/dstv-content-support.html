@@ -139,17 +139,17 @@
                 <li>Diagnostics carry a stable code, severity, exact source span, feature identity, raw/normalized values, consequence, and remediation.</li>
                 <li>Unsupported or ambiguous manufacturing rows are retained and export-blocking; they are never silently skipped for certification.</li>
                 <li>Strict and explicitly certified dialect modes may feed certified geometry. Best-effort parsing is preview-only.</li>
-                <li>Display state is persistent: <strong>VALIDATED</strong>, <strong>APPROXIMATE</strong>, <strong>UNSUPPORTED</strong>, or <strong>INVALID</strong>.</li>
+                <li>Processing state is persistent: <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, <strong>PROCESSED</strong>, or <strong>PROCESSING ERROR</strong>.</li>
             </ul>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Warnings and export eligibility are reported separately</strong>
-                <p>A file may remain useful for source inspection and approximate visualization while one diagnostic blocks measurement or geometry exchange. Export preflight evaluates the physical mesh independently and preserves the operation disclosure.</p>
+                <p>A file may remain useful for source inspection and display-model visualization while one diagnostic blocks measurement or geometry exchange. Export preflight evaluates the physical mesh independently and preserves the operation disclosure.</p>
             </div>
 
             <h2>Safe Preview Behavior</h2>
-            <p>For profiles or operations that are not canonical yet, the interactive viewer builds coherent nominal stock and applies supported planar BO/AK/IK footprints with polygonal solid construction. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. Every resulting body must pass closed, consistently wound two-manifold validation; if a feature build is rejected, the warning identifies the fallback and source-intent overlays remain available. Declared I-section root radii and depth-lofted AK/IK edge preparations remain explicit beta approximations. When a usable model exists, processing completes as <strong>APPROXIMATE</strong>; <strong>UNSUPPORTED</strong> is reserved for documents without usable geometry.</p>
-            <p>An <strong>APPROXIMATE</strong> display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both files are labeled as <strong>REASONABLE APPROXIMATIONS FOR DISPLAY AND VISUALIZATION</strong>; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
+            <p>For profiles or operations that are not canonical yet, the interactive viewer builds coherent nominal stock and applies supported planar BO/AK/IK footprints with polygonal solid construction. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. Every resulting body must pass closed, consistently wound two-manifold validation; if a feature build is rejected, the warning identifies the fallback and source-intent overlays remain available. Declared I-section root radii are not represented, and depth-lofted AK/IK edge preparations remain display-only beta features. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
+            <p>A processed display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both are faceted models intended for display and visualization; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
 
             <h2>Live Capability Matrix</h2>
             <p>This table is generated at runtime from the immutable application registry. Hover a state for its stable diagnostic code and explanation.</p>

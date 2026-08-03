@@ -18,6 +18,7 @@ public sealed class SettingsTests
             WindowColor = "Black",
             ThemeMode = "Dark",
             AccentColor = "#123456",
+            ViewportBackground = "Light Blue",
             UiDensity = "Compact",
             CommandIconDisplay = IconDisplayMode.Small,
             ShowLineNumbers = false,
@@ -47,6 +48,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.WindowColor, loaded.WindowColor);
             Assert.Equal(settings.ThemeMode, loaded.ThemeMode);
             Assert.Equal(settings.AccentColor, loaded.AccentColor);
+            Assert.Equal(settings.ViewportBackground, loaded.ViewportBackground);
             Assert.Equal(settings.UiDensity, loaded.UiDensity);
             Assert.Equal(settings.CommandIconDisplay, loaded.CommandIconDisplay);
             Assert.Equal(settings.ShowLineNumbers, loaded.ShowLineNumbers);

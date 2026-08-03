@@ -28,7 +28,10 @@ namespace DSTVER.UI.Forms
             hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
             string selectionName = Path.GetFileName(selectedFilePath);
             hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
-            hudStatusLabel.Text = $"State: {currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT"}";
+            string state = documentProcessingStateOverride ??
+                currentDocumentStatus?.ProcessingStateText ??
+                "NO DOCUMENT";
+            hudStatusLabel.Text = $"State: {state}";
             UpdateViewportHudLayout();
         }
 
@@ -39,6 +42,7 @@ namespace DSTVER.UI.Forms
             if (loadedPart is null || snapshot is null)
             {
                 currentDocumentStatus = null;
+                documentProcessingStateOverride = null;
                 ApplyDocumentStatusPresentation();
                 return;
             }
@@ -96,16 +100,17 @@ namespace DSTVER.UI.Forms
                     accounting,
                     DocumentValidationEvidence.NotPerformed());
             }
+            documentProcessingStateOverride = null;
             ApplyDocumentStatusPresentation();
         }
 
         private void ApplyDocumentStatusPresentation()
         {
-            string badge = currentDocumentStatus?.ProcessedBadgeText ?? "NO DOCUMENT";
+            string badge = currentDocumentStatus?.ProcessingStateText ?? "NO DOCUMENT";
             string lifecycleDescription = currentDocumentStatus?.Badge switch
             {
                 DocumentStatusBadge.Approximate =>
-                    "Processing completed with one or more approximate or overlay-only DSTV features. Beta model exports preserve that disclosure. Reprocess refreshes source data; it does not change feature support.",
+                    "Processing completed with usable display geometry. Review source-linked feature disclosures before sharing or exporting. Reprocess refreshes source data; it does not change feature support.",
                 DocumentStatusBadge.Validated =>
                     "Processing and the currently claimed canonical validation gates completed.",
                 DocumentStatusBadge.Unsupported =>
@@ -114,7 +119,13 @@ namespace DSTVER.UI.Forms
                     "Processing completed and found blocking source or geometry errors.",
                 _ => string.Empty
             };
-            statusBar.SetLifecycle(badge, currentDocumentStatus?.Badge, lifecycleDescription);
+            DocumentStatusBadge? presentationBadge = currentDocumentStatus?.Badge switch
+            {
+                DocumentStatusBadge.Approximate => DocumentStatusBadge.Validated,
+                { } value => value,
+                null => null
+            };
+            statusBar.SetLifecycle(badge, presentationBadge, lifecycleDescription);
             hudStatusLabel.Text = $"State: {badge}";
 
             if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode && selectedNode.Tag is FileNode fileNode)

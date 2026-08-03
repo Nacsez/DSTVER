@@ -16,8 +16,9 @@ display modes. Preview images remain at their reviewed 256x256 and 798x606 dimen
 
 The renderer crops transparent canvas margins in memory before scaling so the visible artwork,
 not the original 64x64 file boundary, tracks the requested text-relative size. Source PNG bytes
-remain unchanged. `reload-reprocess` is intentionally text-only because the reviewed set has no
-matching PNG; it still reserves the selected mode's vertical icon slot so the ribbon stays even.
+remain unchanged. `reload-reprocess` uses the reviewed `reset-view` refresh artwork as an explicit
+fallback until a dedicated project-owned PNG pair is approved. Normal, hover, disabled, and
+toggled button states retain the same command image; state is communicated through styling.
 
 ## Change process
 

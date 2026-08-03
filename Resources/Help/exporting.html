@@ -42,8 +42,8 @@
 
             <h2>Understand the Document State First</h2>
             <div class="kb-callout kb-callout-warning">
-                <strong>PROCESSED &middot; APPROXIMATE is a completed result</strong>
-                <p>Processing finished and produced a usable model. One or more features are represented as disclosed faceted or partial approximations. The operation report identifies what is applied, approximated, or omitted.</p>
+                <strong>PROCESSED is a completed result</strong>
+                <p>Processing finished and produced a usable model. The operation report separately identifies what is applied, partially represented, display-only, or omitted.</p>
                 <p><strong>Reload &amp; Reprocess</strong> rereads the source and deterministically rebuilds it. Reprocessing unchanged source should produce the same shape and operation disclosure.</p>
             </div>
 
@@ -58,7 +58,7 @@
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Public-beta exchange model</strong>
-                <p>DSTVER labels these files <strong>REASONABLE APPROXIMATION FOR DISPLAY AND VISUALIZATION</strong>. The exports are intended to make the processed NC1 shape easy to share, inspect in CAD, and evaluate in a slicer while retaining clear feature-disclosure metadata.</p>
+                <p>DSTVER identifies these as faceted display models for review and visualization rather than analytic or parametric manufacturing models. The exports make the processed NC1 shape easy to share, inspect in CAD, and evaluate in a slicer while retaining clear feature-disclosure metadata.</p>
             </div>
 
             <h2>Available Output Types</h2>
@@ -103,7 +103,7 @@
 
             <h2>The Shared Closed-Manifold Exchange Gate</h2>
             <p><strong>Validated STL (Beta)</strong> and <strong>Faceted STEP (Beta)</strong> capture the same immutable preview mesh. Before either writer can replace a destination, coordinate-welded preflight requires finite, non-degenerate triangles; exactly two oppositely directed triangles at every edge; no duplicate faces; one connected component; and positive enclosed volume. An open edge, non-manifold contour, winding conflict, duplicate surface, disconnected body, or zero/negative volume blocks the export and leaves an existing destination intact.</p>
-            <p>This gate establishes the listed closed-manifold, orientation, connectivity, and positive-volume invariants. It does not perform an exhaustive arbitrary-triangle self-intersection search. The report reconciles every source row into canonically applied, preview-applied/partial, or unapplied/unresolved categories so the model and its known approximations can travel together.</p>
+            <p>This gate establishes the listed closed-manifold, orientation, connectivity, and positive-volume invariants. It does not perform an exhaustive arbitrary-triangle self-intersection search. The report reconciles every source row into canonically applied, preview-applied/partial, or unapplied/unresolved categories so the model and its known representation limits can travel together.</p>
 
             <h2>Validated STL (Beta)</h2>
             <p>The beta STL writer serializes the topology-checked immutable triangle snapshot as deterministic invariant-culture ASCII. Its compact consumer-safe solid name embeds <strong>DISPLAY_MODEL_APPROX_UNITS_MM</strong> plus a geometry-hash prefix, so the model role and unit convention travel with a copied file. It atomically replaces the destination and reports source, geometry, output, operation-accounting, and topology evidence.</p>
@@ -111,7 +111,7 @@
 
             <h2>Faceted STEP (Beta)</h2>
             <p>The beta STEP writer emits a product-rooted AP203 faceted B-rep in an explicit millimetre context. Every validated mesh triangle becomes one planar face; the faces share welded points, form one <strong>CLOSED_SHELL</strong>, and are rooted through a <strong>FACETED_BREP</strong> solid representation so CAD programs can use it for shaded display. The actual GUI display mode still requires manual verification in the target CAD application.</p>
-            <p>This is polygonal exchange rather than an analytic or parametric feature model. Circular holes are faceted, and the file contains no editable cylinders, cones, arcs, sketches, dimensions, or feature history. It is a reasonable approximation of the processed display geometry.</p>
+            <p>This is polygonal exchange rather than an analytic or parametric feature model. Circular holes are faceted, and the file contains no editable cylinders, cones, arcs, sketches, dimensions, or feature history. It follows the processed display geometry.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Faceted versus analytic STEP</strong>
@@ -128,8 +128,8 @@
             </div>
 
             <h2>If Geometry Export Is Blocked</h2>
-            <p>A Validated STL (Beta) or Faceted STEP (Beta) request requires a selected document whose processing produced one mesh that passes the closed-manifold exchange gate. <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, <strong>UNSUPPORTED</strong>, and <strong>INVALID</strong> documents cannot use these routes. The topology report identifies open, non-manifold, duplicate, disconnected, winding, or volume failures without replacing the destination. Read those stable diagnostic codes instead of repeatedly reprocessing unchanged source.</p>
-            <p>An <strong>APPROXIMATE</strong> document may use the beta routes. Its export report preserves the same applied, partially represented, and omitted operation disclosure shown in DSTVER.</p>
+            <p>A Validated STL (Beta) or Faceted STEP (Beta) request requires a selected document whose processing produced one mesh that passes the closed-manifold exchange gate. <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, and <strong>PROCESSING ERROR</strong> documents cannot use these routes. The topology report identifies open, non-manifold, duplicate, disconnected, winding, or volume failures without replacing the destination. Read those stable diagnostic codes instead of repeatedly reprocessing unchanged source.</p>
+            <p>A <strong>PROCESSED</strong> document may use the beta routes when it passes export preflight. Its export report preserves the same applied, partially represented, and omitted operation disclosure shown in DSTVER.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

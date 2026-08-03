@@ -207,7 +207,10 @@ namespace DSTVER.UI.Controls
                 Tag = command.Id,
                 Text = command.Text,
                 IconPosition = AntdUI.TAlignMini.Top,
-                TextCenterHasIcon = true,
+                // AntdUI's true mode centers the text alone and then places a top icon above it,
+                // which biases the combined icon/text block toward the top edge. The false mode
+                // centers the complete content block with equal top and bottom space.
+                TextCenterHasIcon = false,
                 Radius = 6,
                 BorderWidth = 1F,
                 WaveSize = 0,
@@ -254,7 +257,10 @@ namespace DSTVER.UI.Controls
                 iconDisplayMode,
                 textHeight);
             button.IconPosition = AntdUI.TAlignMini.Top;
-            button.TextCenterHasIcon = true;
+            button.TextCenterHasIcon = false;
+            button.IconRatio = hasIcon && textHeight > 0
+                ? (float)button.IconSize.Height / textHeight
+                : 0.7f;
             button.IconGap = hasIcon ? 0.3f : 0f;
             return hasIcon;
         }

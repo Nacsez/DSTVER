@@ -87,7 +87,7 @@ The current post-label-amendment consumer files are under
 `artifacts/validation/20260725-export-consumers-r5/` and
 `artifacts/validation/20260725-heb400-consumers-r9/`, with real compound-countersink evidence
 under `artifacts/validation/20260725-topplate-countersink-consumers-r1/`. They describe
-validated STL and faceted STEP as reasonable approximations for display and visualization.
+validated STL and faceted STEP as faceted models for display and visualization.
 FreeCAD 1.0 independently recognized all three STEP files as one valid closed solid and all
 three STL files as solid meshes with the expected dimensions. The TopPlate STEP also retained
 the measured 57.15 mm entry radius, 50.8 mm shoulder/core radius, and 50.8 mm exit radius.
@@ -145,7 +145,7 @@ default, and maximized window sizes, verify:
   taper to the smaller through core, and do not show a flat annular cover over the cone.
 
 For the beta exchange gate, regenerate final-candidate STL and faceted STEP after any geometry or
-metadata change. These outputs are reasonable approximations for display and visualization.
+metadata change. These outputs are faceted models intended for display and visualization.
 Open STEP in FreeCAD with shaded display and open STL in Cura. Confirm one closed component, no
 repair/overlap warning, and recognizable overall NC1 appearance when Cura applies a uniform 20%
 scale. Record the source SHA-256, output SHA-256, application/consumer versions, and screenshots

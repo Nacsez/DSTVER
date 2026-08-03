@@ -17,6 +17,7 @@ namespace DSTVER.Infrastructure.Settings
 
         public string ThemeMode { get; set; } = "System";
         public string AccentColor { get; set; } = "#007ACC";
+        public string ViewportBackground { get; set; } = ViewportBackgroundSettings.Default;
         public string UiDensity { get; set; } = "Comfortable";
         public IconDisplayMode CommandIconDisplay { get; set; } = IconDisplaySettings.DefaultMode;
         public bool ShowLineNumbers { get; set; } = true;

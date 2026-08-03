@@ -31,6 +31,7 @@ public sealed class HelpExportContentTests
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {
             string content = File.ReadAllText(path);
+            Assert.DoesNotContain("approximat", content, StringComparison.OrdinalIgnoreCase);
             foreach (string claim in forbiddenClaims)
             {
                 Assert.DoesNotContain(claim, content, StringComparison.OrdinalIgnoreCase);
@@ -39,7 +40,7 @@ public sealed class HelpExportContentTests
 
         string exporting = File.ReadAllText(Path.Combine(HelpDirectory, "exporting.html"));
         Assert.Contains("Public-beta exchange model", exporting, StringComparison.Ordinal);
-        Assert.Contains("PROCESSED &middot; APPROXIMATE is a completed result", exporting, StringComparison.Ordinal);
+        Assert.Contains("PROCESSED is a completed result", exporting, StringComparison.Ordinal);
         Assert.Contains("Reprocessing unchanged source should produce the same shape", exporting, StringComparison.Ordinal);
         Assert.Contains("Validated STL (Beta)", exporting, StringComparison.Ordinal);
         Assert.Contains("millimetres assumed", exporting, StringComparison.Ordinal);
@@ -48,14 +49,14 @@ public sealed class HelpExportContentTests
         Assert.Contains("FACETED_BREP", exporting, StringComparison.Ordinal);
         Assert.Contains("CLOSED_SHELL", exporting, StringComparison.Ordinal);
         Assert.Contains("one connected component", exporting, StringComparison.Ordinal);
-        Assert.Contains("REASONABLE APPROXIMATION FOR DISPLAY AND VISUALIZATION", exporting, StringComparison.Ordinal);
-        Assert.Contains("DISPLAY_MODEL_APPROX_UNITS_MM", exporting, StringComparison.Ordinal);
+        Assert.Contains("faceted display models for review and visualization", exporting, StringComparison.Ordinal);
         Assert.Contains("closed-manifold exchange gate", exporting, StringComparison.Ordinal);
         Assert.Contains("20% in a slicer should preserve", exporting, StringComparison.Ordinal);
         Assert.Contains("Faceted versus analytic STEP", exporting, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
-        Assert.Contains("PROCESSED &middot; APPROXIMATE", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("PROCESSING ERROR", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("PROCESSED", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Display and visualization exports", gettingStarted, StringComparison.Ordinal);
 
         string commands = File.ReadAllText(Path.Combine(HelpDirectory, "commands-and-shortcuts.html"));
@@ -67,13 +68,13 @@ public sealed class HelpExportContentTests
         Assert.Contains("only X-ray/overlay control", commands, StringComparison.Ordinal);
 
         string troubleshooting = File.ReadAllText(Path.Combine(HelpDirectory, "troubleshooting.html"));
+        Assert.Contains("A project row says PROCESSED", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("A project row says PROCESSING ERROR", troubleshooting, StringComparison.Ordinal);
         Assert.Contains("Processing completed with usable display geometry", troubleshooting, StringComparison.Ordinal);
-        Assert.Contains("source operation remains approximate or overlay-only", troubleshooting, StringComparison.Ordinal);
-        Assert.Contains("preserves rather than changes the document status", troubleshooting, StringComparison.Ordinal);
 
         string support = File.ReadAllText(Path.Combine(HelpDirectory, "dstv-content-support.html"));
         Assert.Contains("id=\"dstver-capability-matrix\"", support, StringComparison.Ordinal);
-        Assert.Contains("UNSUPPORTED</strong> is reserved for documents without usable geometry", support, StringComparison.Ordinal);
+        Assert.Contains("the UI reports <strong>PROCESSED</strong>", support, StringComparison.Ordinal);
 
         string viewer = File.ReadAllText(Path.Combine(HelpDirectory, "viewer-and-inspector.html"));
         Assert.DoesNotContain("visible <strong>X-Ray</strong> command", viewer, StringComparison.Ordinal);
