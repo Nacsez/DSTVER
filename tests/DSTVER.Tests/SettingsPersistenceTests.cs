@@ -140,6 +140,45 @@ public sealed class SettingsPersistenceTests
     }
 
     [Fact]
+    public void Load_InvalidIconDisplayMode_UsesLargeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nIconDisplayMode=medium\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(IconDisplayMode.Large, result.Settings.CommandIconDisplay);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("medium", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("None, Small, and Large", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_UndefinedIconDisplayMode_WritesLargeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.CommandIconDisplay = (IconDisplayMode)999;
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED", diagnostic.Code);
+        Assert.Equal(IconDisplayMode.Large, loadResult.Settings.CommandIconDisplay);
+        Assert.Contains("IconDisplayMode=Large", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Load_MaliciouslyHugeFeatureArcSegments_ClampsToCanonicalMaximumAndReportsWarning()
     {
         using TempDirectory temp = TempDirectory.Create();
@@ -406,6 +445,7 @@ public sealed class SettingsPersistenceTests
         ThemeMode = "Dark",
         AccentColor = $"#00{index:D4}",
         UiDensity = "Compact",
+        CommandIconDisplay = (IconDisplayMode)(index % 3),
         ShowLineNumbers = index % 2 != 0,
         ShowStatusHints = index % 3 == 0,
         LastWorkspaceLayout = $"layout:{index}",

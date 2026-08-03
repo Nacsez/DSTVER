@@ -539,6 +539,14 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(featureArcSegmentsDiagnostic);
             }
 
+            IconDisplayMode normalizedIconDisplay = NormalizeIconDisplayMode(
+                settings.CommandIconDisplay,
+                out SettingsDiagnostic? iconDisplayDiagnostic);
+            if (iconDisplayDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(iconDisplayDiagnostic);
+            }
+
             string normalizedViewRenderMode = NormalizeRenderMode(
                 settings.ViewRenderMode,
                 allowXRay: true,
@@ -579,6 +587,7 @@ namespace DSTVER.Infrastructure.Settings
             SetValue(data, "Appearance", "AccentColor", settings.AccentColor);
             SetValue(data, "Appearance", "UiDensity", settings.UiDensity);
             SetValue(data, "Appearance", "FontSize", normalizedFontSize.ToString(CultureInfo.InvariantCulture));
+            SetValue(data, "Appearance", "IconDisplayMode", normalizedIconDisplay.ToString());
             SetValue(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar.ToString());
             SetValue(
                 data,
@@ -614,6 +623,10 @@ namespace DSTVER.Infrastructure.Settings
             settings.AccentColor = GetMigratedAccentColor(data, settings.BackgroundColor, settings.AccentColor);
             settings.UiDensity = GetString(data, "Appearance", "UiDensity", settings.UiDensity);
             settings.FontSize = ReadFontSize(data, settings.FontSize, diagnostics);
+            settings.CommandIconDisplay = ReadIconDisplayMode(
+                data,
+                settings.CommandIconDisplay,
+                diagnostics);
             settings.UseCompactCommandBar = GetBool(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar);
             settings.FeatureArcSegments = ReadFeatureArcSegments(
                 data,
@@ -732,6 +745,49 @@ namespace DSTVER.Infrastructure.Settings
             }
 
             return normalizedValue;
+        }
+
+        private static IconDisplayMode ReadIconDisplayMode(
+            IniStore data,
+            IconDisplayMode defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "IconDisplayMode", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            if (IconDisplaySettings.TryParse(rawValue, out IconDisplayMode parsedValue))
+            {
+                return parsedValue;
+            }
+
+            diagnostics.Add(new SettingsDiagnostic(
+                "DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured icon display mode '{rawValue}' is unsupported and was " +
+                $"normalized to '{IconDisplaySettings.DefaultMode}'. Supported values are " +
+                "None, Small, and Large."));
+            return IconDisplaySettings.DefaultMode;
+        }
+
+        private static IconDisplayMode NormalizeIconDisplayMode(
+            IconDisplayMode requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (Enum.IsDefined(requestedValue))
+            {
+                diagnostic = null;
+                return requestedValue;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                "DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured icon display mode '{requestedValue}' is unsupported and was " +
+                $"normalized to '{IconDisplaySettings.DefaultMode}'. Supported values are " +
+                "None, Small, and Large.");
+            return IconDisplaySettings.DefaultMode;
         }
 
         private static int NormalizeFeatureArcSegments(

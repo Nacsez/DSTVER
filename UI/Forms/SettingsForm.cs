@@ -8,6 +8,7 @@ namespace DSTVER.UI.Forms
     {
         private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
         private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
+        private static readonly string[] IconDisplayChoices = ["None", "Small", "Large"];
 
         private readonly AppSettings appSettings;
         private readonly string iniFilePath;
@@ -17,6 +18,7 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.ColorPicker accentPicker;
         private readonly AntdUI.Select densityCombo;
         private readonly AntdUI.Select fontSizeCombo;
+        private readonly AntdUI.Select iconDisplayCombo;
         private readonly TableLayoutPanel appearanceLayout;
         private readonly TableLayoutPanel pathsLayout;
         private readonly Panel previewPanel;
@@ -33,6 +35,7 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Checkbox compactCommandBarCheckBox;
         private readonly AntdUI.Checkbox processAllPartsOnImportCheckBox;
         private readonly AntdUI.Checkbox resetLayoutCheckBox;
+        private readonly ToolTip settingsToolTip;
         private readonly AntdUI.Button saveButton;
         private readonly AntdUI.Button cancelButton;
 
@@ -40,6 +43,13 @@ namespace DSTVER.UI.Forms
         {
             appSettings = settings;
             iniFilePath = iniPath;
+            settingsToolTip = new ToolTip
+            {
+                AutoPopDelay = 12000,
+                InitialDelay = 350,
+                ReshowDelay = 100,
+                ShowAlways = true
+            };
 
             Text = "Settings";
             BrandIconProvider.ApplyWindowIcon(this);
@@ -120,16 +130,18 @@ namespace DSTVER.UI.Forms
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            appearanceLayout = CreateFormLayout(rowCount: 6);
+            appearanceLayout = CreateFormLayout(rowCount: 7);
             appearanceTab.Controls.Add(appearanceLayout);
             themeModeCombo = CreateSelect(ThemeChoices);
             accentColorTextBox = CreateInput("#007ACC");
             accentPicker = new AntdUI.ColorPicker { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
             densityCombo = CreateSelect(DensityChoices);
             fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
+            iconDisplayCombo = CreateSelect(IconDisplayChoices);
             themeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             densityCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            iconDisplayCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             accentColorTextBox.TextChanged += (_, _) => SyncAccentAndPreview(fromPicker: false);
             accentPicker.ValueChanged += (_, _) => SyncAccentAndPreview(fromPicker: true);
 
@@ -165,8 +177,9 @@ namespace DSTVER.UI.Forms
             AddFormRow(appearanceLayout, 1, "Accent color", accentColorTextBox, accentPicker);
             AddFormRow(appearanceLayout, 2, "UI density", densityCombo, span: 2);
             AddFormRow(appearanceLayout, 3, "Font size", fontSizeCombo, span: 2);
-            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 4);
-            appearanceLayout.Controls.Add(previewPanel, 0, 5);
+            AddFormRow(appearanceLayout, 4, "Command icons", iconDisplayCombo, span: 2);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 5);
+            appearanceLayout.Controls.Add(previewPanel, 0, 6);
             appearanceLayout.SetColumnSpan(previewPanel, 3);
 
             pathsLayout = CreateFormLayout(rowCount: 2, fillLastRow: false);
@@ -200,7 +213,7 @@ namespace DSTVER.UI.Forms
             var workspaceLayout = CreateOptionsLayout();
             workspaceTab.Controls.Add(workspaceLayout);
             compactCommandBarCheckBox = CreateCheckbox("Use compact command-bar layout");
-            processAllPartsOnImportCheckBox = CreateCheckbox("Process all parts on import");
+            processAllPartsOnImportCheckBox = CreateCheckbox("Pre-render all imported parts");
             resetLayoutCheckBox = CreateCheckbox("Reset workspace layout on save");
             workspaceLayout.Controls.Add(compactCommandBarCheckBox);
             workspaceLayout.Controls.Add(processAllPartsOnImportCheckBox);
@@ -209,15 +222,25 @@ namespace DSTVER.UI.Forms
                 AutoSize = true,
                 MaximumSize = new Size(680, 0),
                 Margin = new Padding(24, 0, 0, 12),
-                Text = "Sequentially processes every part in a multi-file import. Large batches may take longer."
+                Text = "Processes and caches each part after a multi-file import so later selections open faster."
             });
+            const string preRenderToolTip =
+                "Pre-render every part after a multi-file import. Parts are processed " +
+                "sequentially in the background so later selections open faster. " +
+                "Large batches take longer and use more session-cache memory.";
+            settingsToolTip.SetToolTip(processAllPartsOnImportCheckBox, preRenderToolTip);
+            processAllPartsOnImportCheckBox.AccessibleDescription = preRenderToolTip;
             workspaceLayout.Controls.Add(resetLayoutCheckBox);
 
             LoadCurrentSettingsIntoControls();
             ApplyThemeFromSettings();
             NativeWindowTheme.TrackSystemTheme(this, BuildPreviewSettings, ApplyPreview);
             ApplyPreview();
-            FormClosed += (_, _) => ThemeManager.ConfigureAntdUi(ThemeManager.GetContext(appSettings));
+            FormClosed += (_, _) =>
+            {
+                settingsToolTip.Dispose();
+                ThemeManager.ConfigureAntdUi(ThemeManager.GetContext(appSettings));
+            };
         }
 
         private void LoadCurrentSettingsIntoControls()
@@ -227,6 +250,11 @@ namespace DSTVER.UI.Forms
             if (ThemeManager.TryParseHexColor(appSettings.AccentColor, out Color accent)) accentPicker.Value = accent;
             SelectValue(densityCombo, DensityChoices, appSettings.UiDensity, fallbackIndex: 0);
             SelectValue(fontSizeCombo, Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray(), appSettings.FontSize.ToString(), fallbackIndex: 2);
+            SelectValue(
+                iconDisplayCombo,
+                IconDisplayChoices,
+                appSettings.CommandIconDisplay.ToString(),
+                fallbackIndex: 2);
             importPathTextBox.Text = appSettings.ImportPath;
             partsPathTextBox.Text = appSettings.PartsPath;
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
@@ -281,16 +309,48 @@ namespace DSTVER.UI.Forms
             ApplyInputTheme(previewInput, palette, compact);
             ApplyCheckboxTheme(previewCheck, palette);
             ApplyButtonTheme(previewButton, palette, compact, primary: true);
-            previewButton.Width = Math.Max(150, TextRenderer.MeasureText(previewButton.Text, previewButton.Font).Width + 28);
+            int previewTextHeight = TextRenderer.MeasureText(
+                "Ag",
+                previewButton.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            bool previewHasIcon = BrandIconProvider.ApplyCommandIcon(
+                previewButton,
+                "settings",
+                palette,
+                previewSettings.CommandIconDisplay,
+                previewTextHeight);
+            previewButton.IconPosition = AntdUI.TAlignMini.Left;
+            previewButton.IconGap = previewHasIcon ? 0.35f : 0f;
+            int previewIconPixels = previewHasIcon
+                ? IconDisplaySettings.CalculatePixelSize(
+                    previewSettings.CommandIconDisplay,
+                    previewTextHeight)
+                : 0;
+            int previewIconGap = previewHasIcon ? Math.Max(4, previewTextHeight / 3) : 0;
+            previewButton.Width = Math.Max(
+                150,
+                TextRenderer.MeasureText(previewButton.Text, previewButton.Font).Width +
+                previewIconPixels + previewIconGap + 28);
+            previewButton.Height = Math.Max(previewButton.Height, previewIconPixels + 16);
         }
 
-        private AppSettings BuildPreviewSettings() => new()
+        private AppSettings BuildPreviewSettings()
         {
-            ThemeMode = SelectedText(themeModeCombo, "System"),
-            AccentColor = accentColorTextBox.Text,
-            UiDensity = SelectedText(densityCombo, "Comfortable"),
-            FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10
-        };
+            IconDisplayMode iconDisplay = IconDisplaySettings.TryParse(
+                SelectedText(iconDisplayCombo, IconDisplaySettings.DefaultMode.ToString()),
+                out IconDisplayMode parsedIconDisplay)
+                ? parsedIconDisplay
+                : IconDisplaySettings.DefaultMode;
+            return new AppSettings
+            {
+                ThemeMode = SelectedText(themeModeCombo, "System"),
+                AccentColor = accentColorTextBox.Text,
+                UiDensity = SelectedText(densityCombo, "Comfortable"),
+                FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10,
+                CommandIconDisplay = iconDisplay
+            };
+        }
 
         private void ApplyThemeFromSettings()
         {
@@ -311,7 +371,7 @@ namespace DSTVER.UI.Forms
             tabs.FillHover = palette.Hover;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Type = AntdUI.TabType.Line;
-            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo, iconDisplayCombo }) ApplyInputTheme(select, palette, theme.Compact);
             foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
             foreach (AntdUI.Checkbox checkbox in new[] { reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
             ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
@@ -372,6 +432,11 @@ namespace DSTVER.UI.Forms
             appSettings.AccentColor = accent;
             appSettings.UiDensity = SelectedText(densityCombo, "Comfortable");
             appSettings.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : appSettings.FontSize;
+            appSettings.CommandIconDisplay = IconDisplaySettings.TryParse(
+                SelectedText(iconDisplayCombo, IconDisplaySettings.DefaultMode.ToString()),
+                out IconDisplayMode iconDisplay)
+                ? iconDisplay
+                : IconDisplaySettings.DefaultMode;
             appSettings.ImportPath = importPathTextBox.Text;
             appSettings.PartsPath = partsPathTextBox.Text;
             appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;

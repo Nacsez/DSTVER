@@ -9,11 +9,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix>beta.1</VersionSuffix>
+    <VersionSuffix>beta.2</VersionSuffix>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>
     <FileVersion>0.1.0.0</FileVersion>
     <Product>DSTVER</Product>
     <Company>DSTVER Project</Company>
+    <Authors>Robert Choudury;Andrew Kisch</Authors>
+    <Copyright>Copyright 2024-2026 Robert Choudury and Andrew Kisch</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Description>Windows DSTV/NC1 source inspector and 3D visualizer</Description>
     <RepositoryUrl>https://github.com/Nacsez/DSTVER</RepositoryUrl>
   </PropertyGroup>

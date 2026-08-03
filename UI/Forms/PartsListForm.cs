@@ -796,8 +796,14 @@ namespace DSTVER.UI.Forms
             partsPathInput.BorderHover = palette.Hover;
             partsPathInput.BorderActive = palette.Focus;
             partsPathInput.Radius = theme.Compact ? 4 : 6;
-            browsePartsPathButton.IconSvg = FluentIconCatalog.Get("open-file", palette.TextPrimary);
-            browsePartsPathButton.IconRatio = 0.65f;
+            bool browseHasIcon = BrandIconProvider.ApplyCommandIcon(
+                browsePartsPathButton,
+                "open-file",
+                palette,
+                appSettings.CommandIconDisplay,
+                textHeight);
+            browsePartsPathButton.Text = browseHasIcon ? string.Empty : "Browse";
+            browsePartsPathButton.IconPosition = AntdUI.TAlignMini.Left;
             ApplyButtonTheme(browsePartsPathButton, theme);
             ApplyButtonTheme(refreshButton, theme);
             footerPanel.BackColor = palette.Chrome;
@@ -818,6 +824,10 @@ namespace DSTVER.UI.Forms
                 input.Radius = theme.Compact ? 4 : 6;
             }
             int controlHeight = Math.Max(36, textHeight + 14);
+            int browseIconPixels = browseHasIcon ? browsePartsPathButton.IconSize.Height : 0;
+            int pathControlHeight = Math.Max(
+                controlHeight,
+                browseIconPixels + (theme.Compact ? 8 : 10));
             foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
             {
                 int width = Math.Max(124, TextRenderer.MeasureText(button.Text, button.Font).Width + 28);
@@ -826,10 +836,16 @@ namespace DSTVER.UI.Forms
             commandStrip.Height = controlHeight + 20;
             foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
                 separator.Height = Math.Max(20, controlHeight - 8);
-            partsPathBar.Height = controlHeight + 18;
-            partsPathInput.Height = controlHeight;
-            browsePartsPathButton.Size = new Size(controlHeight, controlHeight);
-            refreshButton.Height = controlHeight;
+            partsPathBar.Height = pathControlHeight + 18;
+            partsPathInput.Height = pathControlHeight;
+            int browseWidth = browseHasIcon
+                ? pathControlHeight
+                : Math.Max(88, TextRenderer.MeasureText(
+                    browsePartsPathButton.Text,
+                    browsePartsPathButton.Font).Width + 24);
+            partsPathBar.ColumnStyles[2].Width = browseWidth + 8;
+            browsePartsPathButton.Size = new Size(browseWidth, pathControlHeight);
+            refreshButton.Height = pathControlHeight;
             refreshButton.Width = Math.Max(104, TextRenderer.MeasureText(refreshButton.Text, refreshButton.Font).Width + 28);
             footerPanel.Height = Math.Max(theme.Compact ? 28 : 32, textHeight + 8);
             filterPanel.Height = Math.Max(controlHeight, filterControls.Values.DefaultIfEmpty().Max(input => input?.Height ?? 0)) + 16;

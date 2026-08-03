@@ -243,7 +243,15 @@ namespace DSTVER.UI.Forms
                 theme.CreateFont(),
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
-            int primaryButtonHeight = Math.Max(theme.Compact ? 54 : 64, textHeight + 32);
+            int iconPixels = IconDisplaySettings.CalculatePixelSize(
+                appSettings.CommandIconDisplay,
+                textHeight);
+            int iconGap = iconPixels > 0
+                ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.25f))
+                : 0;
+            int primaryButtonHeight = Math.Max(
+                theme.Compact ? 54 : 64,
+                textHeight + iconPixels + iconGap + (theme.Compact ? 16 : 20));
             commandStrip.Height = primaryButtonHeight + (theme.Compact ? 10 : 14);
             commandStrip.MinimumSize = new Size(0, commandStrip.Height);
             commandStrip.Margin = Padding.Empty;
@@ -260,7 +268,8 @@ namespace DSTVER.UI.Forms
                 GetCommandToolTipText,
                 ExecuteCommand,
                 commandId => commandId == "toggle-overlays" && showOverlayLines,
-                theme);
+                theme,
+                appSettings.CommandIconDisplay);
         }
 
         private void ExecuteCommand(string commandId)
