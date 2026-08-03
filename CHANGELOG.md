@@ -51,6 +51,15 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Changed
 
+- Command icons now keep a vertically centered icon/text block and retain their PNG in normal,
+  hover, toggled, and disabled states; Reprocess uses the reviewed reset/refresh artwork.
+- The AntdUI Parts List restores unmodified click-drag selection of contiguous rows while
+  preserving Ctrl/Shift and keyboard selection behavior.
+- Appearance settings again offer black, white, gray, and blue viewport backgrounds independently
+  of System/Light/Dark application chrome, with legacy color migration.
+- Project-tree, HUD, status-bar, dialog, and help presentation now use the direct processing
+  states `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and `PROCESSING ERROR`; detailed fidelity
+  and source-operation evidence remain available separately for diagnostics and export gates.
 - The modern command bar, overflow menu, inline export actions, and parts-folder control use the
   reviewed 64x64 light/dark DSTVER PNGs instead of the temporary embedded Fluent SVG subset.
 - Project licensing changed from MIT to Apache-2.0 by maintainer decision; third-party
@@ -83,7 +92,7 @@ published; audit-integration commits do not by themselves constitute a release.
   targets.
 - Directional BO overlays now anchor to the requested local material surface rather than an
   unrelated stock extremum. Compatible KO/PU construction geometry is clipped to its face's AK
-  material domain, and completed preview status reads `PROCESSED · APPROXIMATE`.
+  material domain, and completed preview status reads `PROCESSED`.
 - The release UI now exposes one checked Overlays command that combines translucent X-ray
   presentation with contour, feature, and marking overlays. Turning it off restores the last
   solid render mode, including across a restart. Reload & Reprocess preserves the user's

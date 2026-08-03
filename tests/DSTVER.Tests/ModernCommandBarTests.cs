@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
 using DSTVER.UI.Controls;
@@ -71,17 +72,130 @@ public sealed class ModernCommandBarTests
         if (mode == IconDisplayMode.None)
         {
             Assert.Null(button.Icon);
+            Assert.Null(button.IconHover);
+            Assert.Null(button.ToggleIcon);
+            Assert.Null(button.ToggleIconHover);
             Assert.Equal(Size.Empty, button.IconSize);
         }
         else
         {
             Assert.NotNull(button.Icon);
+            Assert.Same(button.Icon, button.IconHover);
+            Assert.Same(button.Icon, button.ToggleIcon);
+            Assert.Same(button.Icon, button.ToggleIconHover);
             Assert.Equal(new Size(expectedSize, expectedSize), button.IconSize);
         }
     }
 
+    [Theory]
+    [InlineData(IconDisplayMode.Small, 9f)]
+    [InlineData(IconDisplayMode.Small, 18f)]
+    [InlineData(IconDisplayMode.Large, 9f)]
+    [InlineData(IconDisplayMode.Large, 18f)]
+    public void Render_CentersTopIconAndTextAsOneContentBlock(
+        IconDisplayMode mode,
+        float fontSize)
+    {
+        var command = new UiCommand
+        {
+            Id = "open-file",
+            Text = "Open Files",
+            Presentation = CommandPresentation.Primary,
+            Execute = () => { }
+        };
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings { ThemeMode = "Dark" });
+        using var font = new Font("Segoe UI", fontSize);
+        using var bar = new ModernCommandBar { Font = font };
+
+        bar.Render([command], item => item.Text, _ => { }, _ => false, theme, mode);
+
+        AntdUI.Button button = GetButton(bar, command.Id);
+        int textHeight = TextRenderer.MeasureText(
+            "Ag",
+            button.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        int measuredTextHeight = TextRenderer.MeasureText(
+            command.Text,
+            button.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        int reservedIconHeight = (int)(textHeight * button.IconRatio);
+        int expectedIconHeight = IconDisplaySettings.CalculatePixelSize(mode, textHeight);
+        int gap = (int)(textHeight * button.IconGap);
+        int contentHeight = measuredTextHeight + reservedIconHeight + gap;
+        int availableHeight = button.ClientSize.Height - button.Padding.Vertical;
+        int topInset = (availableHeight - contentHeight) / 2;
+        int bottomInset = availableHeight - contentHeight - topInset;
+
+        Assert.Equal(AntdUI.TAlignMini.Top, button.IconPosition);
+        Assert.False(button.TextCenterHasIcon);
+        Assert.InRange(Math.Abs(reservedIconHeight - expectedIconHeight), 0, 1);
+        Assert.True(topInset > 0);
+        Assert.InRange(Math.Abs(topInset - bottomInset), 0, 1);
+    }
+
+    [Theory]
+    [InlineData("toggle-overlays")]
+    [InlineData("reload-reprocess")]
+    public void RefreshStates_KeepsRasterIconAcrossToggleAndEnabledChanges(string commandId)
+    {
+        bool enabled = false;
+        bool toggled = false;
+        var command = new UiCommand
+        {
+            Id = commandId,
+            Text = commandId == "toggle-overlays" ? "Overlays" : "Reprocess",
+            CanExecute = () => enabled,
+            Execute = () => { }
+        };
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings { ThemeMode = "Dark" });
+        using var bar = new ModernCommandBar();
+
+        bar.Render(
+            [command],
+            item => item.Text,
+            _ => { },
+            _ => toggled,
+            theme,
+            IconDisplayMode.Large);
+        AntdUI.Button button = GetButton(bar, command.Id);
+        Image icon = Assert.IsAssignableFrom<Image>(button.Icon);
+        Assert.False(button.Enabled);
+        Assert.False(button.Toggle);
+        AssertStableStateImages(button, icon);
+
+        enabled = true;
+        toggled = true;
+        bar.RefreshStates();
+
+        Assert.True(button.Enabled);
+        Assert.True(button.Toggle);
+        AssertStableStateImages(button, icon);
+
+        toggled = false;
+        bar.RefreshStates();
+
+        Assert.False(button.Toggle);
+        AssertStableStateImages(button, icon);
+    }
+
     [Fact]
-    public void Render_LargeModeKeepsApprovedPngAndTextOnlyCommandsAtUniformHeight()
+    public void Reprocess_UsesReviewedResetRefreshPngFallback()
+    {
+        ThemePalette palette = ThemeManager.GetContext(
+            new AppSettings { ThemeMode = "Light" }).Palette;
+
+        Image refreshIcon = Assert.IsAssignableFrom<Image>(
+            BrandIconProvider.GetCommandIcon("reset-view", palette));
+        Image reprocessIcon = Assert.IsAssignableFrom<Image>(
+            BrandIconProvider.GetCommandIcon("reload-reprocess", palette));
+
+        Assert.Same(refreshIcon, reprocessIcon);
+    }
+
+    [Fact]
+    public void Render_LargeModeKeepsApprovedPngAndReprocessFallbackAtUniformHeight()
     {
         UiCommand[] commands =
         [
@@ -111,7 +225,7 @@ public sealed class ModernCommandBarTests
         bar.Render(commands, item => item.Text, _ => { }, _ => false, theme, IconDisplayMode.Large);
 
         AntdUI.Button iconButton = GetButton(bar, "open-file");
-        AntdUI.Button textOnlyButton = GetButton(bar, "reload-reprocess");
+        AntdUI.Button reprocessButton = GetButton(bar, "reload-reprocess");
         int textHeight = TextRenderer.MeasureText(
             "Ag",
             iconButton.Font,
@@ -119,8 +233,8 @@ public sealed class ModernCommandBarTests
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
         int iconSlot = IconDisplaySettings.CalculatePixelSize(IconDisplayMode.Large, textHeight);
         Assert.NotNull(iconButton.Icon);
-        Assert.Null(textOnlyButton.Icon);
-        Assert.Equal(iconButton.Height, textOnlyButton.Height);
+        Assert.NotNull(reprocessButton.Icon);
+        Assert.Equal(iconButton.Height, reprocessButton.Height);
         Assert.True(iconButton.Height >= textHeight + iconSlot);
     }
 
@@ -131,5 +245,15 @@ public sealed class ModernCommandBarTests
             BindingFlags.Instance | BindingFlags.NonPublic)!;
         var buttons = (Dictionary<string, AntdUI.Button>)field.GetValue(bar)!;
         return buttons[commandId];
+    }
+
+    private static void AssertStableStateImages(AntdUI.Button button, Image expected)
+    {
+        Assert.Same(expected, button.Icon);
+        Assert.Same(expected, button.IconHover);
+        Assert.Same(expected, button.ToggleIcon);
+        Assert.Same(expected, button.ToggleIconHover);
+        Assert.Equal(0, button.IconHoverAnimation);
+        Assert.Equal(0, button.IconToggleAnimation);
     }
 }

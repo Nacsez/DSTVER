@@ -5,9 +5,10 @@ operators, and technicians who need to review individual parts and groups of job
 glance. Its reports, display models, STL files, and STEP files facilitate information
 sharing around the NC1 programs that are run at the machine.
 
-The public beta reports `VALIDATED`, `APPROXIMATE`, `UNSUPPORTED`, or `INVALID` document
-state and records how each source operation is represented. A usable processed model can
-be exported as a reasonable faceted approximation for display and visualization.
+The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
+`PROCESSING ERROR` states while recording detailed source-operation and geometry evidence
+separately. A usable processed model can be exported as a faceted model for display and
+visualization.
 
 ## Current geometry and exchange posture
 
@@ -24,12 +25,13 @@ be exported as a reasonable faceted approximation for display and visualization.
   preflight proves one closed, consistently oriented, two-manifold component with positive
   volume. Open, duplicate-face/non-manifold, disconnected, or inconsistently wound meshes
   are blocked before destination replacement.
-- Both beta outputs are labeled `REASONABLE APPROXIMATION FOR DISPLAY AND
-  VISUALIZATION`. Display overlays and unapplied operations are excluded. STL coordinates
-  use the millimetre convention; STEP carries an explicit millimetre representation context.
+- Both beta outputs identify themselves as display/visualization models rather than analytic
+  or parametric manufacturing models. Display overlays and unapplied operations are excluded.
+  STL coordinates use the millimetre convention; STEP carries an explicit millimetre
+  representation context.
 - Export reports reconcile every source row into canonically applied,
   preview-applied/partial, or unapplied/unresolved operation categories; preview-applied
-  records make beta approximations visible instead of silently implying exact feature
+  records make beta representation limits visible instead of silently implying exact feature
   history.
 - Faceted STEP is a product-rooted, shading-capable AP203 faceted B-rep. It contains planar
   triangle faces, one closed shell, and a solid representation, but no analytic
@@ -43,9 +45,10 @@ be exported as a reasonable faceted approximation for display and visualization.
   pipeline. Independent consumer and per-feature dimensional evidence remain documented
   release-quality signals.
 
-`PROCESSED · APPROXIMATE` means processing completed successfully and produced a usable
-review model, with one or more disclosed faceted or partial approximations. Reloading and
-reprocessing unchanged source deterministically rebuilds the same geometry evidence.
+`PROCESSED` means processing completed successfully and produced a usable review model.
+Source-linked diagnostics and export reports still disclose faceted, partial, overlay-only,
+or unresolved features without adding a qualifier to the normal processing label. Reloading
+and reprocessing unchanged source deterministically rebuilds the same geometry evidence.
 
 The live gate ledger is
 [`documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md`](documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md).
@@ -58,11 +61,12 @@ view actions large; contextual and output actions move into a stable **More** me
 is constrained. Pane widths, collapsed panes, and the active inspector tab remain persistent.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
-Comfortable or Compact density, a custom accent, and **None**, **Small**, or **Large** command
-icons. Small icons are approximately two-thirds of the rendered text height; Large icons are
-approximately one-and-a-half times the text height and are the default. Transparent PNG margins
+Comfortable or Compact density, a custom accent, a **Theme**, black, white, gray, or blue
+viewport background, and **None**, **Small**, or **Large** command icons. Small icons are
+two-thirds of the rendered text height; Large icons are one-and-a-half times the text height
+and are the default. Transparent PNG margins
 are normalized at render time without modifying the reviewed source files. The reprocess action
-remains text-only until a matching project PNG is approved. New installations follow
+uses the reviewed reset/refresh PNG until dedicated project artwork is approved. New installations follow
 the Windows app theme; an explicit Light or Dark choice remains fixed. Accent interaction colors
 are derived automatically. Windows High Contrast uses system colors. The live preview is
 isolated until **Save**, so Cancel leaves the owning workspace unchanged.

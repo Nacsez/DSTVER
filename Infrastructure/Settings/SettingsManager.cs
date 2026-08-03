@@ -188,6 +188,15 @@ namespace DSTVER.Infrastructure.Settings
                 bool migrationPersisted;
                 try
                 {
+                    // Persist the derived viewport choice while the legacy value is still
+                    // available. Otherwise the schema stamp makes the migration look complete,
+                    // but a later release cannot distinguish the intentional legacy color from
+                    // an absent modern setting.
+                    SetValue(
+                        data,
+                        "Appearance",
+                        "ViewportBackground",
+                        loaded.ViewportBackground);
                     SettingsSchema.StampCurrent(data);
                     data.Save(canonicalPath);
                     migrationPersisted = true;
@@ -547,6 +556,14 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(iconDisplayDiagnostic);
             }
 
+            string normalizedViewportBackground = NormalizeViewportBackground(
+                settings.ViewportBackground,
+                out SettingsDiagnostic? viewportBackgroundDiagnostic);
+            if (viewportBackgroundDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(viewportBackgroundDiagnostic);
+            }
+
             string normalizedViewRenderMode = NormalizeRenderMode(
                 settings.ViewRenderMode,
                 allowXRay: true,
@@ -585,6 +602,7 @@ namespace DSTVER.Infrastructure.Settings
 
             SetValue(data, "Appearance", "ThemeMode", settings.ThemeMode);
             SetValue(data, "Appearance", "AccentColor", settings.AccentColor);
+            SetValue(data, "Appearance", "ViewportBackground", normalizedViewportBackground);
             SetValue(data, "Appearance", "UiDensity", settings.UiDensity);
             SetValue(data, "Appearance", "FontSize", normalizedFontSize.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "IconDisplayMode", normalizedIconDisplay.ToString());
@@ -621,6 +639,10 @@ namespace DSTVER.Infrastructure.Settings
             settings.WindowColor = GetString(data, "Appearance", "WindowColor", settings.WindowColor);
             settings.ThemeMode = GetMigratedThemeMode(data, settings.BackgroundColor, settings.WindowColor);
             settings.AccentColor = GetMigratedAccentColor(data, settings.BackgroundColor, settings.AccentColor);
+            settings.ViewportBackground = ReadViewportBackground(
+                data,
+                settings.BackgroundColor,
+                diagnostics);
             settings.UiDensity = GetString(data, "Appearance", "UiDensity", settings.UiDensity);
             settings.FontSize = ReadFontSize(data, settings.FontSize, diagnostics);
             settings.CommandIconDisplay = ReadIconDisplayMode(
@@ -788,6 +810,47 @@ namespace DSTVER.Infrastructure.Settings
                 $"normalized to '{IconDisplaySettings.DefaultMode}'. Supported values are " +
                 "None, Small, and Large.");
             return IconDisplaySettings.DefaultMode;
+        }
+
+        private static string ReadViewportBackground(
+            IniStore data,
+            string legacyBackgroundColor,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "ViewportBackground", out string rawValue))
+            {
+                return ViewportBackgroundSettings.MigrateLegacy(legacyBackgroundColor);
+            }
+
+            if (ViewportBackgroundSettings.TryNormalize(rawValue, out string normalized))
+            {
+                return normalized;
+            }
+
+            diagnostics.Add(new SettingsDiagnostic(
+                "DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured viewport background '{rawValue}' is unsupported and was " +
+                $"normalized to '{ViewportBackgroundSettings.Default}'."));
+            return ViewportBackgroundSettings.Default;
+        }
+
+        private static string NormalizeViewportBackground(
+            string? requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (ViewportBackgroundSettings.TryNormalize(requestedValue, out string normalized))
+            {
+                diagnostic = null;
+                return normalized;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                "DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured viewport background '{requestedValue}' is unsupported and was " +
+                $"normalized to '{ViewportBackgroundSettings.Default}'.");
+            return ViewportBackgroundSettings.Default;
         }
 
         private static int NormalizeFeatureArcSegments(

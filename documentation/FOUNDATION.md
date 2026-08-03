@@ -13,8 +13,8 @@ migration. The target pipeline is:
 
 During the canonical migration, a separately gated beta exchange route writes the currently
 processed display mesh as validated STL or faceted STEP. That route requires one coherent,
-closed, consistently wound component and labels the result as a reasonable approximation for
-display and visualization. It preserves operation disclosure and is intentionally distinct
+closed, consistently wound component and identifies the result as a faceted model for display
+and visualization. It preserves operation disclosure and is intentionally distinct
 from the stricter authoritative canonical export path described by
 `documentation/architecture/ADR-0001-canonical-solid-engine.md`.
 

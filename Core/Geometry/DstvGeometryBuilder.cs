@@ -1029,7 +1029,7 @@ namespace DSTVER.Core.Geometry
                         "partially in the topology-gated beta preview mesh, but it has not " +
                         "passed canonical semantic and dimensional certification.",
                         "The reference mesh contains this source-linked preview feature, while " +
-                        "qualifiers such as preparations or analytic curvature may remain approximate.",
+                        "qualifiers such as preparations or analytic curvature may remain unresolved.",
                         "Review the feature disclosure and verify the beta mesh in the intended " +
                         "viewer or slicer.",
                         operation.SourceSpans[0],
@@ -5719,8 +5719,8 @@ namespace DSTVER.Core.Geometry
                 Code = "I-ROOT-RADIUS-PREVIEW-APPROXIMATION",
                 Message =
                     $"The face-integrated I-section solid uses sharp web/flange roots; " +
-                    $"the declared {header.NbRadius:R} mm root radius remains a beta " +
-                    "preview approximation. AK/IK/BO face contours are still applied " +
+                    $"the declared {header.NbRadius:R} mm root radius is not represented " +
+                    "in the beta preview. AK/IK/BO face contours are still applied " +
                     "to the physical mesh."
             });
         }
@@ -5848,7 +5848,7 @@ namespace DSTVER.Core.Geometry
                             Code = code,
                             Message =
                                 "Solid-preview contour arc could not be resolved and was " +
-                                "approximated as a straight segment."
+                                "replaced by a straight segment."
                         });
                     }
 
@@ -7770,7 +7770,7 @@ namespace DSTVER.Core.Geometry
                         {
                             LineNumber = current.LineNumber,
                             Code = block.Code,
-                            Message = "Arc segment could not be resolved and was approximated as a straight line."
+                            Message = "Arc segment could not be resolved and was replaced by a straight line."
                         });
                         expanded.Ring.Add(end);
                         expanded.EdgePreparations.Add(edgePreparation);

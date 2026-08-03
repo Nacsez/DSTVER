@@ -34,6 +34,8 @@ public sealed class ReleaseConfigurationTests
         Assert.Contains("NOTICE", buildScript, StringComparison.Ordinal);
         Assert.Contains("THIRD_PARTY_LICENSES.sha256", layoutScript, StringComparison.Ordinal);
         Assert.Contains("DotNet-Runtime-THIRD-PARTY-NOTICES.txt", layoutScript, StringComparison.Ordinal);
+        Assert.Contains("Executable product version", layoutScript, StringComparison.Ordinal);
+        Assert.Contains("does not match expected", layoutScript, StringComparison.Ordinal);
         Assert.True(Directory.Exists(Path.Combine(TestPaths.RepoRoot, "THIRD_PARTY_LICENSES")));
     }
 
@@ -44,7 +46,7 @@ public sealed class ReleaseConfigurationTests
         string version =
             $"{project.Descendants("VersionPrefix").Single().Value}-" +
             project.Descendants("VersionSuffix").Single().Value;
-        Assert.Equal("0.1.0-beta.2", version);
+        Assert.Equal("0.1.0-beta.3", version);
 
         string[] versionedFiles =
         [
@@ -60,6 +62,7 @@ public sealed class ReleaseConfigurationTests
             string content = File.ReadAllText(path);
             Assert.Contains(version, content, StringComparison.Ordinal);
             Assert.DoesNotContain("0.1.0-beta.1", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.1.0-beta.2", content, StringComparison.Ordinal);
         }
     }
 }

@@ -18,7 +18,8 @@ over accepting more input or producing more geometry.
   stable source-linked blocking diagnostic.
 - Every manufacturing operation must be applied exactly once or carry one blocking
   accounting record.
-- Legacy/approximate meshes may be displayed but are never certified or exported.
+- Legacy or display-only meshes may be displayed but are never certified or exported through
+  authoritative canonical routes.
 - Manufacturing lines come from semantic/topological ownership, not triangle adjacency.
 - STEP remains experimental until its separate ADR/interoperability gate passes.
 - Do not weaken a validator, tolerance, status, or export gate just to make a fixture pass.

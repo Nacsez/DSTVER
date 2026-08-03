@@ -6,6 +6,7 @@ using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Status;
 
 namespace DSTVER.UI.Forms
 {
@@ -45,6 +46,7 @@ namespace DSTVER.UI.Forms
             currentCanonicalResult = null;
             currentGeometryResult = null;
             currentDocumentStatus = null;
+            documentProcessingStateOverride = "PROCESSING";
             pendingGeometryUpload = null;
 
             if (!forceRebuild &&
@@ -65,7 +67,7 @@ namespace DSTVER.UI.Forms
                 if (projectTreeView.SelectItem is AntdUI.TreeItem cachedNode &&
                     cachedNode.Tag is FileNode cachedFile)
                 {
-                    cachedNode.Text = $"{cachedFile.FileName} [CACHED]";
+                    cachedNode.Text = $"{cachedFile.FileName} [PROCESSING]";
                 }
 
                 WriteGeometryDiagnostic(
@@ -504,14 +506,18 @@ namespace DSTVER.UI.Forms
             geometryBuildInProgress = false;
             pendingGeometryUpload = null;
             HideGeometryProgress();
+            documentProcessingStateOverride = "PROCESSING ERROR";
             string message = exception?.Message ?? "Unknown geometry processing error.";
-            statusBar.SetLifecycle("GEOMETRY ERROR");
-            hudStatusLabel.Text = "State: GEOMETRY ERROR";
+            statusBar.SetLifecycle(
+                "PROCESSING ERROR",
+                DocumentStatusBadge.Invalid,
+                "Detailed geometry processing failed. The nominal preview was retained; review the error message and diagnostics.");
+            hudStatusLabel.Text = "State: PROCESSING ERROR";
             SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
             if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode &&
                 selectedNode.Tag is FileNode fileNode)
             {
-                selectedNode.Text = $"{fileNode.FileName} [GEOMETRY ERROR]";
+                selectedNode.Text = $"{fileNode.FileName} [PROCESSING ERROR]";
             }
 
             WriteGeometryDiagnostic(
@@ -522,6 +528,7 @@ namespace DSTVER.UI.Forms
 
         private void ShowGeometryProgress(string stage, string detail)
         {
+            documentProcessingStateOverride = "PROCESSING";
             statusBar.ShowProgress(stage);
             statusBar.Message = detail;
             statusBar.SetLifecycle("PROCESSING");

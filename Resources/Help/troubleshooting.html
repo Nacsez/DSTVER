@@ -77,14 +77,14 @@
                             <td>Select the row and allow its bounded preview to finish, or enable Pre-render all imported parts for future batches. Use Reprocess if the source changed on disk.</td>
                         </tr>
                         <tr>
-                            <td>A project row says APPROXIMATE.</td>
-                            <td>Processing completed with usable display geometry, but at least one source operation remains approximate or overlay-only. Review the operation disclosure before sharing the model.</td>
-                            <td>Continue visual inspection and read the operation disclosure. If the physical preview passes closed-manifold preflight, you may create a Validated STL (Beta) or Faceted STEP (Beta) reasonable display approximation. Exporting preserves rather than changes the document status.</td>
+                            <td>A project row says PROCESSED.</td>
+                            <td>Processing completed with usable display geometry. This status does not replace the source-operation, measurement, or export diagnostics.</td>
+                            <td>Continue visual inspection and review source-linked feature disclosures before sharing or exporting the model.</td>
                         </tr>
                         <tr>
-                            <td>A project row says UNSUPPORTED.</td>
-                            <td>No usable geometry implementation is available for this document or profile.</td>
-                            <td>Inspect the source and diagnostics; the viewer cannot currently provide a meaningful model.</td>
+                            <td>A project row says PROCESSING ERROR.</td>
+                            <td>The source could not be parsed or processing could not produce usable geometry.</td>
+                            <td>Read the status message and stable diagnostics for the exact failure before retrying or correcting the source.</td>
                         </tr>
                         <tr>
                             <td>The model orientation feels wrong while zooming.</td>

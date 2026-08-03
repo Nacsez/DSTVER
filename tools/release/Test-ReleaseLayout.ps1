@@ -184,12 +184,30 @@ if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
 }
 
 $appFile = Get-Item -LiteralPath (Join-Path $publishRoot "DSTVER.exe") -ErrorAction SilentlyContinue
+$executableVersion = if ($null -eq $appFile) { "" } else { [string]$appFile.VersionInfo.ProductVersion }
+if (-not [string]::IsNullOrWhiteSpace($ExpectedVersion) -and $null -ne $appFile) {
+    $sourceRevisionSeparator = if ($ExpectedVersion.IndexOf("+", [StringComparison]::Ordinal) -ge 0) { "." } else { "+" }
+    $versionMatches =
+        [string]::Equals($executableVersion, $ExpectedVersion, [StringComparison]::Ordinal) -or
+        $executableVersion.StartsWith(
+            "$ExpectedVersion$sourceRevisionSeparator",
+            [StringComparison]::Ordinal)
+    if (-not $versionMatches) {
+        Add-Failure (
+            "Executable product version '$executableVersion' does not match expected " +
+            "release version '$ExpectedVersion'.")
+    }
+    else {
+        Write-Host "[PASS] Executable product version: $executableVersion" -ForegroundColor Green
+    }
+}
+
 $result = [ordered]@{
     timestampUtc       = [DateTime]::UtcNow.ToString("O")
     status             = if ($failures.Count -eq 0) { "passed" } else { "failed" }
     publishDirectory   = $publishRoot
     expectedVersion    = $ExpectedVersion
-    executableVersion  = $appFile.VersionInfo.ProductVersion
+    executableVersion  = $executableVersion
     fileCount          = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File).Count
     totalBytes         = (Get-ChildItem -LiteralPath $publishRoot -Recurse -File | Measure-Object Length -Sum).Sum
     failures           = $failures.ToArray()

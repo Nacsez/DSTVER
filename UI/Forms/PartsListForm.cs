@@ -21,7 +21,7 @@ namespace DSTVER.UI.Forms
 
         private readonly AppSettings appSettings;
         private readonly string appConfigPath;
-        private readonly AntdUI.Table partsGridView;
+        private readonly RangeSelectableTable partsGridView;
         private readonly Panel filterPanel;
         private readonly Panel filterCanvas;
         private readonly Panel bannerPanel;
@@ -45,6 +45,8 @@ namespace DSTVER.UI.Forms
         private List<PartRow> visibleRows = new();
         private bool suppressGridStatePersistence = true;
         private int lastFilterLayoutSignature;
+        private int dragSelectionAnchorRow = -1;
+        private int dragSelectionLastRow = -1;
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
 
         public event Action<string>? FileImported;
@@ -175,7 +177,7 @@ namespace DSTVER.UI.Forms
             filterPanel.Resize += (_, _) => SynchronizeFilterLayout(force: true);
             filterLayoutTimer = new System.Windows.Forms.Timer { Interval = 50 };
             filterLayoutTimer.Tick += (_, _) => SynchronizeFilterLayout();
-            partsGridView = new AntdUI.Table
+            partsGridView = new RangeSelectableTable
             {
                 Dock = DockStyle.Fill,
                 MultipleRows = true,
@@ -190,8 +192,11 @@ namespace DSTVER.UI.Forms
             };
             partsGridView.ScrollBar.ValueXChanged += (_, _) => SynchronizeFilterLayout(force: true);
             partsGridView.DoubleClick += PartsGridView_DoubleClick;
+            partsGridView.MouseDown += PartsGridView_MouseDown;
+            partsGridView.MouseMove += PartsGridView_MouseMove;
             partsGridView.MouseUp += (_, _) =>
             {
+                ResetDragSelection();
                 SynchronizeFilterLayout(force: true);
                 if (!suppressGridStatePersistence) SaveColumnSettings();
             };
@@ -652,6 +657,75 @@ namespace DSTVER.UI.Forms
             Close();
         }
 
+        private void PartsGridView_MouseDown(object? sender, MouseEventArgs e)
+        {
+            ResetDragSelection();
+            if (e.Button != MouseButtons.Left || ModifierKeys != Keys.None) return;
+
+            int row = HitTestPartsGridRow(e.Location);
+            if (row <= 0) return;
+
+            dragSelectionAnchorRow = row;
+            dragSelectionLastRow = row;
+            partsGridView.RangeSelectionActive = true;
+        }
+
+        private void PartsGridView_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if (dragSelectionAnchorRow <= 0) return;
+            if ((e.Button & MouseButtons.Left) == 0)
+            {
+                ResetDragSelection();
+                return;
+            }
+
+            int row = HitTestPartsGridRow(e.Location);
+            if (row <= 0 || row == dragSelectionLastRow) return;
+
+            int[] selection = PartsListViewLogic.BuildOneBasedDragRange(
+                dragSelectionAnchorRow,
+                row,
+                visibleRows.Count);
+            if (selection.Length == 0) return;
+
+            partsGridView.SelectedIndexs = selection;
+            dragSelectionLastRow = row;
+        }
+
+        private int HitTestPartsGridRow(Point location)
+        {
+            if (!partsGridView.ClientRectangle.Contains(location)) return -1;
+            if (partsGridView.ScrollBar.ShowY &&
+                location.X >= partsGridView.ClientSize.Width - partsGridView.ScrollBar.SIZE) return -1;
+            if (partsGridView.ScrollBar.ShowX &&
+                location.Y >= partsGridView.ClientSize.Height - partsGridView.ScrollBar.SIZE) return -1;
+
+            int low = 1;
+            int high = visibleRows.Count;
+            int verticalOffset = partsGridView.ScrollBar.ValueY;
+            while (low <= high)
+            {
+                int row = low + ((high - low) / 2);
+                Rectangle rowRectangle = partsGridView.CellRectangle(row, 0);
+                if (rowRectangle.IsEmpty) return -1;
+
+                int top = rowRectangle.Top - verticalOffset;
+                int bottom = rowRectangle.Bottom - verticalOffset;
+                if (location.Y < top) high = row - 1;
+                else if (location.Y >= bottom) low = row + 1;
+                else return row;
+            }
+
+            return -1;
+        }
+
+        private void ResetDragSelection()
+        {
+            dragSelectionAnchorRow = -1;
+            dragSelectionLastRow = -1;
+            partsGridView.RangeSelectionActive = false;
+        }
+
         private void SaveColumnVisibilitySettings()
         {
             SettingsManager.SaveDialogSettings(
@@ -892,6 +966,14 @@ namespace DSTVER.UI.Forms
             width = Math.Min(width, area.Width);
             height = Math.Min(height, area.Height);
             return new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
+        }
+
+        private sealed class RangeSelectableTable : AntdUI.Table
+        {
+            public bool RangeSelectionActive { get; set; }
+
+            protected override bool OnTouchMove(int x, int y) =>
+                RangeSelectionActive || base.OnTouchMove(x, y);
         }
 
         private sealed class PartRow

@@ -50,6 +50,31 @@ public sealed class PartsListViewLogicTests
         Assert.Equal(["C.nc1", "A.nc1"], selected);
     }
 
+    [Theory]
+    [InlineData(2, 5, 6, new[] { 2, 3, 4, 5 })]
+    [InlineData(5, 2, 6, new[] { 2, 3, 4, 5 })]
+    [InlineData(3, 3, 6, new[] { 3 })]
+    public void MouseDragBuildsAContiguousOneBasedRowSelection(
+        int anchorRow,
+        int currentRow,
+        int rowCount,
+        int[] expected)
+    {
+        Assert.Equal(
+            expected,
+            PartsListViewLogic.BuildOneBasedDragRange(anchorRow, currentRow, rowCount));
+    }
+
+    [Theory]
+    [InlineData(0, 2, 5)]
+    [InlineData(2, 0, 5)]
+    [InlineData(2, 6, 5)]
+    [InlineData(2, 3, 0)]
+    public void MouseDragRejectsRowsOutsideTheVisibleTable(int anchorRow, int currentRow, int rowCount)
+    {
+        Assert.Empty(PartsListViewLogic.BuildOneBasedDragRange(anchorRow, currentRow, rowCount));
+    }
+
     [Fact]
     public void VisibleIndexControlsFilterAndPersistedColumnOrderAfterDrag()
     {

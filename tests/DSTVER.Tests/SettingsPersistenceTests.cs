@@ -318,11 +318,33 @@ public sealed class SettingsPersistenceTests
         Assert.True(migrated.MigrationPersisted);
         Assert.Equal(@"C:\legacy\imports", migrated.Settings.ImportPath);
         Assert.Equal("Dark", migrated.Settings.ThemeMode);
+        Assert.Equal("Dark Blue", migrated.Settings.ViewportBackground);
         Assert.Contains(migrated.Diagnostics, diagnostic =>
             diagnostic.Code == "DSTVER-SETTINGS-SCHEMA-MIGRATED");
         Assert.Contains("[Metadata]\r\nSchemaVersion=1\r\n", migratedText, StringComparison.Ordinal);
         Assert.Contains("[ProducerExtension]\r\nKeepMe=unchanged\r\n", migratedText, StringComparison.Ordinal);
+        Assert.Contains("ViewportBackground=Dark Blue", migratedText, StringComparison.Ordinal);
         Assert.Equal(SettingsSchemaStatus.Current, current.SchemaStatus);
+    }
+
+    [Fact]
+    public void InvalidViewportBackground_UsesThemeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewportBackground=Purple\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(ViewportBackgroundSettings.Default, result.Settings.ViewportBackground);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("Purple", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -444,6 +466,7 @@ public sealed class SettingsPersistenceTests
         WindowColor = "Black",
         ThemeMode = "Dark",
         AccentColor = $"#00{index:D4}",
+        ViewportBackground = index % 2 == 0 ? "Dark Blue" : "Light Blue",
         UiDensity = "Compact",
         CommandIconDisplay = (IconDisplayMode)(index % 3),
         ShowLineNumbers = index % 2 != 0,

@@ -162,7 +162,7 @@ Reference:
 2. `AK`: profile `B` uses parsed welding-prep pairs to generate top/bottom contour offsets for plate-edge bevel visualization.
 3. `IK`: only front/behind faces are applied in `B` path; others warn and skip.
 4. `BO`: top/bottom faces warn and skip in `B` path.
-5. `BO`: blind holes (`depth < thickness`) are rendered through directional BO cutting (depth-aware, mesh-approximate).
+5. `BO`: blind holes (`depth < thickness`) are rendered through directional, depth-aware faceted BO cutting.
 6. `BO`: countersink rows on profile `B` are rendered as conical directional cuts when countersink angle data is present.
 7. `SC`: zero normals are skipped; cuts that would delete the full mesh are skipped.
 8. `SI`/`S0`-`S9`: represented as single-stroke text overlay polylines (not engraved geometry), scaled by SI text height and anchored from SI insertion coordinates on the active face plane or referenced plane.

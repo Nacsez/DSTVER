@@ -131,9 +131,9 @@ namespace DSTVER.UI.Forms
         }
 
         /// <summary>
-        /// The single UI route for approximate display-model output. Certified export
+        /// The single UI route for faceted display-model output. Certified export
         /// remains governed by DocumentStatusResult.Commands.CanExport; this separate
-        /// route carries its own topology gate and approximation disclosure.
+        /// route carries its own topology gate and representation disclosure.
         /// </summary>
         private async Task ExecutePreviewExportRouteAsync(PreviewExportFormat format)
         {
@@ -164,7 +164,7 @@ namespace DSTVER.UI.Forms
             bool acknowledged = ThemedDialog.Confirm(
                 this,
                 $"Confirm {formatName}",
-                $"{PreviewExportRequest.DisplayApproximationStatement}\n\n" +
+                $"{PreviewExportRequest.DisplayModelReviewStatement}\n\n" +
                 $"{formatDetails}\n\n" +
                 "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
                 $"Operations not represented in this display model: {omittedOperationCount}.\n\n" +
@@ -248,7 +248,7 @@ namespace DSTVER.UI.Forms
                         this,
                         $"{formatName} Complete",
                         $"{formatName} written successfully.\n\n" +
-                        $"{PreviewExportRequest.DisplayApproximationStatement}\n" +
+                        $"{PreviewExportRequest.DisplayModelReviewStatement}\n" +
                         $"{PreviewExportRequest.UnitsStatement}\n" +
                         $"Overlays excluded: yes\n" +
                         $"Canonically applied operations: {report.AppliedOperations.Length}\n" +
@@ -375,6 +375,7 @@ namespace DSTVER.UI.Forms
             }
 
             currentDocumentStatus = null;
+            documentProcessingStateOverride = "PROCESSING";
             statusBar.SetLifecycle("PROCESSING");
             hudStatusLabel.Text = "State: PROCESSING";
             selectedFilePath = fileNode.FilePath;
@@ -412,11 +413,12 @@ namespace DSTVER.UI.Forms
                 currentGeometryResult = null;
                 hasValidPartData = false;
                 currentDocumentStatus = null;
+                documentProcessingStateOverride = "PROCESSING ERROR";
                 ResetHeaderizer();
                 SetStatus($"Unable to parse header for {fileNode.FileName}: {ex.Message}");
                 if (projectTreeView.SelectItem is AntdUI.TreeItem failedNode && ReferenceEquals(failedNode.Tag, fileNode))
                 {
-                    failedNode.Text = $"{fileNode.FileName} [INVALID]";
+                    failedNode.Text = $"{fileNode.FileName} [PROCESSING ERROR]";
                 }
             }
 
@@ -431,8 +433,11 @@ namespace DSTVER.UI.Forms
             }
             else
             {
-                statusBar.SetLifecycle("INVALID", Core.Status.DocumentStatusBadge.Invalid);
-                hudStatusLabel.Text = "State: INVALID";
+                statusBar.SetLifecycle(
+                    "PROCESSING ERROR",
+                    Core.Status.DocumentStatusBadge.Invalid,
+                    "The selected source could not be parsed. Review the error message and source file.");
+                hudStatusLabel.Text = "State: PROCESSING ERROR";
             }
             glControl.Invalidate();
             RefreshCommandStates();
@@ -486,6 +491,7 @@ namespace DSTVER.UI.Forms
             currentCanonicalResult = null;
             currentGeometryResult = null;
             currentDocumentStatus = null;
+            documentProcessingStateOverride = null;
             hasValidPartData = false;
             dstvFileReader.Clear();
             propertiesGrid.DataSource = null;

@@ -8,6 +8,13 @@ namespace DSTVER.Infrastructure.Branding
     {
         private static readonly Dictionary<string, Bitmap> CommandIconCache =
             new(StringComparer.OrdinalIgnoreCase);
+        private static readonly IReadOnlyDictionary<string, string> CommandIconAliases =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                // Reprocessing refreshes the selected document and therefore uses the reviewed
+                // reset/refresh artwork until a dedicated project-owned PNG pair is approved.
+                ["reload-reprocess"] = "reset-view"
+            };
         private static readonly object CommandIconCacheLock = new();
         private static Icon? appIcon;
 
@@ -18,8 +25,11 @@ namespace DSTVER.Infrastructure.Branding
                 return null;
             }
 
+            string resolvedIconId = CommandIconAliases.TryGetValue(iconId, out string? alias)
+                ? alias
+                : iconId;
             string themeFolder = palette.Mode == ThemeMode.Dark ? "dark" : "light";
-            string cacheKey = $"{themeFolder}:{iconId}";
+            string cacheKey = $"{themeFolder}:{resolvedIconId}";
             lock (CommandIconCacheLock)
             {
                 if (CommandIconCache.TryGetValue(cacheKey, out Bitmap? cached))
@@ -32,7 +42,7 @@ namespace DSTVER.Infrastructure.Branding
                     "Resources",
                     "BrandIcons",
                     themeFolder,
-                    $"{iconId}.png");
+                    $"{resolvedIconId}.png");
                 if (!File.Exists(path))
                 {
                     return null;
@@ -56,7 +66,13 @@ namespace DSTVER.Infrastructure.Branding
             ArgumentNullException.ThrowIfNull(button);
 
             button.IconSvg = null;
+            button.IconHoverSvg = null;
+            button.ToggleIconSvg = null;
+            button.ToggleIconHoverSvg = null;
             button.Icon = null;
+            button.IconHover = null;
+            button.ToggleIcon = null;
+            button.ToggleIconHover = null;
             button.IconSize = Size.Empty;
 
             int pixelSize = IconDisplaySettings.CalculatePixelSize(mode, textHeight);
@@ -72,6 +88,14 @@ namespace DSTVER.Infrastructure.Branding
             }
 
             button.Icon = icon;
+            // AntdUI renders normal, hover, and toggled buttons from independent image slots.
+            // Bind the same approved PNG to every slot so interaction state changes styling but
+            // never remove or substitute the command symbol.
+            button.IconHover = icon;
+            button.ToggleIcon = icon;
+            button.ToggleIconHover = icon;
+            button.IconHoverAnimation = 0;
+            button.IconToggleAnimation = 0;
             button.IconSize = new Size(pixelSize, pixelSize);
             return true;
         }
