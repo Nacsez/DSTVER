@@ -1,0 +1,18 @@
+DSTVER graphics prerequisite
+============================
+
+DSTVER requires Windows x64 and an OpenGL 3.3 Core-capable graphics driver.
+
+The DSTVER application, the .NET 8 desktop runtime, and all application libraries are included
+in this installer. No application component is downloaded during setup.
+
+Windows normally supplies a working display driver. If the DSTVER window opens but its 3D
+viewport does not initialize, close DSTVER and install the latest display driver through:
+
+  Settings > Windows Update > Advanced options > Optional updates
+
+For managed computers, contact the system administrator. A GPU manufacturer's driver package
+may also be used when organizational policy permits it.
+
+Setup can optionally open Windows Update after installation. That optional action may require
+an internet connection, but it is not required to install DSTVER.
