@@ -46,6 +46,14 @@ manual gate. The most recent connected dependency-audit evidence is identified i
   certification.
 - The Windows x64 Inno package is self-contained for application and .NET dependencies.
 
+## Current documentation and Help gate
+
+The clone-local guidance and pedagogical Help pass at source commit `e715d6c` passed the complete
+681-test local assembly, warning-as-error Release build, and five-second startup smoke. Exact
+scope, commands, accessibility/search assertions, retained evidence, advisory-network failure,
+and remaining manual Help-renderer checks are recorded in
+[`validation/2026-08-05-documentation-help-guidance-validation.md`](validation/2026-08-05-documentation-help-guidance-validation.md).
+
 ## Open gates
 
 - Expand canonical/profile/feature coverage and per-feature dimensional certification beyond
