@@ -107,14 +107,34 @@ work is independent of tree selection, and completed detailed geometry is retain
 loaded SHA/options/pipeline identity. A 64-entry/768 MiB LRU is a secondary reuse layer and does
 not revoke a loaded node's authoritative retained result.
 
-## Test-backed guarantees in repo
+## Test-backed contract map
 
-1. Parser smoke coverage on representative `I`, `L`, and `B` files:
-`tests/DSTVER.Tests/ParserTests.cs`.
-2. Geometry behavior checks for `B` and non-`B` fallback:
-`tests/DSTVER.Tests/GeometryTests.cs`.
-3. STL and STEP export non-empty output checks:
-`tests/DSTVER.Tests/ExportTests.cs`.
+The test assembly protects behavior rather than treating nonempty output as proof:
+
+1. Immutable source, parsing, typed semantics, diagnostics, and operation accounting:
+   `SourceContractTests`, parser/semantic suites, and capability-matrix tests.
+2. Canonical/preview geometry, topology, feature application, contour ownership, and marking
+   orientation: topology/canonical suites, profile/fixture regression tests, and
+   `TextMarkingOrientationRegressionTests`.
+3. Orthogonal surface/Overlay state and invariant markings:
+   `ViewportPresentationContractTests`, `RenderingRegressionTests`, and UI surface contracts.
+4. Selection-independent work, identity/generation safety, progress, and retention:
+   keyed queue/cache/ledger tests, `ImportProcessingPlannerTests`, generation coordinator tests,
+   and UI integration contracts.
+5. Responsive UI, reviewed icons, Parts List gestures/Best Fit, settings, and orientation aids:
+   layout/surface tests, asset/icon tests, Parts List logic/live integration tests, settings
+   persistence tests, and orientation widget core/integration tests.
+6. Offline Help correctness and pedagogy: `HelpKnowledgeBaseShellTests`,
+   `HelpExportContentTests`, and documentation guidance tests.
+7. Export eligibility, immutable capture, closed-manifold preflight, deterministic serializers,
+   atomic output, read-back, and reporting: export safety/preflight/serializer suites plus dated
+   independent consumer evidence.
+8. Installer/release layout, legal payload, assets, Help, runtime, and workflow contracts:
+   release configuration/layout tests and the repository-local smoke pipeline.
+
+The full manual presentation/accessibility/gesture matrix remains in
+`documentation/UI_VALIDATION_CHECKLIST.md`; OpenGL-driver and target-consumer behavior cannot be
+fully proven by source inspection tests.
 
 ## Current boundaries and priorities
 

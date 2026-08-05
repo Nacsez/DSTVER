@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>DSTV Content Support</h1>
-        <p class="kb-subtitle">A fail-closed reference to parsed DSTV structures and the live profile × face × feature × consumer capability policy.</p>
+        <p class="kb-subtitle">Identify the DSTV blocks that DSTVER reads, understand face codes, and learn how source support differs from display and export support.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,74 +45,96 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Why This Matters</strong>
-                    <p>Parsing a row does not prove that its manufacturing semantics, geometry, measurement, or export consumer is certified.</p>
+                    <strong>Key Distinction</strong>
+                    <p>Reading a source row, drawing it in the viewport, and including it in a geometry export are three separate capabilities.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / DSTV Content Support</div>
 
+            <p class="kb-summary">Use this reference when a feature is missing, a diagnostic mentions a block or face, or an export is unavailable. For an ordinary first review, start with <a href="getting-started.html">Getting Started</a>.</p>
+
+            <h2>How To Read Support Information</h2>
+            <ul>
+                <li><strong>Recognized</strong> means DSTVER identifies the row and keeps its connection to the original source line.</li>
+                <li><strong>Displayed</strong> means the viewer can represent the operation as physical geometry, a marking, or a source-intent overlay.</li>
+                <li><strong>Export eligible</strong> means the processed physical mesh and its operation accounting pass the selected export checks.</li>
+            </ul>
+            <p>A recognized row is not automatically supported by every profile, face, feature, or output. When DSTVER cannot establish a required meaning or result, it retains the source data and reports a diagnostic instead of silently treating the operation as complete.</p>
+
+            <h3>Terms Used on This Page</h3>
+            <ul>
+                <li><strong>Semantic meaning</strong> is what a source block, code, coordinate, or value means for the part&mdash;not merely whether the text can be read.</li>
+                <li><strong>Canonical geometry</strong> is physical geometry DSTVER can build from supported source meaning with the required checks and source-operation record.</li>
+                <li><strong>Operation accounting</strong> is the per-source-operation record of what was applied, partially represented, shown only for reference, or left unresolved.</li>
+                <li><strong>Faceted</strong> means a curved or flat surface is represented by connected flat triangles rather than editable analytic curves and features.</li>
+                <li><strong>Overlay</strong> means a visual guide drawn over or through the model, such as a contour line. An overlay is not part of the exported physical mesh.</li>
+                <li><strong>Closed-manifold</strong> means the triangle surface forms one closed, consistently oriented body with no open or branching edges.</li>
+                <li><strong>Preflight</strong> means the checks DSTVER runs before it writes and replaces an export destination.</li>
+            </ul>
+
             <h2>Header Handling</h2>
-            <p>DSTVER expects the first 26 lines of the file to represent the standard DSTV header. Those rows feed the Header Info tab and provide values such as piece identification, profile code, length, flange and web dimensions, weight-by-meter, and other fabrication metadata.</p>
+            <p>DSTVER expects the first 26 lines to contain the standard DSTV header. These rows feed the Header Info tab with values such as piece identification, profile code, length, flange and web dimensions, and weight per metre.</p>
 
             <h2>Recognized Block Types</h2>
-            <p>Recognition is lossless and source-linked. Each manufacturing row is either mapped exactly once to an implemented operation or receives a blocking diagnostic; the entries below are not blanket certification claims.</p>
+            <p>The following table explains the block names you may see in the source and diagnostics. Recognition alone does not promise that every use of a block can become physical geometry.</p>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Source block names recognized by the current reader</caption>
                     <thead>
                         <tr>
-                            <th>Block</th>
-                            <th>Meaning</th>
-                            <th>How DSTVER Uses It</th>
+                            <th scope="col">Block</th>
+                            <th scope="col">Meaning</th>
+                            <th scope="col">How DSTVER Uses It</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><span class="kbd">AK</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">AK</span></th>
                             <td>Outer contour</td>
-                            <td>Preserves exact line/arc lexemes for profile-specific semantic and canonical-geometry evaluation.</td>
+                            <td>Reads line and arc entries used to describe the part's outside boundary.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">IK</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">IK</span></th>
                             <td>Inner contour</td>
-                            <td>Preserves internal contour semantics; unresolved or unsupported topology blocks certification.</td>
+                            <td>Reads internal contour entries. An unresolved contour can block geometry export.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">BO</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">BO</span></th>
                             <td>Hole operations</td>
-                            <td>Classifies through, blind, slot, countersink, counterbore/step, and compound intent when provable; ambiguity blocks.</td>
+                            <td>Reads supported through, blind, slot, countersink, counterbore/step, and compound-hole descriptions. Ambiguous descriptions produce a diagnostic.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">SC</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">SC</span></th>
                             <td>Cut planes</td>
-                            <td>Preserves cut semantics and source ownership; an unimplemented cut blocks canonical output.</td>
+                            <td>Reads cut information and keeps it linked to the source row. An unsupported cut can block geometry export.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">SI</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">SI</span></th>
                             <td>Text marking</td>
-                            <td>Preserves marking semantics for a separately owned presentation layer.</td>
+                            <td>Shows supported text in the marking layer, independently of contour overlays.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">KO</span>, <span class="kbd">PU</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">KO</span>, <span class="kbd">PU</span></th>
                             <td>Contour marking blocks</td>
-                            <td>Preserves contour-marking input and reports incomplete or unsupported semantics.</td>
+                            <td>Shows supported geometry markings and reports incomplete or unsupported rows.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">E0</span> to <span class="kbd">E9</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">E0</span> to <span class="kbd">E9</span></th>
                             <td>Reference plane definitions</td>
-                            <td>Preserves alternate reference definitions for typed, profile-specific coordinate evaluation.</td>
+                            <td>Defines an alternate plane used by later plane-scoped operations.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">S0</span> to <span class="kbd">S9</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">S0</span> to <span class="kbd">S9</span></th>
                             <td>Plane-scoped text marking</td>
-                            <td>Preserves the reference and marking data; missing or unresolved frames block the affected capability.</td>
+                            <td>Places text on a referenced plane. A missing or unresolved plane produces a diagnostic.</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">K0</span> to <span class="kbd">K9</span>, <span class="kbd">P0</span> to <span class="kbd">P9</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">K0</span> to <span class="kbd">K9</span>, <span class="kbd">P0</span> to <span class="kbd">P9</span></th>
                             <td>Plane-scoped contour marking</td>
-                            <td>Preserves scoped contours and links failures to the source/reference definition.</td>
+                            <td>Places a geometry marking on a referenced plane and links any failure to its source row.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -120,57 +143,59 @@
             <h2>Face Codes</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Single-letter face codes used in source operations</caption>
                     <thead>
                         <tr>
-                            <th>Code</th>
-                            <th>Face</th>
+                            <th scope="col">Code</th>
+                            <th scope="col">Face</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><span class="kbd">V</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">V</span></th>
                             <td>Front</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">O</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">O</span></th>
                             <td>Top</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">U</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">U</span></th>
                             <td>Bottom</td>
                         </tr>
                         <tr>
-                            <td><span class="kbd">H</span></td>
+                            <th class="kb-row-heading" scope="row"><span class="kbd">H</span></th>
                             <td>Behind</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <h2>How Diagnostics Work</h2>
+            <h2>How To Read a Diagnostic</h2>
             <ul>
-                <li>Diagnostics carry a stable code, severity, exact source span, feature identity, raw/normalized values, consequence, and remediation.</li>
-                <li>Unsupported or ambiguous manufacturing rows are retained and export-blocking; they are never silently skipped for certification.</li>
-                <li>Strict and explicitly certified dialect modes may feed certified geometry. Best-effort parsing is preview-only.</li>
+                <li>The stable code identifies the kind of problem and is useful when reporting an issue.</li>
+                <li>The source span identifies the affected line or lines; feature identity and values provide the local context.</li>
+                <li>The consequence explains what is affected, and remediation describes the next useful check.</li>
+                <li>Unsupported or ambiguous manufacturing rows are retained and can block geometry export; they are not silently discarded.</li>
                 <li>Processing state is persistent: <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, <strong>PROCESSED</strong>, or <strong>PROCESSING ERROR</strong>.</li>
             </ul>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>Warnings and export eligibility are reported separately</strong>
-                <p>A file may remain useful for source inspection and display-model visualization while one diagnostic blocks measurement or geometry exchange. Export preflight evaluates the physical mesh independently and preserves the operation disclosure.</p>
+                <strong>A warning does not always remove the whole display</strong>
+                <p>A file may remain useful for source inspection and visual review while one diagnostic limits a measurement, feature, or export. Export preflight checks the physical mesh separately and keeps the operation disclosure with the result.</p>
             </div>
 
-            <h2>Safe Preview Behavior</h2>
-            <p>For profiles or operations that are not canonical yet, the interactive viewer builds coherent nominal stock and applies supported planar BO/AK/IK footprints with polygonal solid construction. It does not run the historical global triangle-subdivision and sampled-deletion algorithm. Every resulting body must pass closed, consistently wound two-manifold validation; if a feature build is rejected, the warning identifies the fallback and source-intent overlays remain available. Declared I-section root radii are not represented, and depth-lofted AK/IK edge preparations remain display-only beta features. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
+            <h2>What the Viewer Does When Support Is Limited</h2>
+            <p>The interactive viewer begins with nominal stock&mdash;the base profile before detailed source features are applied&mdash;and applies supported planar BO, AK, and IK footprints with polygonal solid construction. Every resulting body must pass closed, consistently wound two-manifold validation. If a feature build is rejected, the diagnostic identifies the fallback and source-intent overlays remain available. Declared I-section root radii are not represented, and depth-lofted AK/IK edge preparations remain display-only beta features. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
             <p>A processed display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both are faceted models intended for display and visualization; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
 
-            <h2>Live Capability Matrix</h2>
+            <h2>Current Capability Matrix</h2>
             <p>This table is generated at runtime from the immutable application registry. Hover a state for its stable diagnostic code and explanation.</p>
             <div id="dstver-capability-matrix">
                 <p>The live capability registry is available when this page is opened inside DSTVER.</p>
             </div>
 
-            <h2>Common Use Cases</h2>
+            <h2>Examples</h2>
             <div class="kb-article">
                 <h3>Confirm Whether a Feature Should Be Visible</h3>
                 <p>If a marking or contour is missing, use its source-linked diagnostic and capability cell to determine whether the source is invalid, the semantic is unresolved, or the consumer is preview-only.</p>
@@ -187,7 +212,7 @@
                 <li><a href="troubleshooting.html">Troubleshooting</a> for warning-driven investigation steps.</li>
                 <li><a href="getting-started.html">Getting Started</a> for the general import flow around warnings and session behavior.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>

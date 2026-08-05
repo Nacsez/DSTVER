@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Exporting</h1>
-        <p class="kb-subtitle">Create topology-checked STL, shaded faceted STEP, and viewport images for review and information sharing.</p>
+        <p class="kb-subtitle">Choose between a screenshot and two beta geometry formats, understand what each output contains, and learn why an export may be unavailable.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,68 +45,87 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Quick Access</strong>
-                    <p><span class="kbd">Ctrl+Shift+S</span> requests Validated STL (Beta). <span class="kbd">Ctrl+Shift+E</span> requests Faceted STEP (Beta). Both require one preview mesh that passes the closed-manifold exchange gate. <span class="kbd">F12</span> captures the viewport.</p>
+                    <strong>Start With a Screenshot</strong>
+                    <p>Press <span class="kbd">F12</span> when the recipient only needs to see the current view. Use a geometry format only when they need to open the model.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Exporting</div>
+
+            <p class="kb-summary">A screenshot records what you see. STL and STEP save the processed physical mesh without contour overlays or markings. Neither geometry format changes the source NC1 file or creates an editable feature model.</p>
+
+            <div class="kb-page-nav" aria-label="On this page">
+                <strong>On this page</strong>
+                <ul>
+                    <li><a href="#choose-output">Choose an output</a></li>
+                    <li><a href="#geometry-checks">Geometry checks</a></li>
+                    <li><a href="#blocked-export">Blocked exports</a></li>
+                </ul>
+            </div>
 
             <h2>Understand the Document State First</h2>
             <div class="kb-callout kb-callout-warning">
                 <strong>PROCESSED is a completed result</strong>
-                <p>Processing finished and produced a usable model. The operation report separately identifies what is applied, partially represented, display-only, or omitted.</p>
-                <p><strong>Reload &amp; Reprocess</strong> rereads the source and deterministically rebuilds it. Reprocessing unchanged source should produce the same shape and operation disclosure.</p>
+                <p>Processing finished and produced usable display geometry. The operation report separately identifies what is applied, partially represented, display-only, or omitted. Geometry export still requires a separate mesh check.</p>
+                <p><strong>Reprocess</strong> rereads the source and deterministically rebuilds it. Reprocessing unchanged source should produce the same shape and operation disclosure.</p>
             </div>
 
-            <h2>What the Geometry Exports Preserve</h2>
+            <h2 id="choose-output">Choose the Output That Matches the Task</h2>
+            <p>A <strong>faceted</strong> model represents surfaces with connected flat triangles instead of editable analytic curves or fabrication features. Use a screenshot for discussion, an STL for triangle-mesh workflows, or a faceted STEP when a CAD program needs a shaded solid reference. Read the operation report with either geometry format.</p>
+
+            <div class="kb-callout">
+                <strong>Terms used for geometry export</strong>
+                <p><strong>Closed-manifold</strong> means the triangle surface forms one closed, consistently oriented body without open or branching edges. <strong>Preflight</strong> is the set of checks DSTVER runs before writing and replacing the destination. <strong>Operation accounting</strong> is the report of what happened to each source operation.</p>
+            </div>
+
+            <h3>What Geometry Exports Preserve</h3>
             <ul>
-                <li>The selected part must retain the exact immutable source snapshot that was parsed.</li>
-                <li>The exported triangles are captured from the same physical mesh displayed by the viewer, without line overlays.</li>
-                <li>Each source operation is disclosed as applied, preview-applied/partial, or unapplied/unresolved.</li>
+                <li>The exported triangles come from the same physical mesh displayed by the viewer, without line overlays.</li>
+                <li>The report identifies each source operation as applied, partially represented, or unapplied/unresolved.</li>
                 <li>The mesh must pass the closed-manifold exchange gate before DSTVER replaces the destination.</li>
-                <li>Source, geometry, and output hashes make repeated exports traceable.</li>
+                <li>The source snapshot and source, geometry, and output hashes let repeated exports be compared.</li>
             </ul>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Public-beta exchange model</strong>
-                <p>DSTVER identifies these as faceted display models for review and visualization rather than analytic or parametric manufacturing models. The exports make the processed NC1 shape easy to share, inspect in CAD, and evaluate in a slicer while retaining clear feature-disclosure metadata.</p>
+                <p>These are faceted display models for review and visualization rather than analytic or parametric manufacturing models. Circular features are made from flat faces, and unsupported or unapplied operations are not added to the mesh.</p>
             </div>
 
             <h2>Available Output Types</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Choose an output by what the recipient needs</caption>
                     <thead>
                         <tr>
-                            <th>Output</th>
-                            <th>Format</th>
-                            <th>Best Use</th>
-                            <th>Key Detail</th>
+                            <th scope="col">Output</th>
+                            <th scope="col">Format</th>
+                            <th scope="col">Use It For</th>
+                            <th scope="col">Important Limit</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Validated STL (Beta)</td>
+                            <th class="kb-row-heading" scope="row">Validated STL (Beta)</th>
                             <td>Deterministic ASCII triangle solid</td>
-                            <td>Slicer/print evaluation, scaled models, and mesh interchange.</td>
+                            <td>Triangle-mesh interchange and evaluation in a slicer.</td>
                             <td>Written only for one mesh that passes the closed-manifold exchange gate. Millimetres are assumed; display line overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
-                            <td>Faceted STEP (Beta)</td>
+                            <th class="kb-row-heading" scope="row">Faceted STEP (Beta)</th>
                             <td>Product-rooted AP203 faceted B-rep</td>
-                            <td>Shaded CAD reference and interchange evaluation.</td>
+                            <td>Opening a shaded solid reference in a CAD program.</td>
                             <td>Contains planar triangle faces, a closed shell, and a solid, but no analytic or parametric manufacturing features.</td>
                         </tr>
                         <tr>
-                            <td>Analytic / parametric STEP</td>
-                            <td>Future representation</td>
-                            <td>Editable feature history and analytic curves.</td>
-                            <td>The current faceted STEP intentionally follows the displayed mesh instead of reconstructing a separate feature model.</td>
+                            <th class="kb-row-heading" scope="row">Analytic / parametric STEP</th>
+                            <td>Not available</td>
+                            <td>Editable curves, dimensions, and feature history.</td>
+                            <td>The current faceted STEP follows the displayed mesh; it does not reconstruct this kind of feature model.</td>
                         </tr>
                         <tr>
-                            <td>Screenshot</td>
+                            <th class="kb-row-heading" scope="row">Screenshot</th>
                             <td>PNG, JPG, or BMP</td>
                             <td>Review notes, email attachments, issue tracking, and presentations.</td>
                             <td>Captures the current viewport appearance, including the chosen render mode.</td>
@@ -114,16 +134,16 @@
                 </table>
             </div>
 
-            <h2>The Shared Closed-Manifold Exchange Gate</h2>
-            <p><strong>Validated STL (Beta)</strong> and <strong>Faceted STEP (Beta)</strong> capture the same immutable preview mesh. Before either writer can replace a destination, coordinate-welded preflight requires finite, non-degenerate triangles; exactly two oppositely directed triangles at every edge; no duplicate faces; one connected component; and positive enclosed volume. An open edge, non-manifold contour, winding conflict, duplicate surface, disconnected body, or zero/negative volume blocks the export and leaves an existing destination intact.</p>
-            <p>This gate establishes the listed closed-manifold, orientation, connectivity, and positive-volume invariants. It does not perform an exhaustive arbitrary-triangle self-intersection search. The report reconciles every source row into canonically applied, preview-applied/partial, or unapplied/unresolved categories so the model and its known representation limits can travel together.</p>
+            <h2 id="geometry-checks">Why DSTVER Checks the Mesh</h2>
+            <p><strong>Validated STL (Beta)</strong> and <strong>Faceted STEP (Beta)</strong> capture the same processed mesh. Before either writer can replace a destination, the closed-manifold exchange gate requires valid triangles, exactly two oppositely directed triangles at every edge, no duplicate faces, one connected component, and positive enclosed volume. Open edges, non-manifold contours, winding conflicts, duplicate surfaces, disconnected bodies, and invalid volume block the export and leave an existing destination unchanged.</p>
+            <p>This check establishes the listed closure, orientation, connectivity, and volume properties. It is not an exhaustive search for every possible triangle intersection. The report also lists the representation outcome of each source operation.</p>
 
             <h2>Validated STL (Beta)</h2>
-            <p>The beta STL writer serializes the topology-checked immutable triangle snapshot as deterministic invariant-culture ASCII. Its compact consumer-safe solid name embeds a display-model role, the millimetre unit assumption, and a geometry-hash prefix so those facts travel with a copied file. It atomically replaces the destination and reports source, geometry, output, operation-accounting, and topology evidence.</p>
+            <p>The STL writer saves the checked triangle mesh as deterministic ASCII. Its solid name records the display-model role, unit assumption, and a geometry-hash prefix. DSTVER writes to a temporary destination first and replaces the requested file only after the export succeeds.</p>
             <p>STL has no dependable unit field, so DSTVER states <strong>millimetres assumed</strong>. Display lines, marking overlays, source-intent rings, and operations not physically applied to the mesh are excluded. Scaling the STL to 20% in a slicer should preserve the NC1 part's overall appearance; very small features remain subject to the selected slicer, nozzle, and layer resolution.</p>
 
             <h2>Faceted STEP (Beta)</h2>
-            <p>The beta STEP writer emits a product-rooted AP203 faceted B-rep in an explicit millimetre context. Every validated mesh triangle becomes one planar face; the faces share welded points, form one <strong>CLOSED_SHELL</strong>, and are rooted through a <strong>FACETED_BREP</strong> solid representation so CAD programs can use it for shaded display. The actual GUI display mode still requires manual verification in the target CAD application.</p>
+            <p>The STEP writer creates a product-rooted AP203 faceted B-rep in an explicit millimetre context. Every validated mesh triangle becomes one planar face. The faces share welded points, form one <strong>CLOSED_SHELL</strong>, and use a <strong>FACETED_BREP</strong> solid representation so CAD programs can display a shaded body. Confirm the result in the receiving CAD application.</p>
             <p>This is polygonal exchange rather than an analytic or parametric feature model. Circular holes are faceted, and the file contains no editable cylinders, cones, arcs, sketches, dimensions, or feature history. It follows the processed display geometry.</p>
 
             <div class="kb-callout kb-callout-warning">
@@ -131,16 +151,16 @@
                 <p>The beta route prioritizes a reliable shaded solid that matches DSTVER's processed mesh. A later analytic representation could add editable cylinders, cones, arcs, and feature ownership without changing this display-focused exchange role.</p>
             </div>
 
-            <h2>Viewport Screenshot Capture</h2>
+            <h2>Screenshot</h2>
             <p>Screenshot export reads the current viewport buffer and lets you save a <span class="kbd">.png</span>, <span class="kbd">.jpg</span>, or <span class="kbd">.bmp</span>. The output reflects the exact camera angle, render mode, overlays, and viewport framing visible on screen at the moment of capture.</p>
 
-            <h2>Current Review Scenario</h2>
-            <div class="kb-article">
-                <h3>Share a Fast Review Image</h3>
-                <p>Choose Translucent Blue, Light Grey, Colored Faces, or Metal Material; toggle contour overlays independently; frame the member; and press <span class="kbd">F12</span> to save a screenshot for email or issue tracking. Geometry and text markings remain visible in every mode.</p>
-            </div>
+            <ol>
+                <li>Choose Translucent Blue, Light Grey, Colored Faces, or Metal Material.</li>
+                <li>Turn contour overlays on or off independently and frame the part.</li>
+                <li>Press <span class="kbd">F12</span>, choose PNG, JPG, or BMP, and save. Geometry and text markings remain visible in every mode.</li>
+            </ol>
 
-            <h2>If Geometry Export Is Blocked</h2>
+            <h2 id="blocked-export">If Geometry Export Is Blocked</h2>
             <p>A Validated STL (Beta) or Faceted STEP (Beta) request requires a selected document whose processing produced one mesh that passes the closed-manifold exchange gate. <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, and <strong>PROCESSING ERROR</strong> documents cannot use these routes. The topology report identifies open, non-manifold, duplicate, disconnected, winding, or volume failures without replacing the destination. Read those stable diagnostic codes instead of repeatedly reprocessing unchanged source.</p>
             <p>A <strong>PROCESSED</strong> document may use the beta routes when it passes export preflight. Its export report preserves the same applied, partially represented, and omitted operation disclosure shown in DSTVER.</p>
 
@@ -151,7 +171,7 @@
                 <li><a href="troubleshooting.html">Troubleshooting</a> for disabled export commands and save-path issues.</li>
                 <li><a href="dstv-content-support.html">DSTV Content Support</a> for the live capability matrix.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>

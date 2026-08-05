@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Settings and Workspace</h1>
-        <p class="kb-subtitle">Control the appearance, preferred folders, interaction behavior, and workspace layout that DSTVER restores between sessions.</p>
+        <p class="kb-subtitle">Change text and spacing, choose folders, adjust mouse behavior, and control what DSTVER remembers between sessions.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,93 +45,106 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Quick Access</strong>
+                    <strong>Saving changes</strong>
                     <p>Open Settings with <span class="kbd">Ctrl+,</span>. Changes are applied after you save and return to the main window.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
-            <h2>Appearance Tab</h2>
+            <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. You can change these preferences again without changing any loaded NC1 source file.</p>
+
+            <div class="kb-page-nav" aria-label="On this page">
+                <strong>On this page</strong>
+                <ul>
+                    <li><a href="#appearance">Appearance</a></li>
+                    <li><a href="#paths">Folders</a></li>
+                    <li><a href="#interaction">Interaction</a></li>
+                    <li><a href="#workspace">Workspace</a></li>
+                </ul>
+            </div>
+
+            <h2 id="appearance">Appearance Tab</h2>
             <div class="kb-article-list">
                 <div class="kb-article">
                     <h3>Theme Mode</h3>
-                    <p>Choose System to follow Windows, or select Light or Dark explicitly for the application surfaces, command bar, grids, dialogs, and help window.</p>
+                    <p>Choose System to follow the current Windows mode, or choose Light or Dark for DSTVER.</p>
                 </div>
                 <div class="kb-article">
                     <h3>Viewport Background</h3>
-                    <p>Use the active theme color or choose Black, White, Light Gray, Dark Gray, Light Blue, or Dark Blue independently for the 3D workspace.</p>
+                    <p>Use the theme background or choose Black, White, Light Gray, Dark Gray, Light Blue, or Dark Blue for the 3D viewport only.</p>
                 </div>
                 <div class="kb-article">
                     <h3>Accent Color</h3>
-                    <p>Enter a hex color or pick one with the color dialog to personalize highlights, emphasis, and action elements.</p>
+                    <p>Enter a hexadecimal color value or use the color picker. The accent is used for highlights and action controls.</p>
                 </div>
                 <div class="kb-article">
                     <h3>UI Density and Font Size</h3>
-                    <p>Adjust spacing and typography for either a denser information layout or a roomier presentation layout. Supported UI font sizes are 8&ndash;18 pt; persisted values outside that range or malformed values are normalized safely and reported in the application log.</p>
+                    <p>Choose compact or comfortable spacing and set the interface text from 8&ndash;18 pt. Controls and messages resize with these choices. Invalid saved values return to a supported value and are reported in the application log.</p>
                 </div>
                 <div class="kb-article">
                     <h3>Command Icons</h3>
-                    <p>Choose None for text-only commands, Small for icons two-thirds of the command text height, or Large for icons one-and-a-half times the text height. The setting applies consistently to command buttons, overflow items, and related action surfaces.</p>
+                    <p>Choose None for text-only commands, Small for icons about two-thirds of the text height, or Large for icons about one-and-a-half times the text height.</p>
                 </div>
                 <div class="kb-article">
                     <h3>Orientation Widget and Face Indicator</h3>
-                    <p><strong>Classic</strong> is the default and keeps the familiar clickable colored cube unchanged. <strong>Directional Arrows</strong> replaces the cube with display-only arrows for the positive and negative X/Y model directions; switch back to Classic to click a face. The optional face indicator adds the nearest Front, Back, Left, Right, Top, or Bottom face to the existing viewport HUD.</p>
+                    <p><strong>Classic</strong> is the default clickable colored cube. <strong>Directional Arrows</strong> shows the positive and negative X/Y model directions as a display-only reference; switch back to Classic to click a face. The optional face indicator adds the nearest Front, Back, Left, Right, Top, or Bottom face to the viewport HUD.</p>
                 </div>
             </div>
 
-            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, viewport background, accent, density, font size, and command icons together.</p>
+            <p>The live preview shows theme, viewport background, accent, density, text size, and command icon changes before you save.</p>
 
-            <h2>Paths Tab</h2>
+            <h2 id="paths">Paths Tab</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Folder values retained on the Paths tab</caption>
                     <thead>
                         <tr>
-                            <th>Setting</th>
-                            <th>What It Controls</th>
+                            <th scope="col">Setting</th>
+                            <th scope="col">What It Controls</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Import Path</td>
-                            <td>Stores a preferred import location in the configuration. It is useful as an organizational reference for your workflow.</td>
+                            <th class="kb-row-heading" scope="row">Import Path</th>
+                            <td>Retains a preferred import-folder value for future workflow use. The current <strong>Open Files</strong> dialog does not use this setting as its initial folder.</td>
                         </tr>
                         <tr>
-                            <td>Parts Path</td>
+                            <th class="kb-row-heading" scope="row">Parts Path</th>
                             <td>Defines the folder scanned by the Parts List form when it loads <span class="kbd">.nc1</span> files.</td>
                         </tr>
                         <tr>
-                            <td>STL Export Path</td>
-                            <td>Sets the initial folder shown by the STL save dialog. If the folder is unavailable, DSTVER safely falls back to Documents, the current working folder, or finally the application folder.</td>
+                            <th class="kb-row-heading" scope="row">STL Export Path</th>
+                            <td>Sets the first folder shown when you save an STL. If it is unavailable, DSTVER falls back to an available local folder.</td>
                         </tr>
                         <tr>
-                            <td>STEP Export Path</td>
+                            <th class="kb-row-heading" scope="row">STEP Export Path</th>
                             <td>Sets the initial folder shown by the STEP save dialog. STL and STEP destinations are stored independently so each workflow can keep its own location.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <h2>Interaction Tab</h2>
+            <h2 id="interaction">Interaction Tab</h2>
             <ul>
                 <li><strong>Reverse scroll wheel for zoom</strong>: flips the direction of mouse-wheel zoom in the viewport.</li>
                 <li><strong>Show line numbers in DSTV inspector</strong>: shows or hides the line-number column in the DSTV tab.</li>
                 <li><strong>Show status hints in status bar</strong>: controls whether informational hints from splitter moves and tab changes appear in the status bar.</li>
             </ul>
 
-            <h2>Workspace Tab</h2>
+            <h2 id="workspace">Workspace Tab</h2>
             <ul>
-                <li><strong>Use compact ribbon layout</strong>: switches the command bar to a smaller, denser layout.</li>
-                <li><strong>Pre-render all imported parts</strong>: sequentially processes every part in a multi-file Open Files, drag/drop, or Parts List import without driving the tree selection. The footer reports completed/total progress and each successful result remains available while that part is loaded. When disabled, only the final imported part is selected and processed automatically.</li>
+                <li><strong>Use compact command-bar layout</strong>: switches the command bar to a smaller, denser layout.</li>
+                <li><strong>Pre-render all imported parts</strong>: processes every part in a multi-file Open Files, drag/drop, or Parts List import in sequence without driving the tree selection. The footer reports completed/total progress, you can continue navigating, and each successful result remains available while the source and options stay loaded. When disabled, only the final imported part is selected and processed automatically.</li>
                 <li><strong>Reset workspace layout on save</strong>: clears the stored layout so splitter positions and related state return to default behavior.</li>
             </ul>
 
             <h2>Workspace Persistence</h2>
             <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
-                <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact-ribbon state, and Parts List layout preferences such as columns and filters.</p>
+                <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact command-bar state, and Parts List layout preferences such as columns and filters.</p>
             </div>
 
             <div class="kb-article">
@@ -139,13 +153,13 @@
             </div>
 
             <div class="kb-callout">
-                <strong>Settings Storage</strong>
-                <p>DSTVER stores application and dialog settings in INI files under your local application data area so preferences survive upgrades and restarts without living beside the executable.</p>
+                <strong>Where settings are stored</strong>
+                <p>DSTVER stores application and dialog settings in INI files under your local application data area. Preferences therefore survive restarts without requiring write access beside the executable.</p>
             </div>
 
-            <h2>Common Use Cases</h2>
+            <h2>Examples</h2>
             <div class="kb-article">
-                <h3>Set Up a Review Station</h3>
+                    <h3>Set Up a Workstation</h3>
                 <p>Choose theme, viewport background, icon mode, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
             </div>
 
@@ -160,7 +174,7 @@
                 <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by interaction settings.</li>
                 <li><a href="troubleshooting.html">Troubleshooting</a> for layout reset and off-screen window recovery.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>

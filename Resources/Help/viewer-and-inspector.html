@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Viewer and Inspector</h1>
-        <p class="kb-subtitle">Use the viewport, render modes, overlays, HUD, and inspector tabs together to validate model shape, confirm source values, and trace visible features back to their DSTV rows.</p>
+        <p class="kb-subtitle">Move around the 3D part, choose how its surfaces are drawn, show or hide contour guides, and compare visible features with the source file.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,103 +45,119 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Review Faster</strong>
-                    <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to run the single Reset View command.</p>
+                    <strong>View Shortcuts</strong>
+                    <p><span class="kbd">Ctrl+M</span> changes the surface style, <span class="kbd">Ctrl+H</span> toggles contour overlays, and <span class="kbd">Ctrl+R</span> resets the camera.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Viewer and Inspector</div>
 
-            <h2>Viewport Controls</h2>
+            <p class="kb-summary">The <strong>viewport</strong> is the large area that displays the 3D part. Three independent layers can appear there: a shaded surface, optional contour overlays, and geometry or text markings. Changing one layer does not replace the others.</p>
+
+            <div class="kb-page-nav" aria-label="On this page">
+                <strong>On this page</strong>
+                <ul>
+                    <li><a href="#move-view">Move the view</a></li>
+                    <li><a href="#display-layers">Understand display layers</a></li>
+                    <li><a href="#inspector-tabs">Use the inspector</a></li>
+                </ul>
+            </div>
+
+            <h2 id="move-view">Move the View</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Mouse and orientation controls for the 3D viewport</caption>
                     <thead>
                         <tr>
-                            <th>Action</th>
-                            <th>Input</th>
-                            <th>Result</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Input</th>
+                            <th scope="col">Result</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Orbit camera</td>
+                            <th class="kb-row-heading" scope="row">Orbit camera</th>
                             <td>Left mouse drag</td>
-                            <td>Rotates around the active target to inspect profile shape, cut ends, and feature placement.</td>
+                            <td>Rotates around the selected part so you can inspect its faces and ends.</td>
                         </tr>
                         <tr>
-                            <td>Pan target</td>
+                            <th class="kb-row-heading" scope="row">Pan target</th>
                             <td>Right mouse drag</td>
-                            <td>Moves the view target across the model space for localized inspection.</td>
+                            <td>Moves the selected part across the viewport without rotating it.</td>
                         </tr>
                         <tr>
-                            <td>Screen-space reframe</td>
+                            <th class="kb-row-heading" scope="row">Screen-space reframe</th>
                             <td>Middle mouse drag</td>
-                            <td>Shifts the viewport overlay position for quick review without changing the camera orientation.</td>
+                            <td>Reframes the view in screen space without changing its orientation.</td>
                         </tr>
                         <tr>
-                            <td>Zoom</td>
+                            <th class="kb-row-heading" scope="row">Zoom</th>
                             <td>Mouse wheel</td>
                             <td>Moves closer or farther from the model. Direction can be reversed in Settings.</td>
                         </tr>
                         <tr>
-                            <td>Snap to a major face</td>
+                            <th class="kb-row-heading" scope="row">Snap to a major face</th>
                             <td>Click the Classic orientation cube</td>
                             <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
                         </tr>
                         <tr>
-                            <td>Reset view</td>
+                            <th class="kb-row-heading" scope="row">Reset view</th>
                             <td>Right-click without dragging, then choose Reset View</td>
-                            <td>Restores only the fitted home camera. Selection, processing, render mode, Overlays, and markings are unchanged.</td>
+                            <td>Restores the fitted home camera. The selected part, processing state, surface mode, Overlays, and markings are unchanged.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <h2>HUD Readout</h2>
-            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. When the optional face indicator is enabled, it also reports the nearest major face while you orbit. Include that context when capturing or communicating review evidence.</p>
+            <h2>Read the HUD and Orientation Widget</h2>
+            <p>The <strong>HUD</strong> is the small text readout in the viewport. It reports the named view, surface render mode, overlay state, zoom value, selected file, and processing state. When the optional face indicator is enabled, it also reports the nearest major face while you orbit.</p>
 
             <div class="kb-callout">
                 <strong>Orientation widget choices</strong>
-                <p>Classic remains the default clickable cube. The optional Directional Arrows presentation uses the same camera transform and shows the four planar +X, -X, +Y, and -Y model directions. Those arrows are a visual reference rather than an invisible cube control, so face-click snapping is available only in Classic.</p>
+                <p>The <strong>Classic orientation cube</strong> is the default. Click one of its faces to look directly at the front, back, left, right, top, or bottom of the part. The optional <strong>Directional Arrows</strong> presentation shows the +X, -X, +Y, and -Y model directions as a visual reference. The arrows are not buttons; switch to Classic when you want face-click snapping.</p>
             </div>
 
-            <div class="kb-callout">
-                <strong>Visible versus hidden lines</strong>
-                <p>Overlays are independent from the surface render mode. When enabled, physical and semantic shape/feature contours use strong yellow visible lines and softer blue through-model lines. KO/PU geometry markings and SI/Sn text markings use their own theme-aware colors and remain visible in every render mode, even when contour overlays are off.</p>
-            </div>
+            <h2 id="display-layers">Surface Modes, Overlays, and Markings</h2>
+            <p>These controls have separate jobs:</p>
+            <ul>
+                <li><strong>Surface render mode</strong> changes the color, shading, or transparency of the part's faces.</li>
+                <li><strong>Overlays</strong> show or hide contour and feature outlines. Yellow lines are visible from the current camera; softer blue lines show contours through the model.</li>
+                <li><strong>Geometry and text markings</strong> represent marking operations from the source file. They remain visible in every surface mode and do not depend on the Overlays setting.</li>
+            </ul>
 
-            <h2>Render Modes</h2>
+            <h3>Surface Render Modes</h3>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>The four surface styles; overlays and markings remain separate</caption>
                     <thead>
                         <tr>
-                            <th>Mode</th>
-                            <th>Shortcut</th>
-                            <th>Best For</th>
+                            <th scope="col">Mode</th>
+                            <th scope="col">Shortcut</th>
+                            <th scope="col">What It Shows</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Translucent Blue</td>
+                            <th class="kb-row-heading" scope="row">Translucent Blue</th>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>See-through blue surface review for following features across near and far faces.</td>
+                            <td>A see-through blue surface that helps you relate features on near and far faces.</td>
                         </tr>
                         <tr>
-                            <td>Light Grey</td>
+                            <th class="kb-row-heading" scope="row">Light Grey</th>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Neutral light-grey inspection with restrained directional shading for face readability.</td>
+                            <td>Opaque, neutral surfaces with directional shading that makes adjacent faces easier to distinguish.</td>
                         </tr>
                         <tr>
-                            <td>Colored Faces</td>
+                            <th class="kb-row-heading" scope="row">Colored Faces</th>
                             <td><span class="kbd">Ctrl+3</span></td>
-                            <td>Normal-based axis coloring that follows faces and curved walls. Moving the part does not change its colors.</td>
+                            <td>Different colors based on face direction. Orbiting the camera does not change those colors.</td>
                         </tr>
                         <tr>
-                            <td>Metal Material</td>
+                            <th class="kb-row-heading" scope="row">Metal Material</th>
                             <td><span class="kbd">Ctrl+4</span></td>
-                            <td>Opaque metal-like material with directional diffuse, view-dependent highlights, and edge response.</td>
+                            <td>An opaque metal-like surface with highlights that respond to the current view.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -148,15 +165,15 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. Geometry and text markings remain available with overlays either on or off, and both the render mode and overlay choice persist across restarts.</p>
+                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. Geometry and text markings remain available with overlays either on or off. Both the render mode and overlay choice persist across restarts.</p>
             </div>
 
             <div class="kb-callout">
                 <strong>Detailed geometry processing</strong>
-                <p>A coherent nominal profile appears promptly while complex topology is built in the background. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until the selected detailed result is published. Returning to a processed part reuses the result retained for that loaded source and options without briefly returning to PROCESSING; Reload &amp; Reprocess intentionally rebuilds only that part.</p>
+                <p>A nominal shape&mdash;the base profile shown while detailed holes, cuts, and contours are still being built&mdash;appears promptly during processing. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until the selected detailed result is ready. Returning to a processed part reuses its retained result; <strong>Reprocess</strong> intentionally rebuilds only the selected part.</p>
             </div>
 
-            <h2>Inspector Tabs</h2>
+            <h2 id="inspector-tabs">Use the Inspector Tabs</h2>
             <div class="kb-article-list">
                 <div class="kb-article">
                     <h3>Header Info</h3>
@@ -168,11 +185,11 @@
                 </div>
                 <div class="kb-article">
                     <h3>Export</h3>
-                    <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are faceted display models for visualization and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
+                    <p>Contains screenshot, STL, and STEP actions. Geometry exports require a processed mesh that passes the closed-manifold exchange gate. See <a href="exporting.html">Exporting</a> before choosing a format.</p>
                 </div>
             </div>
 
-            <h2>DSTV Tab Details</h2>
+            <h3>DSTV Tab Details</h3>
             <ul>
                 <li>Line numbers can be turned on or off from the Interaction tab in Settings.</li>
                 <li>The responsive search header keeps its query field and line count separate even when the inspector is narrow or the UI font is enlarged.</li>
@@ -180,8 +197,8 @@
                 <li>The detail panel helps when you need to confirm whether a source row is complete, empty, or unusually formatted.</li>
             </ul>
 
-            <h2>Resetting the View</h2>
-            <p>The <span class="kb-command-highlight">Reset View</span> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reload &amp; Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
+            <h2>Reset the Camera or Rebuild the Part</h2>
+            <p>The <strong>Reset View</strong> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
 
             <h2>Common Review Tasks</h2>
             <div class="kb-article">
@@ -205,7 +222,7 @@
                 <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a> for direct render-mode commands and command search.</li>
                 <li><a href="dstv-content-support.html">DSTV Content Support</a> for the exact block types and face codes the viewer can interpret.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>

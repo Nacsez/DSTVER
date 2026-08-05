@@ -34,7 +34,8 @@ artifacts/
 # Local manufacturing evidence pending provenance review
 testdata/dstv-samples/
 testdata/stl-exports/
-documentation/references/
+documentation/references/*
+!documentation/references/README.md
 
 # Accidental nested test/build workspaces
 tests/DSTVER.Tests/tests/

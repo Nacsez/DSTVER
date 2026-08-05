@@ -1,9 +1,8 @@
 # DSTVER
 
-DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer for engineers,
-operators, and technicians who need to review individual parts and groups of jobs at a
-glance. Its reports, display models, STL files, and STEP files facilitate information
-sharing around the NC1 programs that are run at the machine.
+DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer. It helps engineers,
+operators, and technicians open a part program, understand its source and diagnostics, inspect a
+processed 3D model, and create faceted exchange files for review.
 
 The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
 `PROCESSING ERROR` states while recording detailed source-operation and geometry evidence
@@ -50,8 +49,10 @@ Source-linked diagnostics and export reports still disclose faceted, partial, ov
 or unresolved features without adding a qualifier to the normal processing label. Reloading
 and reprocessing unchanged source deterministically rebuilds the same geometry evidence.
 
-The live gate ledger is
-[`documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md`](documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md).
+Start with the concise [`current project status`](documentation/PROJECT_STATUS.md). Product and
+interaction behavior that must not regress is captured in the
+[`design contract`](documentation/DESIGN_CONTRACT.md); dated audits and validation reports are
+historical evidence rather than a newer specification.
 
 ## Appearance and workspace
 
@@ -143,14 +144,18 @@ remain redistributable.
 - [`ADR-0002: Topology-Gated Beta Mesh Exchange`](documentation/architecture/ADR-0002-topology-gated-beta-mesh-exchange.md)
 - [`ADR-0003: Responsive Geometry Presentation`](documentation/architecture/ADR-0003-responsive-geometry-presentation.md)
 - [`ADR-0004: Selection-Independent Multi-Part Processing`](documentation/architecture/ADR-0004-selection-independent-part-processing.md)
-- [`QA implementation decisions`](documentation/audits/2026-07-09/IMPLEMENTATION_DECISIONS.md)
-- [`Audit evidence index`](documentation/audits/2026-07-09/EVIDENCE_INDEX.md)
+- [`ADR-0005: Orthogonal Render Modes and Overlays`](documentation/architecture/ADR-0005-orthogonal-render-modes-and-overlays.md)
+- [`ADR-0006: Selective Remote History Reconciliation`](documentation/architecture/ADR-0006-selective-remote-history-reconciliation.md)
 
-No push, pull request, release tag, or publication is part of the local audit integration
-work without separate authorization.
+Historical audit findings and their original evidence are preserved in the
+[`July 2026 audit archive`](documentation/audits/2026-07-09/README.md).
 
 ## Project governance
 
+- [`AGENTS.md`](AGENTS.md): repository-wide guidance for contributors and coding agents.
+- [`Design contract`](documentation/DESIGN_CONTRACT.md): normative product and UI invariants.
+- [`Team development guide`](documentation/TEAM_DEVELOPMENT_GUIDE.md): implementation,
+  collaboration, diagnostics, validation, and handoff workflow.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - [`SECURITY.md`](SECURITY.md)
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
@@ -168,14 +173,13 @@ inventory and release-payload process are in
 
 ## Run the interactive application
 
-The application launcher is independent of smoke tests and unit tests. From the workbook
-folder, double-click `Launch-DSTVER.cmd`, or run:
+From the repository root, restore locked dependencies once and run only the application project:
 
 ```powershell
-.\Launch-DSTVER.cmd
+dotnet restore DSTVER.csproj --locked-mode
+dotnet run --project DSTVER.csproj --no-restore
 ```
 
-When the workbook folder is open in VS Code, select **DSTVER: Run application** in the
-Run and Debug view and press F5. Both routes target only `DSTVER.csproj`; they do not invoke
-the solution test project or the bounded smoke runner. The launcher reuses restored packages
-for normal starts and performs a locked restore only when the project or package lock changes.
+This targets `DSTVER.csproj`; it does not invoke the solution test project or the bounded smoke
+runner. Testers using an installed beta should start DSTVER from the installer-created Start
+Menu shortcut. F1 opens the bundled offline Help knowledge base.
