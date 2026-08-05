@@ -46,6 +46,9 @@ At minimum, default, and maximized window sizes verify:
   and geometry/text markings remain visible in every combination; every ribbon button's complete
   icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
   readable;
+- Classic remains the default clickable orientation cube. Directional Arrows displays only
+  +X/-X/+Y/-Y as an opt-in aid, scales cleanly, has no invisible cube hit target, and does not
+  follow Render Mode. The optional nearest-face HUD line remains independent and off by default;
 - native open/save/folder dialogs remain Windows-owned and the native frame still snaps,
   minimizes, maximizes, and resizes normally.
 
@@ -98,7 +101,7 @@ exercise the complete presentation matrix:
 | Translucent Blue | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
 | Light Grey | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
 | Colored Faces | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Metal | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Metal Material | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
 
 For every transition, confirm the selected part, camera, processing state, and cached result remain
 unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
@@ -120,7 +123,15 @@ marking from the outward material side on Front, Behind, Top,
 and Bottom where fixtures are available. The characters must read forward and upright without
 moving to another face or shifting their bounding footprint.
 
-Open Help with F1 at minimum and default window sizes. Confirm the grouped article tree remains
-fixed and readable, article sections use separators/whitespace rather than capsule dashboards,
-and searches such as `icon size`, `blue background`, and `processing error` return local
-articles without launching a browser or requiring a network connection.
+Open Help with F1 at minimum and default window sizes, then repeat at 8 pt and 18 pt. Confirm:
+
+- the grouped article tree remains fixed/readable and the current article is identified;
+- a keyboard user can reach the skip link, navigation, search, article, and related topics with
+  visible focus, and each page has one clear main landmark and ordered heading hierarchy;
+- article sections use readable whitespace/separators rather than capsule dashboards, body lines
+  remain comfortable to scan, and tables remain reachable without clipping;
+- beginner tasks explain purpose, prerequisites, visible labels, numbered steps, expected result,
+  and likely recovery without assuming prior DSTV/CAD knowledge; and
+- searches such as `open nc1`, `rotate model`, `delete part`, `icons too big`, `processing slow`,
+  `cannot export`, and `text backwards` return useful local articles without launching a browser
+  or requiring a network connection.

@@ -1,0 +1,381 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using DSTVER.Core.Rendering;
+using DSTVER.Infrastructure.Settings;
+
+namespace DSTVER.Tests;
+
+/// <summary>
+/// Protects the clone-local contributor guidance and its relationship to the
+/// compiled user-facing contracts. Dated audit and validation records remain
+/// historical evidence and are deliberately excluded from normative-language
+/// assertions.
+/// </summary>
+public sealed class DocumentationGuidanceTests
+{
+    private static readonly string[] RequiredGuidancePaths =
+    [
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "README.md",
+        ".github/pull_request_template.md",
+        "documentation/README.md",
+        "documentation/PROJECT_STATUS.md",
+        "documentation/DESIGN_CONTRACT.md",
+        "documentation/TEAM_DEVELOPMENT_GUIDE.md",
+        "documentation/DSTV_SOURCE_POLICY.md",
+        "documentation/FOUNDATION.md",
+        "documentation/architecture/README.md",
+        "documentation/BUILD_VALIDATION.md",
+        "documentation/UI_VALIDATION_CHECKLIST.md",
+        "documentation/ASSET_PROVENANCE.md",
+        "documentation/RELEASE_PACKAGING.md",
+        "documentation/references/README.md"
+    ];
+
+    private static readonly string[] CurrentNormativeGuidancePaths =
+    [
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "README.md",
+        ".github/pull_request_template.md",
+        "documentation/README.md",
+        "documentation/PROJECT_STATUS.md",
+        "documentation/DESIGN_CONTRACT.md",
+        "documentation/TEAM_DEVELOPMENT_GUIDE.md",
+        "documentation/DSTV_SOURCE_POLICY.md",
+        "documentation/FOUNDATION.md",
+        "documentation/architecture/README.md",
+        "documentation/BUILD_VALIDATION.md",
+        "documentation/UI_VALIDATION_CHECKLIST.md",
+        "documentation/ASSET_PROVENANCE.md",
+        "documentation/RELEASE_PACKAGING.md",
+        "documentation/references/README.md"
+    ];
+
+    private static readonly Regex InlineMarkdownLinkPattern = new(
+        @"\[[^\]]+\]\(\s*(?<target><[^>]+>|[^\s)]+)(?:\s+(?:""[^""]*""|'[^']*'|\([^)]*\)))?\s*\)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
+    [Fact]
+    public void RequiredContributorGuidance_IsAvailableInsideTheClone()
+    {
+        foreach (string relativePath in RequiredGuidancePaths)
+        {
+            string absolutePath = RepoPath(relativePath);
+            Assert.True(
+                File.Exists(absolutePath),
+                $"Required clone-local guidance is missing: {relativePath}");
+            Assert.True(
+                new FileInfo(absolutePath).Length > 0,
+                $"Required clone-local guidance is empty: {relativePath}");
+        }
+
+        string ignoreRules = File.ReadAllText(RepoPath(".gitignore"));
+        Assert.Contains("documentation/references/*", ignoreRules, StringComparison.Ordinal);
+        Assert.Contains("!documentation/references/README.md", ignoreRules, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RepositoryMarkdownLinks_ResolveWithinTheClone_WithExactPathCasing()
+    {
+        foreach (string markdownPath in EnumerateRepositoryMarkdownFiles())
+        {
+            string content = File.ReadAllText(markdownPath);
+            foreach (Match match in InlineMarkdownLinkPattern.Matches(content))
+            {
+                string rawTarget = match.Groups["target"].Value.Trim();
+                if (rawTarget.StartsWith('<') && rawTarget.EndsWith('>'))
+                {
+                    rawTarget = rawTarget[1..^1];
+                }
+
+                if (ShouldSkipMarkdownTarget(rawTarget))
+                {
+                    continue;
+                }
+
+                string pathOnly = rawTarget.Split(['#', '?'], 2)[0];
+                string decodedTarget;
+                try
+                {
+                    decodedTarget = Uri.UnescapeDataString(pathOnly);
+                }
+                catch (Exception exception) when (exception is UriFormatException or ArgumentException)
+                {
+                    Assert.Fail(
+                        $"Malformed Markdown target '{rawTarget}' in '{RelativeToRepo(markdownPath)}': {exception.Message}");
+                    continue;
+                }
+
+                string resolved = Path.GetFullPath(Path.Combine(
+                    Path.GetDirectoryName(markdownPath)!,
+                    decodedTarget.Replace('/', Path.DirectorySeparatorChar)));
+                Assert.True(
+                    IsInsideRepository(resolved),
+                    $"Markdown target escapes the clone: '{rawTarget}' in '{RelativeToRepo(markdownPath)}'.");
+                Assert.True(
+                    File.Exists(resolved) || Directory.Exists(resolved),
+                    $"Broken Markdown target '{rawTarget}' in '{RelativeToRepo(markdownPath)}'.");
+                Assert.True(
+                    HasExactRepositoryPathCasing(resolved),
+                    $"Markdown target casing does not match the tracked path: '{rawTarget}' in '{RelativeToRepo(markdownPath)}'.");
+            }
+        }
+    }
+
+    [Fact]
+    public void AgentEntryPoint_RoutesToCurrentAuthorityAndVerificationDocuments()
+    {
+        string agentGuidance = File.ReadAllText(RepoPath("AGENTS.md"));
+        string[] requiredTargets =
+        [
+            "documentation/PROJECT_STATUS.md",
+            "documentation/DESIGN_CONTRACT.md",
+            "documentation/architecture/",
+            "documentation/FOUNDATION.md",
+            "documentation/DSTV_SOURCE_POLICY.md",
+            "documentation/TEAM_DEVELOPMENT_GUIDE.md",
+            "documentation/BUILD_VALIDATION.md",
+            "documentation/UI_VALIDATION_CHECKLIST.md"
+        ];
+
+        foreach (string target in requiredTargets)
+        {
+            Assert.Contains(
+                $"({target})",
+                agentGuidance,
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void CurrentGuidance_DoesNotDependOnOuterWorkbookOrReviveStaleUiLabels()
+    {
+        string combined = string.Join(
+            Environment.NewLine,
+            CurrentNormativeGuidancePaths.Select(path => File.ReadAllText(RepoPath(path))));
+        string[] forbiddenTokens =
+        [
+            "AGENTIC_WORKFLOW_INDEX.md",
+            "BUILD_PIPELINE_SMOKE_TEST.md",
+            "FUNCTION_INVENTORY.md",
+            "WORKFLOW_3D_MESH_GEOMETRY.md",
+            "WORKFLOW_DEBUGGING_PLAYBOOK.md",
+            "WORKFLOW_DSTV_SOURCE_OF_TRUTH.md",
+            "WORKFLOW_FEATURE_DELIVERY.md",
+            "WORKFLOW_FILE_VARIABLE_HANDLING.md",
+            "WORKFLOW_MULTI_INSTANCE_COORDINATION.md",
+            "WORKFLOW_TEMPLATES.md",
+            "WORKFLOW_TESTING_VALIDATION.md",
+            "WORK_SESSION_LEDGER.md",
+            "Launch-DSTVER.cmd",
+            "DSTVER: Run application",
+            "PROCESSED · APPROXIMATE",
+            "PROCESSED &middot; APPROXIMATE",
+            "Reload & Reprocess",
+            "Use compact ribbon layout",
+            "6 Render Modes",
+            "six render modes",
+            "live phase-gate ledger",
+            "local audit integration work"
+        ];
+
+        foreach (string token in forbiddenTokens)
+        {
+            Assert.DoesNotContain(token, combined, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void CurrentGuidance_IsStrictUtf8WithoutCommonMojibakeMarkers()
+    {
+        var strictUtf8 = new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false,
+            throwOnInvalidBytes: true);
+        foreach (string relativePath in CurrentNormativeGuidancePaths)
+        {
+            string content;
+            try
+            {
+                content = strictUtf8.GetString(File.ReadAllBytes(RepoPath(relativePath)));
+            }
+            catch (DecoderFallbackException exception)
+            {
+                Assert.Fail($"Guidance is not valid UTF-8: {relativePath}. {exception.Message}");
+                continue;
+            }
+
+            foreach (char marker in new[] { '\uFFFD', '\u00C3', '\u00C2', '\u00E2' })
+            {
+                Assert.DoesNotContain(
+                    marker.ToString(),
+                    content,
+                    StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void DesignContract_MatchesCompiledVisiblePresentationAndSettingsContracts()
+    {
+        string design = File.ReadAllText(RepoPath("documentation/DESIGN_CONTRACT.md"));
+
+        string[] expectedRenderModes =
+        [
+            "Translucent Blue",
+            "Light Grey",
+            "Colored Faces",
+            "Metal Material"
+        ];
+        string[] actualRenderModes = ViewportPresentationContract.SupportedModes
+            .Select(ViewportPresentationContract.GetDisplayName)
+            .ToArray();
+        Assert.Equal(expectedRenderModes, actualRenderModes);
+        foreach (string mode in actualRenderModes)
+        {
+            Assert.Contains(mode, design, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(
+            ["None", "Small", "Large"],
+            Enum.GetNames<IconDisplayMode>());
+        foreach (string iconMode in Enum.GetNames<IconDisplayMode>())
+        {
+            Assert.Contains($"**{iconMode}**", design, StringComparison.Ordinal);
+        }
+
+        foreach (string background in ViewportBackgroundSettings.Choices)
+        {
+            Assert.Contains(background, design, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(OrientationWidgetMode.Classic, OrientationWidgetPresentation.DefaultMode);
+        Assert.Contains(
+            OrientationWidgetPresentation.ClassicSettingValue,
+            design,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            OrientationWidgetPresentation.PlanarDirectionalArrowsSettingValue,
+            design,
+            StringComparison.Ordinal);
+
+        string uiLifecycleSource = string.Join(
+            Environment.NewLine,
+            File.ReadAllText(RepoPath("Core/Status/DocumentStatusEvaluator.cs")),
+            File.ReadAllText(RepoPath("UI/Forms/MainForm.Import.cs")),
+            File.ReadAllText(RepoPath("UI/Forms/MainForm.GeometryProcessing.cs")));
+        string[] processingStates =
+        [
+            "NOT PROCESSED",
+            "PROCESSING",
+            "PROCESSED",
+            "PROCESSING ERROR"
+        ];
+        foreach (string state in processingStates)
+        {
+            Assert.Contains($"\"{state}\"", uiLifecycleSource, StringComparison.Ordinal);
+            Assert.Contains($"`{state}`", design, StringComparison.Ordinal);
+        }
+
+        string commandSource = File.ReadAllText(RepoPath("UI/Forms/MainForm.Commands.cs"));
+        Assert.Contains("Text = \"Reprocess\"", commandSource, StringComparison.Ordinal);
+        Assert.Contains("**Reprocess**", design, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reload & Reprocess", design, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> EnumerateRepositoryMarkdownFiles()
+    {
+        foreach (string path in Directory.EnumerateFiles(
+                     TestPaths.RepoRoot,
+                     "*.md",
+                     SearchOption.TopDirectoryOnly))
+        {
+            yield return path;
+        }
+
+        string[] documentationRoots =
+        [
+            "documentation",
+            "installer",
+            ".github",
+            "THIRD_PARTY_LICENSES"
+        ];
+        foreach (string relativeRoot in documentationRoots)
+        {
+            string root = RepoPath(relativeRoot);
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (string path in Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
+            {
+                yield return path;
+            }
+        }
+    }
+
+    private static bool ShouldSkipMarkdownTarget(string target)
+    {
+        if (string.IsNullOrWhiteSpace(target) || target.StartsWith('#'))
+        {
+            return true;
+        }
+
+        bool hasUriScheme = Regex.IsMatch(
+            target,
+            @"^[A-Za-z][A-Za-z0-9+.-]*:",
+            RegexOptions.CultureInvariant);
+        bool isWindowsDrivePath = Regex.IsMatch(
+            target,
+            @"^[A-Za-z]:[\\/]",
+            RegexOptions.CultureInvariant);
+        return hasUriScheme && !isWindowsDrivePath;
+    }
+
+    private static bool IsInsideRepository(string path)
+    {
+        string repositoryRoot = Path.GetFullPath(TestPaths.RepoRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string candidate = Path.GetFullPath(path)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return string.Equals(candidate, repositoryRoot, StringComparison.OrdinalIgnoreCase) ||
+               candidate.StartsWith(
+                   repositoryRoot + Path.DirectorySeparatorChar,
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasExactRepositoryPathCasing(string path)
+    {
+        string relative = Path.GetRelativePath(TestPaths.RepoRoot, path);
+        string current = Path.GetFullPath(TestPaths.RepoRoot);
+        foreach (string segment in relative.Split(
+                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            string? exactEntry = Directory
+                .EnumerateFileSystemEntries(current)
+                .FirstOrDefault(entry => string.Equals(
+                    Path.GetFileName(entry),
+                    segment,
+                    StringComparison.Ordinal));
+            if (exactEntry is null)
+            {
+                return false;
+            }
+
+            current = exactEntry;
+        }
+
+        return true;
+    }
+
+    private static string RepoPath(string relativePath) =>
+        Path.Combine(
+            TestPaths.RepoRoot,
+            relativePath.Replace('/', Path.DirectorySeparatorChar));
+
+    private static string RelativeToRepo(string path) =>
+        Path.GetRelativePath(TestPaths.RepoRoot, path).Replace('\\', '/');
+}

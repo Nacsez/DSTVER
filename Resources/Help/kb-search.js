@@ -7,20 +7,20 @@
         {
             href: "index.html",
             title: "Help Home",
-            summary: "Workspace map and common review workflows for the project explorer, viewport, inspector, commands, and exports.",
-            keywords: "home overview workflow project explorer import queue viewport inspector help"
+            summary: "What DSTVER does, a safe first review, a workspace map, and a suggested learning order.",
+            keywords: "home overview workflow project explorer import queue viewport inspector help what is dstver first part"
         },
         {
             href: "getting-started.html",
             title: "Getting Started",
-            summary: "Open files, navigate the Project Explorer, remove parts from the workspace without deleting files, understand processing states, and use selection-independent pre-rendering.",
-            keywords: "open import drag drop duplicate remove from workspace project explorer up down clear pre-render prerender footer not processed processing processed processing error"
+            summary: "Open NC1 files, understand each processing state, navigate the Project Explorer, and manage several loaded parts.",
+            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace project explorer up down clear pre-render prerender footer not processed processing processed processing error reload file reprocess processing slow"
         },
         {
             href: "viewer-and-inspector.html",
             title: "Viewer and Inspector",
-            summary: "Orbit, pan, zoom, reset the view, choose the Classic cube or directional-arrows orientation widget, show the optional face indicator, and inspect render modes and overlays.",
-            keywords: "camera mouse right click reset view overlay x-ray wireframe hud render mode source header dstv tab orientation widget directional arrows face indicator classic cube"
+            summary: "Move around the model and understand the separate surface, contour-overlay, marking, HUD, orientation, and inspector controls.",
+            keywords: "camera mouse right click reset view orbit rotate model turn part pan zoom overlay contour x-ray wireframe hud render mode source header dstv tab orientation widget directional arrows face indicator classic cube hole missing text backwards"
         },
         {
             href: "parts-list.html",
@@ -37,14 +37,14 @@
         {
             href: "settings-and-workspace.html",
             title: "Settings and Workspace",
-            summary: "Theme, viewport colors, None Small and Large icon modes, orientation widget and face indicator options, independent STL and STEP export folders, interaction, pre-rendering, and layout persistence.",
-            keywords: "settings system light dark theme accent viewport background black white gray blue icon size none small large font density paths export path folder stl step orientation widget directional arrows face indicator workspace prerender"
+            summary: "Change text size, spacing, theme, viewport background, icons, folders, interaction, pre-rendering, and saved workspace layout.",
+            keywords: "settings system light dark theme accent viewport background black white gray grey blue icon icons size none small large too big font density compact comfortable paths export path folder stl step orientation widget directional arrows face indicator workspace prerender"
         },
         {
             href: "exporting.html",
             title: "Exporting",
-            summary: "Validated STL Beta, Faceted STEP Beta, screenshots, closed-manifold eligibility, and operation disclosure reports.",
-            keywords: "export stl step screenshot png jpg bmp manifold faceted brep closed shell report"
+            summary: "Choose a screenshot, STL, or faceted STEP; understand geometry checks, format limits, and blocked exports.",
+            keywords: "export cannot export disabled unavailable stl step screenshot save image png jpg bmp manifold faceted brep closed shell preflight report"
         },
         {
             href: "commands-and-shortcuts.html",
@@ -55,10 +55,29 @@
         {
             href: "troubleshooting.html",
             title: "Troubleshooting",
-            summary: "Resolve import, processing, display, export, parts-list, settings, layout, and OpenGL driver problems.",
-            keywords: "troubleshoot error empty disabled unavailable driver opengl log layout off screen parse geometry"
+            summary: "Investigate import, processing, display, export, Parts List, settings, layout, and OpenGL driver problems by symptom.",
+            keywords: "troubleshoot error empty disabled unavailable cannot export driver opengl log layout off screen blank screen parse geometry processing slow hole missing text backwards reload file reprocess"
         }
     ];
+
+    // Ignore common question words so natural queries such as "why is processing
+    // slow" still match the task terms in this compact offline index.
+    var ignoredWords = {
+        "a": true,
+        "an": true,
+        "and": true,
+        "do": true,
+        "for": true,
+        "how": true,
+        "i": true,
+        "is": true,
+        "my": true,
+        "of": true,
+        "the": true,
+        "to": true,
+        "what": true,
+        "why": true
+    };
 
     function readQuery() {
         var queryString = window.location.search || "";
@@ -76,7 +95,15 @@
 
     function normalizedWords(value) {
         var normalized = (value || "").toLowerCase().replace(/^\s+|\s+$/g, "");
-        return normalized ? normalized.split(/\s+/) : [];
+        var candidates = normalized ? normalized.split(/\s+/) : [];
+        var words = [];
+        for (var index = 0; index < candidates.length; index += 1) {
+            if (!ignoredWords[candidates[index]]) {
+                words.push(candidates[index]);
+            }
+        }
+
+        return words;
     }
 
     function matches(article, words) {

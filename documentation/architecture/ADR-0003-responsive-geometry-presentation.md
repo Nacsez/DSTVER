@@ -1,7 +1,13 @@
 # ADR-0003: Responsive Geometry Presentation and Session Reuse
 
 Date: 2026-07-25
-Status: Accepted for public beta
+Status: Partially superseded by ADR-0004
+
+ADR-0004 replaces decision 4's selection-driven cancellation, decision 5's 8-entry/256 MiB
+retention policy, and decision 6's reselection ownership model. The nominal-preview,
+off-UI-thread computation, generation-safe publication, GL-thread boundary, and diagnostic
+principles in this record remain accepted. The original text below is retained as decision
+history.
 
 ## Context
 

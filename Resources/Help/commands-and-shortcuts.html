@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Commands and Shortcuts</h1>
-        <p class="kb-subtitle">A complete reference for the command bar, command search, and the keyboard shortcuts available in the main review window.</p>
+        <p class="kb-subtitle">Find a command by task, learn its keyboard shortcut, and understand why some commands are unavailable until a part is ready.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,141 +45,144 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Fastest Command Entry</strong>
+                    <strong>Find a Command</strong>
                     <p>Press <span class="kbd">Ctrl+K</span> to search commands by label, group, or id, then press <span class="kbd">Enter</span> to run the highlighted result.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Commands and Shortcuts</div>
 
+            <p class="kb-summary">You do not need to memorize shortcuts. Use the command bar for visible actions or press <span class="kbd">Ctrl+K</span> and type the task, such as <span class="kbd">overlay</span>, <span class="kbd">export</span>, or <span class="kbd">reset view</span>.</p>
+
             <h2>Command Search</h2>
-            <p>The Command Search window is ideal when the ribbon is compact or when you know the task but not its button location. Search matches command text, group name, and command id. Use the arrow keys to move through results, <span class="kbd">Enter</span> to run a command, and <span class="kbd">Esc</span> to close the palette.</p>
+            <p>Command Search matches a command's label, group, and internal id. Use the arrow keys to move through results, <span class="kbd">Enter</span> to run the selected command, and <span class="kbd">Esc</span> to close the window. This is useful when compact layout hides a label or when you do not know a button's location.</p>
 
             <h2>Main Command Reference</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Commands available in the main window</caption>
                     <thead>
                         <tr>
-                            <th>Group</th>
-                            <th>Command</th>
-                            <th>Shortcut</th>
-                            <th>What It Does</th>
+                            <th scope="col">Group</th>
+                            <th scope="col">Command</th>
+                            <th scope="col">Shortcut</th>
+                            <th scope="col">What It Does</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
                             <td>File</td>
-                            <td>Open Files</td>
+                            <th class="kb-row-heading" scope="row">Open Files</th>
                             <td><span class="kbd">Ctrl+O</span></td>
                             <td>Opens the file picker for one or more local DSTV files.</td>
                         </tr>
                         <tr>
                             <td>File</td>
-                            <td>Parts List</td>
+                            <th class="kb-row-heading" scope="row">Parts List</th>
                             <td><span class="kbd">Ctrl+L</span></td>
                             <td>Opens the searchable parts library window.</td>
                         </tr>
                         <tr>
                             <td>File</td>
-                            <td>Settings</td>
+                            <th class="kb-row-heading" scope="row">Settings</th>
                             <td><span class="kbd">Ctrl+,</span></td>
                             <td>Opens the settings dialog for appearance, paths, interaction, and workspace options.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
-                            <td>Remove Part</td>
+                            <th class="kb-row-heading" scope="row">Remove Part</th>
                             <td><span class="kbd">Delete</span></td>
                             <td>Removes the selected part from the current session only.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
-                            <td>Clear All</td>
+                            <th class="kb-row-heading" scope="row">Clear All</th>
                             <td><span class="kbd">Ctrl+Delete</span></td>
                             <td>Clears every loaded part and resets the import history list.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
-                            <td>Reprocess</td>
+                            <th class="kb-row-heading" scope="row">Reprocess</th>
                             <td><span class="kbd">Ctrl+Shift+R</span></td>
                             <td>Recaptures the selected file from disk and forces parsing plus geometry-preview generation while preserving the current camera. An I/O failure preserves the prior immutable snapshot.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Reset View</td>
+                            <th class="kb-row-heading" scope="row">Reset View</th>
                             <td><span class="kbd">Ctrl+R</span></td>
                             <td>Returns the camera, zoom, and viewport offset to their default review state.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Render Mode</td>
+                            <th class="kb-row-heading" scope="row">Render Mode</th>
                             <td><span class="kbd">Ctrl+M</span></td>
                             <td>Cycles through the available render modes.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Translucent Blue</td>
+                            <th class="kb-row-heading" scope="row">Translucent Blue</th>
                             <td><span class="kbd">Ctrl+1</span></td>
                             <td>Jumps directly to the see-through blue surface mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Light Grey</td>
+                            <th class="kb-row-heading" scope="row">Light Grey</th>
                             <td><span class="kbd">Ctrl+2</span></td>
                             <td>Jumps directly to the neutral light-grey shaded mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Colored Faces</td>
+                            <th class="kb-row-heading" scope="row">Colored Faces</th>
                             <td><span class="kbd">Ctrl+3</span></td>
                             <td>Jumps directly to translation-invariant normal/axis coloring.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Metal Material</td>
+                            <th class="kb-row-heading" scope="row">Metal Material</th>
                             <td><span class="kbd">Ctrl+4</span></td>
                             <td>Jumps directly to the view-responsive metal material.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Overlays</td>
+                            <th class="kb-row-heading" scope="row">Overlays</th>
                             <td><span class="kbd">Ctrl+H</span></td>
                             <td>Toggles yellow visible and blue hidden contour/feature highlights without changing the surface mode. Geometry and text markings remain visible.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Compact Bar</td>
+                            <th class="kb-row-heading" scope="row">Compact Bar</th>
                             <td>None</td>
                             <td>Toggles between the compact and large command-bar layouts.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Command Search</td>
+                            <th class="kb-row-heading" scope="row">Command Search</th>
                             <td><span class="kbd">Ctrl+K</span></td>
                             <td>Opens the searchable command palette.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Export STL</td>
+                            <th class="kb-row-heading" scope="row">Export STL</th>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
                             <td>Writes a deterministic, topology-checked ASCII display model when usable processed geometry is selected. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Export STEP</td>
+                            <th class="kb-row-heading" scope="row">Export STEP</th>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
                             <td>Writes a product-rooted AP203 FACETED_BREP/CLOSED_SHELL that is shading-capable in CAD applications and follows the processed display mesh.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
-                            <td>Screenshot</td>
+                            <th class="kb-row-heading" scope="row">Screenshot</th>
                             <td><span class="kbd">F12</span></td>
                             <td>Saves the current viewport image to PNG, JPG, or BMP.</td>
                         </tr>
                         <tr>
                             <td>Help</td>
-                            <td>Help</td>
+                            <th class="kb-row-heading" scope="row">Help</th>
                             <td><span class="kbd">F1</span></td>
                             <td>Opens this knowledge base suite in the embedded help window.</td>
                         </tr>
@@ -186,26 +190,26 @@
                 </table>
             </div>
 
-            <h2>Notes on Availability</h2>
+            <h2>Why a Command May Be Unavailable</h2>
             <ul>
-                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate. Both are faceted models intended for display and visualization.</li>
+                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate: the triangle surface must form one closed, consistently oriented body. Both are faceted models built from flat triangles for display and visualization.</li>
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
-                <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
+                <li>Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
                 <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
-                <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>
+                <li>Commands refresh after the selected part or document state changes. A disabled command therefore indicates that its current requirement has not been met.</li>
             </ul>
 
-            <h2>Common Use Cases</h2>
+            <h2>Examples</h2>
             <div class="kb-article">
-                <h3>Keyboard-First Review</h3>
-                <p>Use <span class="kbd">Ctrl+O</span>, <span class="kbd">Ctrl+M</span>, <span class="kbd">Ctrl+H</span>, and <span class="kbd">F12</span> to complete a fast import-review-capture cycle with minimal mouse travel.</p>
+                    <h3>Review With the Keyboard</h3>
+                    <p>Use <span class="kbd">Ctrl+O</span> to open a file, <span class="kbd">Ctrl+M</span> to change its surface mode, <span class="kbd">Ctrl+H</span> to toggle contour overlays, and <span class="kbd">F12</span> to save the viewport.</p>
             </div>
 
             <div class="kb-article">
                 <h3>Command Discovery</h3>
-                <p>Use <span class="kbd">Ctrl+K</span> when you know the task but not the button location. This is especially useful when the compact ribbon is active.</p>
+                <p>Use <span class="kbd">Ctrl+K</span> when you know the task but not the button location. This is especially useful when the compact command-bar layout is active.</p>
             </div>
 
             <h2>See Also</h2>
@@ -214,7 +218,7 @@
                 <li><a href="exporting.html">Exporting</a> for output-specific behavior and limitations.</li>
                 <li><a href="index.html">Help Home</a> for a high-level workflow map.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>

@@ -13,7 +13,7 @@ requirement before installation and offers an unchecked shortcut to Windows Upda
 driver installation is outside the application payload and must follow the target organization's
 normal Windows or GPU-vendor update policy.
 
-## Local release build
+## Local development/test package
 
 Install the .NET SDK pinned by `global.json` and Inno Setup 6.7.0 or later, then run:
 
@@ -21,7 +21,7 @@ Install the .NET SDK pinned by `global.json` and Inno Setup 6.7.0 or later, then
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.6
 ```
 
-The release orchestrator fails closed when the Git worktree is dirty. For a local integration
+The package orchestrator fails closed when the Git worktree is dirty. For a local integration
 package that is intentionally built from uncommitted work, use:
 
 ```powershell
@@ -29,7 +29,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Re
 ```
 
 The dirty state and source commit are recorded in `release-manifest.json`. Such a package is not
-an immutable release candidate.
+an immutable publication release candidate. Even a clean package remains a development/test
+package until every gate in `RELEASE_POLICY.md` is complete against that exact artifact set.
 
 The orchestrator performs:
 
@@ -53,8 +54,9 @@ the pinned SDK and Inno Setup compiler, executes the same repository-local orche
 a GitHub artifact attestation, and retains the installer plus validation evidence as an Actions
 artifact for 30 days.
 
-The workflow deliberately does not create a GitHub Release. Publication remains a separate,
-explicit maintainer decision under `RELEASE_POLICY.md`.
+The workflow deliberately does not create a GitHub Release or by itself promote its output to a
+publication release candidate. Publication remains a separate, explicit maintainer decision
+under `RELEASE_POLICY.md`.
 
 ## Output contract
 
