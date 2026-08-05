@@ -1,6 +1,6 @@
 # Build and Validation Pipeline
 
-Last updated: 2026-07-25
+Last updated: 2026-08-04
 
 The canonical repository-local validation entry point is:
 
@@ -69,6 +69,17 @@ The latest connected Release run is
 success with the pinned .NET 8.0.422 host, connected NuGet audit enabled, locked restore,
 zero-warning/zero-error Release build, 403 of 403 tests, a verified 5.06-second application
 startup smoke, and a total bounded duration of 173.49 seconds.
+
+The latest release-candidate run is
+`artifacts/release/DSTVER-0.1.0-beta.4-win-x64-20260804-232649-328/`. Its validation summary
+records a locked restore, zero-warning/zero-error Release build, 479 of 479 redistributable
+tests, and a verified five-second source startup. Payload validation then checked 532 files,
+the self-contained executable started for five seconds, and the Inno package passed a real
+install/start/uninstall smoke cycle. NuGet's advisory endpoint was unreachable during the
+connected retry, so this candidate explicitly records `nuGetAuditEnabled: false`; the
+2026-07-25 evidence above remains the latest connected dependency audit. Exact beta.4 scope,
+additional 75/75 local-fixture result, hashes, and remaining manual checks are recorded in
+[`validation/2026-08-04-beta4-responsive-processing-installer-validation.md`](validation/2026-08-04-beta4-responsive-processing-installer-validation.md).
 
 The failure-evidence self-test also passed. Its retained local summary is
 `%TEMP%\DSTVER-validation-runner-selftest\20260725-113100-657-p26852-12ef0e10\self-test-summary.json`;
