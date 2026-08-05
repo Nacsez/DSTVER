@@ -4,17 +4,17 @@ Last updated: 2026-08-05
 
 ## Current release-candidate evidence
 
-- Beta.5 clean-source release package:
-  `artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/`, commit
-  `5bb71be639314d0c0548f4b35e4bfe9b4b12dde7`.
-- Its offline validation records locked restore, a zero-warning/zero-error build, 528/528
+- Beta.6 clean-source release package:
+  `artifacts/release/DSTVER-0.1.0-beta.6-win-x64-20260805-022726-896/`, commit
+  `d4294a8292a9859a3c08d25506a50cbaf37adea5`.
+- Its offline validation records locked restore, a zero-warning/zero-error build, 586/586
   redistributable tests, source and published five-second startup smokes, a verified 534-file
   self-contained payload/legal/Help/icon gate, and a disposable Inno install/start/uninstall
   pass with registry and Start Menu cleanup. The final local-fixture slice separately passed
-  79/79; the focused render/settings/Help/ribbon/Parts interaction gate passed 141/141. Network
+  79/79; the focused remote-reconciliation gate passed 163/163. Network
   auditing was intentionally skipped under the remote-isolation boundary, so a connected audit
   remains a publication gate; exact scope, hashes, and manual checks are in
-  `documentation/validation/2026-08-05-beta5-render-parts-installer-validation.md`.
+  `documentation/validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`.
 - Connected bounded Release run:
   `artifacts/validation/20260725-112726-075-p12192-d67cfe79/`.
 - Pinned SDK: .NET 8.0.422; connected NuGet audit enabled; locked restore passed; Release

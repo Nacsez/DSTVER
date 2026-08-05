@@ -14,22 +14,22 @@ all evidence in its gate is green; code presence alone is not certification.
 | 2. Semantics and topology | In progress | Lossless lexer/parser modes and named dialect attribution; typed hole/contour source semantics; every manufacturing row typed or source-linked blocked; double immutable topology, stable IDs/provenance, 0.05 mm tolerance context, corruption validator, managed-kernel ADR | Profile-specific face frames and canonical topology consumers are not connected; unsupported standard diagrams remain blocking |
 | 3. Canonical B | In progress | Managed canonical B stock plus a narrow rectangular line-only AK subset; deterministic identity, topology validation, owned edges, and display routing; physical staged TopPlate countersink in the validated display-solid path with real-fixture topology and consumer evidence | Remaining canonical BO/IK/SC/preparation cells, broader fixture dimensions, and canonical performance evidence |
 | 4. I/L and semantic presentation | In progress | Topology-faithful I-section display solid; face-integrated BO/AK/IK paths; bounded semantic contours; separate geometry/text marking layers; lightweight inspection/orientation shaders; runtime help table generated from the capability registry | Exact I-section root radii, depth-lofted preparations, closed canonical I/L operations, and remaining face-frame ownership |
-| 5. Camera/STL/release | In progress | Bounds-aware camera; one Reset View; four surface modes independent from contour Overlays and invariant markings; scroll-stable Parts List range selection; selection-independent keyed detailed processing and CPU render packing; nominal-first display; per-loaded-part retained results plus bounded secondary LRU; topology-gated Validated STL and Faceted STEP as reasonable display/visualization approximations; current FreeCAD/CuraEngine evidence; atomic settings/export writes; beta.5 offline installer smoke | Manual GL/DPI/font/batch-interaction matrix, resolved Cura printer-profile/layer review, accessibility, connected dependency audit, signing, and publication sign-off |
+| 5. Camera/STL/release | In progress | Bounds-aware camera; one Reset View; four surface modes independent from contour Overlays and invariant markings; scroll-stable Parts List range selection; selection-independent keyed detailed processing and CPU render packing; nominal-first display; per-loaded-part retained results plus bounded secondary LRU; topology-gated Validated STL and Faceted STEP as reasonable display/visualization approximations; current FreeCAD/CuraEngine evidence; atomic settings/export writes; ancestry-preserving beta.6 offline installer smoke | Manual GL/DPI/font/batch-interaction matrix, resolved Cura printer-profile/layer review, accessibility, connected dependency audit, signing, and publication sign-off |
 
 ## Current release-candidate evidence
 
-- Integration branch: `integration/beta2-icons`; beta.5 package source is clean commit
-  `5bb71be639314d0c0548f4b35e4bfe9b4b12dde7`.
-- Beta.5 release evidence:
-  `artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/`; pinned .NET 8.0.422,
-  locked offline restore, zero-warning/zero-error build, 528/528 redistributable tests,
+- Integration branch: `reconcile/remote-main-20260805`; beta.6 package source is clean commit
+  `d4294a8292a9859a3c08d25506a50cbaf37adea5` after ancestry-only merge `d454219`.
+- Beta.6 release evidence:
+  `artifacts/release/DSTVER-0.1.0-beta.6-win-x64-20260805-022726-896/`; pinned .NET 8.0.422,
+  locked offline restore, zero-warning/zero-error build, 586/586 redistributable tests,
   source and self-contained startup smokes, a 534-file payload/legal/Help/icon gate, and
   disposable Inno install/start/uninstall with registry/Start Menu cleanup. The separate final
-  local-fixture slice passed 79/79 and the focused render/settings/Parts/UI gate passed 141/141.
+  local-fixture slice passed 79/79 and the focused reconciliation gate passed 163/163.
   NuGet auditing was intentionally skipped under the isolated-network boundary, so the candidate
   records the documented offline-audit exception and is not publication evidence. Exact package
   hashes and manual gates are in
-  `documentation/validation/2026-08-05-beta5-render-parts-installer-validation.md`.
+  `documentation/validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`.
 - Connected Release evidence:
   `artifacts/validation/20260725-112726-075-p12192-d67cfe79/`; pinned .NET 8.0.422,
   connected NuGet audit enabled, locked restore, zero-warning/zero-error build, 403/403 tests,
