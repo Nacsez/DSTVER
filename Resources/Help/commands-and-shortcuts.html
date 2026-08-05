@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a class="active" href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a class="active" aria-current="page" href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Fastest Command Entry</strong>
                     <p>Press <span class="kbd">Ctrl+K</span> to search commands by label, group, or id, then press <span class="kbd">Enter</span> to run the highlighted result.</p>
                 </div>
@@ -191,12 +204,12 @@
             </ul>
 
             <h2>Common Use Cases</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Keyboard-First Review</h3>
                 <p>Use <span class="kbd">Ctrl+O</span>, <span class="kbd">Ctrl+M</span>, <span class="kbd">Ctrl+H</span>, and <span class="kbd">F12</span> to complete a fast import-review-capture cycle with minimal mouse travel.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Command Discovery</h3>
                 <p>Use <span class="kbd">Ctrl+K</span> when you know the task but not the button location. This is especially useful when the compact ribbon is active.</p>
             </div>

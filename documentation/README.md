@@ -1,6 +1,6 @@
 # DSTV Documentation
 
-Last updated: 2026-08-04
+Last updated: 2026-08-05
 
 This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavior.
 
@@ -22,6 +22,9 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/validation/2026-08-04-beta4-responsive-processing-installer-validation.md`:
   exact beta.4 responsive-layout and background-processing scope, source, test totals,
   checksums, payload gates, and disposable install/uninstall result.
+- `documentation/validation/2026-08-05-local-regression-recovery.md`: local-only history
+  divergence evidence, selectively recovered contour/text/Help contracts, exact regression
+  fixtures, validation runs, and the deliberate remote-isolation boundary.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, responsive exact-geometry presentation, and
   selection-independent multi-part processing.

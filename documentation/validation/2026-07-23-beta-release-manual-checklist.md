@@ -31,7 +31,7 @@ match those records. The TopPlate generation and independent-consumer measuremen
 
 ## Viewer geometry and command behavior
 
-1. Open the HEB400 source and wait for `PROCESSED · APPROXIMATE`.
+1. Open the HEB400 source and wait for `PROCESSED`.
 2. Turn **Overlays** off. In shaded mode, rotate around all faces and confirm that all eleven
    BO holes and all three face-specific planar AK footprints are openings/boundaries in the
    physical body rather than overlay-only marks.

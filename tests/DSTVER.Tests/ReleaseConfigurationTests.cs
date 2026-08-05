@@ -34,6 +34,8 @@ public sealed class ReleaseConfigurationTests
         Assert.Contains("NOTICE", buildScript, StringComparison.Ordinal);
         Assert.Contains("THIRD_PARTY_LICENSES.sha256", layoutScript, StringComparison.Ordinal);
         Assert.Contains("DotNet-Runtime-THIRD-PARTY-NOTICES.txt", layoutScript, StringComparison.Ordinal);
+        Assert.Contains("Resources\\Help\\search.html", layoutScript, StringComparison.Ordinal);
+        Assert.Contains("Resources\\Help\\kb-search.js", layoutScript, StringComparison.Ordinal);
         Assert.Contains("Executable product version", layoutScript, StringComparison.Ordinal);
         Assert.Contains("does not match expected", layoutScript, StringComparison.Ordinal);
         Assert.True(Directory.Exists(Path.Combine(TestPaths.RepoRoot, "THIRD_PARTY_LICENSES")));
