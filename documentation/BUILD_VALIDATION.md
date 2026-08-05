@@ -1,6 +1,6 @@
 # Build and Validation Pipeline
 
-Last updated: 2026-08-04
+Last updated: 2026-08-05
 
 The canonical repository-local validation entry point is:
 
@@ -80,6 +80,15 @@ connected retry, so this candidate explicitly records `nuGetAuditEnabled: false`
 2026-07-25 evidence above remains the latest connected dependency audit. Exact beta.4 scope,
 additional 75/75 local-fixture result, hashes, and remaining manual checks are recorded in
 [`validation/2026-08-04-beta4-responsive-processing-installer-validation.md`](validation/2026-08-04-beta4-responsive-processing-installer-validation.md).
+
+The latest post-beta.4 local regression run is
+`artifacts/validation/20260805-001713-219-p41816-7fa8b095/`. It passed all 79 local-fixture
+tests after the complete 500-test redistributable slice and a 35-test focused contour,
+text-marking, Help, and render-buffer gate. Each runner invocation also repeated the locked
+restore, zero-warning/zero-error Release build, and verified startup smoke. Exact history
+evidence, affected fixtures, the deliberate remote-isolation boundary, and remaining viewport
+checks are recorded in
+[`validation/2026-08-05-local-regression-recovery.md`](validation/2026-08-05-local-regression-recovery.md).
 
 The failure-evidence self-test also passed. Its retained local summary is
 `%TEMP%\DSTVER-validation-runner-selftest\20260725-113100-657-p26852-12ef0e10\self-test-summary.json`;

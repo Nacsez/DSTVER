@@ -1,6 +1,6 @@
 # Modern CAD UI manual validation checklist
 
-Last updated: 2026-08-04
+Last updated: 2026-08-05
 
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
 density, font size, command-bar compact setting, window state, and screenshot path for each run. A blank result is not a
@@ -83,3 +83,24 @@ failure. Verify:
   cancel useful background work for another loaded part;
 - **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
   and Clear All cancel and release the corresponding retained work.
+
+## Contour, marking, and Help regression spot checks
+
+With Overlays enabled, orbit the following local fixtures from both visible and hidden-face
+angles:
+
+- `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1`;
+- `0008-SE0004__DNA__U_MCP-200__L322p25.nc1`;
+- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1`; and
+- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1`.
+
+Confirm the nominal/applied physical boundary remains coherent and no unapplied AK/IK/SC
+source path appears as a diagonal, bowtie, or duplicated perimeter. Bounded BO rings may remain
+visible. Read an asymmetric SI/Sn marking from the outward material side on Front, Behind, Top,
+and Bottom where fixtures are available. The characters must read forward and upright without
+moving to another face or shifting their bounding footprint.
+
+Open Help with F1 at minimum and default window sizes. Confirm the grouped article tree remains
+fixed and readable, article sections use separators/whitespace rather than capsule dashboards,
+and searches such as `icon size`, `blue background`, and `processing error` return local
+articles without launching a browser or requiring a network connection.

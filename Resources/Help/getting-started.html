@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a class="active" href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a class="active" aria-current="page" href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Quick Access</strong>
                     <p>Use <span class="kbd">Ctrl+O</span> to open files, <span class="kbd">Ctrl+L</span> to browse the parts library, and <span class="kbd">Delete</span> or <span class="kbd">Ctrl+Delete</span> to clean up the current session.</p>
                 </div>
@@ -84,28 +97,28 @@
             </div>
 
             <h2>What Happens After You Select a Part</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Raw Lines Are Loaded</h3>
                     <p>The DSTV tab receives the file content line by line so you can search and inspect the source data.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Parsed Model Is Built</h3>
                     <p>DSTVER parses the file into header data, contours, holes, cuts, markings, and reference planes when supported.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Viewport and HUD Update</h3>
                     <p>The active geometry is rebuilt as needed, the selected file name appears in the HUD, and command availability refreshes.</p>
                 </div>
             </div>
 
             <h2>Project Explorer and Import Queue</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Project Explorer</h3>
                 <p>The Project Explorer is the session list. It does not modify files on disk. Selecting a different node simply changes which part is active in the viewer and inspector.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Import Queue</h3>
                 <p>The Import Queue is a session history panel, not a background processing queue. It shows recent imports with timestamps and keeps the latest entries near the top.</p>
             </div>
@@ -120,7 +133,7 @@
             <h2>Warnings and Partial Results</h2>
             <p>Parsing, semantic completeness, physical geometry, and export eligibility are separate gates. A file can remain available for exact source inspection or display-model visualization while a source-linked diagnostic explains a measurement or export limitation.</p>
 
-            <p>By default, newly imported rows show <strong>NOT PROCESSED</strong> until selected, while the final imported row is processed automatically. Enable <strong>Pre-render all imported parts</strong> in Settings &gt; Workspace to process every item in a multi-file import sequentially. The batch never changes your selection after import, and the footer reports completed/total progress while you continue navigating. Selecting queued work shows its nominal preview; selecting a completed row reuses its retained detailed result without a false PROCESSING transition. Each row ends as <strong>PROCESSED</strong> when usable display geometry is ready or <strong>PROCESSING ERROR</strong> when a parse or geometry failure needs attention. Source-linked diagnostics and export reports separately disclose display-only, partial, overlay-only, or unresolved operations.</p>
+            <p>By default, newly imported rows show <strong>NOT PROCESSED</strong> until selected, while the final imported row is processed automatically. A row shows <strong>PROCESSING</strong> only while its build is active. Enable <strong>Pre-render all imported parts</strong> in Settings &gt; Workspace to process every item in a multi-file import sequentially. The batch never changes your selection after import, and the footer reports completed/total progress while you continue navigating. Selecting queued work shows its nominal preview; selecting a completed row reuses its retained detailed result without a false processing transition. Each row ends as <strong>PROCESSED</strong> when usable display geometry is ready or <strong>PROCESSING ERROR</strong> when a parse or geometry failure needs attention. Source-linked diagnostics and export reports separately disclose display-only, partial, overlay-only, or unresolved operations.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Display and visualization exports</strong>

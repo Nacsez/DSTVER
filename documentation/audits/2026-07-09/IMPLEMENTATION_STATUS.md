@@ -90,9 +90,12 @@ current design was reached; they are not the latest release totals or UI/perform
   preview contour.
 - The former HEB legacy preview expanded to about 357,140 triangles and blocked the UI for
   tens of seconds. A historical live X-Ray check reported 36 stock triangles, 22 bounded BO
-  contour polylines, 2,208 uploaded line vertices, and a `PROCESSED · APPROXIMATE` state
-  without the subdivision freeze.
-- Bulk import leaves unselected nodes `NOT PROCESSED`; the selected node transitions through `PROCESSING` to its final state. Incomplete semantics with usable preview geometry report `APPROXIMATE`; `UNSUPPORTED` is reserved for no usable geometry, while malformed semantics remain `INVALID`.
+  contour polylines and 2,208 uploaded line vertices without the subdivision freeze. Its
+  former secondary fidelity label has since been retired from the processing-state UI.
+- Bulk import leaves unselected nodes `NOT PROCESSED`; each selected or pre-rendered node
+  transitions through `PROCESSING` to `PROCESSED` or `PROCESSING ERROR`. Fidelity,
+  unsupported-operation, and source-validity details remain in diagnostics and export gates
+  instead of becoming additional project-tree states.
 - `Reload & Reprocess` (`Ctrl+Shift+R`) recaptures disk bytes and forces a rebuild while preserving the prior snapshot on I/O failure.
 - Bounded hidden-window Release startup evidence: `artifacts/validation/20260709-213548/summary.json`; locked restore/build passed and the application remained alive for the five-second smoke window.
 - The topology-gated beta routes write STL and faceted STEP from usable processed display
@@ -105,8 +108,9 @@ current design was reached; they are not the latest release totals or UI/perform
 - The STL service can atomically produce and internally read back deterministic candidate
   files, but `IsReleaseCertified` and `CertificationGatePassed` remain false until a
   separately pinned reader and per-feature dimension validation are integrated.
-- `PROCESSED` reports pipeline completion while the second label reports fidelity. Reprocessing
-  unchanged bytes is deterministic and does not promote `APPROXIMATE` geometry to `VALIDATED`.
+- `PROCESSED` reports usable pipeline completion without a second fidelity label. Reprocessing
+  unchanged bytes is deterministic; source-linked limitations remain available in diagnostics
+  and do not change merely because a rebuild was requested.
 - GL render state is reset per frame. X-Ray explicitly accepts equal-depth fragments from its depth pre-pass and uses a stronger diagnostic through-model overlay; normal solid modes retain muted hidden lines. Legacy modified-dense-triangle feature inference is absent from the normal safe-preview path.
 
 ## Certification rule

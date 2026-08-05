@@ -37,6 +37,9 @@ namespace DSTVER.UI.Forms
             Font font = theme.CreateFont();
             FontManager.ApplyGlobalFont(this, font);
             UiStyler.ApplyTheme(this, palette, UiStyler.IsCompact(appSettings));
+            // System theme changes can arrive while an article is already loaded. Refresh
+            // the injected document palette immediately instead of waiting for navigation.
+            ApplyDocumentTheme();
         }
 
         private void LoadHelpContent()
@@ -132,13 +135,23 @@ namespace DSTVER.UI.Forms
             string surfaceAlt = CssColor(palette.SurfaceAlt);
             string card = CssColor(palette.Card);
             string chrome = CssColor(palette.Chrome);
-            string accent = CssColor(palette.Accent);
             string border = CssColor(palette.Border);
             string separator = CssColor(palette.Separator);
             string textPrimary = CssColor(palette.TextPrimary);
             string textMuted = CssColor(palette.TextMuted);
             string success = CssColor(palette.Success);
             string danger = CssColor(palette.Danger);
+            // Documentation links intentionally use a stable, accessible blue instead of
+            // the configurable command accent. User-selected accents that work on large
+            // buttons can be difficult to read in article-sized text.
+            string link = palette.Mode == ThemeMode.Dark ? "#8CCBFF" : "#075EA8";
+            string focus = palette.Mode == ThemeMode.Dark ? "#F5C451" : "#8A4F00";
+            string certifiedBackground = palette.Mode == ThemeMode.Dark ? "#173D29" : "#E6F4EA";
+            string certifiedText = palette.Mode == ThemeMode.Dark ? "#A9E8BA" : "#176B3A";
+            string pendingBackground = palette.Mode == ThemeMode.Dark ? "#493A0F" : "#FFF4CE";
+            string pendingText = palette.Mode == ThemeMode.Dark ? "#FFE08A" : "#6B4F00";
+            string blockedBackground = palette.Mode == ThemeMode.Dark ? "#4A2428" : "#FDE7E9";
+            string blockedText = palette.Mode == ThemeMode.Dark ? "#FFB5BD" : "#8B1E2D";
 
             return $$"""
                 body {
@@ -148,30 +161,63 @@ namespace DSTVER.UI.Forms
                     color: {{textPrimary}};
                 }
 
-                a {
-                    color: {{accent}};
+                h1,
+                h2,
+                h3,
+                strong,
+                .kb-nav-title {
+                    color: {{textPrimary}};
                 }
 
-                .kb-header,
+                a {
+                    color: {{link}};
+                }
+
+                a:visited {
+                    color: {{link}};
+                }
+
+                a:focus,
+                .kb-nav a:focus,
+                .kb-search-input:focus,
+                .kb-search-button:focus {
+                    outline: 2px solid {{focus}};
+                }
+
+                .kb-header {
+                    background: {{surfaceAlt}};
+                    border-color: {{separator}};
+                }
+
+                .kb-sidebar {
+                    background: {{surface}};
+                    border-color: {{border}};
+                }
+
+                .kb-tree-group,
                 .kb-nav,
-                .kb-card,
-                .kb-note,
                 .kb-table-wrap,
                 .kb-callout,
-                .kb-stat,
-                .kb-panel {
-                    background: {{card}};
+                .kb-sidebar-note,
+                .kb-search-input,
+                .kb-search-button {
                     border-color: {{border}};
                 }
 
                 .kb-brand,
                 .kb-subtitle,
                 .kb-breadcrumbs,
-                .kb-table td:first-child,
                 .kb-list-muted li,
                 .kb-link-list li,
-                .kb-meta {
+                .kb-meta,
+                .kb-tree-label,
+                .kb-sidebar-note,
+                .kb-search-status {
                     color: {{textMuted}};
+                }
+
+                .kb-nav a {
+                    color: {{textPrimary}};
                 }
 
                 .kb-nav a:hover,
@@ -179,12 +225,44 @@ namespace DSTVER.UI.Forms
                 .kb-chip,
                 .kb-command-highlight {
                     background: {{chrome}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-nav a:hover,
+                .kb-nav a.active,
+                .kb-summary {
+                    border-left-color: {{link}};
                 }
 
                 .kb-table th,
+                .kb-table td,
+                .kb-article,
+                .kb-fact,
+                .kb-search-result,
+                h2,
                 .kb-section-divider,
                 hr {
                     border-color: {{separator}};
+                }
+
+                .kb-table th,
+                .kb-search-button {
+                    background: {{chrome}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-table td:first-child {
+                    color: {{textPrimary}};
+                }
+
+                .kb-callout {
+                    background: {{card}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-search-input {
+                    background: {{surfaceAlt}};
+                    color: {{textPrimary}};
                 }
 
                 code,
@@ -201,6 +279,27 @@ namespace DSTVER.UI.Forms
 
                 .kb-callout-warning {
                     border-left-color: {{danger}};
+                }
+
+                .kb-fact-value {
+                    color: {{link}};
+                }
+
+                .kb-capability-certified {
+                    background: {{certifiedBackground}};
+                    color: {{certifiedText}};
+                }
+
+                .kb-capability-preview,
+                .kb-capability-pending {
+                    background: {{pendingBackground}};
+                    color: {{pendingText}};
+                }
+
+                .kb-capability-unsupported,
+                .kb-capability-missing {
+                    background: {{blockedBackground}};
+                    color: {{blockedText}};
                 }
                 """;
         }

@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a class="active" href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a class="active" aria-current="page" href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Quick Access</strong>
                     <p>Open Settings with <span class="kbd">Ctrl+,</span>. Changes are applied after you save and return to the main window.</p>
                 </div>
@@ -41,22 +54,30 @@
             <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
             <h2>Appearance Tab</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Theme Mode</h3>
-                    <p>Choose Light or Dark mode for the main application surfaces, command bar, grids, and help window styling.</p>
+                    <p>Choose System to follow Windows, or select Light or Dark explicitly for the application surfaces, command bar, grids, dialogs, and help window.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
+                    <h3>Viewport Background</h3>
+                    <p>Use the active theme color or choose Black, White, Light Gray, Dark Gray, Light Blue, or Dark Blue independently for the 3D workspace.</p>
+                </div>
+                <div class="kb-article">
                     <h3>Accent Color</h3>
                     <p>Enter a hex color or pick one with the color dialog to personalize highlights, emphasis, and action elements.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>UI Density and Font Size</h3>
                     <p>Adjust spacing and typography for either a denser information layout or a roomier presentation layout. Supported UI font sizes are 8&ndash;18 pt; persisted values outside that range or malformed values are normalized safely and reported in the application log.</p>
                 </div>
+                <div class="kb-article">
+                    <h3>Command Icons</h3>
+                    <p>Choose None for text-only commands, Small for icons two-thirds of the command text height, or Large for icons one-and-a-half times the text height. The setting applies consistently to command buttons, overflow items, and related action surfaces.</p>
+                </div>
             </div>
 
-            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, accent, density, and font size together.</p>
+            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, viewport background, accent, density, font size, and command icons together.</p>
 
             <h2>Paths Tab</h2>
             <div class="kb-table-wrap">
@@ -95,12 +116,12 @@
             </ul>
 
             <h2>Workspace Persistence</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
                 <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact-ribbon state, and Parts List layout preferences such as columns and filters.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>How Screen Safety Works</h3>
                 <p>Saved window positions are restored only when they are still visible on an attached display. If a monitor configuration changes, DSTVER recenters the window instead of restoring it off-screen.</p>
             </div>
@@ -111,12 +132,12 @@
             </div>
 
             <h2>Common Use Cases</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Set Up a Review Station</h3>
-                <p>Choose theme, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
+                <p>Choose theme, viewport background, icon mode, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Recover From a Bad Layout</h3>
                 <p>If panes feel cramped or a screen configuration has changed, enable <strong>Reset workspace layout on save</strong>, save, and reopen the relevant window.</p>
             </div>

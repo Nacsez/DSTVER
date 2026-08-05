@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a class="active" href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a class="active" aria-current="page" href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Quick Access</strong>
                     <p><span class="kbd">Ctrl+Shift+S</span> requests Validated STL (Beta). <span class="kbd">Ctrl+Shift+E</span> requests Faceted STEP (Beta). Both require one preview mesh that passes the closed-manifold exchange gate. <span class="kbd">F12</span> captures the viewport.</p>
                 </div>
@@ -106,7 +119,7 @@
             <p>This gate establishes the listed closed-manifold, orientation, connectivity, and positive-volume invariants. It does not perform an exhaustive arbitrary-triangle self-intersection search. The report reconciles every source row into canonically applied, preview-applied/partial, or unapplied/unresolved categories so the model and its known representation limits can travel together.</p>
 
             <h2>Validated STL (Beta)</h2>
-            <p>The beta STL writer serializes the topology-checked immutable triangle snapshot as deterministic invariant-culture ASCII. Its compact consumer-safe solid name embeds <strong>DISPLAY_MODEL_APPROX_UNITS_MM</strong> plus a geometry-hash prefix, so the model role and unit convention travel with a copied file. It atomically replaces the destination and reports source, geometry, output, operation-accounting, and topology evidence.</p>
+            <p>The beta STL writer serializes the topology-checked immutable triangle snapshot as deterministic invariant-culture ASCII. Its compact consumer-safe solid name embeds a display-model role, the millimetre unit assumption, and a geometry-hash prefix so those facts travel with a copied file. It atomically replaces the destination and reports source, geometry, output, operation-accounting, and topology evidence.</p>
             <p>STL has no dependable unit field, so DSTVER states <strong>millimetres assumed</strong>. Display lines, marking overlays, source-intent rings, and operations not physically applied to the mesh are excluded. Scaling the STL to 20% in a slicer should preserve the NC1 part's overall appearance; very small features remain subject to the selected slicer, nozzle, and layer resolution.</p>
 
             <h2>Faceted STEP (Beta)</h2>
@@ -122,7 +135,7 @@
             <p>Screenshot export reads the current viewport buffer and lets you save a <span class="kbd">.png</span>, <span class="kbd">.jpg</span>, or <span class="kbd">.bmp</span>. The output reflects the exact camera angle, render mode, overlays, and viewport framing visible on screen at the moment of capture.</p>
 
             <h2>Current Review Scenario</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Share a Fast Review Image</h3>
                 <p>Switch to Inspection Bands or Inspection Shaded, frame the member, and press <span class="kbd">F12</span> to save a screenshot for email or issue tracking.</p>
             </div>

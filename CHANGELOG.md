@@ -79,6 +79,15 @@ published; audit-integration commits do not by themselves constitute a release.
   reviewed 64x64 light/dark DSTVER PNGs instead of the temporary embedded Fluent SVG subset.
 - Project licensing changed from MIT to Apache-2.0 by maintainer decision; third-party
   components remain under their own listed terms.
+- SI/Sn stroke text now derives readability from the handedness of its rotated face or
+  reference-plane frame. Mirrored faces reflect only the glyph advance coordinate inside the
+  existing bounds, so the selected surface, marking angle, vertical direction, and world-space
+  bounding footprint do not move. Reference-plane normal alignment ignores perpendicular side
+  walls near thin-stock edges before deciding the outward side.
+- The bundled Help window again uses a grouped knowledge-base tree and article presentation
+  instead of dashboard-style cards. Its new search page and index are fully local, ship with
+  the self-contained application, and retain the current processing, appearance, Parts List,
+  and beta-export guidance.
 
 - Beta UI export accepts usable processed display geometry after topology preflight and
   identifies the result as a reasonable approximation for display and visualization.
@@ -98,6 +107,11 @@ published; audit-integration commits do not by themselves constitute a release.
   overlays without depending on leaked GL state. Other hidden lines retain a distinct muted
   style. Front-face KO marking coordinates now share the positive face-local Y mapping used by
   hole placement.
+- Validated non-plate fallback no longer merges unapplied AK/IK/SC source paths into the
+  physical feature-edge overlay. This removes floating I/U contour diagonals, winding-sensitive
+  channel bowties, and duplicated angle perimeters while preserving bounded BO entry/exit
+  rings, successful solid geometry, countersinks, markings, and source-linked diagnostics.
+  Operation disclosure no longer claims that a deliberately suppressed fallback path is visible.
 - Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
   distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
   diagnostic hidden passes do not write depth, improving grazing-angle readability.

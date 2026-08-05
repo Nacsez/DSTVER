@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a class="active" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a class="active" aria-current="page" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Review Faster</strong>
                     <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to run the single Reset View command.</p>
                 </div>
@@ -139,16 +152,16 @@
             </div>
 
             <h2>Inspector Tabs</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Header Info</h3>
                     <p>Displays labeled values for the 26-line DSTV header, such as piece identification, steel quality, profile, length, flange dimensions, and text lines.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>DSTV</h3>
                     <p>Shows the source file line by line with search filtering. Selecting a line reveals its line number, character length, token count, and full content.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Export</h3>
                     <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are faceted display models for visualization and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
                 </div>
@@ -166,17 +179,17 @@
             <p>The <span class="kb-command-highlight">Reset View</span> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reload &amp; Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
 
             <h2>Common Review Tasks</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Check Hole Placement</h3>
                 <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Review Profile Shape Quickly</h3>
                 <p>Use Wireframe or Neutral Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Prepare a Screenshot for Review</h3>
                 <p>Move to Inspection Bands or Inspection Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
             </div>

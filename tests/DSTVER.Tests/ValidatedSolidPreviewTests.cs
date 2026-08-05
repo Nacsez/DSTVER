@@ -201,7 +201,7 @@ public sealed class ValidatedSolidPreviewTests
     }
 
     [Fact]
-    public void ISection_FallbackRetainsBoundedAkIkBoAndScIntentEvidence()
+    public void ISection_FallbackDisplaysOnlyBoundedBoIntentEvidence()
     {
         DstvPartModel part = CreateFallbackEvidencePart(
             cutPointX: 500);
@@ -224,11 +224,13 @@ public sealed class ValidatedSolidPreviewTests
         Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code == "AK-SOLID-PREVIEW");
-        DstvParseWarning evidence = Assert.Single(
+        DstvParseWarning suppression = Assert.Single(
+            result.BuildWarnings,
+            warning => warning.Code == "FALLBACK-SOURCE-OVERLAY-SUPPRESSED");
+        Assert.Contains("AK=1, IK=1, SC=1", suppression.Message);
+        Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code == "SOURCE-INTENT-OVERLAY-EVIDENCE");
-        Assert.Contains("BO=2, AK=1, IK=1, SC=", evidence.Message);
-        Assert.DoesNotContain("SC=0.", evidence.Message);
         Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code.EndsWith(
@@ -245,85 +247,99 @@ public sealed class ValidatedSolidPreviewTests
                 Assert.Equal(OperationAccountingStatus.Blocked, operation.Status);
                 Assert.Empty(operation.GeometryResultIds);
                 Assert.True(operation.Diagnostic?.IsBlocking);
+                Assert.DoesNotContain(
+                    "displayed as source intent",
+                    operation.Diagnostic!.Message,
+                    StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(
+                    "overlay is visible",
+                    operation.Diagnostic.Consequence,
+                    StringComparison.OrdinalIgnoreCase);
+                if (operation.Diagnostic.Code == "DSTV-PREVIEW-OPERATION-NOT-APPLIED")
+                {
+                    Assert.Contains(
+                        "source data and operation disclosure",
+                        operation.Diagnostic.Message,
+                        StringComparison.OrdinalIgnoreCase);
+                }
             });
+        Assert.Equal(
+            3,
+            result.OperationAccounting.Count(operation =>
+                operation.Diagnostic?.Code == "DSTV-PREVIEW-OPERATION-NOT-APPLIED"));
 
-        Assert.Contains(
-            result.ContourOverlays,
-            overlay =>
-                overlay.Closed &&
-                overlay.Points.Count >= 4 &&
-                Near(overlay.Points.Min(point => point.Z), -500f) &&
-                Near(overlay.Points.Max(point => point.Z), 500f) &&
-                Near(overlay.Points.Min(point => point.Y), -200f) &&
-                Near(overlay.Points.Max(point => point.Y), 200f));
-        Assert.Contains(
-            result.ContourOverlays,
-            overlay =>
-                overlay.Closed &&
-                overlay.Points.Count >= 4 &&
-                Near(overlay.Points.Min(point => point.Z), -100f) &&
-                Near(overlay.Points.Max(point => point.Z), 100f) &&
-                Near(overlay.Points.Min(point => point.Y), -40f) &&
-                Near(overlay.Points.Max(point => point.Y), 40f));
-        Assert.Contains(
-            result.ContourOverlays,
-            overlay =>
-                !overlay.Closed &&
-                overlay.Points.Count == 2 &&
-                overlay.Points.All(point => Math.Abs(point.Z) <= 0.01f) &&
-                Vector3.DistanceSquared(
-                    overlay.Points[0],
-                    overlay.Points[1]) > 1f);
+        Assert.Equal(2, result.ContourOverlays.Count);
         Assert.All(
-            result.ContourOverlays.SelectMany(overlay => overlay.Points),
-            point =>
+            result.ContourOverlays,
+            overlay =>
             {
-                Assert.InRange(point.X, -150.25f, 150.25f);
-                Assert.InRange(point.Y, -200.25f, 200.25f);
-                Assert.InRange(point.Z, -500.01f, 500.01f);
+                Assert.True(overlay.Closed);
+                Assert.True(overlay.Points.Count >= 24);
+                Vector3 minimum = overlay.Points.Aggregate(Vector3.Min);
+                Vector3 maximum = overlay.Points.Aggregate(Vector3.Max);
+                Vector3 span = maximum - minimum;
+                Assert.InRange(Math.Max(span.X, Math.Max(span.Y, span.Z)), 19.5f, 20.5f);
             });
     }
 
     [Fact]
-    public void ISection_FallbackReportsScEvidenceOmissionWithoutClaimingAnOverlay()
+    public void ISection_FallbackSourceLocationDoesNotChangePhysicalOverlay()
     {
-        DstvPartModel part = CreateFallbackEvidencePart(
+        DstvPartModel intersectingCutPart = CreateFallbackEvidencePart(
+            cutPointX: 500);
+        DstvPartModel remoteCutPart = CreateFallbackEvidencePart(
             cutPointX: 5_000);
 
-        GeometryBuildResult result = DstvGeometryBuilder.Build(
-            part,
-            new GeometryBuildOptions
+        var options = new GeometryBuildOptions
+        {
+            ArcSegments = 24,
+            LegacyPreviewOperationMode =
+                LegacyPreviewOperationMode.ValidatedSolidPreview
+        };
+        GeometryBuildResult intersectingResult = DstvGeometryBuilder.Build(
+            intersectingCutPart,
+            options);
+        GeometryBuildResult remoteResult = DstvGeometryBuilder.Build(
+            remoteCutPart,
+            options);
+
+        Assert.All(
+            new[] { intersectingResult, remoteResult },
+            result =>
             {
-                ArcSegments = 24,
-                LegacyPreviewOperationMode =
-                    LegacyPreviewOperationMode.ValidatedSolidPreview
+                Assert.Contains(
+                    result.BuildWarnings,
+                    warning =>
+                        warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED" &&
+                        warning.Message.Contains(
+                            "source data",
+                            StringComparison.Ordinal));
+                Assert.Contains(
+                    result.BuildWarnings,
+                    warning =>
+                        warning.Code == "FALLBACK-SOURCE-OVERLAY-SUPPRESSED" &&
+                        warning.Message.Contains(
+                            "SC=1",
+                            StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    result.BuildWarnings,
+                    warning => warning.Code == "SOURCE-INTENT-OVERLAY-EVIDENCE");
+                Assert.DoesNotContain(
+                    result.BuildWarnings,
+                    warning => warning.Code == "SC-OVERLAY-OMITTED");
+                Assert.Equal(2, result.ContourOverlays.Count);
             });
 
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "SC-OVERLAY-OMITTED" &&
-                warning.Message.Contains(
-                    "does not intersect",
-                    StringComparison.Ordinal));
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "SOURCE-INTENT-OVERLAY-EVIDENCE" &&
-                warning.Message.Contains("SC=0.", StringComparison.Ordinal));
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED" &&
-                warning.Message.Contains(
-                    "where it maps",
-                    StringComparison.Ordinal));
-        Assert.DoesNotContain(
-            result.ContourOverlays,
-            overlay =>
-                !overlay.Closed &&
-                overlay.Points.Count == 2 &&
-                overlay.Points.All(point => Math.Abs(point.Z - 4_500f) <= 0.01f));
+        Assert.Equal(
+            intersectingResult.ContourOverlays.Count,
+            remoteResult.ContourOverlays.Count);
+        for (int index = 0; index < intersectingResult.ContourOverlays.Count; index++)
+        {
+            Polyline3 intersecting = intersectingResult.ContourOverlays[index];
+            Polyline3 remote = remoteResult.ContourOverlays[index];
+            Assert.Equal(intersecting.Closed, remote.Closed);
+            Assert.Equal(intersecting.Points, remote.Points);
+        }
     }
 
     [Fact]
@@ -542,9 +558,9 @@ public sealed class ValidatedSolidPreviewTests
             OperationAccounting =
             [
                 BlockedOperation("BO-L31", 31, 31, "BO"),
-                BlockedOperation("AK-L40", 40, 44, "AK"),
-                BlockedOperation("IK-L50", 50, 54, "IK"),
-                BlockedOperation("SC-L60", 60, 60, "SC")
+                PendingOperation("AK-L40", 40, 44, "AK"),
+                PendingOperation("IK-L50", 50, 54, "IK"),
+                PendingOperation("SC-L60", 60, 60, "SC")
             ]
         };
 
@@ -586,6 +602,25 @@ public sealed class ValidatedSolidPreviewTests
                 [span],
                 semanticKind,
                 diagnostic);
+        }
+
+        static OperationAccountingRecord PendingOperation(
+            string featureId,
+            int startLine,
+            int endLine,
+            string semanticKind)
+        {
+            SourceSpan span = new(
+                startLine,
+                1,
+                endLine,
+                1);
+            return new OperationAccountingRecord(
+                featureId,
+                [span],
+                semanticKind,
+                geometryResultIds: [],
+                status: OperationAccountingStatus.Unaccounted);
         }
     }
 

@@ -58,6 +58,8 @@ Write-Host "Validating self-contained release layout: $publishRoot"
     "THIRD_PARTY_LICENSES\THIRD_PARTY_LICENSES.sha256",
     "Resources\Help\index.html",
     "Resources\Help\kb.css",
+    "Resources\Help\kb-search.js",
+    "Resources\Help\search.html",
     "Resources\Help\getting-started.html",
     "Resources\BrandIcons\ASSET_MANIFEST.sha256",
     "Resources\BrandIcons\light\open-file.png",
