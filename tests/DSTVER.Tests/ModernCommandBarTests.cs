@@ -238,6 +238,86 @@ public sealed class ModernCommandBarTests
         Assert.True(iconButton.Height >= textHeight + iconSlot);
     }
 
+    [Theory]
+    [InlineData(8f, "Compact")]
+    [InlineData(18f, "Compact")]
+    [InlineData(8f, "Comfortable")]
+    [InlineData(18f, "Comfortable")]
+    public void RibbonFlow_CentersButtonsWithinSurplusHeightAcrossSupportedExtremes(
+        float fontSize,
+        string density)
+    {
+        var command = new UiCommand
+        {
+            Id = "open-file",
+            Text = "Open Files",
+            Presentation = CommandPresentation.Primary,
+            Execute = () => { }
+        };
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings
+        {
+            ThemeMode = "Dark",
+            FontSize = (int)fontSize,
+            UiDensity = density
+        });
+        using Font font = theme.CreateFont();
+        using var bar = new ModernCommandBar
+        {
+            Font = font,
+            Size = new Size(900, 180)
+        };
+
+        bar.Render([command], item => item.Text, _ => { }, _ => false, theme, IconDisplayMode.Large);
+        bar.PerformLayout();
+
+        AntdUI.Button button = GetButton(bar, command.Id);
+        FlowLayoutPanel flow = GetPrivateField<FlowLayoutPanel>(bar, "commandFlow");
+        int availableHeight = flow.ClientSize.Height - flow.Padding.Vertical;
+        VerticalCenterInsets expected = UiLayoutMetrics.CalculateVerticalCenterInsets(
+            availableHeight,
+            button.Height);
+
+        Assert.Equal(expected.Top, button.Margin.Top);
+        Assert.Equal(expected.Bottom, button.Margin.Bottom);
+        Assert.InRange(Math.Abs(button.Margin.Top - button.Margin.Bottom), 0, 1);
+    }
+
+    [Fact]
+    public void ApplyTheme_CanShrinkButtonAfterLargeFontPass()
+    {
+        var command = new UiCommand
+        {
+            Id = "reload-reprocess",
+            Text = "Reprocess",
+            Presentation = CommandPresentation.Primary,
+            Execute = () => { }
+        };
+        ThemeContext largeTheme = ThemeManager.GetContext(new AppSettings
+        {
+            FontSize = 18,
+            UiDensity = "Comfortable"
+        });
+        ThemeContext smallTheme = ThemeManager.GetContext(new AppSettings
+        {
+            FontSize = 8,
+            UiDensity = "Compact"
+        });
+        using Font largeFont = largeTheme.CreateFont();
+        using Font smallFont = smallTheme.CreateFont();
+        using var bar = new ModernCommandBar { Font = largeFont };
+
+        bar.Render([command], item => item.Text, _ => { }, _ => false, largeTheme, IconDisplayMode.Large);
+        AntdUI.Button button = GetButton(bar, command.Id);
+        Size largeSize = button.Size;
+
+        bar.Font = smallFont;
+        bar.ApplyTheme(smallTheme);
+
+        Assert.True(button.Height < largeSize.Height);
+        Assert.True(button.Width <= largeSize.Width);
+        Assert.Equal(button.Size, button.MinimumSize);
+    }
+
     private static AntdUI.Button GetButton(ModernCommandBar bar, string commandId)
     {
         FieldInfo field = typeof(ModernCommandBar).GetField(
@@ -245,6 +325,14 @@ public sealed class ModernCommandBarTests
             BindingFlags.Instance | BindingFlags.NonPublic)!;
         var buttons = (Dictionary<string, AntdUI.Button>)field.GetValue(bar)!;
         return buttons[commandId];
+    }
+
+    private static T GetPrivateField<T>(object instance, string name) where T : class
+    {
+        FieldInfo field = instance.GetType().GetField(
+            name,
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        return (T)field.GetValue(instance)!;
     }
 
     private static void AssertStableStateImages(AntdUI.Button button, Image expected)

@@ -20,6 +20,7 @@ namespace DSTVER.UI.Controls
         private ThemeContext? theme;
         private IconDisplayMode iconDisplayMode = IconDisplaySettings.DefaultMode;
         private bool updatingOverflow;
+        private bool centeringContent;
 
         public ModernCommandBar()
         {
@@ -66,7 +67,13 @@ namespace DSTVER.UI.Controls
             rootLayout.Controls.Add(commandFlow, 0, 0);
             rootLayout.Controls.Add(utilityFlow, 1, 0);
             Controls.Add(rootLayout);
-            Resize += (_, _) => UpdateOverflow();
+            commandFlow.Resize += (_, _) => CenterRibbonContent();
+            utilityFlow.Resize += (_, _) => CenterRibbonContent();
+            Resize += (_, _) =>
+            {
+                CenterRibbonContent();
+                UpdateOverflow();
+            };
             HandleCreated += (_, _) => BeginInvoke(UpdateOverflow);
         }
 
@@ -120,6 +127,7 @@ namespace DSTVER.UI.Controls
             commandFlow.ResumeLayout();
             utilityFlow.ResumeLayout();
             ResumeLayout();
+            CenterRibbonContent();
             if (IsHandleCreated)
             {
                 BeginInvoke(UpdateOverflow);
@@ -198,6 +206,7 @@ namespace DSTVER.UI.Controls
             UiStyler.ApplyToolStripTheme(overflowMenu, palette, themeContext.Compact);
             overflowMenu.ShowImageMargin = iconDisplayMode != IconDisplayMode.None;
             RefreshStates();
+            CenterRibbonContent();
         }
 
         private AntdUI.Button CreateButton(UiCommand command, ThemeContext context)
@@ -230,7 +239,7 @@ namespace DSTVER.UI.Controls
         private static Panel CreateSeparator(ThemePalette palette) => new()
         {
             BackColor = palette.Separator,
-            Margin = new Padding(7, 9, 7, 9),
+            Margin = new Padding(7, 0, 7, 0),
             Size = new Size(1, 42)
         };
 
@@ -320,8 +329,10 @@ namespace DSTVER.UI.Controls
                 textHeight + iconSlotPixels + iconGap + (context.Compact ? 16 : 20));
             int baseWidth = primary ? (context.Compact ? 84 : 96) : (context.Compact ? 80 : 88);
             int width = Math.Max(baseWidth, Math.Max(measuredText.Width, renderedIconWidth) + 32);
-            button.Size = new Size(width, height);
-            button.MinimumSize = button.Size;
+            Size targetSize = new(width, height);
+            button.MinimumSize = Size.Empty;
+            button.Size = targetSize;
+            button.MinimumSize = targetSize;
             button.BackColor = primary ? palette.Card : palette.Chrome;
             button.BackHover = palette.Hover;
             button.BackActive = palette.Pressed;
@@ -331,6 +342,56 @@ namespace DSTVER.UI.Controls
             button.DefaultBorderColor = primary ? palette.SoftBorder : palette.Separator;
             button.ToggleBack = palette.Selection;
             button.ToggleFore = palette.TextPrimary;
+        }
+
+        private void CenterRibbonContent()
+        {
+            if (centeringContent) return;
+
+            centeringContent = true;
+            try
+            {
+                CenterFlowContent(commandFlow);
+                CenterFlowContent(utilityFlow);
+            }
+            finally
+            {
+                centeringContent = false;
+            }
+        }
+
+        private static void CenterFlowContent(FlowLayoutPanel flow)
+        {
+            int availableHeight = flow.ClientSize.Height - flow.Padding.Vertical;
+            if (availableHeight <= 0) return;
+
+            AntdUI.Button[] buttons = flow.Controls.OfType<AntdUI.Button>().ToArray();
+            int tallestButton = buttons.Length == 0 ? 0 : buttons.Max(button => button.Height);
+            foreach (AntdUI.Button button in buttons)
+            {
+                VerticalCenterInsets insets = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                    availableHeight,
+                    button.Height);
+                button.Margin = new Padding(
+                    button.Margin.Left,
+                    insets.Top,
+                    button.Margin.Right,
+                    insets.Bottom);
+            }
+
+            foreach (Panel separator in flow.Controls.OfType<Panel>())
+            {
+                int separatorHeight = Math.Max(20, tallestButton - 16);
+                separator.Height = Math.Min(availableHeight, separatorHeight);
+                VerticalCenterInsets insets = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                    availableHeight,
+                    separator.Height);
+                separator.Margin = new Padding(
+                    separator.Margin.Left,
+                    insets.Top,
+                    separator.Margin.Right,
+                    insets.Bottom);
+            }
         }
 
         private void UpdateOverflow()
@@ -380,6 +441,7 @@ namespace DSTVER.UI.Controls
                 UpdateSeparatorVisibility();
                 moreButton.Visible = overflowMenu.Items.Count > 0;
                 RefreshStates();
+                CenterRibbonContent();
             }
             finally
             {

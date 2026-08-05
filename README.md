@@ -72,9 +72,11 @@ are derived automatically. Windows High Contrast uses system colors. The live pr
 isolated until **Save**, so Cancel leaves the owning workspace unchanged.
 
 Open **Settings → Workspace** to opt into pre-rendering every part in a multi-file import.
-Pre-rendering processes parts sequentially in the background and retains completed geometry in
-the bounded session cache, making later selections faster at the cost of longer batch imports
-and additional session-cache use.
+Pre-rendering processes parts sequentially in the background without changing the user's tree
+selection. A queued selection receives a prompt nominal preview, while each successful detailed
+result is retained for as long as that source/options identity remains loaded. Later selections
+therefore open without another CPU build or a false processing-state transition, at the cost of
+longer batch imports and memory proportional to the processed parts kept in the workspace.
 
 The native Windows frame remains enabled for snapping, resizing, minimizing, and maximizing.
 On supported Windows 10/11 builds, its non-client title bar follows the effective dark theme.
@@ -140,6 +142,7 @@ remain redistributable.
 - [`ADR-0001: Canonical Solid Engine`](documentation/architecture/ADR-0001-canonical-solid-engine.md)
 - [`ADR-0002: Topology-Gated Beta Mesh Exchange`](documentation/architecture/ADR-0002-topology-gated-beta-mesh-exchange.md)
 - [`ADR-0003: Responsive Geometry Presentation`](documentation/architecture/ADR-0003-responsive-geometry-presentation.md)
+- [`ADR-0004: Selection-Independent Multi-Part Processing`](documentation/architecture/ADR-0004-selection-independent-part-processing.md)
 - [`QA implementation decisions`](documentation/audits/2026-07-09/IMPLEMENTATION_DECISIONS.md)
 - [`Audit evidence index`](documentation/audits/2026-07-09/EVIDENCE_INDEX.md)
 

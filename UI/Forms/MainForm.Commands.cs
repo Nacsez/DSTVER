@@ -89,7 +89,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 280,
                 Shortcut = Keys.Control | Keys.Shift | Keys.R,
-                CanExecute = HasSelectedPart,
+                CanExecute = CanReloadAndReprocessSelected,
                 Execute = ReloadAndReprocessSelected
             });
 
@@ -237,7 +237,9 @@ namespace DSTVER.UI.Forms
         private void BuildCommandStrip()
         {
             ThemeContext theme = ThemeManager.GetContext(appSettings);
-            int workspaceTopGap = theme.Compact ? 4 : 6;
+            bool compactRibbon = theme.Compact || appSettings.UseCompactCommandBar;
+            ThemeContext ribbonTheme = theme with { Compact = compactRibbon };
+            int workspaceTopGap = compactRibbon ? 4 : 6;
             int textHeight = TextRenderer.MeasureText(
                 "Ag",
                 theme.CreateFont(),
@@ -250,10 +252,14 @@ namespace DSTVER.UI.Forms
                 ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.25f))
                 : 0;
             int primaryButtonHeight = Math.Max(
-                theme.Compact ? 54 : 64,
-                textHeight + iconPixels + iconGap + (theme.Compact ? 16 : 20));
-            commandStrip.Height = primaryButtonHeight + (theme.Compact ? 10 : 14);
-            commandStrip.MinimumSize = new Size(0, commandStrip.Height);
+                compactRibbon ? 54 : 64,
+                textHeight + iconPixels + iconGap + (compactRibbon ? 16 : 20));
+            int targetHeight = primaryButtonHeight + (compactRibbon ? 10 : 14);
+            // A prior large-font pass may have raised MinimumSize. Lower it before
+            // assigning the new target or WinForms silently preserves the stale height.
+            commandStrip.MinimumSize = Size.Empty;
+            commandStrip.Height = targetHeight;
+            commandStrip.MinimumSize = new Size(0, targetHeight);
             commandStrip.Margin = Padding.Empty;
 
             if (mainLayout.RowStyles.Count > 0)
@@ -268,7 +274,7 @@ namespace DSTVER.UI.Forms
                 GetCommandToolTipText,
                 ExecuteCommand,
                 commandId => commandId == "toggle-overlays" && showOverlayLines,
-                theme,
+                ribbonTheme,
                 appSettings.CommandIconDisplay);
         }
 
@@ -317,6 +323,7 @@ namespace DSTVER.UI.Forms
             exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
             exportSTEPInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTEPInlineButton);
             captureInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(captureInlineButton);
+            UpdateExportButtonLayout();
         }
 
         private void ShowCommandSearch()
@@ -483,11 +490,17 @@ namespace DSTVER.UI.Forms
         }
 
         private bool HasSelectedPart() => projectTreeView.SelectItem?.Tag is FileNode;
+        private bool CanReloadAndReprocessSelected() =>
+            projectTreeView.SelectItem?.Tag is FileNode fileNode &&
+            !sourceReloadRequests.IsActive(fileNode);
         private bool CanPreviewExportCurrentPart() => GetPreviewExportUnavailableReason() is null;
 
         private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
             "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Project Explorer",
+            "reload-reprocess" when projectTreeView.SelectItem?.Tag is FileNode fileNode &&
+                                     sourceReloadRequests.IsActive(fileNode) =>
+                "the selected part's source snapshot is already being refreshed",
             "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
             "export-stl" or "export-step" => GetPreviewExportUnavailableReason(),
             _ => null

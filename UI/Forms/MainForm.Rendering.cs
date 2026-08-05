@@ -191,6 +191,8 @@ namespace DSTVER.UI.Forms
             GL.Disable(EnableCap.Blend);
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
             EnsureGeometryBuilt();
+            bool canDrawSelectedGeometry =
+                selectedProcessingIdentity is null || loadedPart is not null;
 
             Matrix4 view = GetViewMatrix();
             Matrix4 projection = GetProjectionMatrix();
@@ -215,7 +217,7 @@ namespace DSTVER.UI.Forms
             GL.Uniform1(renderModeUniformLocation, GetTriangleShaderMode(renderViewMode));
             GL.Uniform1(baseAlphaUniformLocation, modeProfile.SurfaceAlpha);
 
-            if (modeProfile.EnableSurfaceBlend)
+            if (modeProfile.EnableSurfaceBlend && canDrawSelectedGeometry)
             {
                 // Depth pre-pass so overlay hidden-line dimming can reliably detect occlusion.
                 GL.ColorMask(false, false, false, false);
@@ -234,9 +236,12 @@ namespace DSTVER.UI.Forms
                 GL.DepthMask(false);
             }
 
-            meshRenderer.DrawTriangles();
+            if (canDrawSelectedGeometry)
+            {
+                meshRenderer.DrawTriangles();
+            }
 
-            if (modeProfile.EnableSurfaceBlend)
+            if (modeProfile.EnableSurfaceBlend && canDrawSelectedGeometry)
             {
                 GL.DepthMask(true);
                 GL.Disable(EnableCap.Blend);
@@ -246,7 +251,7 @@ namespace DSTVER.UI.Forms
             GL.Disable(EnableCap.PolygonOffsetFill);
             GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
             GL.Uniform1(renderModeUniformLocation, 0);
-            if (showOverlayLines)
+            if (showOverlayLines && canDrawSelectedGeometry)
             {
                 DrawOverlayPasses(meshRenderer, modeProfile);
                 DrawMarkingPass(meshRenderer, modeProfile);
@@ -611,6 +616,16 @@ namespace DSTVER.UI.Forms
 
                 // CPU topology is produced on a worker. Paint performs only the GL upload
                 // of already-prepared CPU meshes and the normal draw calls.
+                ApplyPendingGeometryWork();
+                return;
+            }
+
+            // A newly selected node may still be waiting for its independently scheduled
+            // nominal preview. Do not flash the legacy/default profile while that short
+            // worker is running; only a source-linked preview or completed result may replace
+            // the current viewport.
+            if (selectedProcessingIdentity is not null)
+            {
                 ApplyPendingGeometryWork();
                 return;
             }

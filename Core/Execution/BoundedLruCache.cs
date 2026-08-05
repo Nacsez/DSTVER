@@ -183,6 +183,34 @@ public sealed class BoundedLruCache<TKey, TValue> : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Removes an entry only when its value is the exact same reference supplied by the
+    /// caller. This supports stale-worker rollback without deleting a newer replacement that
+    /// happens to use the same key. Value equality is deliberately not used.
+    /// </summary>
+    public bool RemoveIfSameReference(TKey key, TValue expectedValue)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        EvictedEntry? removed = null;
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (!entries.TryGetValue(key, out LinkedListNode<Entry>? node) ||
+                !ReferenceEquals(node.Value.Value, expectedValue))
+            {
+                return false;
+            }
+
+            entries.Remove(key);
+            recency.Remove(node);
+            currentByteWeight -= node.Value.ByteWeight;
+            removed = new EvictedEntry(node.Value, CacheEvictionReason.Removed);
+        }
+
+        InvokeCallbacks([removed.Value]);
+        return true;
+    }
+
     public void Clear()
     {
         List<EvictedEntry> removed;

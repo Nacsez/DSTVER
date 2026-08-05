@@ -1,6 +1,7 @@
 ﻿using OpenTK.Graphics.OpenGL;
 using System.Drawing;
 using System.Diagnostics;
+using DSTVER.Core.Geometry;
 using DSTVER.Core.Rendering;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
@@ -26,8 +27,11 @@ namespace DSTVER.UI.Forms
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             mainFormClosing = true;
-            importBatchProcessingCancellation?.Cancel();
-            geometryWorkCoordinator.Dispose();
+            importWorkspaceGeneration.Invalidate();
+            sourceReloadRequests.InvalidateAll();
+            partBatchProgress.Reset();
+            partProcessingQueue.Dispose();
+            CancelAllGeometryPreviewWork();
             geometryBuildCache.Dispose();
             SaveSettingsOnClose();
 
@@ -63,18 +67,31 @@ namespace DSTVER.UI.Forms
             renderCube?.Dispose();
         }
 
-        private void openSettingsFormButton_Click(object? sender, EventArgs e)
+        private async void openSettingsFormButton_Click(object? sender, EventArgs e)
         {
+            int previousArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                appSettings.FeatureArcSegments);
             using var settingsForm = new SettingsForm(appSettings, appConfigPath);
             if (settingsForm.ShowDialog(this) != DialogResult.OK) return;
             SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(appConfigPath);
             appSettings = loadResult.Settings;
+            int currentArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                appSettings.FeatureArcSegments);
             AnnounceSettingsDiagnostics(loadResult.Diagnostics);
             SyncRenderModeFromSettings();
-            ApplyWorkspaceLayout();
             ApplyAppTheme();
+            ApplyWorkspaceLayout();
             dstvFileReader.SetLineNumbersVisible(appSettings.ShowLineNumbers);
-            SetStatus("Settings applied.");
+            if (previousArcSegments != currentArcSegments)
+            {
+                await HandleFeatureArcSegmentsChangedAsync(
+                    previousArcSegments,
+                    currentArcSegments);
+            }
+            else
+            {
+                SetStatus("Settings applied.");
+            }
         }
 
         private void LoadSettingsOnLaunch()
@@ -103,8 +120,6 @@ namespace DSTVER.UI.Forms
             var stateSettings = SettingsManager.LoadDialogSettings("MainForm:main");
             WindowState = stateSettings.TryGetValue("Maximized", out bool max) && max ? FormWindowState.Maximized : FormWindowState.Normal;
 
-            ApplyWorkspaceLayout();
-            BuildCommandStrip();
         }
 
         private void SaveSettingsOnClose()
@@ -166,37 +181,16 @@ namespace DSTVER.UI.Forms
             int y = windowSettings.TryGetValue("Y", out int savedY) ? savedY : fallbackBounds.Y;
 
             var candidate = new Rectangle(x, y, width, height);
-            if (IsBoundsVisibleOnAnyScreen(candidate))
-            {
-                return candidate;
-            }
-
-            Rectangle workingArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
-            width = Math.Min(width, workingArea.Width);
-            height = Math.Min(height, workingArea.Height);
-            int centeredX = workingArea.Left + (workingArea.Width - width) / 2;
-            int centeredY = workingArea.Top + (workingArea.Height - height) / 2;
-            return new Rectangle(centeredX, centeredY, width, height);
-        }
-
-        private static bool IsBoundsVisibleOnAnyScreen(Rectangle bounds)
-        {
-            const int MinVisiblePixels = 80;
-
-            foreach (Screen screen in Screen.AllScreens)
-            {
-                Rectangle visibleArea = Rectangle.Intersect(screen.WorkingArea, bounds);
-                if (visibleArea.Width >= MinVisiblePixels && visibleArea.Height >= MinVisiblePixels)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            Rectangle workingArea = Screen.FromRectangle(candidate).WorkingArea;
+            return UiLayoutMetrics.ClampWindowBoundsToWorkingArea(
+                candidate,
+                workingArea,
+                minimumSize);
         }
 
         private WorkspaceLayoutState CaptureWorkspaceLayout() => new()
         {
+            PaneWidthDpi = Math.Max(96, DeviceDpi),
             LeftPaneWidth = splitWorkspace.SplitterDistance,
             CenterPaneWidth = splitCenterRight.SplitterDistance,
             InspectorTabIndex = inspectorTabControl.SelectedIndex,
@@ -208,22 +202,44 @@ namespace DSTVER.UI.Forms
         private void ApplyWorkspaceLayout()
         {
             var layout = WorkspaceLayoutSerializer.DeserializeOrDefault(appSettings.LastWorkspaceLayout);
+            int currentDpi = Math.Max(96, DeviceDpi);
+            int desiredLeftWidth = UiLayoutMetrics.ScalePixelsBetweenDpi(
+                layout.LeftPaneWidth,
+                layout.PaneWidthDpi,
+                currentDpi);
+            int desiredCenterWidth = UiLayoutMetrics.ScalePixelsBetweenDpi(
+                layout.CenterPaneWidth,
+                layout.PaneWidthDpi,
+                currentDpi);
+            int leftMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(180, 96, currentDpi);
+            int workspaceMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(500, 96, currentDpi);
+            int centerMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(350, 96, currentDpi);
+            int inspectorMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(220, 96, currentDpi);
             splitWorkspace.Panel1Collapsed = layout.LeftPaneCollapsed;
             splitCenterRight.Panel2Collapsed = layout.RightPaneCollapsed;
 
             if (!splitWorkspace.Panel1Collapsed)
-                splitWorkspace.SplitterDistance = Math.Max(180, Math.Min(layout.LeftPaneWidth, Math.Max(181, splitWorkspace.Width - 500)));
+            {
+                splitWorkspace.SplitterDistance = UiLayoutMetrics.ClampSplitterDistance(
+                    desiredLeftWidth,
+                    splitWorkspace.Width,
+                    splitWorkspace.SplitterWidth,
+                    leftMinimum,
+                    workspaceMinimum);
+            }
 
             if (!splitCenterRight.Panel2Collapsed)
-                splitCenterRight.SplitterDistance = Math.Max(350, Math.Min(layout.CenterPaneWidth, Math.Max(351, splitCenterRight.Width - 220)));
+            {
+                splitCenterRight.SplitterDistance = UiLayoutMetrics.ClampSplitterDistance(
+                    desiredCenterWidth,
+                    splitCenterRight.Width,
+                    splitCenterRight.SplitterWidth,
+                    centerMinimum,
+                    inspectorMinimum);
+            }
 
             if (layout.InspectorTabIndex >= 0 && inspectorTabControl.Pages.Count > 0)
                 inspectorTabControl.SelectedIndex = Math.Min(layout.InspectorTabIndex, inspectorTabControl.Pages.Count - 1);
-
-            if (!string.IsNullOrWhiteSpace(appSettings.LastWorkspaceLayout))
-            {
-                appSettings.UseCompactCommandBar = layout.CompactCommandBar;
-            }
         }
 
         private void ApplyAppTheme()
@@ -267,8 +283,19 @@ namespace DSTVER.UI.Forms
             propertiesGrid.RowSelectedFore = palette.TextPrimary;
             propertiesGrid.CellFocusedBg = palette.Selection;
             propertiesGrid.CellFocusedBorder = palette.Focus;
-            propertiesGrid.RowHeight = compact ? palette.CompactRowHeight : palette.RowHeight;
-            propertiesGrid.RowHeightHeader = compact ? palette.CompactRowHeight + 4 : palette.RowHeight + 6;
+            int propertiesTextHeight = Math.Max(
+                propertiesGrid.Font.Height,
+                TextRenderer.MeasureText(
+                    "Ag",
+                    propertiesGrid.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
+            propertiesGrid.RowHeight = Math.Max(
+                compact ? palette.CompactRowHeight : palette.RowHeight,
+                propertiesTextHeight + (compact ? 6 : 10));
+            propertiesGrid.RowHeightHeader = Math.Max(
+                compact ? palette.CompactRowHeight + 4 : palette.RowHeight + 6,
+                propertiesTextHeight + (compact ? 10 : 14));
 
             splitWorkspace.Panel1.BackColor = palette.Surface;
             splitWorkspace.Panel2.BackColor = palette.Surface;
@@ -363,29 +390,43 @@ namespace DSTVER.UI.Forms
             int panelPadding = Math.Max(8, appSettings.FontSize - 1);
             int lineGap = Math.Max(4, panelPadding / 2);
             Label[] labels = [hudViewLabel, hudZoomLabel, hudSelectionLabel, hudStatusLabel];
-            Size[] preferredSizes = labels
-                .Select(label => TextRenderer.MeasureText(
-                    label.Text,
-                    label.Font,
-                    Size.Empty,
-                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix))
-                .ToArray();
-
             int availableWidth = viewportHostPanel.ClientSize.Width > 0
                 ? Math.Max(120, viewportHostPanel.ClientSize.Width - (viewportHudPanel.Left * 2))
                 : 420;
             int minimumWidth = Math.Min(260, availableWidth);
+            int widestUnwrappedLine = labels.Max(label => TextRenderer.MeasureText(
+                string.IsNullOrEmpty(label.Text) ? " " : label.Text,
+                label.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width);
+            int targetWidth = Math.Min(
+                availableWidth,
+                Math.Max(minimumWidth, widestUnwrappedLine + (panelPadding * 2)));
+            int itemWidth = Math.Max(1, targetWidth - (panelPadding * 2));
+            Size[] preferredSizes = labels
+                .Select(label =>
+                {
+                    Size wrapped = TextRenderer.MeasureText(
+                        string.IsNullOrEmpty(label.Text) ? " " : label.Text,
+                        label.Font,
+                        new Size(itemWidth, int.MaxValue),
+                        TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    return new Size(itemWidth, Math.Max(wrapped.Height, label.Font.Height));
+                })
+                .ToArray();
+
             VerticalStackLayout layout = UiLayoutMetrics.CalculateVerticalStack(
                 preferredSizes,
                 panelPadding,
                 lineGap,
-                minimumWidth,
-                availableWidth);
+                targetWidth,
+                targetWidth);
 
             for (int index = 0; index < labels.Length; index++)
             {
                 labels[index].AutoSize = false;
-                labels[index].AutoEllipsis = true;
+                labels[index].AutoEllipsis = false;
+                labels[index].UseMnemonic = false;
                 labels[index].Bounds = layout.ItemBounds[index];
             }
 
@@ -394,15 +435,18 @@ namespace DSTVER.UI.Forms
 
         private void exportButtonsFlow_Resize(object sender, EventArgs e) => UpdateExportButtonLayout();
         private void viewportHostPanel_Resize(object sender, EventArgs e) => UpdateViewportHudLayout();
+        private void viewportHudLabel_TextChanged(object? sender, EventArgs e) => UpdateViewportHudLayout();
 
         private void UpdateExportButtonLayout()
         {
             var buttons = new[] { exportSTLInlineButton, exportSTEPInlineButton, captureInlineButton };
-            int measuredTextHeight = buttons.Max(button => TextRenderer.MeasureText(
-                button.Text,
-                button.Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
+            int measuredTextHeight = buttons.Max(button => Math.Max(
+                button.Font.Height,
+                TextRenderer.MeasureText(
+                    button.Text,
+                    button.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height));
             int measuredTextWidth = buttons.Max(button => TextRenderer.MeasureText(
                 button.Text,
                 button.Font,
@@ -421,19 +465,53 @@ namespace DSTVER.UI.Forms
                 140,
                 measuredTextWidth + iconPixels + iconGap +
                 buttons.Max(button => button.Padding.Horizontal) + 12);
-            int availableWidth = exportButtonsFlow.ClientSize.Width -
+            int availableWidth = Math.Max(1, exportButtonsFlow.ClientSize.Width -
                 exportButtonsFlow.Padding.Horizontal -
                 SystemInformation.VerticalScrollBarWidth -
-                4;
-            int targetWidth = Math.Max(contentMinimumWidth, availableWidth);
+                buttons.Max(button => button.Margin.Horizontal) -
+                4);
+            int targetWidth = UiLayoutMetrics.CalculateScrollableContentWidth(
+                availableWidth,
+                contentMinimumWidth);
             int verticalGap = Math.Max(8, (int)Math.Ceiling(appSettings.FontSize * 0.7f));
 
             foreach (AntdUI.Button button in buttons)
             {
+                button.AutoEllipsis = false;
                 button.MinimumSize = new Size(contentMinimumWidth, targetHeight);
                 button.Margin = new Padding(0, 0, 0, verticalGap);
                 button.Size = new Size(targetWidth, targetHeight);
             }
+
+            Label[] descriptions =
+                [exportSTLDescriptionLabel, exportSTEPDescriptionLabel, captureDescriptionLabel];
+            int descriptionWidth = Math.Max(
+                1,
+                targetWidth - descriptions.Max(label => label.Margin.Horizontal));
+            foreach (Label description in descriptions)
+            {
+                Size measured = TextRenderer.MeasureText(
+                    string.IsNullOrEmpty(description.Text) ? " " : description.Text,
+                    description.Font,
+                    new Size(descriptionWidth, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                description.AutoSize = false;
+                description.AutoEllipsis = false;
+                description.UseMnemonic = false;
+                description.MinimumSize = Size.Empty;
+                description.MaximumSize = Size.Empty;
+                int descriptionHeight = Math.Max(measured.Height, description.Font.Height);
+                description.Size = new Size(descriptionWidth, descriptionHeight);
+                description.MinimumSize = new Size(descriptionWidth, descriptionHeight);
+                description.MaximumSize = new Size(descriptionWidth, descriptionHeight);
+            }
+
+            int contentHeight = exportButtonsFlow.Controls.Cast<Control>()
+                .Sum(control => control.Height + control.Margin.Vertical) +
+                exportButtonsFlow.Padding.Vertical;
+            exportButtonsFlow.AutoScrollMinSize = new Size(
+                targetWidth + exportButtonsFlow.Padding.Horizontal,
+                contentHeight);
         }
     }
 }

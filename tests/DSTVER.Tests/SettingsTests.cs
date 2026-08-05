@@ -6,6 +6,29 @@ namespace DSTVER.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public void WorkspaceLayoutSerializer_ReadsLegacyRawWidthsAndWritesCaptureDpi()
+    {
+        WorkspaceLayoutState legacy = WorkspaceLayoutSerializer.DeserializeOrDefault(
+            "{\"LeftPaneWidth\":260,\"CenterPaneWidth\":820}");
+
+        Assert.Equal(0, legacy.PaneWidthDpi);
+        Assert.Equal(260, legacy.LeftPaneWidth);
+        Assert.Equal(820, legacy.CenterPaneWidth);
+
+        string serialized = WorkspaceLayoutSerializer.Serialize(new WorkspaceLayoutState
+        {
+            PaneWidthDpi = 144,
+            LeftPaneWidth = 390,
+            CenterPaneWidth = 1230
+        });
+        WorkspaceLayoutState restored = WorkspaceLayoutSerializer.DeserializeOrDefault(serialized);
+
+        Assert.Equal(144, restored.PaneWidthDpi);
+        Assert.Equal(390, restored.LeftPaneWidth);
+        Assert.Equal(1230, restored.CenterPaneWidth);
+    }
+
+    [Fact]
     public void SaveAndLoadSettings_RoundTripsCurrentSchema()
     {
         var settings = new AppSettings

@@ -10,6 +10,7 @@ namespace DSTVER.UI.Controls
     internal sealed class ModernStatusBar : UserControl
     {
         private readonly TableLayoutPanel layout;
+        private readonly TableLayoutPanel progressLayout;
         private readonly Label messageLabel;
         private readonly Label progressLabel;
         private readonly AntdUI.Progress progress;
@@ -18,9 +19,12 @@ namespace DSTVER.UI.Controls
         private ThemePalette? activePalette;
         private DocumentStatusBadge? activeBadge;
         private string activeLifecycleText = "NO DOCUMENT";
+        private bool compactDensity;
+        private bool updatingLayout;
 
         public ModernStatusBar()
         {
+            AutoScaleMode = AutoScaleMode.Dpi;
             AutoSize = false;
             Height = 30;
             Dock = DockStyle.Fill;
@@ -32,62 +36,85 @@ namespace DSTVER.UI.Controls
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 Padding = Padding.Empty,
-                ColumnCount = 4,
-                RowCount = 1
+                ColumnCount = 2,
+                RowCount = 2
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 154f));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
 
             messageLabel = CreateLabel("Ready. Press Ctrl+K for command search.", ContentAlignment.MiddleLeft);
             progressLabel = CreateLabel("Building geometry", ContentAlignment.MiddleRight);
-            progressLabel.Margin = new Padding(12, 0, 8, 0);
-            progressLabel.Visible = false;
+            progressLabel.AutoSize = false;
+            progressLabel.Margin = Padding.Empty;
 
             progress = new AntdUI.Progress
             {
                 Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 12, 4),
+                Margin = Padding.Empty,
                 Radius = 3,
                 Value = 0f,
+                Visible = true
+            };
+
+            progressLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1,
                 Visible = false
             };
+            progressLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160f));
+            progressLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            progressLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            progressLayout.Controls.Add(progressLabel, 0, 0);
+            progressLayout.Controls.Add(progress, 1, 0);
 
             lifecycleLabel = CreateLabel("○  NO DOCUMENT", ContentAlignment.MiddleRight);
             lifecycleLabel.Font = new Font(Font, FontStyle.Bold);
             lifecycleLabel.Margin = new Padding(8, 0, 0, 0);
 
             layout.Controls.Add(messageLabel, 0, 0);
-            layout.Controls.Add(progressLabel, 1, 0);
-            layout.Controls.Add(progress, 2, 0);
-            layout.Controls.Add(lifecycleLabel, 3, 0);
+            layout.Controls.Add(lifecycleLabel, 1, 0);
+            layout.Controls.Add(progressLayout, 0, 1);
+            layout.SetColumnSpan(progressLayout, 2);
             Controls.Add(layout);
 
             toolTip = new ToolTip { ShowAlways = true };
+            toolTip.SetToolTip(messageLabel, messageLabel.Text);
+            Resize += (_, _) => UpdateResponsiveLayout();
+            FontChanged += (_, _) => UpdateResponsiveLayout();
         }
 
         public string Message
         {
             get => messageLabel.Text;
-            set => messageLabel.Text = value;
+            set
+            {
+                messageLabel.Text = value ?? string.Empty;
+                toolTip.SetToolTip(messageLabel, messageLabel.Text);
+                UpdateResponsiveLayout();
+            }
         }
 
         public void ShowProgress(string stage, double? fraction = null)
         {
             progressLabel.Text = stage;
-            progressLabel.Visible = true;
-            progress.Visible = true;
+            toolTip.SetToolTip(progressLabel, stage);
+            progressLayout.Visible = true;
             progress.Loading = !fraction.HasValue;
             progress.Value = fraction.HasValue ? Math.Clamp((float)fraction.Value, 0f, 1f) : 0f;
+            UpdateResponsiveLayout();
         }
 
         public void HideProgress()
         {
             progress.Loading = false;
-            progress.Visible = false;
-            progressLabel.Visible = false;
+            progressLayout.Visible = false;
+            UpdateResponsiveLayout();
         }
 
         public void SetLifecycle(string text, DocumentStatusBadge? badge = null, string? description = null)
@@ -109,12 +136,14 @@ namespace DSTVER.UI.Controls
             lifecycleLabel.Text = $"{symbol}  {normalized}";
             toolTip.SetToolTip(lifecycleLabel, description ?? string.Empty);
             ApplyLifecycleColor();
+            UpdateResponsiveLayout();
         }
 
         public void ApplyTheme(ThemeContext theme)
         {
             ThemePalette palette = theme.Palette;
             activePalette = palette;
+            compactDensity = theme.Compact;
             Font font = theme.CreateFont();
             BackColor = palette.Chrome;
             ForeColor = palette.TextPrimary;
@@ -131,10 +160,12 @@ namespace DSTVER.UI.Controls
             progress.Back = palette.InputSurface;
             progress.Fill = palette.Accent;
             progress.ForeColor = palette.TextPrimary;
-            Height = Math.Max(theme.Compact ? 28 : 32, font.Height + 8);
-            Padding = new Padding(theme.Compact ? 8 : 10, 4, theme.Compact ? 8 : 10, 4);
+            UpdateResponsiveLayout();
             Invalidate(true);
         }
+
+        public override Size GetPreferredSize(Size proposedSize) =>
+            new(Math.Max(1, proposedSize.Width), Math.Max(1, Height));
 
         private void ApplyLifecycleColor()
         {
@@ -154,13 +185,119 @@ namespace DSTVER.UI.Controls
                 : ThemeManager.EnsureAccentContrast(semantic, palette.Chrome, 4.5d);
         }
 
+        private void UpdateResponsiveLayout()
+        {
+            if (updatingLayout || IsDisposed) return;
+
+            bool heightChanged = false;
+            updatingLayout = true;
+            try
+            {
+                int horizontalPadding = ScaleLogical(compactDensity ? 8 : 10);
+                int verticalPadding = ScaleLogical(compactDensity ? 3 : 4);
+                int columnGap = ScaleLogical(compactDensity ? 6 : 8);
+                int rowGap = progressLayout.Visible ? ScaleLogical(compactDensity ? 3 : 5) : 0;
+                Padding = new Padding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
+
+                Size lifecycleSize = MeasureSingleLine(lifecycleLabel.Text, lifecycleLabel.Font);
+                int innerWidth = Math.Max(1, ClientSize.Width - Padding.Horizontal);
+                int messageWidth = Math.Max(
+                    ScaleLogical(80),
+                    innerWidth - lifecycleSize.Width - columnGap);
+                Size messageSize = MeasureWrapped(messageLabel.Text, messageLabel.Font, messageWidth);
+                int messageRowHeight = Math.Max(
+                    Math.Max(messageSize.Height, lifecycleSize.Height),
+                    Math.Max(messageLabel.Font.Height, lifecycleLabel.Font.Height));
+
+                messageLabel.MinimumSize = new Size(0, messageRowHeight);
+                lifecycleLabel.MinimumSize = lifecycleSize;
+                lifecycleLabel.Margin = new Padding(columnGap, 0, 0, 0);
+                layout.RowStyles[0].SizeType = SizeType.Absolute;
+                layout.RowStyles[0].Height = messageRowHeight;
+
+                int progressRowHeight = 0;
+                if (progressLayout.Visible)
+                {
+                    int progressGap = ScaleLogical(compactDensity ? 6 : 8);
+                    int minimumProgressWidth = ScaleLogical(compactDensity ? 112 : 144);
+                    Size desiredStage = MeasureSingleLine(progressLabel.Text, progressLabel.Font);
+                    int maximumStageWidth = Math.Max(
+                        ScaleLogical(96),
+                        innerWidth - minimumProgressWidth - progressGap);
+                    int stageWidth = Math.Min(desiredStage.Width, maximumStageWidth);
+                    Size wrappedStage = MeasureWrapped(progressLabel.Text, progressLabel.Font, stageWidth);
+                    int progressHeight = Math.Max(ScaleLogical(10), MeasureSingleLine("Ag", progressLabel.Font).Height / 2);
+                    progressRowHeight = Math.Max(
+                        Math.Max(wrappedStage.Height, progressHeight),
+                        progressLabel.Font.Height);
+
+                    progressLabel.MinimumSize = new Size(stageWidth, progressRowHeight);
+                    progressLabel.MaximumSize = new Size(stageWidth, progressRowHeight);
+                    progressLabel.Margin = new Padding(0, 0, progressGap, 0);
+                    progress.Margin = new Padding(0, Math.Max(0, (progressRowHeight - progressHeight) / 2), 0,
+                        Math.Max(0, progressRowHeight - progressHeight - ((progressRowHeight - progressHeight) / 2)));
+                    progressLayout.ColumnStyles[0].SizeType = SizeType.Absolute;
+                    progressLayout.ColumnStyles[0].Width = stageWidth + progressGap;
+                    layout.RowStyles[1].SizeType = SizeType.Absolute;
+                    layout.RowStyles[1].Height = progressRowHeight + rowGap;
+                    progressLayout.Padding = new Padding(0, rowGap, 0, 0);
+                }
+                else
+                {
+                    layout.RowStyles[1].SizeType = SizeType.Absolute;
+                    layout.RowStyles[1].Height = 0;
+                    progressLayout.Padding = Padding.Empty;
+                }
+
+                int minimumHeight = ScaleLogical(compactDensity ? 28 : 32);
+                int targetHeight = UiLayoutMetrics.CalculateStatusSurfaceHeight(
+                    messageRowHeight,
+                    progressRowHeight,
+                    progressLayout.Visible,
+                    verticalPadding,
+                    rowGap,
+                    minimumHeight);
+                heightChanged = Height != targetHeight || MinimumSize.Height != targetHeight;
+                if (heightChanged)
+                {
+                    MinimumSize = Size.Empty;
+                    Height = targetHeight;
+                }
+                MinimumSize = new Size(0, targetHeight);
+            }
+            finally
+            {
+                updatingLayout = false;
+            }
+
+            if (heightChanged) Parent?.PerformLayout();
+        }
+
+        private Size MeasureSingleLine(string text, Font font) => TextRenderer.MeasureText(
+            string.IsNullOrEmpty(text) ? " " : text,
+            font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+
+        private Size MeasureWrapped(string text, Font font, int width) => TextRenderer.MeasureText(
+            string.IsNullOrEmpty(text) ? " " : text,
+            font,
+            new Size(Math.Max(1, width), int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+
+        private int ScaleLogical(int value) => Math.Max(
+            1,
+            (int)Math.Ceiling(value * Math.Max(96, DeviceDpi) / 96f));
+
         private static Label CreateLabel(string text, ContentAlignment alignment) => new()
         {
-            AutoSize = true,
+            AutoSize = false,
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
             Text = text,
-            TextAlign = alignment
+            TextAlign = alignment,
+            AutoEllipsis = false,
+            UseMnemonic = false
         };
     }
 }

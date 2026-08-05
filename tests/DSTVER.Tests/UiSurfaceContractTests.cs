@@ -98,7 +98,7 @@ public sealed class UiSurfaceContractTests
             "MainForm.Commands.cs"));
 
         Assert.Matches(
-            "if \\(showOverlayLines\\)\\s*\\{\\s*" +
+            "if \\(showOverlayLines && canDrawSelectedGeometry\\)\\s*\\{\\s*" +
             "DrawOverlayPasses\\(meshRenderer, modeProfile\\);\\s*" +
             "DrawMarkingPass\\(meshRenderer, modeProfile\\);\\s*\\}",
             rendering);
@@ -130,6 +130,11 @@ public sealed class UiSurfaceContractTests
     [Fact]
     public void RuntimeForms_UseDpiScalingAndPartsGridDefersStatePersistence()
     {
+        string main = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
         string commandPalette = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
             "UI",
@@ -146,6 +151,9 @@ public sealed class UiSurfaceContractTests
             "Forms",
             "PartsListForm.cs"));
 
+        Assert.Contains("AutoScaleDimensions = new SizeF(96F, 96F);", main, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", main, StringComparison.Ordinal);
+        Assert.DoesNotContain("AutoScaleMode = AutoScaleMode.Font;", main, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", commandPalette, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", settings, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", partsList, StringComparison.Ordinal);
@@ -197,9 +205,89 @@ public sealed class UiSurfaceContractTests
             "Forms",
             "MainForm.Import.cs"));
 
-        Assert.Equal(3, source.Split("await FinalizeImportedNodesAsync(importedNodes);", StringSplitOptions.None).Length - 1);
+        Assert.Equal(3, source.Split("await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);", StringSplitOptions.None).Length - 1);
         Assert.Contains("appSettings.ProcessAllPartsOnImport", source, StringComparison.Ordinal);
-        Assert.Contains("WaitForImportedPartProcessingAsync", source, StringComparison.Ordinal);
+        Assert.Contains("TrackImportBatchAsync", source, StringComparison.Ordinal);
+        Assert.Contains("QueuePartProcessing(fileNode)", source, StringComparison.Ordinal);
+        Assert.Contains("Background processing never drives the tree selection", source, StringComparison.Ordinal);
+        Assert.Equal(3, source.Split("importWorkspaceGeneration.Capture()", StringSplitOptions.None).Length - 1);
+        Assert.Contains("CanContinueImport(workspaceGeneration)", source, StringComparison.Ordinal);
+        Assert.Contains("Another import entry point may have completed the same path", source, StringComparison.Ordinal);
+        Assert.Contains("importWorkspaceGeneration.Invalidate();", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AsyncImportPublication_IsGenerationGuardedAndDuplicateSafe()
+    {
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        string settings = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Settings.cs"));
+        string designer = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
+
+        Match importMethod = Regex.Match(
+            import,
+            "private async Task<AntdUI.TreeItem\\?> ImportFileAsync(?<body>.*?)" +
+            "private void LoadFileData",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(importMethod.Success);
+        int postAwaitGuard = importMethod.Value.IndexOf(
+            "if (!CanContinueImport(workspaceGeneration))",
+            importMethod.Value.IndexOf("await Task.Run", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        int duplicateRecheck = importMethod.Value.IndexOf(
+            "Another import entry point may have completed the same path",
+            StringComparison.Ordinal);
+        int nodeConstruction = importMethod.Value.IndexOf(
+            "var fileNode = new FileNode(snapshot);",
+            StringComparison.Ordinal);
+        Assert.True(postAwaitGuard > 0 && postAwaitGuard < nodeConstruction);
+        Assert.True(duplicateRecheck > postAwaitGuard && duplicateRecheck < nodeConstruction);
+        Assert.Contains("importWorkspaceGeneration.Invalidate();", settings, StringComparison.Ordinal);
+        Assert.Contains("importWorkspaceGeneration.Invalidate();", designer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GeometryOptionChange_InvalidatesEveryLoadedIdentityAndRequeuesByPolicy()
+    {
+        string settings = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Settings.cs"));
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+
+        Assert.Contains("int previousArcSegments", settings, StringComparison.Ordinal);
+        Assert.Contains("int currentArcSegments", settings, StringComparison.Ordinal);
+        Assert.Contains("await HandleFeatureArcSegmentsChangedAsync", settings, StringComparison.Ordinal);
+
+        Match rebuild = Regex.Match(
+            import,
+            "private async Task HandleFeatureArcSegmentsChangedAsync(?<body>.*?)" +
+            "private async void ReloadAndReprocessSelected",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(rebuild.Success);
+        Assert.Contains("RemovePartProcessing(fileNode);", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("SetPartNodeState(fileNode, KeyedBackgroundWorkState.Cancelled);", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("geometryBuildCache.Clear();", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("preserveCamera: true", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("CreateSettingsRebuildOrder", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("appSettings.ProcessAllPartsOnImport", rebuild.Value, StringComparison.Ordinal);
+        Assert.Contains("stage: \"Updating loaded parts\"", rebuild.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -227,8 +315,9 @@ public sealed class UiSurfaceContractTests
             "processAllPartsOnImportCheckBox.AccessibleDescription = preRenderToolTip",
             source,
             StringComparison.Ordinal);
-        Assert.Contains("later selections open faster", source, StringComparison.Ordinal);
-        Assert.Contains("session-cache memory", source, StringComparison.Ordinal);
+        Assert.Contains("without changing your selection", source, StringComparison.Ordinal);
+        Assert.Contains("completed results remain available while the files are loaded", source, StringComparison.Ordinal);
+        Assert.Contains("Memory use grows with the number and complexity", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -249,7 +338,103 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
-    public void GeometryProcessing_UsesBackgroundGenerationNominalPreviewAndSessionCache()
+    public void ReloadAndReprocess_IsPerNodeGuardedAndInvalidatedByWorkspaceRemoval()
+    {
+        string state = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.State.cs"));
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        string commands = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Commands.cs"));
+        string settings = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Settings.cs"));
+
+        Assert.Contains("KeyedRequestGeneration<FileNode> sourceReloadRequests", state, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.TryBegin(fileNode", import, StringComparison.Ordinal);
+        Assert.Contains("CanPublishSourceReload(fileNode, reloadGeneration)", import, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.Complete", import, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.Invalidate(fileNode)", File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.GeometryProcessing.cs")), StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.InvalidateAll();", import, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.InvalidateAll();", settings, StringComparison.Ordinal);
+        Assert.Contains("CanExecute = CanReloadAndReprocessSelected", commands, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.IsActive(fileNode)", commands, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProcessingCleanup_InvalidatesQueueFirstAndRollsBackOnlyExactCacheValue()
+    {
+        string processing = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.GeometryProcessing.cs"));
+        Match cleanup = Regex.Match(
+            processing,
+            "private void RemovePartProcessing(?<body>.*?)" +
+            "private void RemoveGeometryPreviewWork",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(cleanup.Success);
+        Assert.True(
+            cleanup.Value.IndexOf("partProcessingQueue.CancelAndRemove(fileNode)", StringComparison.Ordinal) <
+            cleanup.Value.IndexOf("geometryPreviews.TryRemove(fileNode", StringComparison.Ordinal));
+        Assert.True(
+            cleanup.Value.IndexOf("partProcessingQueue.CancelAndRemove(fileNode)", StringComparison.Ordinal) <
+            cleanup.Value.IndexOf("RemoveGeometryPreviewWork(fileNode", StringComparison.Ordinal));
+        Assert.Contains("context.CancellationToken.Register", processing, StringComparison.Ordinal);
+        Assert.Contains("RollBackUnpublishedGeometryCacheEntry", processing, StringComparison.Ordinal);
+        Assert.Contains("RemoveIfSameReference", processing, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.IsCurrent", processing, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BatchProgress_AggregatesOverlappingTicketsAndTerminalMappingIsShared()
+    {
+        string state = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.State.cs"));
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        string processing = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.GeometryProcessing.cs"));
+
+        Assert.Contains("KeyedBatchProgressLedger<FileNode> partBatchProgress", state, StringComparison.Ordinal);
+        Assert.Contains("partBatchProgress.Register", import, StringComparison.Ordinal);
+        Assert.Contains("GroupBy(ticket => new KeyedBatchWorkId<FileNode>", import, StringComparison.Ordinal);
+        Assert.Contains("TrackImportBatchTicketAsync", import, StringComparison.Ordinal);
+        Assert.Contains("partBatchProgress.TryComplete", import, StringComparison.Ordinal);
+        Assert.DoesNotContain("++importBatchVersion", import, StringComparison.Ordinal);
+        Assert.True(
+            import.Split("ResolvePartProcessingDisplayState(", StringSplitOptions.None).Length > 1);
+        Assert.True(
+            processing.Split("ResolvePartProcessingDisplayState(", StringSplitOptions.None).Length > 2);
+    }
+
+    [Fact]
+    public void GeometryProcessing_UsesKeyedBackgroundQueuePromptPreviewAndStableNodeCache()
     {
         string rendering = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
@@ -287,11 +472,15 @@ public sealed class UiSurfaceContractTests
             "UI",
             "Forms",
             "MainForm.State.cs"));
-        Assert.Contains("GenerationWorkCoordinator", state, StringComparison.Ordinal);
+        Assert.Contains("KeyedBackgroundWorkQueue<FileNode, GeometryWorkPayload>", state, StringComparison.Ordinal);
         Assert.Contains("BoundedLruCache", state, StringComparison.Ordinal);
-        Assert.Contains("RunLatestAsync", processing, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.Enqueue", processing, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.TryGetSucceeded", processing, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.TryGetCurrentSucceeded", processing, StringComparison.Ordinal);
         Assert.Contains("UnifiedProfileMeshBuilder.BuildNominal", processing, StringComparison.Ordinal);
-        Assert.Contains("geometryBuildSemaphore", processing, StringComparison.Ordinal);
+        Assert.Contains("maximumConcurrency: 1", state, StringComparison.Ordinal);
+        Assert.Contains("StartSelectedGeometryPreview", processing, StringComparison.Ordinal);
+        Assert.Contains("CancelAllGeometryPreviewWork", processing, StringComparison.Ordinal);
         Assert.Contains("SourceSnapshot?.Sha256", processing, StringComparison.Ordinal);
         Assert.Contains("DstvGeometryBuilder.AlgorithmVersion", processing, StringComparison.Ordinal);
         Assert.Contains("CanonicalWeight(presentation.CanonicalResult)", processing, StringComparison.Ordinal);
@@ -310,6 +499,8 @@ public sealed class UiSurfaceContractTests
             "bool fitFinalCamera = finalUpload.FitCamera && cameraFitPending;",
             processing,
             StringComparison.Ordinal);
+        Assert.Contains("CanPublishPartWork", processing, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.IsCurrent", processing, StringComparison.Ordinal);
 
         Match publish = Regex.Match(
             processing,
@@ -328,6 +519,38 @@ public sealed class UiSurfaceContractTests
             "CancelGeometryProcessing();",
             import,
             StringComparison.Ordinal);
+        Match finalize = Regex.Match(
+            import,
+            "private async Task FinalizeImportedNodesAsync(?<body>.*?)" +
+            "private async Task TrackImportBatchAsync",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(finalize.Success);
+        Assert.DoesNotContain(
+            "projectTreeView.SelectItem = node;",
+            finalize.Value,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "partProcessingQueue.TryGetSucceeded",
+            import,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "without first\n                // presenting PROCESSING",
+            import.Replace("\r\n", "\n", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Match load = Regex.Match(
+            import,
+            "private void LoadFileData(?<body>.*?)private void PopulateHeaderInspector",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(load.Success);
+        Assert.True(
+            load.Value.IndexOf("partProcessingQueue.TryGetSucceeded", StringComparison.Ordinal) <
+            load.Value.IndexOf("documentProcessingStateOverride = \"PROCESSING\"", StringComparison.Ordinal));
+        Assert.Contains(
+            "if (selectedProcessingIdentity is not null)",
+            rendering,
+            StringComparison.Ordinal);
+        Assert.Contains("bool canDrawSelectedGeometry", rendering, StringComparison.Ordinal);
+        Assert.Contains("showOverlayLines && canDrawSelectedGeometry", rendering, StringComparison.Ordinal);
         Assert.Contains(
             "headerizer = new Headerizer();",
             import,
@@ -359,9 +582,9 @@ public sealed class UiSurfaceContractTests
         Assert.DoesNotContain("DisplayApproximationStatement", import, StringComparison.Ordinal);
         Assert.Contains("DisplayModelReviewStatement", import, StringComparison.Ordinal);
         Assert.Contains("[NOT PROCESSED]", import, StringComparison.Ordinal);
-        Assert.Contains("[PROCESSING]", import, StringComparison.Ordinal);
-        Assert.Contains("[PROCESSING ERROR]", import, StringComparison.Ordinal);
-        Assert.Contains("[PROCESSING ERROR]", processing, StringComparison.Ordinal);
+        Assert.Contains("\"PROCESSING\"", processing, StringComparison.Ordinal);
+        Assert.Contains("\"PROCESSING ERROR\"", processing, StringComparison.Ordinal);
+        Assert.Contains("node.Text = $\"{fileNode.FileName} [{label}]\"", processing, StringComparison.Ordinal);
         Assert.DoesNotContain("[CACHED]", processing, StringComparison.Ordinal);
         Assert.Contains("documentProcessingStateOverride", status, StringComparison.Ordinal);
         Assert.Contains(

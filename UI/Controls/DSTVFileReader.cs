@@ -7,6 +7,7 @@ namespace DSTVER.UI.Controls
         private readonly List<(int Number, string Text)> allLines = new();
         private List<LineRow> visibleLines = new();
         private bool showLineNumbers = true;
+        private bool compactDensity;
 
         public event EventHandler<int>? LineSelected;
 
@@ -15,6 +16,7 @@ namespace DSTVER.UI.Controls
             InitializeComponent();
             linesListView.Resize += (_, _) => UpdateColumnWidths();
             FontChanged += (_, _) => UpdateResponsiveMetrics();
+            DpiChangedAfterParent += (_, _) => UpdateResponsiveMetrics();
             UpdateResponsiveMetrics();
         }
 
@@ -37,6 +39,7 @@ namespace DSTVER.UI.Controls
             linesListView.DataSource = null;
             lineDetailTextBox.Text = string.Empty;
             lineCountLabel.Text = "0 lines";
+            UpdateColumnWidths();
         }
 
         public void SetLineNumbersVisible(bool enabled)
@@ -62,10 +65,10 @@ namespace DSTVER.UI.Controls
 
         public void ApplyTheme(ThemePalette palette, bool compact)
         {
+            compactDensity = compact;
             UiStyler.ApplyTheme(this, palette, compact);
             BackColor = palette.Surface;
             UiStyler.ApplySectionChrome(searchPanel, palette, compact);
-            searchPanel.Margin = new Padding(8, 8, 8, 0);
             lineSearchLabel.ForeColor = palette.TextMuted;
             lineCountLabel.ForeColor = palette.TextMuted;
             detailHeaderLabel.ForeColor = palette.TextMuted;
@@ -156,13 +159,39 @@ namespace DSTVER.UI.Controls
                 Font,
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            int panelPadding = ScaleLogical(compactDensity ? 6 : 8);
+            int labelGap = ScaleLogical(compactDensity ? 3 : 4);
+            int inputHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                textHeight,
+                ScaleLogical(compactDensity ? 5 : 7),
+                ScaleLogical(compactDensity ? 34 : 38));
+            searchPanel.Padding = new Padding(panelPadding);
+            searchPanel.Margin = new Padding(panelPadding, panelPadding, panelPadding, 0);
+            lineSearchLabel.Margin = new Padding(0, 0, ScaleLogical(8), labelGap);
+            lineCountLabel.Margin = new Padding(ScaleLogical(8), 0, 0, labelGap);
+            lineSearchTextBox.Margin = new Padding(0, labelGap, 0, 0);
+            lineSearchTextBox.MinimumSize = new Size(ScaleLogical(80), inputHeight);
+            searchPanel.RowStyles[1].SizeType = SizeType.Absolute;
+            searchPanel.RowStyles[1].Height = inputHeight + lineSearchTextBox.Margin.Vertical;
+
+            int detailContentPadding = ScaleLogical(compactDensity ? 12 : 16);
+            detailHeaderLabel.Margin = new Padding(panelPadding, 0, panelPadding, 0);
+            lineDetailTextBox.Margin = new Padding(
+                panelPadding,
+                labelGap,
+                panelPadding,
+                panelPadding);
+            linesListView.Margin = new Padding(panelPadding);
+            int detailMargin = lineDetailTextBox.Margin.Vertical;
             layoutRoot.RowStyles[3].SizeType = SizeType.Absolute;
             layoutRoot.RowStyles[3].Height = Math.Max(
-                120,
-                UiLayoutMetrics.CalculateTextControlHeight(
+                ScaleLogical(120),
+                UiLayoutMetrics.CalculateOccupiedTextControlHeight(
                     textHeight * 5,
-                    verticalPadding: 10,
-                    minimumHeight: 120));
+                    contentPaddingVertical: detailContentPadding,
+                    externalMarginVertical: detailMargin,
+                    borderHeight: ScaleLogical(2),
+                    minimumHeight: ScaleLogical(120)));
             UpdateColumnWidths();
         }
 
@@ -170,8 +199,55 @@ namespace DSTVER.UI.Controls
         {
             AntdUI.Column numberColumn = linesListView.Columns[0];
             numberColumn.Visible = showLineNumbers;
-            numberColumn.Width = showLineNumbers ? "64" : "0";
+            if (!showLineNumbers)
+            {
+                numberColumn.Width = "0";
+                return;
+            }
+
+            string widestNumber = Math.Max(1, allLines.Count)
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
+            int measuredTextWidth = Math.Max(
+                TextRenderer.MeasureText(
+                    widestNumber,
+                    Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width,
+                TextRenderer.MeasureText(
+                    "#",
+                    Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width);
+            int width = CalculateLineNumberColumnWidth(
+                measuredTextWidth,
+                compactDensity,
+                DeviceDpi);
+            numberColumn.Width = width.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
+
+        internal static int CalculateLineNumberColumnWidth(
+            int measuredTextWidth,
+            bool compact,
+            int deviceDpi)
+        {
+            int dpi = Math.Max(96, deviceDpi);
+            int padding = ScaleLogicalForDpi(compact ? 18 : 24, dpi);
+            int minimumWidth = ScaleLogicalForDpi(compact ? 56 : 64, dpi);
+            return UiLayoutMetrics.CalculateTextControlWidth(
+                measuredTextWidth,
+                padding,
+                chromeWidth: 0,
+                minimumWidth);
+        }
+
+        private int ScaleLogical(int logicalPixels) =>
+            ScaleLogicalForDpi(logicalPixels, DeviceDpi);
+
+        private static int ScaleLogicalForDpi(int logicalPixels, int deviceDpi) =>
+            Math.Max(
+                1,
+                (int)Math.Ceiling(
+                    Math.Max(0, logicalPixels) * Math.Max(96, deviceDpi) / 96d));
 
         private sealed record LineRow(string Number, string Text, int SourceNumber);
     }
