@@ -117,6 +117,30 @@ public sealed class BoundedLruCacheTests
     }
 
     [Fact]
+    public void ConditionalRemoval_UsesReferenceIdentityAndPreservesNewerReplacement()
+    {
+        using var cache = new BoundedLruCache<string, TrackedValue>(
+            maximumItemCount: 2,
+            maximumByteWeight: 100);
+        var oldValue = new TrackedValue("old");
+        var equalNameButDifferentReference = new TrackedValue("old");
+        var newValue = new TrackedValue("new");
+        cache.Set("part", oldValue, 10);
+
+        Assert.False(cache.RemoveIfSameReference("part", equalNameButDifferentReference));
+        Assert.True(cache.TryGet("part", out TrackedValue preservedOld));
+        Assert.Same(oldValue, preservedOld);
+
+        cache.Set("part", newValue, 12);
+        Assert.False(cache.RemoveIfSameReference("part", oldValue));
+        Assert.True(cache.TryGet("part", out TrackedValue preservedNew));
+        Assert.Same(newValue, preservedNew);
+
+        Assert.True(cache.RemoveIfSameReference("part", newValue));
+        Assert.False(cache.Contains("part"));
+    }
+
+    [Fact]
     public void ConcurrentReadsAndWritesStayWithinBothBounds()
     {
         var evictions = new ConcurrentQueue<int>();

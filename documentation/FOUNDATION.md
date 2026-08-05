@@ -45,10 +45,12 @@ release-certification flag remains false pending the independent external-reader
 per-feature dimension gates.
 9. Legacy export implementation (not a certified route):
 `Core/Export/MeshIO.cs`.
-10. Responsive presentation coordination and bounded session reuse:
-`UI/Forms/MainForm.GeometryProcessing.cs`, `Core/Execution/GenerationWorkCoordinator.cs`,
-and `Core/Execution/BoundedLruCache.cs`. Detailed topology remains a CPU worker operation;
-OpenGL upload remains on the UI/GL thread.
+10. Responsive, selection-independent presentation coordination and session reuse:
+`UI/Forms/MainForm.GeometryProcessing.cs`, `Core/Execution/KeyedBackgroundWorkQueue.cs`,
+and `Core/Execution/BoundedLruCache.cs`. A keyed entry retains the authoritative result for
+each loaded source/options identity, while the enlarged bounded LRU provides secondary
+cross-node reuse. Detailed topology remains a single-lane CPU worker operation; short nominal
+preview preparation runs independently, and OpenGL upload remains on the UI/GL thread.
 
 ## Code-backed parsing contract
 
@@ -100,8 +102,10 @@ stock plus source overlays and emits `VALIDATED-SOLID-PREVIEW-BLOCKED`.
 8. Additional plane definitions `E0`-`E9` are parsed and used by plane-scoped marking blocks.
 9. Build warnings include all parse warnings plus geometry-stage warnings.
 10. A nominal coherent profile may be displayed while detailed geometry builds in the background.
-It is never treated as processed geometry and cannot enter the beta export routes. Completed
-detailed geometry is reused from a SHA/options/version keyed, bounded session cache.
+It is never treated as processed geometry and cannot enter the beta export routes. Multi-part
+work is independent of tree selection, and completed detailed geometry is retained for each
+loaded SHA/options/pipeline identity. A 64-entry/768 MiB LRU is a secondary reuse layer and does
+not revoke a loaded node's authoritative retained result.
 
 ## Test-backed guarantees in repo
 

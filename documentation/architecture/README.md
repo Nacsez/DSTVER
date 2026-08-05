@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Last updated: 2026-07-25
+Last updated: 2026-08-04
 
 Architecture decision records (ADRs) capture decisions that affect certification,
 interoperability, packaging, or long-lived public contracts.
@@ -10,6 +10,7 @@ interoperability, packaging, or long-lived public contracts.
 | [ADR-0001](ADR-0001-canonical-solid-engine.md) | Accepted for beta | Continue the managed prismatic topology path; do not adopt OCCT or claim production STEP until the evidence gate passes. |
 | [ADR-0002](ADR-0002-topology-gated-beta-mesh-exchange.md) | Accepted for public-beta display export | Gate beta STL/faceted STEP on one immutable closed-manifold mesh and identify both as reasonable display/visualization approximations. |
 | [ADR-0003](ADR-0003-responsive-geometry-presentation.md) | Accepted for public beta | Preserve the validated topology algorithm while presenting nominal geometry immediately, processing detailed geometry off-thread, and reusing bounded session results. |
+| [ADR-0004](ADR-0004-selection-independent-part-processing.md) | Accepted for public beta | Make multi-part work independent of tree selection, retain one authoritative result per loaded identity, and publish only identity/revision-safe previews or detailed results. |
 
 An accepted ADR can be superseded by a later ADR, but must not be silently rewritten
 after implementation depends on it.

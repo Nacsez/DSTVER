@@ -2,6 +2,7 @@
 using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Execution;
 using DSTVER.Core.Export;
@@ -43,11 +44,17 @@ namespace DSTVER.UI.Forms
         private bool geometryBuildInProgress;
         private GeometryPreviewUpload? pendingGeometryPreview;
         private GeometryFinalUpload? pendingGeometryUpload;
-        private readonly GenerationWorkCoordinator geometryWorkCoordinator;
+        private readonly KeyedBackgroundWorkQueue<FileNode, GeometryWorkPayload> partProcessingQueue;
         private readonly BoundedLruCache<string, GeometryPresentationBuild> geometryBuildCache;
-        private readonly SemaphoreSlim geometryBuildSemaphore = new(1, 1);
+        private readonly ConcurrentDictionary<FileNode, GeometryProcessingPreview> geometryPreviews = new();
+        private readonly ConcurrentDictionary<FileNode, GeometryPreviewWork> geometryPreviewWork = new();
+        private readonly ImportWorkspaceGeneration importWorkspaceGeneration = new();
+        private readonly KeyedRequestGeneration<FileNode> sourceReloadRequests = new();
+        private readonly KeyedBatchProgressLedger<FileNode> partBatchProgress = new();
         private bool mainFormClosing;
-        private CancellationTokenSource? importBatchProcessingCancellation;
+        private string activePartBatchStage = "Processing imported parts";
+        private string activePartBatchMessage = "Background processing";
+        private string activePartBatchCompletion = "Import processing";
         private bool glInitialized;
         private bool cameraFitPending = true;
         private bool preserveCameraOnNextGeometryBuild;
@@ -58,6 +65,7 @@ namespace DSTVER.UI.Forms
         private OrientationCubePointerPress? orientationCubePress;
 
         private string selectedFilePath = string.Empty;
+        private string? selectedProcessingIdentity;
         private string appConfigPath = string.Empty;
         private AppSettings appSettings;
         private ThemePalette palette;
@@ -93,11 +101,12 @@ namespace DSTVER.UI.Forms
 
         public MainForm()
         {
-            geometryWorkCoordinator = new GenerationWorkCoordinator(
-                new DebugExecutionLogSink());
+            partProcessingQueue = new KeyedBackgroundWorkQueue<FileNode, GeometryWorkPayload>(
+                maximumConcurrency: 1);
+            partProcessingQueue.StateChanged += HandlePartProcessingStateChanged;
             geometryBuildCache = new BoundedLruCache<string, GeometryPresentationBuild>(
-                maximumItemCount: 8,
-                maximumByteWeight: 256L * 1024L * 1024L,
+                maximumItemCount: 64,
+                maximumByteWeight: 768L * 1024L * 1024L,
                 onEvicted: LogGeometryCacheEviction,
                 comparer: StringComparer.Ordinal);
             cameraController = new CameraController();

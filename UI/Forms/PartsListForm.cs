@@ -48,6 +48,7 @@ namespace DSTVER.UI.Forms
         private int dragSelectionAnchorRow = -1;
         private int dragSelectionLastRow = -1;
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
+        private bool updatingResponsiveLayout;
 
         public event Action<string>? FileImported;
         public event Action<IReadOnlyList<string>>? FilesImported;
@@ -141,7 +142,8 @@ namespace DSTVER.UI.Forms
                 Height = 52,
                 Padding = new Padding(8),
                 WrapContents = false,
-                FlowDirection = FlowDirection.LeftToRight
+                FlowDirection = FlowDirection.LeftToRight,
+                AutoScroll = true
             };
             var importButton = CreateCommandButton("Import selected", primary: true);
             columnsButton = CreateCommandButton("Columns");
@@ -160,7 +162,14 @@ namespace DSTVER.UI.Forms
             columnsMenu = new ContextMenuStrip { ShowImageMargin = false };
             columnsButton.Click += (_, _) => columnsMenu.Show(columnsButton, new Point(0, columnsButton.Height));
 
-            bannerLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 4, 12, 4) };
+            bannerLabel = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 4, 12, 4),
+                AutoEllipsis = false,
+                UseMnemonic = false
+            };
             bannerPanel = new Panel { Dock = DockStyle.Top, Height = 32, Visible = false };
             bannerPanel.Controls.Add(bannerLabel);
             bannerTimer = new System.Windows.Forms.Timer { Interval = 2800 };
@@ -211,7 +220,9 @@ namespace DSTVER.UI.Forms
                 Dock = DockStyle.Fill,
                 Text = "Total parts: 0    Showing: 0",
                 TextAlign = ContentAlignment.MiddleLeft,
-                Margin = Padding.Empty
+                Margin = Padding.Empty,
+                AutoEllipsis = false,
+                UseMnemonic = false
             };
             footerSelectionLabel = new Label
             {
@@ -219,7 +230,9 @@ namespace DSTVER.UI.Forms
                 Dock = DockStyle.Fill,
                 Text = "Selected: 0",
                 TextAlign = ContentAlignment.MiddleRight,
-                Margin = Padding.Empty
+                Margin = Padding.Empty,
+                AutoEllipsis = false,
+                UseMnemonic = false
             };
             var footerLayout = new TableLayoutPanel
             {
@@ -262,9 +275,15 @@ namespace DSTVER.UI.Forms
             LoadParts();
             Shown += (_, _) =>
             {
+                // Re-measure after the native handle has its actual monitor DPI.
+                ApplyStyling();
                 SynchronizeFilterLayout(force: true);
                 filterLayoutTimer.Start();
             };
+            Resize += (_, _) => ApplyResponsiveLayout(
+                ThemeManager.GetContext(appSettings),
+                ensureHeaders: false);
+            DpiChanged += (_, _) => ApplyStyling();
             FormClosing += PartsListForm_FormClosing;
         }
 
@@ -701,23 +720,13 @@ namespace DSTVER.UI.Forms
             if (partsGridView.ScrollBar.ShowX &&
                 location.Y >= partsGridView.ClientSize.Height - partsGridView.ScrollBar.SIZE) return -1;
 
-            int low = 1;
-            int high = visibleRows.Count;
-            int verticalOffset = partsGridView.ScrollBar.ValueY;
-            while (low <= high)
-            {
-                int row = low + ((high - low) / 2);
-                Rectangle rowRectangle = partsGridView.CellRectangle(row, 0);
-                if (rowRectangle.IsEmpty) return -1;
-
-                int top = rowRectangle.Top - verticalOffset;
-                int bottom = rowRectangle.Bottom - verticalOffset;
-                if (location.Y < top) high = row - 1;
-                else if (location.Y >= bottom) low = row + 1;
-                else return row;
-            }
-
-            return -1;
+            // AntdUI 2.4.3 reports CellRectangle in scroll-adjusted client
+            // coordinates. Applying ScrollBar.ValueY again skips ahead by the
+            // scroll distance and breaks drag selection below the first page.
+            return PartsListViewLogic.HitTestScrollAdjustedRow(
+                location.Y,
+                visibleRows.Count,
+                row => partsGridView.CellRectangle(row, 0));
         }
 
         private void ResetDragSelection()
@@ -826,6 +835,8 @@ namespace DSTVER.UI.Forms
             bannerPanel.BackColor = isError ? palette.DangerBackground : palette.SuccessBackground;
             bannerLabel.ForeColor = isError ? palette.Danger : palette.Success;
             bannerPanel.Visible = true;
+            toolTip.SetToolTip(bannerLabel, bannerLabel.Text);
+            UpdateBannerHeight(ThemeManager.GetContext(appSettings));
             bannerTimer.Stop();
             bannerTimer.Start();
         }
@@ -853,16 +864,18 @@ namespace DSTVER.UI.Forms
             partsGridView.RowSelectedFore = palette.TextPrimary;
             partsGridView.CellFocusedBg = palette.Selection;
             partsGridView.CellFocusedBorder = palette.Focus;
-            int textHeight = TextRenderer.MeasureText(
-                "Ag",
-                theme.CreateFont(),
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            int textHeight = Math.Max(
+                partsGridView.Font.Height,
+                TextRenderer.MeasureText(
+                    "Ag",
+                    partsGridView.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
             int rowHeight = Math.Max(
-                theme.Compact ? palette.CompactRowHeight : palette.RowHeight,
-                textHeight + (theme.Compact ? 6 : 10));
+                ScaleLogical(theme.Compact ? palette.CompactRowHeight : palette.RowHeight),
+                textHeight + ScaleLogical(theme.Compact ? 6 : 10));
             partsGridView.RowHeight = rowHeight;
-            partsGridView.RowHeightHeader = rowHeight + (theme.Compact ? 6 : 8);
+            partsGridView.RowHeightHeader = rowHeight + ScaleLogical(theme.Compact ? 6 : 8);
             UiStyler.ApplyToolStripTheme(columnsMenu, palette, theme.Compact);
 
             partsPathBar.BackColor = palette.Chrome;
@@ -899,34 +912,183 @@ namespace DSTVER.UI.Forms
                 input.BorderActive = palette.Focus;
                 input.Radius = theme.Compact ? 4 : 6;
             }
-            int controlHeight = Math.Max(36, textHeight + 14);
-            int browseIconPixels = browseHasIcon ? browsePartsPathButton.IconSize.Height : 0;
-            int pathControlHeight = Math.Max(
-                controlHeight,
-                browseIconPixels + (theme.Compact ? 8 : 10));
-            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
-            {
-                int width = Math.Max(124, TextRenderer.MeasureText(button.Text, button.Font).Width + 28);
-                button.Size = new Size(width, controlHeight);
-            }
-            commandStrip.Height = controlHeight + 20;
-            foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
-                separator.Height = Math.Max(20, controlHeight - 8);
-            partsPathBar.Height = pathControlHeight + 18;
-            partsPathInput.Height = pathControlHeight;
-            int browseWidth = browseHasIcon
-                ? pathControlHeight
-                : Math.Max(88, TextRenderer.MeasureText(
-                    browsePartsPathButton.Text,
-                    browsePartsPathButton.Font).Width + 24);
-            partsPathBar.ColumnStyles[2].Width = browseWidth + 8;
-            browsePartsPathButton.Size = new Size(browseWidth, pathControlHeight);
-            refreshButton.Height = pathControlHeight;
-            refreshButton.Width = Math.Max(104, TextRenderer.MeasureText(refreshButton.Text, refreshButton.Font).Width + 28);
-            footerPanel.Height = Math.Max(theme.Compact ? 28 : 32, textHeight + 8);
-            filterPanel.Height = Math.Max(controlHeight, filterControls.Values.DefaultIfEmpty().Max(input => input?.Height ?? 0)) + 16;
-            EnsureHeadersFit();
+            ApplyResponsiveLayout(theme, ensureHeaders: true, browseHasIcon);
         }
+
+        private void ApplyResponsiveLayout(
+            ThemeContext theme,
+            bool ensureHeaders,
+            bool? browseHasIconOverride = null)
+        {
+            if (updatingResponsiveLayout || IsDisposed) return;
+
+            updatingResponsiveLayout = true;
+            try
+            {
+                int textHeight = Math.Max(
+                    Font.Height,
+                    TextRenderer.MeasureText(
+                        "Ag",
+                        Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
+                int controlVerticalInset = ScaleLogical(theme.Compact ? 5 : 7);
+                int controlHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                    textHeight,
+                    controlVerticalInset,
+                    ScaleLogical(theme.Compact ? 34 : 38));
+                int horizontalInset = ScaleLogical(theme.Compact ? 12 : 14);
+                int commandGap = ScaleLogical(theme.Compact ? 6 : 8);
+                int stripHorizontalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                int stripVerticalPadding = ScaleLogical(theme.Compact ? 5 : 7);
+                commandStrip.Padding = new Padding(
+                    stripHorizontalPadding,
+                    stripVerticalPadding,
+                    stripHorizontalPadding,
+                    stripVerticalPadding);
+
+                foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
+                {
+                    Size measured = TextRenderer.MeasureText(
+                        string.IsNullOrWhiteSpace(button.Text) ? " " : button.Text,
+                        button.Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    int width = UiLayoutMetrics.CalculateTextControlWidth(
+                        measured.Width,
+                        horizontalInset * 2,
+                        2,
+                        ScaleLogical(theme.Compact ? 108 : 124));
+                    button.AutoEllipsis = false;
+                    button.MinimumSize = new Size(width, controlHeight);
+                    button.Size = button.MinimumSize;
+                    button.Margin = new Padding(0, 0, commandGap, 0);
+                }
+
+                foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
+                {
+                    separator.Height = Math.Max(ScaleLogical(20), controlHeight - ScaleLogical(8));
+                    VerticalCenterInsets center = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                        controlHeight,
+                        separator.Height);
+                    separator.Margin = new Padding(
+                        ScaleLogical(4),
+                        center.Top,
+                        ScaleLogical(12),
+                        center.Bottom);
+                }
+
+                int occupiedStripWidth = commandStrip.Controls.Cast<Control>()
+                    .Sum(control => control.Width + control.Margin.Horizontal) +
+                    commandStrip.Padding.Horizontal;
+                bool needsHorizontalScroll = occupiedStripWidth > Math.Max(1, ClientSize.Width);
+                commandStrip.Height = controlHeight + commandStrip.Padding.Vertical +
+                    (needsHorizontalScroll ? SystemInformation.HorizontalScrollBarHeight : 0);
+
+                int browseIconPixels = browseHasIconOverride == true ||
+                    (browseHasIconOverride is null && browsePartsPathButton.Icon is not null)
+                        ? browsePartsPathButton.IconSize.Height
+                        : 0;
+                int pathControlHeight = Math.Max(
+                    controlHeight,
+                    browseIconPixels + ScaleLogical(theme.Compact ? 8 : 10));
+                int pathHorizontalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                int pathVerticalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                partsPathBar.Padding = new Padding(
+                    pathHorizontalPadding,
+                    pathVerticalPadding,
+                    pathHorizontalPadding,
+                    pathVerticalPadding);
+                partsPathBar.Height = pathControlHeight + partsPathBar.Padding.Vertical;
+                partsPathInput.Height = pathControlHeight;
+                partsPathInput.Margin = new Padding(0, 0, commandGap, 0);
+                Label? pathLabel = partsPathBar.Controls.OfType<Label>().FirstOrDefault();
+                if (pathLabel is not null)
+                {
+                    pathLabel.MinimumSize = new Size(0, textHeight);
+                    pathLabel.Margin = new Padding(0, 0, ScaleLogical(12), 0);
+                }
+
+                int browseWidth = browseIconPixels > 0
+                    ? Math.Max(pathControlHeight, browseIconPixels + (horizontalInset * 2))
+                    : UiLayoutMetrics.CalculateTextControlWidth(
+                        MeasureSingleLineWidth(browsePartsPathButton.Text, browsePartsPathButton.Font),
+                        horizontalInset * 2,
+                        2,
+                        ScaleLogical(88));
+                browsePartsPathButton.Margin = new Padding(0, 0, commandGap, 0);
+                browsePartsPathButton.MinimumSize = new Size(browseWidth, pathControlHeight);
+                browsePartsPathButton.Size = browsePartsPathButton.MinimumSize;
+                partsPathBar.ColumnStyles[2].Width = browseWidth + browsePartsPathButton.Margin.Horizontal;
+
+                int refreshWidth = UiLayoutMetrics.CalculateTextControlWidth(
+                    MeasureSingleLineWidth(refreshButton.Text, refreshButton.Font),
+                    horizontalInset * 2,
+                    2,
+                    ScaleLogical(104));
+                refreshButton.MinimumSize = new Size(refreshWidth, pathControlHeight);
+                refreshButton.Size = refreshButton.MinimumSize;
+
+                foreach (AntdUI.Input input in filterControls.Values)
+                {
+                    input.Height = controlHeight;
+                }
+                filterPanel.Height = controlHeight + (ScaleLogical(theme.Compact ? 6 : 8) * 2);
+
+                int footerVerticalPadding = ScaleLogical(theme.Compact ? 3 : 4);
+                int footerHorizontalPadding = ScaleLogical(theme.Compact ? 8 : 10);
+                footerPanel.Padding = new Padding(
+                    footerHorizontalPadding,
+                    footerVerticalPadding,
+                    footerHorizontalPadding,
+                    footerVerticalPadding);
+                footerSummaryLabel.MinimumSize = new Size(0, textHeight);
+                footerSelectionLabel.MinimumSize = new Size(0, textHeight);
+                footerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                    textHeight,
+                    footerVerticalPadding,
+                    ScaleLogical(theme.Compact ? 28 : 32));
+
+                UpdateBannerHeight(theme);
+                SynchronizeFilterLayout(force: true);
+                if (ensureHeaders) EnsureHeadersFit();
+            }
+            finally
+            {
+                updatingResponsiveLayout = false;
+            }
+        }
+
+        private void UpdateBannerHeight(ThemeContext theme)
+        {
+            int horizontalPadding = ScaleLogical(theme.Compact ? 10 : 12);
+            int verticalPadding = ScaleLogical(theme.Compact ? 4 : 6);
+            bannerLabel.Padding = new Padding(
+                horizontalPadding,
+                verticalPadding,
+                horizontalPadding,
+                verticalPadding);
+            int availableTextWidth = Math.Max(1, ClientSize.Width - bannerLabel.Padding.Horizontal);
+            Size measured = TextRenderer.MeasureText(
+                string.IsNullOrEmpty(bannerLabel.Text) ? " " : bannerLabel.Text,
+                bannerLabel.Font,
+                new Size(availableTextWidth, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            bannerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                Math.Max(measured.Height, bannerLabel.Font.Height),
+                verticalPadding,
+                ScaleLogical(theme.Compact ? 30 : 34));
+        }
+
+        private static int MeasureSingleLineWidth(string? text, Font font) => TextRenderer.MeasureText(
+            string.IsNullOrWhiteSpace(text) ? " " : text,
+            font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
+
+        private int ScaleLogical(int value) => Math.Max(
+            1,
+            (int)Math.Ceiling(value * Math.Max(96, DeviceDpi) / 96f));
 
         private static void ApplyButtonTheme(AntdUI.Button button, ThemeContext theme)
         {
@@ -947,6 +1109,7 @@ namespace DSTVER.UI.Forms
             Size = new Size(124, 36),
             Margin = new Padding(0, 0, 8, 0),
             Radius = 6,
+            AutoEllipsis = false,
             Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default
         };
 

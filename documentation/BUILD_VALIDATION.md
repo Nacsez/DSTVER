@@ -116,26 +116,32 @@ Without a custom path, opt-in logs are written below the operating-system tempor
 Use the focused [`UI validation checklist`](UI_VALIDATION_CHECKLIST.md) for the complete
 System/Light/Dark/High Contrast state matrix and screenshot naming guidance.
 
-Run the release candidate at 100%, 150%, and 200% display scaling with UI fonts
-8, 13, and 18 point in both Comfortable and Compact density. At minimum,
+Run the release candidate at 100%, 150%, and 200% display scaling with every supported UI font
+from 8 through 18 point in both Comfortable and Compact density. Include a live
+18-Comfortable -> 8-Compact -> 18-Comfortable transition. At minimum,
 default, and maximized window sizes, verify:
 
 - command captions are complete or the whole command is moved into ribbon overflow;
 - Overlays is the only X-ray/overlay control, its checked state follows `Ctrl+H`, and
   turning it off restores the last solid render mode, including after restarting the
   application while Overlays is active;
-- all four viewport HUD rows are separate, with a long selected filename safely constrained;
+- all four viewport HUD rows are separate, with a long selected filename wrapped and readable;
 - Header Info, DSTV, and Export tab captions remain complete, including when tabs use multiple rows;
 - the DSTV search label/count never overlaps its full-width query field;
-- Settings rows/footer/preview and Parts List banners, filters, rows, and headers do not clip;
+- Settings rows/footer/preview, Command Search shortcuts, DSTV line numbers, Parts List alerts,
+  filters, rows, headers, and both status/progress-bar rows do not clip; constrained content is
+  reachable by wrapping or scrolling;
 - Reprocess retains the current camera angle, target, and zoom, while Reset View alone
   restores the home orientation and fitted zoom.
 - on a cold HEB/I-section selection, a coherent nominal profile appears first, the status-bar
   geometry progress indicator continues animating, and orbit/resize/render-mode/file-selection
   input remains responsive until the detailed shape replaces it;
-- after switching to another part and back, the prior detailed shape returns from the session
-  cache without another multi-second build; Reprocess still performs an intentional
-  rebuild;
+- with at least 12 imported parts pre-rendering, the tree selection remains under user control,
+  footer completed/total progress stays visible, and selecting a queued part promptly shows its
+  nominal preview;
+- after selecting every processed part twice, each prior detailed shape returns from its
+  retained loaded-part result without a `PROCESSED -> PROCESSING -> PROCESSED` transition or
+  another CPU build; Reprocess still performs an intentional rebuild of only that part;
 - Inspection Shaded, Neutral Flat, Face Orientation, and Inspection Bands separate adjacent
   faces in both light and dark themes. Face Orientation follows surface normals rather than
   producing a position-radial splash;

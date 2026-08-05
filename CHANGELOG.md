@@ -7,6 +7,11 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Added
 
+- A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
+  revision-safe publication, prompt foreground nominal previews, and completed/total footer
+  progress for opt-in pre-render batches.
+- Responsive layout regression coverage across every supported 8-18 pt font, Compact and
+  Comfortable density, and representative 100%, 150%, and 200% DPI metrics.
 - A persisted command-icon display setting with None, Small (approximately two-thirds of text
   height), and Large (approximately one-and-a-half times text height) options, plus a live
   settings preview and DPI/font-relative layout sizing.
@@ -51,6 +56,16 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Changed
 
+- Alerts, Parts List banners/footer/filters, the main status/progress area, Settings, Command
+  Search, the DSTV inspector, export descriptions, and viewport HUD now derive their occupied
+  sizes from measured text and wrap or scroll constrained content instead of clipping it.
+- Ribbon buttons and separators are vertically centered as a complete icon/text block and can
+  shrink again after a larger font pass; the dedicated compact-command-bar setting now affects
+  ribbon metrics.
+- Pre-render batches no longer drive tree selection or cancel work when the user navigates.
+  Selecting a retained processed part binds it directly without an intermediate `PROCESSING`
+  state, while Remove, Clear All, Reprocess, identity changes, and shutdown clean up their
+  corresponding work.
 - Command icons now keep a vertically centered icon/text block and retain their PNG in normal,
   hover, toggled, and disabled states; Reprocess uses the reviewed reset/refresh artwork.
 - The AntdUI Parts List restores unmodified click-drag selection of contiguous rows while

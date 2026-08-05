@@ -17,18 +17,95 @@ namespace DSTVER.UI.Forms
         // key so a session cache hit cannot revive stale topology.
         private const string GeometryCacheSchemaVersion = "dstver-display-geometry-v3";
 
-        private void QueueGeometryProcessing(bool forceRebuild = false)
+        private KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>? QueueGeometryProcessing(
+            bool forceRebuild = false)
         {
-            if (loadedPart is null || currentParseResult is null || mainFormClosing)
+            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode ||
+                fileNode.SourceSnapshot is null ||
+                mainFormClosing)
             {
-                return;
+                return null;
             }
 
-            DstvPartModel part = loadedPart;
-            DstvParseResult parseResult = currentParseResult;
-            int headerSignature = CalculateHeaderSignature();
+            KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload> ticket =
+                QueuePartProcessing(fileNode, forceRebuild);
+            if (forceRebuild ||
+                !string.Equals(selectedProcessingIdentity, ticket.Identity, StringComparison.Ordinal))
+            {
+                CancelGeometryProcessing();
+                selectedProcessingIdentity = ticket.Identity;
+                currentGeometryResult = null;
+                currentCanonicalResult = null;
+                currentDocumentStatus = null;
+                documentProcessingStateOverride = "PROCESSING";
+                geometryBuildInProgress = true;
+                int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                    appSettings.FeatureArcSegments);
+                requestedGeometryHeaderSignature = loadedPart is null
+                    ? int.MinValue
+                    : CalculatePartHeaderSignature(loadedPart, arcSegments);
+                StartSelectedGeometryPreview(
+                    fileNode,
+                    ticket.Identity,
+                    ticket.Revision);
+                if (partProcessingQueue.TryGetSnapshot(fileNode, out var snapshot))
+                {
+                    ApplyPartProcessingState(snapshot);
+                }
+            }
+
+            return ticket;
+        }
+
+        private KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload> QueuePartProcessing(
+            FileNode fileNode,
+            bool forceRebuild = false)
+        {
+            SourceSnapshot snapshot = fileNode.SourceSnapshot ??
+                throw new InvalidOperationException("A file must have an immutable source snapshot before processing.");
             int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
+            string workIdentity = PartProcessingIdentity.Create(snapshot.Sha256, arcSegments);
+
+            KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload> ticket =
+                partProcessingQueue.Enqueue(
+                    fileNode,
+                    workIdentity,
+                    context => BuildPartProcessingPayload(
+                        fileNode,
+                        snapshot,
+                        arcSegments,
+                        forceRebuild,
+                        context),
+                    force: forceRebuild);
+
+            WriteGeometryDiagnostic(
+                "[DSTV-PART-PROCESSING-QUEUED] " +
+                $"File={fileNode.FileName}; Identity={workIdentity}; Revision={ticket.Revision}; " +
+                $"ForceRebuild={forceRebuild}");
+            return ticket;
+        }
+
+        private GeometryWorkPayload BuildPartProcessingPayload(
+            FileNode fileNode,
+            SourceSnapshot snapshot,
+            int arcSegments,
+            bool forceRebuild,
+            KeyedBackgroundWorkContext<FileNode> context)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            GeometryProcessingPreview preview = GetOrCreateGeometryPreview(
+                    fileNode,
+                    snapshot,
+                    arcSegments,
+                    context.Identity,
+                    context.Revision)
+                .GetAwaiter()
+                .GetResult();
+            DstvParseResult parseResult = preview.ParseResult;
+            DstvPartModel part = preview.Part;
+            context.CancellationToken.ThrowIfCancellationRequested();
+
             ICanonicalSolidEngine? canonicalEngine = canonicalEngineRegistry.TryResolve(
                 part.Header.StCodeProfile,
                 out ICanonicalSolidEngine resolvedEngine)
@@ -38,243 +115,406 @@ namespace DSTVER.UI.Forms
                 part,
                 arcSegments,
                 canonicalEngine?.AlgorithmVersion);
-            long requestVersion = checked(++geometryRequestVersion);
-
-            requestedGeometryHeaderSignature = headerSignature;
-            geometryBuildInProgress = true;
-            geometryDirty = true;
-            currentCanonicalResult = null;
-            currentGeometryResult = null;
-            currentDocumentStatus = null;
-            documentProcessingStateOverride = "PROCESSING";
-            pendingGeometryUpload = null;
+            int headerSignature = preview.HeaderSignature;
+            context.CancellationToken.ThrowIfCancellationRequested();
 
             if (!forceRebuild &&
-                geometryBuildCache.TryGet(
-                    cacheKey,
-                    out GeometryPresentationBuild cachedPresentation))
+                geometryBuildCache.TryGet(cacheKey, out GeometryPresentationBuild cached))
             {
-                pendingGeometryPreview = null;
-                pendingGeometryUpload = new GeometryFinalUpload(
-                    requestVersion,
-                    headerSignature,
-                    cachedPresentation,
-                    FromCache: true,
-                    FitCamera: cameraFitPending);
-                ShowGeometryProgress(
-                    "Loading cached geometry",
-                    "Detailed geometry is already processed; preparing the viewport.");
-                if (projectTreeView.SelectItem is AntdUI.TreeItem cachedNode &&
-                    cachedNode.Tag is FileNode cachedFile)
-                {
-                    cachedNode.Text = $"{cachedFile.FileName} [PROCESSING]";
-                }
-
                 WriteGeometryDiagnostic(
-                    "[DSTV-GEOMETRY-CACHE-HIT-UI] " +
-                    $"Request={requestVersion}; CacheKey={cacheKey}; " +
-                    $"Vertices={cachedPresentation.Geometry.SolidMesh.Vertices.Count}; " +
-                    $"Triangles={cachedPresentation.Geometry.SolidMesh.Triangles.Count / 3}");
-                RefreshCommandStates();
-                glControl.Invalidate();
-                return;
+                    "[DSTV-GEOMETRY-CACHE-HIT] " +
+                    $"File={fileNode.FileName}; Identity={context.Identity}; " +
+                    $"Revision={context.Revision}; CacheKey={cacheKey}");
+                return new GeometryWorkPayload(
+                    parseResult,
+                    part,
+                    headerSignature,
+                    cacheKey,
+                    cached,
+                    FromCache: true);
             }
 
+            GeometryPresentationBuild presentation = BuildGeometryPresentation(
+                parseResult,
+                part,
+                canonicalEngine,
+                arcSegments,
+                context.CancellationToken);
+            context.CancellationToken.ThrowIfCancellationRequested();
+
+            long byteWeight = EstimateGeometryByteWeight(presentation);
+            CacheSetResult cacheResult = geometryBuildCache.Set(
+                cacheKey,
+                presentation,
+                byteWeight);
+            if (cacheResult is not CacheSetResult.RejectedOversized)
+            {
+                // Keep this registration alive through KeyedBackgroundWorkQueue's final
+                // cancellation/current-entry checks. Removal can happen after this factory
+                // returns but before the queue atomically retains its value; in that window
+                // there is no payload for RemovePartProcessing to discover.
+                _ = context.CancellationToken.Register(
+                    () => RollBackUnpublishedGeometryCacheEntry(
+                        cacheKey,
+                        presentation,
+                        fileNode,
+                        context.Identity,
+                        context.Revision,
+                        "work cancellation"));
+            }
+
+            if (!partProcessingQueue.IsCurrent(
+                    fileNode,
+                    context.Identity,
+                    context.Revision))
+            {
+                RollBackUnpublishedGeometryCacheEntry(
+                    cacheKey,
+                    presentation,
+                    fileNode,
+                    context.Identity,
+                    context.Revision,
+                    "stale revision after cache store");
+                throw new OperationCanceledException(
+                    "Geometry work was superseded after its cache store.",
+                    context.CancellationToken);
+            }
+            context.CancellationToken.ThrowIfCancellationRequested();
+            WriteGeometryDiagnostic(
+                "[DSTV-GEOMETRY-CACHE-STORE] " +
+                $"File={fileNode.FileName}; Identity={context.Identity}; Revision={context.Revision}; " +
+                $"Result={cacheResult}; Bytes={byteWeight}; Entries={geometryBuildCache.Count}; " +
+                $"CacheBytes={geometryBuildCache.CurrentByteWeight}; CacheKey={cacheKey}");
+            return new GeometryWorkPayload(
+                parseResult,
+                part,
+                headerSignature,
+                cacheKey,
+                presentation,
+                FromCache: false);
+        }
+
+        private Task<GeometryProcessingPreview> GetOrCreateGeometryPreview(
+            FileNode fileNode,
+            SourceSnapshot snapshot,
+            int arcSegments,
+            string identity,
+            long revision)
+        {
+            while (true)
+            {
+                if (geometryPreviewWork.TryGetValue(fileNode, out GeometryPreviewWork? existing) &&
+                    existing.Revision == revision &&
+                    string.Equals(existing.Identity, identity, StringComparison.Ordinal))
+                {
+                    return existing.Completion;
+                }
+
+                var cancellation = new CancellationTokenSource();
+                Task<GeometryProcessingPreview> completion = Task.Run(
+                    () => CreateGeometryPreview(
+                        snapshot,
+                        arcSegments,
+                        identity,
+                        revision,
+                        cancellation.Token),
+                    CancellationToken.None);
+                var replacement = new GeometryPreviewWork(
+                    identity,
+                    revision,
+                    cancellation,
+                    completion);
+
+                bool installed = existing is null
+                    ? geometryPreviewWork.TryAdd(fileNode, replacement)
+                    : geometryPreviewWork.TryUpdate(fileNode, replacement, existing);
+                if (!installed)
+                {
+                    cancellation.Cancel();
+                    _ = completion.ContinueWith(
+                        task =>
+                        {
+                            _ = task.Exception;
+                            cancellation.Dispose();
+                        },
+                        CancellationToken.None,
+                        TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                    continue;
+                }
+
+                existing?.Cancel();
+                _ = completion.ContinueWith(
+                    task =>
+                    {
+                        if (task.Status == TaskStatus.RanToCompletion &&
+                            partProcessingQueue.IsCurrent(fileNode, identity, revision))
+                        {
+                            geometryPreviews[fileNode] = task.Result;
+                            PostGeometryUi(() => HandleGeometryPreviewReady(fileNode, task.Result));
+                        }
+                        else if (task.Status != TaskStatus.RanToCompletion)
+                        {
+                            _ = task.Exception;
+                            if (!partProcessingQueue.IsCurrent(fileNode, identity, revision))
+                            {
+                                RemoveGeometryPreviewWorkIfCurrent(fileNode, replacement);
+                                replacement.DisposeCancellationWhenComplete();
+                            }
+                            WriteGeometryDiagnostic(
+                                "[DSTV-GEOMETRY-NOMINAL-PREVIEW-WORK-ENDED] " +
+                                $"File={fileNode.FileName}; Identity={identity}; Revision={revision}; " +
+                                $"Status={task.Status}; Error={task.Exception?.GetBaseException().Message ?? "n/a"}");
+                        }
+                    },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                return completion;
+            }
+        }
+
+        private GeometryProcessingPreview CreateGeometryPreview(
+            SourceSnapshot snapshot,
+            int arcSegments,
+            string identity,
+            long revision,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var parser = new TextParser();
+            DstvParseResult parseResult = parser.ParsePart(
+                snapshot,
+                new DstvParserOptions { Mode = ParserMode.CompatibleKnownDialects });
+            DstvPartModel part = parseResult.Part;
+            cancellationToken.ThrowIfCancellationRequested();
             Mesh nominalPreview = CreateNominalPreviewMesh(part, arcSegments);
             PreparedRenderMeshBuffers nominalBuffers = RenderMesh.PrepareMeshBuffers(
                 nominalPreview,
                 contourOverlays: null,
                 markingOverlays: null,
                 debugProfileCode: part.Header.StCodeProfile,
-                deriveFeatureEdges: true);
-            pendingGeometryPreview = new GeometryPreviewUpload(
-                requestVersion,
-                headerSignature,
+                deriveFeatureEdges: true,
+                cancellationToken: cancellationToken);
+            return new GeometryProcessingPreview(
+                identity,
+                revision,
+                parseResult,
+                part,
+                CalculatePartHeaderSignature(part, arcSegments),
                 nominalPreview,
-                nominalBuffers,
-                FitCamera: cameraFitPending);
+                nominalBuffers);
+        }
 
-            ShowGeometryProgress(
-                forceRebuild
-                    ? "Rebuilding geometry"
-                    : "Preparing geometry",
-                "A lightweight profile preview is available while detailed topology is processed.");
+        private void StartSelectedGeometryPreview(
+            FileNode fileNode,
+            string identity,
+            long revision)
+        {
+            if (fileNode.SourceSnapshot is not SourceSnapshot snapshot)
+            {
+                return;
+            }
+
+            int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                appSettings.FeatureArcSegments);
+            _ = GetOrCreateGeometryPreview(
+                fileNode,
+                snapshot,
+                arcSegments,
+                identity,
+                revision);
+        }
+
+        private void HandlePartProcessingStateChanged(
+            KeyedBackgroundWorkSnapshot<FileNode> snapshot)
+        {
+            PostGeometryUi(() => ApplyPartProcessingState(snapshot));
+        }
+
+        private void ApplyPartProcessingState(
+            KeyedBackgroundWorkSnapshot<FileNode> snapshot)
+        {
+            if (mainFormClosing ||
+                !partProcessingQueue.IsCurrent(
+                    snapshot.Key,
+                    snapshot.Identity,
+                    snapshot.Revision))
+            {
+                return;
+            }
+
+            WriteGeometryDiagnostic(
+                "[DSTV-PART-PROCESSING-STATE] " +
+                $"File={snapshot.Key.FileName}; Identity={snapshot.Identity}; " +
+                $"Revision={snapshot.Revision}; State={snapshot.State}; " +
+                $"Error={snapshot.Exception?.Message ?? "n/a"}");
+            GeometryWorkPayload? completedPayload = null;
+            if (snapshot.State == KeyedBackgroundWorkState.Succeeded)
+            {
+                partProcessingQueue.TryGetSucceeded(
+                    snapshot.Key,
+                    snapshot.Identity,
+                    out completedPayload);
+            }
+            SetPartNodeState(
+                snapshot.Key,
+                ResolvePartProcessingDisplayState(snapshot.State, completedPayload));
+            bool selected = projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
+                            ReferenceEquals(selectedFile, snapshot.Key) &&
+                            string.Equals(
+                                selectedProcessingIdentity,
+                                snapshot.Identity,
+                                StringComparison.Ordinal);
+
+            switch (snapshot.State)
+            {
+                case KeyedBackgroundWorkState.Queued:
+                case KeyedBackgroundWorkState.Running:
+                    if (selected)
+                    {
+                        geometryBuildInProgress = true;
+                        ShowGeometryProgress(
+                            snapshot.State == KeyedBackgroundWorkState.Queued
+                                ? "Queued for processing"
+                                : "Processing geometry",
+                            $"{snapshot.Key.FileName} is processing in the background. Navigation remains available.");
+                        RefreshCommandStates();
+                    }
+                    break;
+
+                case KeyedBackgroundWorkState.Succeeded:
+                    geometryPreviews.TryRemove(snapshot.Key, out _);
+                    RemoveGeometryPreviewWork(snapshot.Key, cancel: false);
+                    if (selected && completedPayload is not null)
+                    {
+                        BindCompletedProcessingResult(
+                            snapshot.Key,
+                            snapshot.Identity,
+                            snapshot.Revision,
+                            completedPayload,
+                            retainedResult: false);
+                    }
+                    break;
+
+                case KeyedBackgroundWorkState.Failed:
+                    geometryPreviews.TryRemove(snapshot.Key, out _);
+                    RemoveGeometryPreviewWork(snapshot.Key, cancel: false);
+                    if (selected)
+                    {
+                        HandleGeometryProcessingFailure(
+                            geometryRequestVersion,
+                            snapshot.Exception);
+                    }
+                    break;
+            }
+        }
+
+        private void HandleGeometryPreviewReady(
+            FileNode fileNode,
+            GeometryProcessingPreview preview)
+        {
+            if (mainFormClosing ||
+                !partProcessingQueue.IsCurrent(
+                    fileNode,
+                    preview.Identity,
+                    preview.Revision) ||
+                !partProcessingQueue.TryGetSnapshot(fileNode, out var workSnapshot) ||
+                workSnapshot.State is not (
+                    KeyedBackgroundWorkState.Queued or
+                    KeyedBackgroundWorkState.Running) ||
+                projectTreeView.SelectItem?.Tag is not FileNode selectedFile ||
+                !ReferenceEquals(selectedFile, fileNode) ||
+                !string.Equals(selectedProcessingIdentity, preview.Identity, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            currentParseResult = preview.ParseResult;
+            loadedPart = preview.Part;
+            headerizer = preview.Part.Header;
+            hasValidPartData = true;
+            requestedGeometryHeaderSignature = preview.HeaderSignature;
+            pendingGeometryPreview = new GeometryPreviewUpload(
+                geometryRequestVersion,
+                fileNode,
+                preview.Identity,
+                preview.Revision,
+                preview.HeaderSignature,
+                preview.Mesh,
+                preview.RenderBuffers,
+                FitCamera: cameraFitPending);
+            UpdateHud();
+            RefreshCommandStates();
+            glControl.Invalidate();
+        }
+
+        private void BindCompletedProcessingResult(
+            FileNode fileNode,
+            string identity,
+            long revision,
+            GeometryWorkPayload payload,
+            bool retainedResult)
+        {
+            if (projectTreeView.SelectItem?.Tag is not FileNode selectedFile ||
+                !ReferenceEquals(selectedFile, fileNode) ||
+                !string.Equals(selectedProcessingIdentity, identity, StringComparison.Ordinal) ||
+                !partProcessingQueue.IsCurrent(fileNode, identity, revision))
+            {
+                return;
+            }
+
+            currentParseResult = payload.ParseResult;
+            loadedPart = payload.Part;
+            headerizer = payload.Part.Header;
+            hasValidPartData = true;
+            currentGeometryResult = payload.Presentation.Geometry;
+            currentCanonicalResult = payload.Presentation.CanonicalResult;
+            currentDocumentStatus = null;
+            documentProcessingStateOverride = null;
+            requestedGeometryHeaderSignature = payload.HeaderSignature;
+            geometryBuildInProgress = false;
+            pendingGeometryPreview = null;
+            pendingGeometryUpload = new GeometryFinalUpload(
+                geometryRequestVersion,
+                fileNode,
+                identity,
+                revision,
+                payload.HeaderSignature,
+                payload.Presentation,
+                FromCache: retainedResult || payload.FromCache,
+                FitCamera: cameraFitPending);
+            RefreshDocumentStatus();
             RefreshCommandStates();
             glControl.Invalidate();
 
             WriteGeometryDiagnostic(
-                "[DSTV-GEOMETRY-QUEUE] " +
-                $"Request={requestVersion}; Source={part.SourceSnapshot?.Sha256 ?? part.ContentHash.ToString("X8")}; " +
-                $"Profile={part.Header.StCodeProfile}; ArcSegments={arcSegments}; " +
-                $"ForceRebuild={forceRebuild}; CacheKey={cacheKey}");
-
-            _ = ProcessGeometryInBackgroundAsync(
-                requestVersion,
-                headerSignature,
-                cacheKey,
-                parseResult,
-                part,
-                canonicalEngine,
-                arcSegments,
-                forceRebuild,
-                fitCamera: cameraFitPending);
+                "[DSTV-PART-RESULT-BOUND] " +
+                $"File={fileNode.FileName}; Identity={identity}; Revision={revision}; " +
+                $"RetainedResult={retainedResult}; GeometryCacheHit={payload.FromCache}");
         }
 
-        private async Task ProcessGeometryInBackgroundAsync(
-            long requestVersion,
-            int headerSignature,
-            string cacheKey,
-            DstvParseResult parseResult,
-            DstvPartModel part,
-            ICanonicalSolidEngine? canonicalEngine,
-            int arcSegments,
-            bool forceRebuild,
-            bool fitCamera)
+        private void PostGeometryUi(Action action)
         {
-            var progress = new Progress<GenerationWorkProgress>(update =>
+            if (mainFormClosing || IsDisposed || !IsHandleCreated)
             {
-                if (requestVersion != geometryRequestVersion || mainFormClosing)
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                try
                 {
-                    return;
+                    BeginInvoke(action);
                 }
-
-                UpdateGeometryProgress(update);
-            });
-
-            GenerationWorkResult<GeometryWorkPayload> result;
-            try
-            {
-                result = await geometryWorkCoordinator.RunLatestAsync(
-                    cacheKey,
-                    async context =>
-                    {
-                        context.CancellationToken.ThrowIfCancellationRequested();
-                        if (!forceRebuild &&
-                            geometryBuildCache.TryGet(
-                                cacheKey,
-                                out GeometryPresentationBuild cached))
-                        {
-                            context.ReportProgress(
-                                GenerationWorkStage.Publishing,
-                                1,
-                                1,
-                                "Reusing cached detailed geometry.");
-                            WriteGeometryDiagnostic(
-                                "[DSTV-GEOMETRY-CACHE-HIT] " +
-                                $"Request={requestVersion}; CacheKey={cacheKey}; " +
-                                $"Vertices={cached.Geometry.SolidMesh.Vertices.Count}; " +
-                                $"Triangles={cached.Geometry.SolidMesh.Triangles.Count / 3}");
-                            return new GeometryWorkPayload(cached, FromCache: true);
-                        }
-
-                        await geometryBuildSemaphore
-                            .WaitAsync(context.CancellationToken)
-                            .ConfigureAwait(false);
-                        try
-                        {
-                            // A prior generation may have completed while this one waited
-                            // for the single exact-build lane.
-                            if (!forceRebuild &&
-                                geometryBuildCache.TryGet(
-                                    cacheKey,
-                                    out cached))
-                            {
-                                context.ReportProgress(
-                                    GenerationWorkStage.Publishing,
-                                    1,
-                                    1,
-                                    "Reusing cached detailed geometry.");
-                                WriteGeometryDiagnostic(
-                                    "[DSTV-GEOMETRY-CACHE-HIT-AFTER-WAIT] " +
-                                    $"Request={requestVersion}; CacheKey={cacheKey}");
-                                return new GeometryWorkPayload(cached, FromCache: true);
-                            }
-
-                            context.ReportProgress(
-                                GenerationWorkStage.Building,
-                                0,
-                                0,
-                                "Building detailed topology in the background.");
-                            GeometryPresentationBuild presentation = BuildGeometryPresentation(
-                                parseResult,
-                                part,
-                                canonicalEngine,
-                                arcSegments,
-                                context.CancellationToken);
-                            context.CancellationToken.ThrowIfCancellationRequested();
-                            context.ReportProgress(
-                                GenerationWorkStage.Validating,
-                                3,
-                                4,
-                                "Finalizing validated display geometry.");
-
-                            long byteWeight = EstimateGeometryByteWeight(presentation);
-                            CacheSetResult cacheResult = geometryBuildCache.Set(
-                                cacheKey,
-                                presentation,
-                                byteWeight);
-                            WriteGeometryDiagnostic(
-                                "[DSTV-GEOMETRY-CACHE-STORE] " +
-                                $"Request={requestVersion}; Result={cacheResult}; Bytes={byteWeight}; " +
-                                $"Entries={geometryBuildCache.Count}; CacheBytes={geometryBuildCache.CurrentByteWeight}; " +
-                                $"CacheKey={cacheKey}");
-                            return new GeometryWorkPayload(presentation, FromCache: false);
-                        }
-                        finally
-                        {
-                            geometryBuildSemaphore.Release();
-                        }
-                    },
-                    progress);
-            }
-            catch (ObjectDisposedException) when (mainFormClosing)
-            {
-                return;
-            }
-
-            if (mainFormClosing || requestVersion != geometryRequestVersion)
-            {
-                return;
-            }
-
-            if (!result.CanPublish)
-            {
-                if (result.Status == GenerationWorkStatus.Failed)
+                catch (InvalidOperationException) when (mainFormClosing || IsDisposed)
                 {
-                    HandleGeometryProcessingFailure(requestVersion, result.Exception);
+                    // Shutdown raced the worker notification.
                 }
-
                 return;
             }
 
-            bool published = geometryWorkCoordinator.TryPublish(
-                result,
-                payload =>
-                {
-                    if (requestVersion != geometryRequestVersion || mainFormClosing)
-                    {
-                        return;
-                    }
-
-                    pendingGeometryUpload = new GeometryFinalUpload(
-                        requestVersion,
-                        headerSignature,
-                        payload.Presentation,
-                        payload.FromCache,
-                        fitCamera);
-                });
-            if (!published || requestVersion != geometryRequestVersion || mainFormClosing)
-            {
-                return;
-            }
-
-            statusBar.ShowProgress(result.Value!.FromCache
-                ? "Loading cached geometry"
-                : "Uploading geometry");
-            statusBar.Message = result.Value.FromCache
-                ? "Detailed geometry cache hit; preparing the viewport."
-                : "Detailed geometry finished in the background; preparing the viewport.";
-            glControl.Invalidate();
+            action();
         }
 
         private GeometryPresentationBuild BuildGeometryPresentation(
@@ -402,8 +642,27 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            if (pendingGeometryUpload is GeometryFinalUpload staleFinal &&
+                (staleFinal.RequestVersion != geometryRequestVersion ||
+                 !CanPublishPartWork(
+                     staleFinal.FileNode,
+                     staleFinal.Identity,
+                     staleFinal.Revision)))
+            {
+                pendingGeometryUpload = null;
+                WriteGeometryDiagnostic(
+                    "[DSTV-GEOMETRY-FINAL-PUBLICATION-REJECTED] " +
+                    $"File={staleFinal.FileNode.FileName}; Identity={staleFinal.Identity}; " +
+                    $"Revision={staleFinal.Revision}; Request={staleFinal.RequestVersion}; " +
+                    $"CurrentRequest={geometryRequestVersion}");
+            }
+
             if (pendingGeometryUpload is GeometryFinalUpload finalUpload &&
-                finalUpload.RequestVersion == geometryRequestVersion)
+                finalUpload.RequestVersion == geometryRequestVersion &&
+                CanPublishPartWork(
+                    finalUpload.FileNode,
+                    finalUpload.Identity,
+                    finalUpload.Revision))
             {
                 pendingGeometryUpload = null;
                 pendingGeometryPreview = null;
@@ -432,7 +691,7 @@ namespace DSTVER.UI.Forms
                 geometryBuildInProgress = false;
                 cameraFitPending = false;
                 preserveCameraOnNextGeometryBuild = false;
-                HideGeometryProgress();
+                HideGeometryProgressUnlessBatchActive();
 
                 int additionalWarnings = presentation.IsCanonicalPresentation
                     ? presentation.CanonicalResult?.Diagnostics.Count(diagnostic => diagnostic.IsBlocking) ?? 0
@@ -444,10 +703,13 @@ namespace DSTVER.UI.Forms
                 string timing = finalUpload.FromCache
                     ? "session cache"
                     : $"{presentation.Duration.TotalMilliseconds:N0} ms background build";
-                SetStatus(
-                    additionalWarnings > 0
-                        ? $"Geometry ready via {timing}; {additionalWarnings} blocking diagnostic(s)."
-                        : $"Geometry ready via {timing}.");
+                if (!IsImportBatchProgressActive)
+                {
+                    SetStatus(
+                        additionalWarnings > 0
+                            ? $"Geometry ready via {timing}; {additionalWarnings} blocking diagnostic(s)."
+                            : $"Geometry ready via {timing}.");
+                }
                 if (!string.IsNullOrWhiteSpace(presentation.CanonicalFallbackNotice))
                 {
                     WriteGeometryDiagnostic(
@@ -466,8 +728,27 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            if (pendingGeometryPreview is GeometryPreviewUpload stalePreview &&
+                (stalePreview.RequestVersion != geometryRequestVersion ||
+                 !CanPublishPartWork(
+                     stalePreview.FileNode,
+                     stalePreview.Identity,
+                     stalePreview.Revision)))
+            {
+                pendingGeometryPreview = null;
+                WriteGeometryDiagnostic(
+                    "[DSTV-GEOMETRY-PREVIEW-PUBLICATION-REJECTED] " +
+                    $"File={stalePreview.FileNode.FileName}; Identity={stalePreview.Identity}; " +
+                    $"Revision={stalePreview.Revision}; Request={stalePreview.RequestVersion}; " +
+                    $"CurrentRequest={geometryRequestVersion}");
+            }
+
             if (pendingGeometryPreview is not GeometryPreviewUpload preview ||
-                preview.RequestVersion != geometryRequestVersion)
+                preview.RequestVersion != geometryRequestVersion ||
+                !CanPublishPartWork(
+                    preview.FileNode,
+                    preview.Identity,
+                    preview.Revision))
             {
                 return;
             }
@@ -496,6 +777,17 @@ namespace DSTVER.UI.Forms
                 $"Triangles={preview.Mesh.Triangles.Count / 3}");
         }
 
+        private bool CanPublishPartWork(
+            FileNode fileNode,
+            string identity,
+            long revision)
+        {
+            return projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
+                   ReferenceEquals(selectedFile, fileNode) &&
+                   string.Equals(selectedProcessingIdentity, identity, StringComparison.Ordinal) &&
+                   partProcessingQueue.IsCurrent(fileNode, identity, revision);
+        }
+
         private void HandleGeometryProcessingFailure(long requestVersion, Exception? exception)
         {
             if (requestVersion != geometryRequestVersion || mainFormClosing)
@@ -505,7 +797,7 @@ namespace DSTVER.UI.Forms
 
             geometryBuildInProgress = false;
             pendingGeometryUpload = null;
-            HideGeometryProgress();
+            HideGeometryProgressUnlessBatchActive();
             documentProcessingStateOverride = "PROCESSING ERROR";
             string message = exception?.Message ?? "Unknown geometry processing error.";
             statusBar.SetLifecycle(
@@ -513,7 +805,10 @@ namespace DSTVER.UI.Forms
                 DocumentStatusBadge.Invalid,
                 "Detailed geometry processing failed. The nominal preview was retained; review the error message and diagnostics.");
             hudStatusLabel.Text = "State: PROCESSING ERROR";
-            SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
+            if (!IsImportBatchProgressActive)
+            {
+                SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
+            }
             if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode &&
                 selectedNode.Tag is FileNode fileNode)
             {
@@ -529,30 +824,23 @@ namespace DSTVER.UI.Forms
         private void ShowGeometryProgress(string stage, string detail)
         {
             documentProcessingStateOverride = "PROCESSING";
-            statusBar.ShowProgress(stage);
-            statusBar.Message = detail;
+            if (!IsImportBatchProgressActive)
+            {
+                statusBar.ShowProgress(stage);
+                statusBar.Message = detail;
+            }
             statusBar.SetLifecycle("PROCESSING");
             hudStatusLabel.Text = "State: PROCESSING";
         }
 
-        private void UpdateGeometryProgress(GenerationWorkProgress update)
-        {
-            string stage = update.Stage switch
-            {
-                GenerationWorkStage.Queued => "Queued",
-                GenerationWorkStage.Building => "Building geometry",
-                GenerationWorkStage.Validating => "Validating geometry",
-                GenerationWorkStage.Publishing => "Loading geometry",
-                GenerationWorkStage.Completed => "Geometry ready",
-                _ => "Processing geometry"
-            };
-            statusBar.ShowProgress(stage, update.TotalUnits > 0 ? update.Fraction : null);
-            statusBar.Message = update.Message;
-        }
+        private bool IsImportBatchProgressActive => partBatchProgress.Capture().IsActive;
 
-        private void HideGeometryProgress()
+        private void HideGeometryProgressUnlessBatchActive()
         {
-            statusBar.HideProgress();
+            if (!IsImportBatchProgressActive)
+            {
+                statusBar.HideProgress();
+            }
         }
 
         private void CancelGeometryProcessing()
@@ -562,13 +850,124 @@ namespace DSTVER.UI.Forms
                 geometryRequestVersion++;
             }
 
-            geometryWorkCoordinator.CancelCurrent();
+            // Selection changes invalidate only pending viewport publication. Keyed CPU work
+            // continues so navigating never discards useful processing for another loaded part.
             geometryBuildInProgress = false;
             requestedGeometryHeaderSignature = int.MinValue;
             pendingGeometryPreview = null;
             pendingGeometryUpload = null;
-            HideGeometryProgress();
+            selectedProcessingIdentity = null;
+            HideGeometryProgressUnlessBatchActive();
         }
+
+        private void RemovePartProcessing(
+            FileNode fileNode,
+            bool invalidateSourceReload = true)
+        {
+            // Cleanup must use the entry's retained identity rather than reconstructing one
+            // from current settings. The user may have changed tessellation since this node
+            // completed, but its secondary LRU entry must still be released.
+            bool hasRetainedPayload = partProcessingQueue.TryGetCurrentSucceeded(
+                    fileNode,
+                    out GeometryWorkPayload payload);
+
+            // Invalidate the authoritative queue identity first. A preview continuation can
+            // otherwise repopulate geometryPreviews in the gap between preview cleanup and
+            // CancelAndRemove.
+            partProcessingQueue.CancelAndRemove(fileNode);
+            if (invalidateSourceReload)
+            {
+                sourceReloadRequests.Invalidate(fileNode);
+            }
+
+            geometryPreviews.TryRemove(fileNode, out _);
+            RemoveGeometryPreviewWork(fileNode, cancel: true);
+            if (hasRetainedPayload)
+            {
+                geometryBuildCache.RemoveIfSameReference(
+                    payload.CacheKey,
+                    payload.Presentation);
+            }
+        }
+
+        private void RemoveGeometryPreviewWork(FileNode fileNode, bool cancel)
+        {
+            if (!geometryPreviewWork.TryRemove(fileNode, out GeometryPreviewWork? work))
+            {
+                return;
+            }
+
+            if (cancel)
+            {
+                work.Cancel();
+            }
+            else
+            {
+                work.DisposeCancellationWhenComplete();
+            }
+        }
+
+        private void RemoveGeometryPreviewWorkIfCurrent(
+            FileNode fileNode,
+            GeometryPreviewWork expected)
+        {
+            ICollection<KeyValuePair<FileNode, GeometryPreviewWork>> entries = geometryPreviewWork;
+            entries.Remove(new KeyValuePair<FileNode, GeometryPreviewWork>(fileNode, expected));
+        }
+
+        private void CancelAllGeometryPreviewWork()
+        {
+            foreach (FileNode fileNode in geometryPreviewWork.Keys.ToArray())
+            {
+                RemoveGeometryPreviewWork(fileNode, cancel: true);
+            }
+
+            geometryPreviews.Clear();
+        }
+
+        private void SetPartNodeState(
+            FileNode fileNode,
+            KeyedBackgroundWorkState state)
+        {
+            AntdUI.TreeItem? node = projectTreeView.Items
+                .Cast<AntdUI.TreeItem>()
+                .FirstOrDefault(item => ReferenceEquals(item.Tag, fileNode));
+            if (node is null)
+            {
+                return;
+            }
+
+            string label = state switch
+            {
+                KeyedBackgroundWorkState.Queued or KeyedBackgroundWorkState.Running => "PROCESSING",
+                KeyedBackgroundWorkState.Succeeded => "PROCESSED",
+                KeyedBackgroundWorkState.Failed => "PROCESSING ERROR",
+                _ => "NOT PROCESSED"
+            };
+            node.Text = $"{fileNode.FileName} [{label}]";
+        }
+
+        private static int CalculatePartHeaderSignature(
+            DstvPartModel part,
+            int arcSegments)
+        {
+            unchecked
+            {
+                return part.ContentHash * 23 + arcSegments.GetHashCode();
+            }
+        }
+
+        private static bool HasUsableProcessedGeometry(GeometryBuildResult geometry) =>
+            geometry.SolidMesh.Vertices.Count > 0 &&
+            geometry.Fidelity is not (GeometryFidelity.Unsupported or GeometryFidelity.Failed);
+
+        private static KeyedBackgroundWorkState ResolvePartProcessingDisplayState(
+            KeyedBackgroundWorkState queueState,
+            GeometryWorkPayload? payload) =>
+            queueState == KeyedBackgroundWorkState.Succeeded &&
+            (payload is null || !HasUsableProcessedGeometry(payload.Presentation.Geometry))
+                ? KeyedBackgroundWorkState.Failed
+                : queueState;
 
         private static string CreateGeometryCacheKey(
             DstvPartModel part,
@@ -685,11 +1084,81 @@ namespace DSTVER.UI.Forms
             TimeSpan Duration);
 
         private sealed record GeometryWorkPayload(
+            DstvParseResult ParseResult,
+            DstvPartModel Part,
+            int HeaderSignature,
+            string CacheKey,
             GeometryPresentationBuild Presentation,
             bool FromCache);
 
+        private sealed record GeometryProcessingPreview(
+            string Identity,
+            long Revision,
+            DstvParseResult ParseResult,
+            DstvPartModel Part,
+            int HeaderSignature,
+            Mesh Mesh,
+            PreparedRenderMeshBuffers RenderBuffers);
+
+        private sealed record GeometryPreviewWork(
+            string Identity,
+            long Revision,
+            CancellationTokenSource Cancellation,
+            Task<GeometryProcessingPreview> Completion)
+        {
+            public void Cancel()
+            {
+                try
+                {
+                    Cancellation.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
+                DisposeCancellationWhenComplete();
+            }
+
+            public void DisposeCancellationWhenComplete()
+            {
+                _ = Completion.ContinueWith(
+                    _ => Cancellation.Dispose(),
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
+        }
+
+        private void RollBackUnpublishedGeometryCacheEntry(
+            string cacheKey,
+            GeometryPresentationBuild presentation,
+            FileNode fileNode,
+            string identity,
+            long revision,
+            string reason)
+        {
+            try
+            {
+                bool removed = geometryBuildCache.RemoveIfSameReference(
+                    cacheKey,
+                    presentation);
+                WriteGeometryDiagnostic(
+                    "[DSTV-GEOMETRY-CACHE-ROLLBACK] " +
+                    $"File={fileNode.FileName}; Identity={identity}; Revision={revision}; " +
+                    $"Reason={reason}; RemovedExactPresentation={removed}; CacheKey={cacheKey}");
+            }
+            catch (ObjectDisposedException) when (mainFormClosing)
+            {
+                // Shutdown disposed the cache while the worker's cancellation callback ran.
+            }
+        }
+
         private sealed record GeometryPreviewUpload(
             long RequestVersion,
+            FileNode FileNode,
+            string Identity,
+            long Revision,
             int HeaderSignature,
             Mesh Mesh,
             PreparedRenderMeshBuffers RenderBuffers,
@@ -697,26 +1166,13 @@ namespace DSTVER.UI.Forms
 
         private sealed record GeometryFinalUpload(
             long RequestVersion,
+            FileNode FileNode,
+            string Identity,
+            long Revision,
             int HeaderSignature,
             GeometryPresentationBuild Presentation,
             bool FromCache,
             bool FitCamera);
-
-        private sealed class DebugExecutionLogSink : IExecutionLogSink
-        {
-            public void Write(ExecutionLogEntry entry)
-            {
-                WriteGeometryDiagnostic(
-                    "[DSTV-GEOMETRY-WORK] " +
-                    $"Utc={entry.TimestampUtc:O}; Level={entry.Level}; Code={entry.EventCode}; " +
-                    $"Generation={entry.GenerationId?.ToString() ?? "n/a"}; " +
-                    $"Source={entry.SourceIdentity ?? "n/a"}; Message={entry.Message}");
-                if (entry.Exception is not null)
-                {
-                    WriteGeometryDiagnostic(entry.Exception.ToString());
-                }
-            }
-        }
 
         private static void WriteGeometryDiagnostic(string message)
         {

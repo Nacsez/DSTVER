@@ -1,3 +1,4 @@
+using System.Drawing;
 using DSTVER.UI.Forms;
 
 namespace DSTVER.Tests;
@@ -73,6 +74,29 @@ public sealed class PartsListViewLogicTests
     public void MouseDragRejectsRowsOutsideTheVisibleTable(int anchorRow, int currentRow, int rowCount)
     {
         Assert.Empty(PartsListViewLogic.BuildOneBasedDragRange(anchorRow, currentRow, rowCount));
+    }
+
+    [Fact]
+    public void DragHitTestAfterVerticalScrollUsesAlreadyAdjustedClientRectangles()
+    {
+        const int headerHeight = 32;
+        const int rowHeight = 24;
+        const int verticalScroll = rowHeight * 9;
+        const int targetRow = 15;
+        Rectangle GetScrolledClientRectangle(int oneBasedRow)
+        {
+            int top = headerHeight + ((oneBasedRow - 1) * rowHeight) - verticalScroll;
+            return new Rectangle(0, top, 400, rowHeight);
+        }
+        Rectangle target = GetScrolledClientRectangle(targetRow);
+
+        int hit = PartsListViewLogic.HitTestScrollAdjustedRow(
+            target.Top + (target.Height / 2),
+            rowCount: 40,
+            GetScrolledClientRectangle);
+
+        Assert.True(verticalScroll > 0);
+        Assert.Equal(targetRow, hit);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Execution;
 using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Parsing;
@@ -43,17 +44,22 @@ namespace DSTVER.UI.Forms
         private async void glControl_DragDrop(object sender, DragEventArgs e)
         {
             if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files) return;
+            long workspaceGeneration = importWorkspaceGeneration.Capture();
             var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in files)
             {
+                if (!CanContinueImport(workspaceGeneration)) break;
                 if (filePath.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
                 {
-                    AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                    AntdUI.TreeItem? imported = await ImportFileAsync(
+                        filePath,
+                        workspaceGeneration,
+                        selectAfterImport: false);
                     if (imported is not null) importedNodes.Add(imported);
                 }
             }
 
-            await FinalizeImportedNodesAsync(importedNodes);
+            await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);
         }
 
         private void glControl_DragEnter(object sender, DragEventArgs e)
@@ -73,14 +79,19 @@ namespace DSTVER.UI.Forms
         private async void openFileButton_Click(object? sender, EventArgs e)
         {
             if (importFileDialog.ShowDialog() != DialogResult.OK) return;
+            long workspaceGeneration = importWorkspaceGeneration.Capture();
             var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in importFileDialog.FileNames)
             {
-                AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                if (!CanContinueImport(workspaceGeneration)) break;
+                AntdUI.TreeItem? imported = await ImportFileAsync(
+                    filePath,
+                    workspaceGeneration,
+                    selectAfterImport: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
-            await FinalizeImportedNodesAsync(importedNodes);
+            await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);
         }
 
         private void openPartsListFormButton_Click(object? sender, EventArgs e)
@@ -96,6 +107,10 @@ namespace DSTVER.UI.Forms
             if (selectedNode == null) { SetStatus("No part selected.", true); return; }
 
             int removedIndex = selectedNode.Index;
+            if (selectedNode.Tag is FileNode removedFile)
+            {
+                RemovePartProcessing(removedFile);
+            }
             projectTreeView.Items.Remove(selectedNode);
 
             if (projectTreeView.Items.Count > 0)
@@ -113,6 +128,18 @@ namespace DSTVER.UI.Forms
 
         private void clearAllPartsButton_Click(object? sender, EventArgs e)
         {
+            importWorkspaceGeneration.Invalidate();
+            sourceReloadRequests.InvalidateAll();
+            partBatchProgress.Reset();
+            statusBar.HideProgress();
+            foreach (FileNode fileNode in projectTreeView.Items
+                         .Cast<AntdUI.TreeItem>()
+                         .Select(item => item.Tag)
+                         .OfType<FileNode>()
+                         .ToArray())
+            {
+                RemovePartProcessing(fileNode);
+            }
             projectTreeView.Items.Clear();
             importQueueListBox.Items.Clear();
             ClearLoadedData();
@@ -308,8 +335,16 @@ namespace DSTVER.UI.Forms
             };
         }
 
-        private AntdUI.TreeItem? ImportFile(string filePath, bool selectAfterImport = true)
+        private async Task<AntdUI.TreeItem?> ImportFileAsync(
+            string filePath,
+            long workspaceGeneration,
+            bool selectAfterImport = true)
         {
+            if (!CanContinueImport(workspaceGeneration))
+            {
+                return null;
+            }
+
             if (!File.Exists(filePath))
             {
                 ThemedDialog.Error(this, "Import Error", $"Could not find file:\n{filePath}");
@@ -332,13 +367,44 @@ namespace DSTVER.UI.Forms
             SourceSnapshot snapshot;
             try
             {
-                snapshot = SourceSnapshot.Load(filePath);
+                if (!IsImportBatchProgressActive)
+                {
+                    SetStatus($"Capturing source snapshot: {Path.GetFileName(filePath)}");
+                }
+                snapshot = await Task.Run(() => SourceSnapshot.Load(filePath));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                if (!CanContinueImport(workspaceGeneration))
+                {
+                    return null;
+                }
                 ThemedDialog.Error(this, "Import Error", $"Could not capture an immutable source snapshot:\n{filePath}\n\n{ex.Message}");
                 SetStatus($"Import blocked: unable to snapshot {Path.GetFileName(filePath)}");
                 return null;
+            }
+
+            if (!CanContinueImport(workspaceGeneration))
+            {
+                return null;
+            }
+
+            // Another import entry point may have completed the same path while this
+            // snapshot was being captured. Recheck on the UI thread before adding.
+            existingNode = projectTreeView.Items.Cast<AntdUI.TreeItem>()
+                .FirstOrDefault(n => n.Tag is FileNode fn && string.Equals(
+                    fn.FilePath,
+                    filePath,
+                    StringComparison.OrdinalIgnoreCase));
+            if (existingNode is not null)
+            {
+                if (selectAfterImport)
+                {
+                    projectTreeView.SelectItem = existingNode;
+                }
+
+                SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reprocess to recapture disk changes.", true);
+                return existingNode;
             }
 
             var fileNode = new FileNode(snapshot);
@@ -356,7 +422,10 @@ namespace DSTVER.UI.Forms
             importQueueListBox.Items.Insert(0, new AntdUI.TreeItem($"{DateTime.Now:HH:mm:ss}  {fileNode.FileName}"));
             if (importQueueListBox.Items.Count > 200) importQueueListBox.Items.RemoveAt(importQueueListBox.Items.Count - 1);
 
-            SetStatus($"Imported: {fileNode.FileName}");
+            if (!IsImportBatchProgressActive)
+            {
+                SetStatus($"Imported: {fileNode.FileName}");
+            }
             RefreshCommandStates();
             return node;
         }
@@ -366,79 +435,80 @@ namespace DSTVER.UI.Forms
             bool preserveCamera = false,
             bool forceGeometryRebuild = false)
         {
-            // Cancel before replacing any document references. A superseded worker may
-            // still be unwinding cooperatively, so parsed model objects remain immutable.
+            // Selection invalidates only pending viewport publication. The keyed worker for
+            // another part continues and may populate its retained session result.
             CancelGeometryProcessing();
-            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode && ReferenceEquals(selectedNode.Tag, fileNode))
-            {
-                selectedNode.Text = $"{fileNode.FileName} [PROCESSING]";
-            }
-
-            currentDocumentStatus = null;
-            documentProcessingStateOverride = "PROCESSING";
-            statusBar.SetLifecycle("PROCESSING");
-            hudStatusLabel.Text = "State: PROCESSING";
             selectedFilePath = fileNode.FilePath;
             string[] lines = GetSourceLines(fileNode);
             dstvFileReader.SetLines(lines);
-
-            try
-            {
-                SourceSnapshot snapshot = fileNode.SourceSnapshot ?? SourceSnapshot.Load(fileNode.FilePath);
-                if (fileNode.SourceSnapshot is null)
-                {
-                    fileNode.AttachSourceSnapshot(snapshot);
-                }
-
-                var parser = new TextParser();
-                currentParseResult = parser.ParsePart(
-                    snapshot,
-                    new DstvParserOptions { Mode = ParserMode.CompatibleKnownDialects });
-                loadedPart = currentParseResult.Part;
-                headerizer = loadedPart.Header;
-                hasValidPartData = true;
-                currentCanonicalResult = null;
-                currentGeometryResult = null;
-
-                int warningCount = loadedPart.Warnings.Count;
-                SetStatus(warningCount > 0
-                    ? $"Loaded: {fileNode.FileName} ({warningCount} parse warning(s))"
-                    : $"Loaded: {fileNode.FileName}");
-            }
-            catch (Exception ex)
-            {
-                currentParseResult = null;
-                loadedPart = null;
-                currentCanonicalResult = null;
-                currentGeometryResult = null;
-                hasValidPartData = false;
-                currentDocumentStatus = null;
-                documentProcessingStateOverride = "PROCESSING ERROR";
-                ResetHeaderizer();
-                SetStatus($"Unable to parse header for {fileNode.FileName}: {ex.Message}");
-                if (projectTreeView.SelectItem is AntdUI.TreeItem failedNode && ReferenceEquals(failedNode.Tag, fileNode))
-                {
-                    failedNode.Text = $"{fileNode.FileName} [PROCESSING ERROR]";
-                }
-            }
-
             PopulateHeaderInspector(lines);
+            ResetHeaderizer();
             InvalidateGeometryCache(fitCameraOnNextBuild: !preserveCamera);
+            currentDocumentStatus = null;
+
+            SourceSnapshot snapshot = fileNode.SourceSnapshot ??
+                throw new InvalidOperationException("Imported files require an immutable source snapshot.");
+            int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
+                appSettings.FeatureArcSegments);
+            string identity = PartProcessingIdentity.Create(snapshot.Sha256, arcSegments);
+            selectedProcessingIdentity = identity;
+
+            if (!forceGeometryRebuild &&
+                partProcessingQueue.TryGetSnapshot(fileNode, out var completedSnapshot) &&
+                string.Equals(completedSnapshot.Identity, identity, StringComparison.Ordinal) &&
+                completedSnapshot.State == KeyedBackgroundWorkState.Succeeded &&
+                partProcessingQueue.TryGetSucceeded(
+                    fileNode,
+                    identity,
+                    out GeometryWorkPayload completedPayload))
+            {
+                // The completed per-node result is authoritative. Bind it without first
+                // presenting PROCESSING, which removes processed->processing flicker.
+                SetPartNodeState(
+                    fileNode,
+                    ResolvePartProcessingDisplayState(
+                        KeyedBackgroundWorkState.Succeeded,
+                        completedPayload));
+                BindCompletedProcessingResult(
+                    fileNode,
+                    identity,
+                    completedSnapshot.Revision,
+                    completedPayload,
+                    retainedResult: true);
+                UpdateHud();
+                glControl.Invalidate();
+                return;
+            }
+
+            documentProcessingStateOverride = "PROCESSING";
+            statusBar.SetLifecycle("PROCESSING");
+            hudStatusLabel.Text = "State: PROCESSING";
+            geometryBuildInProgress = true;
+
+            KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload> ticket =
+                QueuePartProcessing(fileNode, forceGeometryRebuild);
+            selectedProcessingIdentity = ticket.Identity;
+            // Preview preparation has its own short worker path and does not wait behind
+            // the single detailed-geometry lane. Even the last item in a large batch can
+            // therefore display a prompt nominal preview when selected.
+            StartSelectedGeometryPreview(
+                fileNode,
+                ticket.Identity,
+                ticket.Revision);
+
+            if (geometryPreviews.TryGetValue(fileNode, out GeometryProcessingPreview? preview) &&
+                string.Equals(preview.Identity, ticket.Identity, StringComparison.Ordinal) &&
+                preview.Revision == ticket.Revision)
+            {
+                HandleGeometryPreviewReady(fileNode, preview);
+            }
+
+            if (partProcessingQueue.TryGetSnapshot(fileNode, out var processingSnapshot))
+            {
+                ApplyPartProcessingState(processingSnapshot);
+            }
+
             UpdateHud();
-            if (hasValidPartData)
-            {
-                statusBar.SetLifecycle("PROCESSING");
-                hudStatusLabel.Text = "State: PROCESSING";
-                QueueGeometryProcessing(forceGeometryRebuild);
-            }
-            else
-            {
-                statusBar.SetLifecycle(
-                    "PROCESSING ERROR",
-                    Core.Status.DocumentStatusBadge.Invalid,
-                    "The selected source could not be parsed. Review the error message and source file.");
-                hudStatusLabel.Text = "State: PROCESSING ERROR";
-            }
             glControl.Invalidate();
             RefreshCommandStates();
         }
@@ -486,6 +556,7 @@ namespace DSTVER.UI.Forms
         {
             CancelGeometryProcessing();
             selectedFilePath = string.Empty;
+            selectedProcessingIdentity = null;
             currentParseResult = null;
             loadedPart = null;
             currentCanonicalResult = null;
@@ -516,69 +587,249 @@ namespace DSTVER.UI.Forms
 
         private async void HandleFilesImport(IReadOnlyList<string> filePaths)
         {
+            long workspaceGeneration = importWorkspaceGeneration.Capture();
             var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in filePaths)
             {
-                AntdUI.TreeItem? imported = ImportFile(filePath, selectAfterImport: false);
+                if (!CanContinueImport(workspaceGeneration)) break;
+                AntdUI.TreeItem? imported = await ImportFileAsync(
+                    filePath,
+                    workspaceGeneration,
+                    selectAfterImport: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
-            await FinalizeImportedNodesAsync(importedNodes);
+            await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);
         }
 
-        private async Task FinalizeImportedNodesAsync(IReadOnlyList<AntdUI.TreeItem> importedNodes)
+        private async Task FinalizeImportedNodesAsync(
+            IReadOnlyList<AntdUI.TreeItem> importedNodes,
+            long workspaceGeneration)
         {
+            if (!CanContinueImport(workspaceGeneration)) return;
             IReadOnlyList<AntdUI.TreeItem> processingOrder = ImportProcessingPlanner.CreateProcessingOrder(
                 importedNodes,
                 appSettings.ProcessAllPartsOnImport);
             if (processingOrder.Count == 0) return;
 
-            importBatchProcessingCancellation?.Cancel();
-            var batchCancellation = new CancellationTokenSource();
-            importBatchProcessingCancellation = batchCancellation;
-            try
+            var tickets = new List<KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>>(
+                processingOrder.Count);
+            foreach (AntdUI.TreeItem node in processingOrder)
             {
-                for (int index = 0; index < processingOrder.Count; index++)
+                if (!CanContinueImport(workspaceGeneration)) return;
+                if (!projectTreeView.Items.Contains(node) || node.Tag is not FileNode fileNode)
                 {
-                    batchCancellation.Token.ThrowIfCancellationRequested();
-                    AntdUI.TreeItem node = processingOrder[index];
-                    if (!projectTreeView.Items.Contains(node)) continue;
-
-                    projectTreeView.SelectItem = node;
-                    await WaitForImportedPartProcessingAsync(node, batchCancellation.Token);
+                    continue;
                 }
 
-                if (appSettings.ProcessAllPartsOnImport && processingOrder.Count > 1)
-                {
-                    SetStatus($"Finished import processing for {processingOrder.Count:N0} parts.");
-                }
+                tickets.Add(QueuePartProcessing(fileNode));
             }
-            catch (OperationCanceledException)
+
+            if (tickets.Count == 0)
             {
-                // A newer import batch or application shutdown superseded this batch.
+                return;
             }
-            finally
+
+            // Select at most once, and only when the user does not already have a
+            // selection. Background processing never drives the tree selection.
+            if (projectTreeView.SelectItem is null)
             {
-                if (ReferenceEquals(importBatchProcessingCancellation, batchCancellation))
-                    importBatchProcessingCancellation = null;
-                batchCancellation.Dispose();
+                projectTreeView.SelectItem = processingOrder[^1];
             }
+
+            await TrackImportBatchAsync(
+                tickets,
+                stage: "Processing imported parts",
+                message: "Background processing",
+                completion: "Import processing");
         }
 
-        private async Task WaitForImportedPartProcessingAsync(
-            AntdUI.TreeItem node,
-            CancellationToken cancellationToken)
+        private bool CanContinueImport(long workspaceGeneration) =>
+            importWorkspaceGeneration.IsCurrent(workspaceGeneration, mainFormClosing);
+
+        private async Task TrackImportBatchAsync(
+            IReadOnlyList<KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>> tickets,
+            string stage,
+            string message,
+            string completion)
         {
-            await Task.Yield();
-            while (!mainFormClosing &&
-                   ReferenceEquals(projectTreeView.SelectItem, node) &&
-                   geometryBuildInProgress)
+            Dictionary<KeyedBatchWorkId<FileNode>, KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>>
+                ticketsById = tickets
+                    .GroupBy(ticket => new KeyedBatchWorkId<FileNode>(ticket.Key, ticket.Revision))
+                    .ToDictionary(group => group.Key, group => group.First());
+            KeyedBatchRegistration<FileNode> registration = partBatchProgress.Register(
+                ticketsById.Keys);
+            if (registration.StartedNewBatch)
             {
-                await Task.Delay(50, cancellationToken);
+                activePartBatchStage = stage;
+                activePartBatchMessage = message;
+                activePartBatchCompletion = completion;
             }
+
+            if (registration.Added.Count == 0)
+            {
+                return;
+            }
+
+            UpdateImportBatchProgress(registration.Snapshot);
+            Task[] monitors = registration.Added
+                .Select(workId => TrackImportBatchTicketAsync(
+                    registration.Generation,
+                    workId,
+                    ticketsById[workId]))
+                .ToArray();
+            await Task.WhenAll(monitors);
         }
 
-        private void ReloadAndReprocessSelected()
+        private async Task TrackImportBatchTicketAsync(
+            long batchGeneration,
+            KeyedBatchWorkId<FileNode> workId,
+            KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload> ticket)
+        {
+            KeyedBackgroundWorkOutcome<GeometryWorkPayload> outcome = await ticket.Completion;
+            if (mainFormClosing)
+            {
+                return;
+            }
+
+            bool failed = !outcome.Succeeded ||
+                          outcome.Value is null ||
+                          !HasUsableProcessedGeometry(outcome.Value.Presentation.Geometry);
+            if (!partBatchProgress.TryComplete(
+                    workId,
+                    batchGeneration,
+                    failed,
+                    out KeyedBatchProgressSnapshot progress))
+            {
+                WriteGeometryDiagnostic(
+                    "[DSTV-PART-BATCH-STALE-COMPLETION] " +
+                    $"Batch={batchGeneration}; File={ticket.Key.FileName}; " +
+                    $"Revision={ticket.Revision}; Outcome={outcome.State}");
+                return;
+            }
+
+            UpdateImportBatchProgress(progress);
+        }
+
+        private void UpdateImportBatchProgress(KeyedBatchProgressSnapshot progress)
+        {
+            if (mainFormClosing ||
+                progress.Generation != partBatchProgress.Capture().Generation)
+            {
+                return;
+            }
+
+            int total = Math.Max(1, progress.Total);
+            int completed = Math.Clamp(progress.Completed, 0, total);
+            if (completed < total)
+            {
+                double fraction = completed / (double)total;
+                statusBar.ShowProgress(
+                    $"{activePartBatchStage} {completed:N0}/{total:N0}",
+                    fraction);
+                statusBar.Message =
+                    $"{activePartBatchMessage}: {completed:N0} of {total:N0} parts complete. " +
+                    "You can keep navigating while this runs.";
+                WriteGeometryDiagnostic(
+                    "[DSTV-PART-BATCH-PROGRESS] " +
+                    $"Batch={progress.Generation}; Completed={completed}; Total={total}; " +
+                    $"IncompleteOrFailed={progress.Failures}");
+                return;
+            }
+
+            string failureText = progress.Failures == 0
+                ? "All parts processed successfully."
+                : $"{progress.Failures:N0} part(s) could not be completed.";
+            if (geometryBuildInProgress)
+            {
+                statusBar.ShowProgress("Processing selected part");
+                statusBar.Message =
+                    $"{activePartBatchCompletion} complete: {total:N0} part(s). {failureText} " +
+                    "The selected part is still processing in the background.";
+            }
+            else
+            {
+                statusBar.HideProgress();
+                statusBar.Message =
+                    $"{activePartBatchCompletion} complete: {total:N0} part(s). {failureText}";
+            }
+            WriteGeometryDiagnostic(
+                "[DSTV-PART-BATCH-COMPLETED] " +
+                $"Batch={progress.Generation}; Total={total}; Summary={failureText}");
+        }
+
+        private async Task HandleFeatureArcSegmentsChangedAsync(
+            int previousSegments,
+            int currentSegments)
+        {
+            AntdUI.TreeItem[] loadedNodes = projectTreeView.Items
+                .Cast<AntdUI.TreeItem>()
+                .Where(item => item.Tag is FileNode)
+                .ToArray();
+            FileNode? selectedFile = projectTreeView.SelectItem?.Tag as FileNode;
+
+            partBatchProgress.Reset();
+            statusBar.HideProgress();
+
+            foreach (AntdUI.TreeItem node in loadedNodes)
+            {
+                var fileNode = (FileNode)node.Tag!;
+                RemovePartProcessing(fileNode);
+                SetPartNodeState(fileNode, KeyedBackgroundWorkState.Cancelled);
+            }
+
+            // Remove any secondary result orphaned by an earlier identity transition.
+            geometryBuildCache.Clear();
+            CancelGeometryProcessing();
+
+            if (selectedFile is not null &&
+                loadedNodes.Any(node => ReferenceEquals(node.Tag, selectedFile)))
+            {
+                LoadFileData(
+                    selectedFile,
+                    preserveCamera: true,
+                    forceGeometryRebuild: false);
+            }
+            else
+            {
+                ClearLoadedData();
+            }
+
+            IReadOnlyList<FileNode> rebuildOrder =
+                ImportProcessingPlanner.CreateSettingsRebuildOrder(
+                    loadedNodes.Select(node => (FileNode)node.Tag!),
+                    selectedFile,
+                    appSettings.ProcessAllPartsOnImport);
+            if (!appSettings.ProcessAllPartsOnImport)
+            {
+                int waitingCount = Math.Max(0, loadedNodes.Length - (selectedFile is null ? 0 : 1));
+                statusBar.Message = selectedFile is null
+                    ? $"Geometry detail changed from {previousSegments} to {currentSegments} segments. " +
+                      $"{waitingCount:N0} loaded part(s) are now NOT PROCESSED."
+                    : $"Geometry detail changed from {previousSegments} to {currentSegments} segments. " +
+                      $"The selected part is rebuilding; {waitingCount:N0} other part(s) are NOT PROCESSED.";
+                return;
+            }
+
+            var tickets = rebuildOrder
+                .Select(fileNode => QueuePartProcessing(fileNode))
+                .ToArray();
+            if (tickets.Length == 0)
+            {
+                statusBar.Message =
+                    $"Geometry detail changed from {previousSegments} to {currentSegments} segments. " +
+                    "No loaded parts required rebuilding.";
+                return;
+            }
+
+            await TrackImportBatchAsync(
+                tickets,
+                stage: "Updating loaded parts",
+                message: $"Geometry-detail rebuild ({previousSegments} to {currentSegments} segments)",
+                completion: "Settings rebuild");
+        }
+
+        private async void ReloadAndReprocessSelected()
         {
             if (projectTreeView.SelectItem?.Tag is not FileNode fileNode)
             {
@@ -586,28 +837,98 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            if (!sourceReloadRequests.TryBegin(fileNode, out long reloadGeneration))
+            {
+                WriteGeometryDiagnostic(
+                    "[DSTV-SOURCE-RELOAD-DEDUPLICATED] " +
+                    $"File={fileNode.FileName}; A source refresh is already active for this node.");
+                SetStatus($"Source refresh already in progress: {fileNode.FileName}", true);
+                RefreshCommandStates();
+                return;
+            }
+
+            WriteGeometryDiagnostic(
+                "[DSTV-SOURCE-RELOAD-STARTED] " +
+                $"File={fileNode.FileName}; Generation={reloadGeneration}");
+            RefreshCommandStates();
+
             try
             {
-                SourceSnapshot refreshed = SourceSnapshot.Load(fileNode.FilePath);
+                if (!IsImportBatchProgressActive)
+                {
+                    SetStatus($"Refreshing source snapshot: {fileNode.FileName}");
+                }
+                SourceSnapshot refreshed = await Task.Run(
+                    () => SourceSnapshot.Load(fileNode.FilePath));
+                if (!CanPublishSourceReload(fileNode, reloadGeneration))
+                {
+                    WriteGeometryDiagnostic(
+                        "[DSTV-SOURCE-RELOAD-STALE] " +
+                        $"File={fileNode.FileName}; Generation={reloadGeneration}; " +
+                        "The node was removed, the workspace closed, or the request was invalidated.");
+                    return;
+                }
+
                 bool contentChanged = !string.Equals(
                     refreshed.Sha256,
                     fileNode.SourceSnapshot?.Sha256,
                     StringComparison.Ordinal);
+                RemovePartProcessing(fileNode, invalidateSourceReload: false);
                 fileNode.AttachSourceSnapshot(refreshed);
                 fileNode.FileData["lines"] = refreshed.Text;
-                LoadFileData(
-                    fileNode,
-                    preserveCamera: true,
-                    forceGeometryRebuild: true);
-                SetStatus(contentChanged
-                    ? $"Reloaded changed source and queued reprocessing: {fileNode.FileName}"
-                    : $"Source unchanged; forced reprocessing queued: {fileNode.FileName}");
+                if (projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
+                    ReferenceEquals(selectedFile, fileNode))
+                {
+                    LoadFileData(
+                        fileNode,
+                        preserveCamera: true,
+                        forceGeometryRebuild: true);
+                }
+                else
+                {
+                    SetPartNodeState(fileNode, KeyedBackgroundWorkState.Queued);
+                    QueuePartProcessing(fileNode, forceRebuild: true);
+                }
+                if (!IsImportBatchProgressActive)
+                {
+                    SetStatus(contentChanged
+                        ? $"Reloaded changed source and queued reprocessing: {fileNode.FileName}"
+                        : $"Source unchanged; forced reprocessing queued: {fileNode.FileName}");
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                if (!CanPublishSourceReload(fileNode, reloadGeneration))
+                {
+                    WriteGeometryDiagnostic(
+                        "[DSTV-SOURCE-RELOAD-STALE-FAILURE] " +
+                        $"File={fileNode.FileName}; Generation={reloadGeneration}; Error={ex.Message}");
+                    return;
+                }
+
                 SetStatus($"Reload failed; previous snapshot preserved: {ex.Message}");
                 ThemedDialog.Error(this, "Reprocess Failed", $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}");
             }
+            finally
+            {
+                bool completedCurrent = sourceReloadRequests.Complete(
+                    fileNode,
+                    reloadGeneration);
+                WriteGeometryDiagnostic(
+                    "[DSTV-SOURCE-RELOAD-FINISHED] " +
+                    $"File={fileNode.FileName}; Generation={reloadGeneration}; " +
+                    $"CompletedCurrent={completedCurrent}");
+                if (!mainFormClosing)
+                {
+                    RefreshCommandStates();
+                }
+            }
         }
+
+        private bool CanPublishSourceReload(FileNode fileNode, long generation) =>
+            !mainFormClosing &&
+            sourceReloadRequests.IsCurrent(fileNode, generation) &&
+            projectTreeView.Items.Cast<AntdUI.TreeItem>()
+                .Any(item => ReferenceEquals(item.Tag, fileNode));
     }
 }

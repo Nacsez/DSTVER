@@ -1,3 +1,5 @@
+using System.Drawing;
+
 namespace DSTVER.UI.Forms
 {
     internal readonly record struct PartsListFilter(string Key, bool Visible, string Text);
@@ -54,6 +56,30 @@ namespace DSTVER.UI.Forms
             int first = Math.Min(anchorRow, currentRow);
             int last = Math.Max(anchorRow, currentRow);
             return Enumerable.Range(first, (last - first) + 1).ToArray();
+        }
+
+        public static int HitTestScrollAdjustedRow(
+            int clientY,
+            int rowCount,
+            Func<int, Rectangle> getClientRowRectangle)
+        {
+            ArgumentNullException.ThrowIfNull(getClientRowRectangle);
+            if (rowCount <= 0) return -1;
+
+            int low = 1;
+            int high = rowCount;
+            while (low <= high)
+            {
+                int row = low + ((high - low) / 2);
+                Rectangle rowRectangle = getClientRowRectangle(row);
+                if (rowRectangle.IsEmpty) return -1;
+
+                if (clientY < rowRectangle.Top) high = row - 1;
+                else if (clientY >= rowRectangle.Bottom) low = row + 1;
+                else return row;
+            }
+
+            return -1;
         }
 
         public static IReadOnlyList<T> OrderByVisibleIndex<T>(
