@@ -11,12 +11,33 @@ namespace DSTVER.Infrastructure.Settings
         private static readonly IReadOnlyDictionary<string, string> SupportedRenderModes =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["Shaded"] = "Shaded",
-                ["Flat"] = "Flat",
-                ["Colorful"] = "Colorful",
-                ["Wireframe"] = "Wireframe",
-                ["Studio"] = "Studio",
-                ["XRay"] = "XRay"
+                ["TranslucentBlue"] = "TranslucentBlue",
+                ["Translucent Blue"] = "TranslucentBlue",
+                ["LightGray"] = "LightGray",
+                ["LightGrey"] = "LightGray",
+                ["Light Gray"] = "LightGray",
+                ["Light Grey"] = "LightGray",
+                ["ColoredFaces"] = "ColoredFaces",
+                ["Colored Faces"] = "ColoredFaces",
+                ["Metal"] = "Metal",
+                ["Metal Material"] = "Metal",
+
+                // Beta.4 and earlier names. They remain accepted so an existing local
+                // configuration moves into the four-mode model without user action.
+                ["XRay"] = "TranslucentBlue",
+                ["Flat"] = "LightGray",
+                ["Shaded"] = "Metal",
+                ["Wireframe"] = "LightGray",
+                ["Colorful"] = "ColoredFaces",
+                ["Studio"] = "Metal",
+
+                // Early development builds could serialize the enum's numeric value.
+                ["0"] = "Metal",
+                ["1"] = "LightGray",
+                ["2"] = "ColoredFaces",
+                ["3"] = "LightGray",
+                ["4"] = "TranslucentBlue",
+                ["5"] = "Metal"
             };
 
         public static void SaveSettings(AppSettings settings, string savePath)
@@ -566,29 +587,13 @@ namespace DSTVER.Infrastructure.Settings
 
             string normalizedViewRenderMode = NormalizeRenderMode(
                 settings.ViewRenderMode,
-                allowXRay: true,
-                fallback: "XRay",
+                fallback: "TranslucentBlue",
                 settingName: "view render mode",
                 diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
                 out SettingsDiagnostic? viewModeDiagnostic);
             if (viewModeDiagnostic is not null)
             {
                 normalizationDiagnostics.Add(viewModeDiagnostic);
-            }
-
-            string lastSolidFallback = IsSolidRenderMode(normalizedViewRenderMode)
-                ? normalizedViewRenderMode
-                : "Shaded";
-            string normalizedLastSolidRenderMode = NormalizeRenderMode(
-                settings.LastSolidRenderMode,
-                allowXRay: false,
-                fallback: lastSolidFallback,
-                settingName: "last solid render mode",
-                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-                out SettingsDiagnostic? lastSolidModeDiagnostic);
-            if (lastSolidModeDiagnostic is not null)
-            {
-                normalizationDiagnostics.Add(lastSolidModeDiagnostic);
             }
 
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
@@ -613,7 +618,7 @@ namespace DSTVER.Infrastructure.Settings
                 "FeatureArcSegments",
                 normalizedFeatureArcSegments.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
-            SetValue(data, "Appearance", "LastSolidRenderMode", normalizedLastSolidRenderMode);
+            SetValue(data, "Appearance", "ShowOverlayLines", settings.ShowOverlayLines.ToString());
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
@@ -658,19 +663,9 @@ namespace DSTVER.Infrastructure.Settings
                 data,
                 "ViewRenderMode",
                 settings.ViewRenderMode,
-                allowXRay: true,
                 diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
                 diagnostics: diagnostics);
-            string legacyLastSolidFallback = IsSolidRenderMode(settings.ViewRenderMode)
-                ? settings.ViewRenderMode
-                : settings.LastSolidRenderMode;
-            settings.LastSolidRenderMode = ReadRenderMode(
-                data,
-                "LastSolidRenderMode",
-                legacyLastSolidFallback,
-                allowXRay: false,
-                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-                diagnostics: diagnostics);
+            settings.ShowOverlayLines = ReadOverlayLines(data, settings.ShowOverlayLines);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
@@ -875,7 +870,6 @@ namespace DSTVER.Infrastructure.Settings
             IniStore data,
             string key,
             string defaultValue,
-            bool allowXRay,
             string diagnosticCode,
             ICollection<SettingsDiagnostic> diagnostics)
         {
@@ -886,9 +880,8 @@ namespace DSTVER.Infrastructure.Settings
 
             string normalizedValue = NormalizeRenderMode(
                 rawValue,
-                allowXRay,
                 defaultValue,
-                key == "ViewRenderMode" ? "view render mode" : "last solid render mode",
+                "view render mode",
                 diagnosticCode,
                 out SettingsDiagnostic? diagnostic);
             if (diagnostic is not null)
@@ -901,18 +894,13 @@ namespace DSTVER.Infrastructure.Settings
 
         private static string NormalizeRenderMode(
             string? requestedValue,
-            bool allowXRay,
             string fallback,
             string settingName,
             string diagnosticCode,
             out SettingsDiagnostic? diagnostic)
         {
             string candidate = requestedValue?.Trim() ?? string.Empty;
-            if (SupportedRenderModes.TryGetValue(candidate, out string? canonicalValue) &&
-                (allowXRay || !string.Equals(
-                    canonicalValue,
-                    "XRay",
-                    StringComparison.Ordinal)))
+            if (SupportedRenderModes.TryGetValue(candidate, out string? canonicalValue))
             {
                 diagnostic = null;
                 return canonicalValue;
@@ -926,9 +914,33 @@ namespace DSTVER.Infrastructure.Settings
             return fallback;
         }
 
-        private static bool IsSolidRenderMode(string value) =>
-            SupportedRenderModes.ContainsKey(value) &&
-            !string.Equals(value, "XRay", StringComparison.OrdinalIgnoreCase);
+        private static bool ReadOverlayLines(IniStore data, bool defaultValue)
+        {
+            if (data.TryGetValue("Appearance", "ShowOverlayLines", out _))
+            {
+                return GetBool(data, "Appearance", "ShowOverlayLines", defaultValue);
+            }
+
+            // Beta.4 encoded overlay state by switching the surface mode to XRay.
+            // Preserve that state once, while leaving all new surface modes independent.
+            if (!data.TryGetValue("Appearance", "ViewRenderMode", out string legacyMode))
+            {
+                return defaultValue;
+            }
+
+            return legacyMode.Trim() switch
+            {
+                string value when value.Equals("XRay", StringComparison.OrdinalIgnoreCase) => true,
+                "4" => true,
+                string value when value.Equals("Shaded", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Flat", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Colorful", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Wireframe", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Studio", StringComparison.OrdinalIgnoreCase) => false,
+                "0" or "1" or "2" or "3" or "5" => false,
+                _ => defaultValue
+            };
+        }
 
         private static void SetValue(IniStore data, string section, string key, string value)
         {

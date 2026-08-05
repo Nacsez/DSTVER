@@ -77,26 +77,114 @@ public sealed class PartsListViewLogicTests
     }
 
     [Fact]
-    public void DragHitTestAfterVerticalScrollUsesAlreadyAdjustedClientRectangles()
+    public void DragHitTestAfterVerticalScrollConvertsPointerToContentCoordinates()
     {
         const int headerHeight = 32;
         const int rowHeight = 24;
         const int verticalScroll = rowHeight * 9;
         const int targetRow = 15;
-        Rectangle GetScrolledClientRectangle(int oneBasedRow)
+        Rectangle GetContentRectangle(int oneBasedRow)
         {
-            int top = headerHeight + ((oneBasedRow - 1) * rowHeight) - verticalScroll;
+            int top = headerHeight + ((oneBasedRow - 1) * rowHeight);
             return new Rectangle(0, top, 400, rowHeight);
         }
-        Rectangle target = GetScrolledClientRectangle(targetRow);
+        Rectangle target = GetContentRectangle(targetRow);
 
-        int hit = PartsListViewLogic.HitTestScrollAdjustedRow(
-            target.Top + (target.Height / 2),
+        int hit = PartsListViewLogic.HitTestVerticallyScrolledRow(
+            target.Top - verticalScroll + (target.Height / 2),
+            verticalScroll,
             rowCount: 40,
-            GetScrolledClientRectangle);
+            GetContentRectangle);
 
         Assert.True(verticalScroll > 0);
         Assert.Equal(targetRow, hit);
+    }
+
+    [Fact]
+    public void FixedHeaderRejectsDragHitBeforeScrolledContentConversion()
+    {
+        var header = new Rectangle(0, 0, 400, 34);
+
+        Assert.True(PartsListViewLogic.IsWithinFixedHeader(0, header));
+        Assert.True(PartsListViewLogic.IsWithinFixedHeader(33, header));
+        Assert.False(PartsListViewLogic.IsWithinFixedHeader(34, header));
+        Assert.False(PartsListViewLogic.IsWithinFixedHeader(120, header));
+    }
+
+    [Fact]
+    public void ActiveDragTracksStationaryPointerWhenViewportScrollsBothDirections()
+    {
+        const int headerHeight = 32;
+        const int rowHeight = 24;
+        const int rowCount = 50;
+        const int anchorRow = 12;
+        const int pointerY = headerHeight + (3 * rowHeight) + (rowHeight / 2);
+        Rectangle GetContentRectangle(int oneBasedRow) => new(
+            0,
+            headerHeight + ((oneBasedRow - 1) * rowHeight),
+            400,
+            rowHeight);
+
+        int initialScroll = rowHeight * 8;
+        int initialRow = PartsListViewLogic.HitTestVerticallyScrolledRow(
+            pointerY,
+            initialScroll,
+            rowCount,
+            GetContentRectangle);
+
+        int downwardScroll = rowHeight * 14;
+        int downwardRow = PartsListViewLogic.HitTestVerticallyScrolledRow(
+            pointerY,
+            downwardScroll,
+            rowCount,
+            GetContentRectangle);
+        int[] downwardRange = PartsListViewLogic.BuildOneBasedDragRange(
+            anchorRow,
+            downwardRow,
+            rowCount);
+
+        int upwardScroll = rowHeight * 4;
+        int upwardRow = PartsListViewLogic.HitTestVerticallyScrolledRow(
+            pointerY,
+            upwardScroll,
+            rowCount,
+            GetContentRectangle);
+        int[] upwardRange = PartsListViewLogic.BuildOneBasedDragRange(
+            anchorRow,
+            upwardRow,
+            rowCount);
+
+        Assert.Equal(anchorRow, initialRow);
+        Assert.Equal(18, downwardRow);
+        Assert.Equal(Enumerable.Range(12, 7), downwardRange);
+        Assert.Equal(8, upwardRow);
+        Assert.Equal(Enumerable.Range(8, 5), upwardRange);
+    }
+
+    [Fact]
+    public void MouseUpSnapshotsCommittedDragRangeBeforeNativeClickHandling()
+    {
+        int[] selected = [4, 5, 6, 7];
+
+        int[]? committed = PartsListViewLogic.CaptureCommittedDragRange(
+            leftButtonReleased: true,
+            rangeSelectionActive: true,
+            rangeSelectionCommitted: true,
+            selected);
+        selected[0] = 99;
+
+        Assert.NotNull(committed);
+        Assert.Equal([4, 5, 6, 7], committed);
+        Assert.Null(PartsListViewLogic.CaptureCommittedDragRange(
+            leftButtonReleased: false,
+            rangeSelectionActive: true,
+            rangeSelectionCommitted: true,
+            [4, 5]));
+        Assert.Null(PartsListViewLogic.CaptureCommittedDragRange(
+            leftButtonReleased: true,
+            rangeSelectionActive: true,
+            rangeSelectionCommitted: false,
+            [4, 5]));
     }
 
     [Fact]

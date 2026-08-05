@@ -58,6 +58,8 @@ namespace DSTVER.UI.Forms
                 clipDepthBiasUniformLocation = -1;
                 cameraPositionUniformLocation = -1;
                 surfaceBaseUniformLocation = -1;
+                lightGraySurfaceUniformLocation = -1;
+                translucentSurfaceUniformLocation = -1;
                 orientationXUniformLocation = -1;
                 orientationYUniformLocation = -1;
                 orientationZUniformLocation = -1;

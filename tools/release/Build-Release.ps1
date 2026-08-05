@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$')]
-    [string]$Version = "0.1.0-beta.4",
+    [string]$Version = "0.1.0-beta.5",
     [ValidateSet("win-x64")]
     [string]$RuntimeIdentifier = "win-x64",
     [string]$OutputRoot = ".\artifacts\release",

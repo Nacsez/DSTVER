@@ -58,28 +58,53 @@ namespace DSTVER.UI.Forms
             return Enumerable.Range(first, (last - first) + 1).ToArray();
         }
 
-        public static int HitTestScrollAdjustedRow(
+        public static int HitTestVerticallyScrolledRow(
             int clientY,
+            int verticalScrollOffset,
             int rowCount,
-            Func<int, Rectangle> getClientRowRectangle)
+            Func<int, Rectangle> getContentRowRectangle)
         {
-            ArgumentNullException.ThrowIfNull(getClientRowRectangle);
+            ArgumentNullException.ThrowIfNull(getContentRowRectangle);
             if (rowCount <= 0) return -1;
+
+            // AntdUI.Table.CellRectangle returns the stable, unscrolled content
+            // rectangle. Convert the pointer once into that same coordinate space.
+            long contentY = (long)clientY + Math.Max(0, verticalScrollOffset);
 
             int low = 1;
             int high = rowCount;
             while (low <= high)
             {
                 int row = low + ((high - low) / 2);
-                Rectangle rowRectangle = getClientRowRectangle(row);
+                Rectangle rowRectangle = getContentRowRectangle(row);
                 if (rowRectangle.IsEmpty) return -1;
 
-                if (clientY < rowRectangle.Top) high = row - 1;
-                else if (clientY >= rowRectangle.Bottom) low = row + 1;
+                if (contentY < rowRectangle.Top) high = row - 1;
+                else if (contentY >= rowRectangle.Bottom) low = row + 1;
                 else return row;
             }
 
             return -1;
+        }
+
+        public static bool IsWithinFixedHeader(
+            int clientY,
+            Rectangle fixedHeaderRectangle) =>
+            !fixedHeaderRectangle.IsEmpty &&
+            clientY >= fixedHeaderRectangle.Top &&
+            clientY < fixedHeaderRectangle.Bottom;
+
+        public static int[]? CaptureCommittedDragRange(
+            bool leftButtonReleased,
+            bool rangeSelectionActive,
+            bool rangeSelectionCommitted,
+            IEnumerable<int> selectedIndices)
+        {
+            ArgumentNullException.ThrowIfNull(selectedIndices);
+            if (!leftButtonReleased || !rangeSelectionActive || !rangeSelectionCommitted) return null;
+
+            int[] snapshot = selectedIndices.ToArray();
+            return snapshot.Length == 0 ? null : snapshot;
         }
 
         public static IReadOnlyList<T> OrderByVisibleIndex<T>(

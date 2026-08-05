@@ -1,5 +1,7 @@
 ﻿using System.Drawing;
+using System.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Rendering;
 using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
@@ -113,48 +115,39 @@ namespace DSTVER.UI.Forms
             });
             AddCommand(new UiCommand
             {
-                Id = "render-shaded",
-                Text = "Inspection Shaded",
+                Id = "render-translucent-blue",
+                Text = "Translucent Blue",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D1,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Shaded)
+                Execute = () => SetRenderMode(ViewportRenderMode.TranslucentBlue)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-flat",
-                Text = "Neutral Flat",
+                Id = "render-light-gray",
+                Text = "Light Grey",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D2,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Flat)
+                Execute = () => SetRenderMode(ViewportRenderMode.LightGray)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-colorful",
-                Text = "Face Orientation",
+                Id = "render-colored-faces",
+                Text = "Colored Faces",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D3,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Colorful)
+                Execute = () => SetRenderMode(ViewportRenderMode.ColoredFaces)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-wireframe",
-                Text = "Wireframe",
+                Id = "render-metal",
+                Text = "Metal Material",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D4,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Wireframe)
-            });
-            AddCommand(new UiCommand
-            {
-                Id = "render-studio",
-                Text = "Inspection Bands",
-                Group = "View",
-                Shortcut = Keys.Control | Keys.D6,
-                ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Studio)
+                Execute = () => SetRenderMode(ViewportRenderMode.Metal)
             });
             AddCommand(new UiCommand
             {
@@ -345,35 +338,21 @@ namespace DSTVER.UI.Forms
 
         private void CycleRenderMode()
         {
-            RenderViewMode[] modes =
-            [
-                RenderViewMode.Shaded,
-                RenderViewMode.Flat,
-                RenderViewMode.Colorful,
-                RenderViewMode.Wireframe,
-                RenderViewMode.Studio
-            ];
-
-            int index = Array.IndexOf(modes, renderViewMode);
-            int next = (index + 1) % modes.Length;
+            IReadOnlyList<ViewportRenderMode> modes =
+                ViewportPresentationContract.SupportedModes;
+            int index = Enumerable.Range(0, modes.Count)
+                .FirstOrDefault(candidate => modes[candidate] == renderViewMode);
+            int next = (index + 1) % modes.Count;
             SetRenderMode(modes[next]);
         }
 
-        private void SetRenderMode(RenderViewMode mode, bool announce = true)
+        private void SetRenderMode(ViewportRenderMode mode, bool announce = true)
         {
-            bool overlayDiagnosticView = mode == RenderViewMode.XRay;
-            if (!overlayDiagnosticView)
-            {
-                lastSolidRenderViewMode = mode;
-                appSettings.LastSolidRenderMode = mode.ToString();
-            }
-
-            bool unchanged =
-                renderViewMode == mode &&
-                showOverlayLines == overlayDiagnosticView;
+            bool unchanged = renderViewMode == mode;
             renderViewMode = mode;
-            showOverlayLines = overlayDiagnosticView;
             appSettings.ViewRenderMode = mode.ToString();
+            Debug.WriteLine(
+                $"[DSTVER-RENDER-MODE] mode={mode} overlay={showOverlayLines}");
             UpdateHud();
             glControl.Invalidate();
 
@@ -391,74 +370,32 @@ namespace DSTVER.UI.Forms
 
         private void ToggleOverlayLines()
         {
-            bool enableOverlayView = renderViewMode != RenderViewMode.XRay;
-            SetRenderMode(
-                enableOverlayView
-                    ? RenderViewMode.XRay
-                    : lastSolidRenderViewMode,
-                announce: false);
-            SetStatus(
-                enableOverlayView
-                    ? "Overlay diagnostic view: on"
-                    : "Overlay diagnostic view: off");
+            showOverlayLines = !showOverlayLines;
+            appSettings.ShowOverlayLines = showOverlayLines;
+            Debug.WriteLine(
+                $"[DSTVER-RENDER-OVERLAY] mode={renderViewMode} overlay={showOverlayLines}");
+            UpdateHud();
+            glControl.Invalidate();
+            SetStatus(showOverlayLines ? "Contour overlays: on" : "Contour overlays: off");
         }
 
         private void SyncRenderModeFromSettings()
         {
-            if (!TryParseSolidRenderMode(
-                    appSettings.LastSolidRenderMode,
-                    out lastSolidRenderViewMode))
-            {
-                lastSolidRenderViewMode = RenderViewMode.Shaded;
-                appSettings.LastSolidRenderMode = lastSolidRenderViewMode.ToString();
-            }
-
             if (!Enum.TryParse(
                     appSettings.ViewRenderMode,
                     true,
-                    out RenderViewMode parsedMode) ||
+                    out ViewportRenderMode parsedMode) ||
                 !Enum.IsDefined(parsedMode))
             {
-                parsedMode = RenderViewMode.XRay;
+                parsedMode = ViewportRenderMode.TranslucentBlue;
             }
 
+            showOverlayLines = appSettings.ShowOverlayLines;
             SetRenderMode(parsedMode, announce: false);
         }
 
-        private static bool TryParseSolidRenderMode(
-            string? value,
-            out RenderViewMode mode)
-        {
-            return Enum.TryParse(value, true, out mode) &&
-                Enum.IsDefined(mode) &&
-                mode != RenderViewMode.XRay;
-        }
-
-        private static int GetTriangleShaderMode(RenderViewMode mode)
-        {
-            return mode switch
-            {
-                RenderViewMode.Shaded => 1,
-                RenderViewMode.Colorful => 2,
-                RenderViewMode.Studio => 3,
-                RenderViewMode.XRay => 4,
-                _ => 0
-            };
-        }
-
-        private static string GetRenderModeDisplayName(RenderViewMode mode)
-        {
-            return mode switch
-            {
-                RenderViewMode.Shaded => "Inspection Shaded",
-                RenderViewMode.Flat => "Neutral Flat",
-                RenderViewMode.Colorful => "Face Orientation",
-                RenderViewMode.Wireframe => "Wireframe",
-                RenderViewMode.XRay => "Overlay",
-                RenderViewMode.Studio => "Inspection Bands",
-                _ => "Inspection Shaded"
-            };
-        }
+        private static string GetRenderModeDisplayName(ViewportRenderMode mode) =>
+            ViewportPresentationContract.GetDisplayName(mode);
 
         private string GetCommandToolTipText(UiCommand command)
         {
@@ -468,7 +405,7 @@ namespace DSTVER.UI.Forms
                 "cycle-render-mode" =>
                     $"Cycle render modes. Current mode: {GetRenderModeDisplayName(renderViewMode)}.",
                 "toggle-overlays" =>
-                    $"Toggle the combined translucent X-ray and semantic contour overlay view. Currently {(showOverlayLines ? "on" : "off")}.",
+                    $"Toggle contour and feature highlights without changing the surface mode. Currently {(showOverlayLines ? "on" : "off")}.",
                 _ => command.Text
             };
 

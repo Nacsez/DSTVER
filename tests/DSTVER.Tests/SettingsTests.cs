@@ -49,8 +49,8 @@ public sealed class SettingsTests
             LastWorkspaceLayout = "{\"LeftPaneWidth\":300}",
             UseCompactCommandBar = true,
             FeatureArcSegments = 32,
-            ViewRenderMode = "Studio",
-            LastSolidRenderMode = "Colorful",
+            ViewRenderMode = "Metal",
+            ShowOverlayLines = false,
             FontSize = 12
         };
 
@@ -80,7 +80,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.UseCompactCommandBar, loaded.UseCompactCommandBar);
             Assert.Equal(settings.FeatureArcSegments, loaded.FeatureArcSegments);
             Assert.Equal(settings.ViewRenderMode, loaded.ViewRenderMode);
-            Assert.Equal(settings.LastSolidRenderMode, loaded.LastSolidRenderMode);
+            Assert.Equal(settings.ShowOverlayLines, loaded.ShowOverlayLines);
             Assert.Equal(settings.FontSize, loaded.FontSize);
         }
         finally

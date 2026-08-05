@@ -33,7 +33,7 @@ published; audit-integration commits do not by themselves constitute a release.
 - Bounds-aware camera controller/integration, DPI-aware cube interaction, atomic versioned
   settings, and cancellable generation/cache foundations.
 - Responsive safe-preview policy, explicit reload/reprocess command, per-node processing labels,
-  combined Overlay diagnostic view, and capability-registry-generated help table.
+  orthogonal surface/contour presentation controls, and capability-registry-generated help table.
 - Topology-gated Validated STL (Beta) and shading-capable Faceted STEP (Beta) display and
   visualization output with immutable mesh capture, deterministic serialization, atomic
   replacement, hashes, and role/unit metadata. Legacy preview/wire serializers remain
@@ -69,7 +69,13 @@ published; audit-integration commits do not by themselves constitute a release.
 - Command icons now keep a vertically centered icon/text block and retain their PNG in normal,
   hover, toggled, and disabled states; Reprocess uses the reviewed reset/refresh artwork.
 - The AntdUI Parts List restores unmodified click-drag selection of contiguous rows while
-  preserving Ctrl/Shift and keyboard selection behavior.
+  preserving Ctrl/Shift and keyboard selection behavior. Drag-range hit testing now uses the
+  table's real content coordinate system and follows a stationary pointer while the table scrolls
+  in either direction, without collapsing the committed range on mouse-up.
+- Render Mode now cycles exactly four surface presentations—Translucent Blue, Light Grey,
+  Colored Faces, and Metal—while Overlays independently toggles yellow visible and blue hidden
+  stock/feature contours. Geometry and text markings remain visible in all eight combinations;
+  persisted beta.4 render settings migrate deterministically.
 - Appearance settings again offer black, white, gray, and blue viewport backgrounds independently
   of System/Light/Dark application chrome, with legacy color migration.
 - Project-tree, HUD, status-bar, dialog, and help presentation now use the direct processing
@@ -103,10 +109,9 @@ published; audit-integration commits do not by themselves constitute a release.
 - B-profile preview accounting records only individually committed AK/IK/BO/SC operations;
   secondary, unsupported, invalid, outside-domain, no-effect, and fallback operations stay
   blocked with source-line diagnostics.
-- The combined Overlay diagnostic view renders translucent surfaces and stronger through-model
-  overlays without depending on leaked GL state. Other hidden lines retain a distinct muted
-  style. Front-face KO marking coordinates now share the positive face-local Y mapping used by
-  hole placement.
+- The translucent surface mode and contour overlay no longer depend on leaked GL state or mutate
+  one another. Hidden contours retain a distinct muted style. Front-face KO marking coordinates
+  share the positive face-local Y mapping used by hole placement.
 - Validated non-plate fallback no longer merges unapplied AK/IK/SC source paths into the
   physical feature-edge overlay. This removes floating I/U contour diagonals, winding-sensitive
   channel bowties, and duplicated angle perimeters while preserving bounded BO entry/exit
@@ -115,18 +120,17 @@ published; audit-integration commits do not by themselves constitute a release.
 - Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
   distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
   diagnostic hidden passes do not write depth, improving grazing-angle readability.
-- The former position-radial Colorful shader is now the translation-invariant **Face
-  Orientation** view. **Inspection Shaded**, **Neutral Flat**, and **Inspection Bands** use
-  inexpensive fixed-function-style normal lighting without textures, shadows, or extra render
+- The former position-radial Colorful shader is now the translation-invariant **Colored Faces**
+  view. **Light Grey**, **Metal**, and **Translucent Blue** use inexpensive normal-based lighting
+  without textures, shadows, or extra render
   targets.
 - Directional BO overlays now anchor to the requested local material surface rather than an
   unrelated stock extremum. Compatible KO/PU construction geometry is clipped to its face's AK
   material domain, and completed preview status reads `PROCESSED`.
-- The release UI now exposes one checked Overlays command that combines translucent X-ray
-  presentation with contour, feature, and marking overlays. Turning it off restores the last
-  solid render mode, including across a restart. Reload & Reprocess preserves the user's
-  camera, while Reset View remains the sole command that restores the home orientation and
-  fitted zoom.
+- The checked Overlays command and `Ctrl+H` now affect contour visibility only; their live
+  checked state and tooltip also stay synchronized in ribbon overflow. Reload & Reprocess
+  preserves the user's camera, while Reset View remains the sole command that restores the home
+  orientation and fitted zoom.
 - Command-bar widths are measured from their full captions and overflow as complete buttons.
   The four-row viewport HUD, DSTV search header, inspector tabs, inline export controls,
   settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware

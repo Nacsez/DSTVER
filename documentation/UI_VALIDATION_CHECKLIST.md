@@ -32,16 +32,20 @@ At minimum, default, and maximized window sizes verify:
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
   wraps or remains reachable by scrolling rather than being cut off;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
-  resize/reorder, and persisted layout behave as before;
+  resize/reorder, and persisted layout behave as before. During a left-button range drag,
+  scroll down and back up with the wheel or touchpad while holding the pointer still; the
+  highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
 - Settings preview updates immediately, Cancel leaves the owner unchanged, and Save applies all
   appearance, path, interaction, and workspace choices;
 - Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
   apply independently of the readable System/Light/Dark application chrome;
 - the **Pre-render all imported parts** tooltip and accessible description explain sequential
   background work, faster later selection, longer imports, and session-cache use;
-- viewport orbit, pan, zoom, reset, render modes, overlays, geometry colors, and geometry output
-  are unchanged; every ribbon button's complete icon/text block stays vertically centered and
-  the HUD grows or wraps to keep long selections readable;
+- viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
+  Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
+  and geometry/text markings remain visible in every combination; every ribbon button's complete
+  icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
+  readable;
 - native open/save/folder dialogs remain Windows-owned and the native frame still snaps,
   minimizes, maximizes, and resizes normally.
 
@@ -84,7 +88,21 @@ failure. Verify:
 - **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
   and Clear All cancel and release the corresponding retained work.
 
-## Contour, marking, and Help regression spot checks
+## Render-mode, contour, marking, and Help regression spot checks
+
+On a fully processed fixture containing physical holes, a geometry marking, and asymmetric text,
+exercise the complete presentation matrix:
+
+| Surface mode | Overlays off | Overlays on |
+| --- | --- | --- |
+| Translucent Blue | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Light Grey | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Colored Faces | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Metal | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+
+For every transition, confirm the selected part, camera, processing state, and cached result remain
+unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
+and overflow copies; checked state and live tooltips must agree.
 
 With Overlays enabled, orbit the following local fixtures from both visible and hidden-face
 angles:
@@ -96,7 +114,9 @@ angles:
 
 Confirm the nominal/applied physical boundary remains coherent and no unapplied AK/IK/SC
 source path appears as a diagonal, bowtie, or duplicated perimeter. Bounded BO rings may remain
-visible. Read an asymmetric SI/Sn marking from the outward material side on Front, Behind, Top,
+visible. `0008-SE0008` is a deliberately disclosed nominal fallback with 12 bounded BO rings;
+do not report those rings as physical holes when Overlays is off. Read an asymmetric SI/Sn
+marking from the outward material side on Front, Behind, Top,
 and Bottom where fixtures are available. The characters must read forward and upright without
 moving to another face or shifting their bounding footprint.
 

@@ -118,39 +118,33 @@
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Inspection Shaded</td>
+                            <td>Translucent Blue</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>Jumps directly to lightweight inspection lighting.</td>
+                            <td>Jumps directly to the see-through blue surface mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Neutral Flat</td>
+                            <td>Light Grey</td>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Jumps directly to the neutral unlit solid mode.</td>
+                            <td>Jumps directly to the neutral light-grey shaded mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Face Orientation</td>
+                            <td>Colored Faces</td>
                             <td><span class="kbd">Ctrl+3</span></td>
                             <td>Jumps directly to translation-invariant normal/axis coloring.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Wireframe</td>
+                            <td>Metal Material</td>
                             <td><span class="kbd">Ctrl+4</span></td>
-                            <td>Jumps directly to Wireframe mode.</td>
-                        </tr>
-                        <tr>
-                            <td>View</td>
-                            <td>Inspection Bands</td>
-                            <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Jumps directly to stepped inspection tones.</td>
+                            <td>Jumps directly to the view-responsive metal material.</td>
                         </tr>
                         <tr>
                             <td>View</td>
                             <td>Overlays</td>
                             <td><span class="kbd">Ctrl+H</span></td>
-                            <td>Toggles the combined translucent X-ray and semantic contour/feature overlay view.</td>
+                            <td>Toggles yellow visible and blue hidden contour/feature highlights without changing the surface mode. Geometry and text markings remain visible.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -198,7 +192,7 @@
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
                 <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
-                <li>The checked Overlays button is the only X-ray/overlay control. It enters the translucent diagnostic view and shows contour, feature, and marking overlays as one state. Turning it off restores the remembered solid mode, even if DSTVER was closed while Overlays was active.</li>
+                <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>
             </ul>

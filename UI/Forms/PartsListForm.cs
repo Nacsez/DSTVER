@@ -32,8 +32,10 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Button browsePartsPathButton;
         private readonly AntdUI.Button refreshButton;
         private readonly FlowLayoutPanel commandStrip;
+        private readonly AntdUI.Button importButton;
         private readonly AntdUI.Button columnsButton;
         private readonly AntdUI.Button bestFitButton;
+        private readonly AntdUI.Button clearFiltersButton;
         private readonly ContextMenuStrip columnsMenu;
         private readonly System.Windows.Forms.Timer filterLayoutTimer;
         private readonly Panel footerPanel;
@@ -47,6 +49,8 @@ namespace DSTVER.UI.Forms
         private int lastFilterLayoutSignature;
         private int dragSelectionAnchorRow = -1;
         private int dragSelectionLastRow = -1;
+        private Point dragSelectionPointer;
+        private bool dragSelectionPointerTracked;
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
         private bool updatingResponsiveLayout;
 
@@ -123,7 +127,8 @@ namespace DSTVER.UI.Forms
                 Radius = 6,
                 BorderWidth = 1f,
                 WaveSize = 0,
-                AccessibleName = "Select parts folder"
+                AccessibleName = "Select parts folder",
+                AccessibleRole = AccessibleRole.PushButton
             };
             toolTip.SetToolTip(browsePartsPathButton, "Select parts folder");
             browsePartsPathButton.Click += (_, _) => BrowseForPartsFolder();
@@ -131,6 +136,7 @@ namespace DSTVER.UI.Forms
             refreshButton.Dock = DockStyle.Fill;
             refreshButton.Margin = Padding.Empty;
             refreshButton.Click += (_, _) => RefreshPartsFromPath();
+            toolTip.SetToolTip(refreshButton, "Reload NC1 parts from the selected folder");
             partsPathBar.Controls.Add(partsPathLabel, 0, 0);
             partsPathBar.Controls.Add(partsPathInput, 1, 0);
             partsPathBar.Controls.Add(browsePartsPathButton, 2, 0);
@@ -145,19 +151,23 @@ namespace DSTVER.UI.Forms
                 FlowDirection = FlowDirection.LeftToRight,
                 AutoScroll = true
             };
-            var importButton = CreateCommandButton("Import selected", primary: true);
+            importButton = CreateCommandButton("Import selected", primary: true);
             columnsButton = CreateCommandButton("Columns");
             bestFitButton = CreateCommandButton("Use Best Fit");
-            var clearButton = CreateCommandButton("Clear filters");
+            clearFiltersButton = CreateCommandButton("Clear filters");
             importButton.Click += ImportSelectedFile;
             bestFitButton.Click += (_, _) => UseBestFitColumns();
-            clearButton.Click += (_, _) => ClearFilters();
+            clearFiltersButton.Click += (_, _) => ClearFilters();
+            toolTip.SetToolTip(importButton, "Import every selected part into the viewer");
+            toolTip.SetToolTip(columnsButton, "Choose the columns displayed in the parts table");
+            toolTip.SetToolTip(bestFitButton, "Size every column to fit its heading and loaded values");
+            toolTip.SetToolTip(clearFiltersButton, "Clear every column filter");
             commandStrip.Controls.Add(importButton);
             commandStrip.Controls.Add(CreateCommandSeparator());
             commandStrip.Controls.Add(columnsButton);
             commandStrip.Controls.Add(bestFitButton);
             commandStrip.Controls.Add(CreateCommandSeparator());
-            commandStrip.Controls.Add(clearButton);
+            commandStrip.Controls.Add(clearFiltersButton);
 
             columnsMenu = new ContextMenuStrip { ShowImageMargin = false };
             columnsButton.Click += (_, _) => columnsMenu.Show(columnsButton, new Point(0, columnsButton.Height));
@@ -200,6 +210,7 @@ namespace DSTVER.UI.Forms
                 FocusNavigationAutoSelectRow = true
             };
             partsGridView.ScrollBar.ValueXChanged += (_, _) => SynchronizeFilterLayout(force: true);
+            partsGridView.ScrollBar.ValueYChanged += (_, _) => PartsGridView_VerticalScrollChanged();
             partsGridView.DoubleClick += PartsGridView_DoubleClick;
             partsGridView.MouseDown += PartsGridView_MouseDown;
             partsGridView.MouseMove += PartsGridView_MouseMove;
@@ -686,6 +697,8 @@ namespace DSTVER.UI.Forms
 
             dragSelectionAnchorRow = row;
             dragSelectionLastRow = row;
+            dragSelectionPointer = e.Location;
+            dragSelectionPointerTracked = true;
             partsGridView.RangeSelectionActive = true;
         }
 
@@ -698,7 +711,29 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            int row = HitTestPartsGridRow(e.Location);
+            dragSelectionPointer = e.Location;
+            dragSelectionPointerTracked = true;
+            UpdateDragSelectionAt(e.Location);
+        }
+
+        private void PartsGridView_VerticalScrollChanged()
+        {
+            if (dragSelectionAnchorRow <= 0 || !dragSelectionPointerTracked) return;
+            if ((Control.MouseButtons & MouseButtons.Left) == 0)
+            {
+                ResetDragSelection();
+                return;
+            }
+
+            // Mouse-wheel/touchpad scrolling can move rows while the pointer is
+            // stationary, so no MouseMove is guaranteed. Re-evaluate the same
+            // client point whenever the table's vertical viewport changes.
+            UpdateDragSelectionAt(dragSelectionPointer);
+        }
+
+        private void UpdateDragSelectionAt(Point location)
+        {
+            int row = HitTestPartsGridRow(location);
             if (row <= 0 || row == dragSelectionLastRow) return;
 
             int[] selection = PartsListViewLogic.BuildOneBasedDragRange(
@@ -720,11 +755,15 @@ namespace DSTVER.UI.Forms
             if (partsGridView.ScrollBar.ShowX &&
                 location.Y >= partsGridView.ClientSize.Height - partsGridView.ScrollBar.SIZE) return -1;
 
-            // AntdUI 2.4.3 reports CellRectangle in scroll-adjusted client
-            // coordinates. Applying ScrollBar.ValueY again skips ahead by the
-            // scroll distance and breaks drag selection below the first page.
-            return PartsListViewLogic.HitTestScrollAdjustedRow(
+            Rectangle fixedHeader = partsGridView.CellRectangle(0, 0);
+            if (PartsListViewLogic.IsWithinFixedHeader(location.Y, fixedHeader)) return -1;
+
+            // AntdUI 2.4.3 reports CellRectangle in stable content coordinates.
+            // Account for the current viewport on every hit test; this matters
+            // both after scrolling and while a drag remains active during scroll.
+            return PartsListViewLogic.HitTestVerticallyScrolledRow(
                 location.Y,
+                partsGridView.ScrollBar.ValueY,
                 visibleRows.Count,
                 row => partsGridView.CellRectangle(row, 0));
         }
@@ -733,6 +772,8 @@ namespace DSTVER.UI.Forms
         {
             dragSelectionAnchorRow = -1;
             dragSelectionLastRow = -1;
+            dragSelectionPointer = Point.Empty;
+            dragSelectionPointerTracked = false;
             partsGridView.RangeSelectionActive = false;
             partsGridView.RangeSelectionCommitted = false;
         }
@@ -814,6 +855,7 @@ namespace DSTVER.UI.Forms
 
         private void PartsListForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
+            bannerTimer.Stop();
             filterLayoutTimer.Stop();
             Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             SettingsManager.SaveDialogIntSettings("PartsListForm:main", new Dictionary<string, int>
@@ -827,6 +869,21 @@ namespace DSTVER.UI.Forms
             SaveColumnSettings();
             SaveSortState();
             SaveFilterState();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                bannerTimer.Stop();
+                filterLayoutTimer.Stop();
+                bannerTimer.Dispose();
+                filterLayoutTimer.Dispose();
+                columnsMenu.Dispose();
+                toolTip.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
 
         private void ShowBanner(string message, bool isError)
@@ -1106,6 +1163,8 @@ namespace DSTVER.UI.Forms
         private static AntdUI.Button CreateCommandButton(string text, bool primary = false) => new()
         {
             Text = text,
+            AccessibleName = text,
+            AccessibleRole = AccessibleRole.PushButton,
             Size = new Size(124, 36),
             Margin = new Padding(0, 0, 8, 0),
             Radius = 6,
@@ -1146,10 +1205,11 @@ namespace DSTVER.UI.Forms
                 // AntdUI performs its native click selection during mouse-up. Preserve a range
                 // already committed by our mouse-move adapter so that native click handling
                 // cannot collapse the drag back to one row. A click with no drag remains native.
-                int[]? committedRange =
-                    e.Button == MouseButtons.Left && RangeSelectionActive && RangeSelectionCommitted
-                        ? SelectedIndexs.ToArray()
-                        : null;
+                int[]? committedRange = PartsListViewLogic.CaptureCommittedDragRange(
+                    e.Button == MouseButtons.Left,
+                    RangeSelectionActive,
+                    RangeSelectionCommitted,
+                    SelectedIndexs);
 
                 base.OnMouseUp(e);
 

@@ -50,6 +50,8 @@ namespace DSTVER.UI.Forms
                 uniform vec3 forcedColor;
                 uniform vec3 cameraPosition;
                 uniform vec3 surfaceBaseColor;
+                uniform vec3 lightGraySurfaceColor;
+                uniform vec3 translucentSurfaceColor;
                 uniform vec3 orientationXColor;
                 uniform vec3 orientationYColor;
                 uniform vec3 orientationZColor;
@@ -61,15 +63,16 @@ namespace DSTVER.UI.Forms
                         vec3 dx = dFdx(vPosition);
                         vec3 dy = dFdy(vPosition);
                         vec3 n = normalize(cross(dx, dy));
-                        vec3 keyDirection = normalize(vec3(0.35, 0.82, 0.45));
+                        vec3 keyDirection = normalize(lightDirection);
                         vec3 fillDirection = normalize(vec3(-0.80, 0.25, 0.54));
                         float key = abs(dot(n, keyDirection));
                         float fill = abs(dot(n, fillDirection));
-                        float inspection = clamp(0.34 + 0.52 * key + 0.14 * fill, 0.0, 1.0);
+                        float inspection = clamp(ambientStrength + 0.52 * key + 0.14 * fill, 0.0, 1.0);
 
                         if (renderMode == 1)
                         {
-                            fragColor = vec4(surfaceBaseColor * inspection, 1.0);
+                            float neutralTone = 0.72 + 0.28 * inspection;
+                            fragColor = vec4(lightGraySurfaceColor * neutralTone, 1.0);
                         }
                         else if (renderMode == 2)
                         {
@@ -83,20 +86,26 @@ namespace DSTVER.UI.Forms
                         else if (renderMode == 3)
                         {
                             vec3 viewDirection = normalize(cameraPosition - vPosition);
-                            float silhouette = pow(
-                                1.0 - clamp(abs(dot(n, viewDirection)), 0.0, 1.0),
-                                2.0);
-                            float stepped = floor(inspection * 5.0) / 4.0;
-                            float tone = clamp(0.18 + stepped * 0.86 - silhouette * 0.10, 0.0, 1.0);
-                            fragColor = vec4(surfaceBaseColor * tone, 1.0);
+                            vec3 halfSum = keyDirection + viewDirection;
+                            float halfLengthSquared = dot(halfSum, halfSum);
+                            vec3 halfDirection = halfLengthSquared > 0.000001
+                                ? halfSum * inversesqrt(halfLengthSquared)
+                                : keyDirection;
+                            float specular = pow(
+                                clamp(abs(dot(n, halfDirection)), 0.0, 1.0),
+                                42.0);
+                            float facing = clamp(abs(dot(n, viewDirection)), 0.0, 1.0);
+                            float fresnel = pow(1.0 - facing, 3.0);
+                            vec3 diffuseMetal = surfaceBaseColor * (0.30 + 0.70 * inspection);
+                            vec3 coolHighlight = vec3(0.82, 0.88, 0.94) *
+                                (0.62 * specular + 0.10 * fresnel);
+                            fragColor = vec4(clamp(diffuseMetal + coolHighlight, 0.0, 1.0), 1.0);
                         }
                         else
                         {
-                            vec3 xrayTint = mix(
-                                surfaceBaseColor,
-                                orientationZColor,
-                                0.38);
-                            fragColor = vec4(xrayTint * inspection, baseAlpha);
+                            vec3 blueSurface = translucentSurfaceColor *
+                                (0.62 + 0.38 * inspection);
+                            fragColor = vec4(blueSurface, baseAlpha);
                         }
                     }
                     else
@@ -117,6 +126,8 @@ namespace DSTVER.UI.Forms
             clipDepthBiasUniformLocation = GL.GetUniformLocation(shaderProgram, "clipDepthBias");
             cameraPositionUniformLocation = GL.GetUniformLocation(shaderProgram, "cameraPosition");
             surfaceBaseUniformLocation = GL.GetUniformLocation(shaderProgram, "surfaceBaseColor");
+            lightGraySurfaceUniformLocation = GL.GetUniformLocation(shaderProgram, "lightGraySurfaceColor");
+            translucentSurfaceUniformLocation = GL.GetUniformLocation(shaderProgram, "translucentSurfaceColor");
             orientationXUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationXColor");
             orientationYUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationYColor");
             orientationZUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationZColor");
@@ -199,11 +210,18 @@ namespace DSTVER.UI.Forms
             Matrix4 mvp = Matrix4.Identity * view * projection;
             GL.UseProgram(shaderProgram);
             GL.UniformMatrix4(mvpUniformLocation, false, ref mvp);
+            ViewportRenderPlan renderPlan = ViewportPresentationContract.CreatePlan(
+                renderViewMode,
+                showOverlayLines);
             RenderModeVisualProfile modeProfile = GetRenderModeVisualProfile(renderViewMode);
             GL.Uniform3(lightDirectionUniformLocation, modeProfile.LightDirection);
             GL.Uniform1(ambientUniformLocation, modeProfile.AmbientStrength);
             GL.Uniform3(cameraPositionUniformLocation, ToOpenTk(cameraState.Position));
             GL.Uniform3(surfaceBaseUniformLocation, ToOpenTk(viewportVisualPalette.SurfaceBase));
+            GL.Uniform3(
+                lightGraySurfaceUniformLocation,
+                ToOpenTk(ViewportPresentationContract.LightGraySurface));
+            GL.Uniform3(translucentSurfaceUniformLocation, ToOpenTk(viewportVisualPalette.HiddenContour));
             GL.Uniform3(orientationXUniformLocation, ToOpenTk(viewportVisualPalette.OrientationX));
             GL.Uniform3(orientationYUniformLocation, ToOpenTk(viewportVisualPalette.OrientationY));
             GL.Uniform3(orientationZUniformLocation, ToOpenTk(viewportVisualPalette.OrientationZ));
@@ -213,11 +231,11 @@ namespace DSTVER.UI.Forms
 
             GL.Enable(EnableCap.PolygonOffsetFill);
             GL.PolygonOffset(1.2f, 1.2f);
-            GL.PolygonMode(TriangleFace.FrontAndBack, modeProfile.WireframeTriangles ? PolygonMode.Line : PolygonMode.Fill);
-            GL.Uniform1(renderModeUniformLocation, GetTriangleShaderMode(renderViewMode));
-            GL.Uniform1(baseAlphaUniformLocation, modeProfile.SurfaceAlpha);
+            GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+            GL.Uniform1(renderModeUniformLocation, renderPlan.TriangleShaderMode);
+            GL.Uniform1(baseAlphaUniformLocation, renderPlan.SurfaceAlpha);
 
-            if (modeProfile.EnableSurfaceBlend && canDrawSelectedGeometry)
+            if (renderPlan.EnableSurfaceBlend && canDrawSelectedGeometry)
             {
                 // Depth pre-pass so overlay hidden-line dimming can reliably detect occlusion.
                 GL.ColorMask(false, false, false, false);
@@ -241,7 +259,7 @@ namespace DSTVER.UI.Forms
                 meshRenderer.DrawTriangles();
             }
 
-            if (modeProfile.EnableSurfaceBlend && canDrawSelectedGeometry)
+            if (renderPlan.EnableSurfaceBlend && canDrawSelectedGeometry)
             {
                 GL.DepthMask(true);
                 GL.Disable(EnableCap.Blend);
@@ -251,10 +269,16 @@ namespace DSTVER.UI.Forms
             GL.Disable(EnableCap.PolygonOffsetFill);
             GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
             GL.Uniform1(renderModeUniformLocation, 0);
-            if (showOverlayLines && canDrawSelectedGeometry)
+            if (renderPlan.DrawContourOverlays && canDrawSelectedGeometry)
             {
-                DrawOverlayPasses(meshRenderer, modeProfile);
-                DrawMarkingPass(meshRenderer, modeProfile);
+                DrawOverlayPasses(meshRenderer);
+            }
+
+            if (canDrawSelectedGeometry &&
+                renderPlan.DrawGeometryMarkings &&
+                renderPlan.DrawTextMarkings)
+            {
+                DrawMarkingPass(meshRenderer);
             }
             GL.Uniform1(useForcedColorUniformLocation, 0);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
@@ -289,14 +313,14 @@ namespace DSTVER.UI.Forms
             glControl.SwapBuffers();
         }
 
-        private void DrawOverlayPasses(RenderMesh renderer, RenderModeVisualProfile modeProfile)
+        private void DrawOverlayPasses(RenderMesh renderer)
         {
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
             GL.Uniform1(clipDepthBiasUniformLocation, 0.000010f);
             GL.DepthMask(false);
             GL.DepthFunc(DepthFunction.Lequal);
-            float obscuredAlpha = modeProfile.HiddenOverlayAlpha;
+            const float obscuredAlpha = 0.58f;
             if (obscuredAlpha > 0f)
             {
                 GL.Enable(EnableCap.Blend);
@@ -306,7 +330,7 @@ namespace DSTVER.UI.Forms
                     forcedColorUniformLocation,
                     ToOpenTk(viewportVisualPalette.HiddenContour));
                 GL.Uniform1(baseAlphaUniformLocation, obscuredAlpha);
-                renderer.DrawLineOverlays(modeProfile.HiddenOverlayWidth);
+                renderer.DrawLineOverlays(2.2f);
                 GL.Enable(EnableCap.DepthTest);
             }
 
@@ -314,8 +338,8 @@ namespace DSTVER.UI.Forms
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.SemanticContour));
-            GL.Uniform1(baseAlphaUniformLocation, modeProfile.VisibleOverlayAlpha);
-            renderer.DrawLineOverlays(modeProfile.VisibleOverlayWidth);
+            GL.Uniform1(baseAlphaUniformLocation, 1f);
+            renderer.DrawLineOverlays(2.8f);
             GL.DepthMask(true);
             GL.Disable(EnableCap.Blend);
             GL.DepthFunc(DepthFunction.Less);
@@ -325,9 +349,7 @@ namespace DSTVER.UI.Forms
         internal static DepthFunction ResolveSurfaceColorDepthFunction(bool depthPrepassCompleted) =>
             depthPrepassCompleted ? DepthFunction.Lequal : DepthFunction.Less;
 
-        private void DrawMarkingPass(
-            RenderMesh renderer,
-            RenderModeVisualProfile modeProfile)
+        private void DrawMarkingPass(RenderMesh renderer)
         {
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
@@ -335,10 +357,7 @@ namespace DSTVER.UI.Forms
             GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
             GL.DepthMask(false);
 
-            float hiddenAlpha = Math.Clamp(
-                modeProfile.HiddenOverlayAlpha * 0.62f,
-                0.12f,
-                0.42f);
+            const float hiddenAlpha = 0.36f;
             GL.Disable(EnableCap.DepthTest);
             GL.Uniform1(clipDepthBiasUniformLocation, 0.000020f);
             GL.Uniform3(
@@ -372,95 +391,27 @@ namespace DSTVER.UI.Forms
             GL.Uniform1(clipDepthBiasUniformLocation, 0f);
         }
 
-        private static RenderModeVisualProfile GetRenderModeVisualProfile(RenderViewMode mode)
+        private static RenderModeVisualProfile GetRenderModeVisualProfile(ViewportRenderMode mode)
         {
             Vector3 defaultLight = new(0.45f, 0.8f, 0.35f);
             return mode switch
             {
-                RenderViewMode.Shaded => new RenderModeVisualProfile(
-                    lightDirection: defaultLight,
-                    ambientStrength: 0.32f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.3f,
-                    visibleOverlayAlpha: 1f,
-                    hiddenOverlayWidth: 1.4f,
-                    hiddenOverlayAlpha: 0.16f,
-                    visibleOverlayColor: new Vector3(1.0f, 0.93f, 0.36f),
-                    hiddenOverlayColor: new Vector3(0.35f, 0.64f, 0.84f)),
-                RenderViewMode.Flat => new RenderModeVisualProfile(
-                    lightDirection: defaultLight,
-                    ambientStrength: 0.34f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.5f,
-                    visibleOverlayAlpha: 1f,
-                    hiddenOverlayWidth: 1.5f,
-                    hiddenOverlayAlpha: 0.24f,
-                    visibleOverlayColor: new Vector3(1.0f, 0.90f, 0.24f),
-                    hiddenOverlayColor: new Vector3(0.29f, 0.56f, 0.75f)),
-                RenderViewMode.Colorful => new RenderModeVisualProfile(
-                    lightDirection: new Vector3(0.36f, 0.92f, 0.28f),
-                    ambientStrength: 0.40f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.4f,
-                    visibleOverlayAlpha: 0.98f,
-                    hiddenOverlayWidth: 1.4f,
-                    hiddenOverlayAlpha: 0.18f,
-                    visibleOverlayColor: new Vector3(1.0f, 0.97f, 0.72f),
-                    hiddenOverlayColor: new Vector3(0.40f, 0.58f, 0.69f)),
-                RenderViewMode.Wireframe => new RenderModeVisualProfile(
-                    lightDirection: defaultLight,
-                    ambientStrength: 0.30f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: true,
-                    visibleOverlayWidth: 1.9f,
-                    visibleOverlayAlpha: 0.9f,
-                    hiddenOverlayWidth: 1.0f,
-                    hiddenOverlayAlpha: 0.07f,
-                    visibleOverlayColor: new Vector3(0.30f, 0.92f, 1.0f),
-                    hiddenOverlayColor: new Vector3(0.24f, 0.52f, 0.67f)),
-                RenderViewMode.XRay => new RenderModeVisualProfile(
+                ViewportRenderMode.TranslucentBlue => new RenderModeVisualProfile(
                     lightDirection: new Vector3(0.28f, 0.95f, 0.22f),
-                    ambientStrength: 0.38f,
-                    surfaceAlpha: 0.34f,
-                    enableSurfaceBlend: true,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.8f,
-                    visibleOverlayAlpha: 1f,
-                    hiddenOverlayWidth: 2.2f,
-                    hiddenOverlayAlpha: 0.58f,
-                    visibleOverlayColor: new Vector3(1.0f, 0.95f, 0.35f),
-                    hiddenOverlayColor: new Vector3(0.92f, 0.72f, 0.20f)),
-                RenderViewMode.Studio => new RenderModeVisualProfile(
-                    lightDirection: new Vector3(0.62f, 0.74f, 0.18f),
-                    ambientStrength: 0.28f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.2f,
-                    visibleOverlayAlpha: 1f,
-                    hiddenOverlayWidth: 1.3f,
-                    hiddenOverlayAlpha: 0.18f,
-                    visibleOverlayColor: new Vector3(0.98f, 0.84f, 0.28f),
-                    hiddenOverlayColor: new Vector3(0.33f, 0.61f, 0.80f)),
-                _ => new RenderModeVisualProfile(
+                    ambientStrength: 0.38f),
+                ViewportRenderMode.LightGray => new RenderModeVisualProfile(
                     lightDirection: defaultLight,
-                    ambientStrength: 0.34f,
-                    surfaceAlpha: 1f,
-                    enableSurfaceBlend: false,
-                    wireframeTriangles: false,
-                    visibleOverlayWidth: 2.2f,
-                    visibleOverlayAlpha: 1f,
-                    hiddenOverlayWidth: 1.2f,
-                    hiddenOverlayAlpha: 0.15f,
-                    visibleOverlayColor: new Vector3(1.0f, 0.93f, 0.36f),
-                    hiddenOverlayColor: new Vector3(0.35f, 0.64f, 0.84f))
+                    ambientStrength: 0.34f),
+                ViewportRenderMode.ColoredFaces => new RenderModeVisualProfile(
+                    lightDirection: new Vector3(0.36f, 0.92f, 0.28f),
+                    ambientStrength: 0.40f),
+                ViewportRenderMode.Metal => new RenderModeVisualProfile(
+                    lightDirection: new Vector3(0.62f, 0.74f, 0.18f),
+                    ambientStrength: 0.28f),
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(mode),
+                    mode,
+                    "Unknown viewport render mode.")
             };
         }
 
@@ -468,41 +419,14 @@ namespace DSTVER.UI.Forms
         {
             public RenderModeVisualProfile(
                 Vector3 lightDirection,
-                float ambientStrength,
-                float surfaceAlpha,
-                bool enableSurfaceBlend,
-                bool wireframeTriangles,
-                float visibleOverlayWidth,
-                float visibleOverlayAlpha,
-                float hiddenOverlayWidth,
-                float hiddenOverlayAlpha,
-                Vector3 visibleOverlayColor,
-                Vector3 hiddenOverlayColor)
+                float ambientStrength)
             {
                 LightDirection = lightDirection;
                 AmbientStrength = ambientStrength;
-                SurfaceAlpha = surfaceAlpha;
-                EnableSurfaceBlend = enableSurfaceBlend;
-                WireframeTriangles = wireframeTriangles;
-                VisibleOverlayWidth = visibleOverlayWidth;
-                VisibleOverlayAlpha = visibleOverlayAlpha;
-                HiddenOverlayWidth = hiddenOverlayWidth;
-                HiddenOverlayAlpha = hiddenOverlayAlpha;
-                VisibleOverlayColor = visibleOverlayColor;
-                HiddenOverlayColor = hiddenOverlayColor;
             }
 
             public Vector3 LightDirection { get; }
             public float AmbientStrength { get; }
-            public float SurfaceAlpha { get; }
-            public bool EnableSurfaceBlend { get; }
-            public bool WireframeTriangles { get; }
-            public float VisibleOverlayWidth { get; }
-            public float VisibleOverlayAlpha { get; }
-            public float HiddenOverlayWidth { get; }
-            public float HiddenOverlayAlpha { get; }
-            public Vector3 VisibleOverlayColor { get; }
-            public Vector3 HiddenOverlayColor { get; }
         }
 
         private void glControl_MouseUp(object sender, MouseEventArgs e)

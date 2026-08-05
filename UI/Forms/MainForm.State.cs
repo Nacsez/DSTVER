@@ -31,6 +31,8 @@ namespace DSTVER.UI.Forms
         private int clipDepthBiasUniformLocation = -1;
         private int cameraPositionUniformLocation = -1;
         private int surfaceBaseUniformLocation = -1;
+        private int lightGraySurfaceUniformLocation = -1;
+        private int translucentSurfaceUniformLocation = -1;
         private int orientationXUniformLocation = -1;
         private int orientationYUniformLocation = -1;
         private int orientationZUniformLocation = -1;
@@ -82,22 +84,11 @@ namespace DSTVER.UI.Forms
         private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;
         private bool hasValidPartData;
         private bool previewExportInProgress;
-        private RenderViewMode renderViewMode = RenderViewMode.XRay;
-        private RenderViewMode lastSolidRenderViewMode = RenderViewMode.Shaded;
+        private ViewportRenderMode renderViewMode = ViewportRenderMode.TranslucentBlue;
         private bool showOverlayLines = true;
 
         private readonly Dictionary<string, UiCommand> commands = new();
         private readonly List<string> commandOrder = new();
-
-        private enum RenderViewMode
-        {
-            Shaded,
-            Flat,
-            Colorful,
-            Wireframe,
-            XRay,
-            Studio
-        }
 
         public MainForm()
         {

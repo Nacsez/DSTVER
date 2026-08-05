@@ -5,7 +5,7 @@ namespace DSTVER.Tests;
 public sealed class UiSurfaceContractTests
 {
     [Fact]
-    public void CommandBar_UsesOneCombinedOverlayAndXRayCommand()
+    public void CommandBar_ExposesFourSurfaceModesAndIndependentOverlayCommand()
     {
         string source = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
@@ -20,37 +20,40 @@ public sealed class UiSurfaceContractTests
                 RegexOptions.CultureInvariant)
                 .Cast<Match>());
 
-        Assert.DoesNotContain("Id = \"render-xray\"", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"render-translucent-blue\"", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"render-light-gray\"", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"render-colored-faces\"", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"render-metal\"", source, StringComparison.Ordinal);
+        Assert.Contains("Shortcut = Keys.Control | Keys.D1", source, StringComparison.Ordinal);
+        Assert.Contains("Shortcut = Keys.Control | Keys.D2", source, StringComparison.Ordinal);
+        Assert.Contains("Shortcut = Keys.Control | Keys.D3", source, StringComparison.Ordinal);
+        Assert.Contains("Shortcut = Keys.Control | Keys.D4", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Shortcut = Keys.Control | Keys.D5", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Shortcut = Keys.Control | Keys.D6", source, StringComparison.Ordinal);
 
         Match toggle = Regex.Match(
             source,
             "private void ToggleOverlayLines\\(\\)(?<body>.*?)private void SyncRenderModeFromSettings",
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
         Assert.True(toggle.Success);
-        Assert.Contains("RenderViewMode.XRay", toggle.Value, StringComparison.Ordinal);
-        Assert.Contains("lastSolidRenderViewMode", toggle.Value, StringComparison.Ordinal);
-        Assert.Contains(
-            "appSettings.LastSolidRenderMode = mode.ToString();",
-            source,
-            StringComparison.Ordinal);
+        Assert.Contains("showOverlayLines = !showOverlayLines", toggle.Value, StringComparison.Ordinal);
+        Assert.Contains("appSettings.ShowOverlayLines = showOverlayLines", toggle.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetRenderMode", toggle.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("ViewportRenderMode", toggle.Value, StringComparison.Ordinal);
         Match sync = Regex.Match(
             source,
             "private void SyncRenderModeFromSettings\\(\\)(?<body>.*?)" +
-            "private static bool TryParseSolidRenderMode",
+            "private static string GetRenderModeDisplayName",
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
         Assert.True(sync.Success);
-        Assert.Contains(
-            "appSettings.LastSolidRenderMode",
-            sync.Value,
-            StringComparison.Ordinal);
+        Assert.Contains("appSettings.ShowOverlayLines", sync.Value, StringComparison.Ordinal);
 
         Match cycle = Regex.Match(
             source,
             "private void CycleRenderMode\\(\\)(?<body>.*?)private void SetRenderMode",
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
         Assert.True(cycle.Success);
-        Assert.DoesNotContain("RenderViewMode.XRay", cycle.Value, StringComparison.Ordinal);
+        Assert.Contains("ViewportPresentationContract.SupportedModes", cycle.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
-    public void OverlayOff_GatesContourAndMarkingPassesAndToggleRefreshesHud()
+    public void OverlayOnlyGatesContours_WhileMarkingsAlwaysRenderAndToggleRefreshesHud()
     {
         string rendering = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
@@ -98,9 +101,14 @@ public sealed class UiSurfaceContractTests
             "MainForm.Commands.cs"));
 
         Assert.Matches(
-            "if \\(showOverlayLines && canDrawSelectedGeometry\\)\\s*\\{\\s*" +
-            "DrawOverlayPasses\\(meshRenderer, modeProfile\\);\\s*" +
-            "DrawMarkingPass\\(meshRenderer, modeProfile\\);\\s*\\}",
+            "if \\(renderPlan.DrawContourOverlays && canDrawSelectedGeometry\\)\\s*\\{\\s*" +
+            "DrawOverlayPasses\\(meshRenderer\\);\\s*\\}",
+            rendering);
+        Assert.Matches(
+            "if \\(canDrawSelectedGeometry &&\\s*" +
+            "renderPlan.DrawGeometryMarkings &&\\s*" +
+            "renderPlan.DrawTextMarkings\\)\\s*\\{\\s*" +
+            "DrawMarkingPass\\(meshRenderer\\);\\s*\\}",
             rendering);
         Assert.Contains(
             "renderer.DrawMarkingOverlays",
@@ -118,6 +126,12 @@ public sealed class UiSurfaceContractTests
             "viewportVisualPalette.TextMarking",
             rendering,
             StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Matches(rendering, "renderer\\.DrawMarkingOverlays\\(").Count);
+        Assert.Equal(
+            2,
+            Regex.Matches(rendering, "renderer\\.DrawTextMarkingOverlays\\(").Count);
 
         Match setMode = Regex.Match(
             commands,
@@ -125,6 +139,7 @@ public sealed class UiSurfaceContractTests
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
         Assert.True(setMode.Success);
         Assert.Contains("UpdateHud();", setMode.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("showOverlayLines =", setMode.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -550,7 +565,7 @@ public sealed class UiSurfaceContractTests
             rendering,
             StringComparison.Ordinal);
         Assert.Contains("bool canDrawSelectedGeometry", rendering, StringComparison.Ordinal);
-        Assert.Contains("showOverlayLines && canDrawSelectedGeometry", rendering, StringComparison.Ordinal);
+        Assert.Contains("renderPlan.DrawContourOverlays && canDrawSelectedGeometry", rendering, StringComparison.Ordinal);
         Assert.Contains(
             "headerizer = new Headerizer();",
             import,
