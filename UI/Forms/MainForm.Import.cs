@@ -177,6 +177,11 @@ namespace DSTVER.UI.Forms
             }
 
             string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
+            string defaultFileName = string.IsNullOrWhiteSpace(sourceName)
+                ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
+                : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl");
+            string initialDirectory = ResolveExportDirectory(
+                isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog
             {
                 Title = $"Export {formatName} Display Model",
@@ -188,9 +193,8 @@ namespace DSTVER.UI.Forms
                 OverwritePrompt = true,
                 CheckPathExists = true,
                 RestoreDirectory = true,
-                FileName = string.IsNullOrWhiteSpace(sourceName)
-                    ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
-                    : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl")
+                InitialDirectory = initialDirectory,
+                FileName = Path.Combine(initialDirectory, defaultFileName)
             };
             if (saveDialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -557,6 +561,19 @@ namespace DSTVER.UI.Forms
                     importBatchProcessingCancellation = null;
                 batchCancellation.Dispose();
             }
+        }
+
+        internal static string ResolveExportDirectory(string? configuredPath)
+        {
+            if (!string.IsNullOrWhiteSpace(configuredPath) && Directory.Exists(configuredPath))
+            {
+                return Path.GetFullPath(configuredPath);
+            }
+
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            return Directory.Exists(documents)
+                ? documents
+                : Environment.CurrentDirectory;
         }
 
         private async Task WaitForImportedPartProcessingAsync(

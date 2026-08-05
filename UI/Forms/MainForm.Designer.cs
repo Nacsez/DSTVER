@@ -29,12 +29,13 @@ namespace DSTVER.UI.Forms
             splitWorkspace = new AntdUI.Splitter();
             leftPaneLayout = new TableLayoutPanel();
             projectLabel = new Label();
-            projectTreeView = new AntdUI.Tree();
+            projectTreeView = new ProjectExplorerTree();
             queueLabel = new Label();
             importQueueListBox = new AntdUI.Tree();
             splitCenterRight = new AntdUI.Splitter();
             viewportHostPanel = new Panel();
             glControl = new OpenTK.GLControl.GLControl();
+            orientationFaceLabel = new Label();
             viewportHudPanel = new Panel();
             hudViewLabel = new Label();
             hudZoomLabel = new Label();
@@ -210,6 +211,7 @@ namespace DSTVER.UI.Forms
             // viewportHostPanel
             // 
             viewportHostPanel.Controls.Add(viewportHudPanel);
+            viewportHostPanel.Controls.Add(orientationFaceLabel);
             viewportHostPanel.Controls.Add(glControl);
             viewportHostPanel.Dock = DockStyle.Fill;
             viewportHostPanel.Location = new Point(0, 0);
@@ -243,6 +245,19 @@ namespace DSTVER.UI.Forms
             glControl.MouseUp += glControl_MouseUp;
             glControl.MouseWheel += glControl_MouseWheel;
             glControl.Resize += glControl_Resize;
+            //
+            // orientationFaceLabel
+            //
+            orientationFaceLabel.AutoEllipsis = true;
+            orientationFaceLabel.AutoSize = false;
+            orientationFaceLabel.Location = new Point(676, 188);
+            orientationFaceLabel.Name = "orientationFaceLabel";
+            orientationFaceLabel.Padding = new Padding(6, 3, 6, 3);
+            orientationFaceLabel.Size = new Size(132, 28);
+            orientationFaceLabel.TabIndex = 2;
+            orientationFaceLabel.Text = "Viewing: Front";
+            orientationFaceLabel.TextAlign = ContentAlignment.MiddleCenter;
+            orientationFaceLabel.Visible = false;
             // 
             // viewportHudPanel
             // 
@@ -442,8 +457,8 @@ namespace DSTVER.UI.Forms
             // 
             // MainForm
             // 
-            AutoScaleDimensions = new SizeF(7F, 15F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1440, 900);
             Controls.Add(mainLayout);
             KeyPreview = true;
@@ -484,12 +499,13 @@ namespace DSTVER.UI.Forms
         private AntdUI.Splitter splitWorkspace;
         private TableLayoutPanel leftPaneLayout;
         private Label projectLabel;
-        private AntdUI.Tree projectTreeView;
+        private ProjectExplorerTree projectTreeView;
         private Label queueLabel;
         private AntdUI.Tree importQueueListBox;
         private AntdUI.Splitter splitCenterRight;
         private Panel viewportHostPanel;
         private OpenTK.GLControl.GLControl glControl;
+        private Label orientationFaceLabel;
         private Panel viewportHudPanel;
         private Label hudViewLabel;
         private Label hudZoomLabel;

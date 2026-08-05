@@ -1,3 +1,4 @@
+using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
 
@@ -17,6 +18,7 @@ namespace DSTVER.UI.Controls
         private Action<string>? execute;
         private Func<string, bool>? toggleState;
         private ThemeContext? theme;
+        private string buttonIconMode = "Simplified";
         private bool updatingOverflow;
 
         public ModernCommandBar()
@@ -73,7 +75,8 @@ namespace DSTVER.UI.Controls
             Func<UiCommand, string> commandTooltipProvider,
             Action<string> executeCommand,
             Func<string, bool> checkedState,
-            ThemeContext themeContext)
+            ThemeContext themeContext,
+            string iconMode = "Simplified")
         {
             renderedCommands.Clear();
             renderedCommands.AddRange(commands.Where(command => command.ShowInCommandBar));
@@ -81,6 +84,7 @@ namespace DSTVER.UI.Controls
             execute = executeCommand;
             toggleState = checkedState;
             theme = themeContext;
+            buttonIconMode = iconMode;
 
             SuspendLayout();
             commandFlow.SuspendLayout();
@@ -136,9 +140,11 @@ namespace DSTVER.UI.Controls
                 if (theme is not null)
                 {
                     StyleButton(button, command, theme);
-                    button.IconSvg = FluentIconCatalog.Get(
+                    ApplyCommandIcon(
+                        button,
                         command.Id,
-                        command.IsEnabled ? theme.Palette.TextPrimary : theme.Palette.DisabledText);
+                        command.IsEnabled ? theme.Palette.TextPrimary : theme.Palette.DisabledText,
+                        theme.Palette);
                 }
                 if (tooltipProvider is not null)
                 {
@@ -177,7 +183,11 @@ namespace DSTVER.UI.Controls
                 if (command is not null)
                 {
                     StyleButton(pair.Value, command, themeContext);
-                    pair.Value.IconSvg = FluentIconCatalog.Get(command.Id, themeContext.Palette.TextPrimary);
+                    ApplyCommandIcon(
+                        pair.Value,
+                        command.Id,
+                        themeContext.Palette.TextPrimary,
+                        themeContext.Palette);
                 }
             }
 
@@ -199,7 +209,6 @@ namespace DSTVER.UI.Controls
             {
                 Tag = command.Id,
                 Text = command.Text,
-                IconSvg = FluentIconCatalog.Get(command.Id, context.Palette.TextPrimary),
                 IconPosition = AntdUI.TAlignMini.Top,
                 TextCenterHasIcon = true,
                 Radius = 6,
@@ -213,8 +222,28 @@ namespace DSTVER.UI.Controls
             button.Click += (_, _) => execute?.Invoke(command.Id);
             buttons[command.Id] = button;
             toolTip.SetToolTip(button, tooltipProvider?.Invoke(command) ?? command.Text);
+            ApplyCommandIcon(button, command.Id, context.Palette.TextPrimary, context.Palette);
             StyleButton(button, command, context);
             return button;
+        }
+
+        private void ApplyCommandIcon(
+            AntdUI.Button button,
+            string commandId,
+            Color simplifiedColor,
+            ThemePalette palette)
+        {
+            bool full = string.Equals(
+                buttonIconMode,
+                "Full",
+                StringComparison.OrdinalIgnoreCase);
+            Image? fullIcon = full
+                ? BrandIconProvider.GetRibbonIcon(commandId, palette)
+                : null;
+            button.Icon = fullIcon;
+            button.IconSvg = full && fullIcon is not null
+                ? null
+                : FluentIconCatalog.Get(commandId, simplifiedColor);
         }
 
         private static Panel CreateSeparator(ThemePalette palette) => new()
@@ -247,8 +276,13 @@ namespace DSTVER.UI.Controls
             int height = Math.Max(baseHeight, measuredText.Height + 32);
             int baseWidth = primary ? (context.Compact ? 84 : 96) : (context.Compact ? 80 : 88);
             int width = Math.Max(baseWidth, measuredText.Width + 32);
-            button.Size = new Size(width, height);
-            button.MinimumSize = button.Size;
+            int iconSize = context.Compact ? 22 : 28;
+            button.IconSize = new Size(iconSize, iconSize);
+            Size targetSize = new(width, height);
+            // Lower the previous minimum before assigning Size so switching back
+            // from a larger font can actually shrink the ribbon button again.
+            button.MinimumSize = targetSize;
+            button.Size = targetSize;
             button.BackColor = primary ? palette.Card : palette.Chrome;
             button.BackHover = palette.Hover;
             button.BackActive = palette.Pressed;
@@ -321,7 +355,10 @@ namespace DSTVER.UI.Controls
                 Tag = command.Id,
                 Enabled = command.IsEnabled,
                 Checked = toggleState?.Invoke(command.Id) == true,
-                ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text
+                ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text,
+                Image = string.Equals(buttonIconMode, "Full", StringComparison.OrdinalIgnoreCase) && theme is not null
+                    ? BrandIconProvider.GetRibbonIcon(command.Id, theme.Palette)
+                    : null
             };
             item.Click += (_, _) => execute?.Invoke(command.Id);
             overflowMenu.Items.Add(item);

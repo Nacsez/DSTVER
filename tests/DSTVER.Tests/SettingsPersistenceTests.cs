@@ -399,6 +399,8 @@ public sealed class SettingsPersistenceTests
     {
         ImportPath = $"writer:{index}",
         PartsPath = $"parts:{index}",
+        StlPath = $"stl:{index}",
+        StepPath = $"step:{index}",
         ReverseScrollWheel = index % 2 == 0,
         ProcessAllPartsOnImport = index % 2 != 0,
         BackgroundColor = "DarkGray",
@@ -413,6 +415,9 @@ public sealed class SettingsPersistenceTests
         FeatureArcSegments = 24 + index,
         ViewRenderMode = "Studio",
         LastSolidRenderMode = "Studio",
+        RenderCubeMode = index % 2 == 0 ? "Match Render Mode" : "Directional Arrows",
+        ShowFace = index % 2 == 0,
+        ButtonIconMode = index % 2 == 0 ? "Full" : "Simplified",
         FontSize = 8 + (index % 11)
     };
 

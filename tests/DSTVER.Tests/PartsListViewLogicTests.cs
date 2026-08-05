@@ -101,4 +101,21 @@ public sealed class PartsListViewLogicTests
         Assert.Equal(96, PartsListViewLogic.CalculateBestFitWidth("A", [], value => value.Length));
         Assert.Equal(200, PartsListViewLogic.CalculateBestFitWidth("A", [new string('x', 500)], value => value.Length, maximumWidth: 200));
     }
+
+    [Fact]
+    public void BestFitResetClearsAntdUiHeaderResizeOverrides()
+    {
+        using var table = new AntdUI.Table();
+        System.Reflection.FieldInfo cacheField = typeof(AntdUI.Table).GetField(
+            "tmpcol_width",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cachedWidths = (IDictionary<int, int>)cacheField.GetValue(table)!;
+        cachedWidths[0] = 180;
+        cachedWidths[1] = 150;
+
+        bool reset = PartsListViewLogic.ResetCachedColumnWidths(table);
+
+        Assert.True(reset);
+        Assert.Empty(cachedWidths);
+    }
 }

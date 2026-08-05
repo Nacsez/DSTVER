@@ -472,6 +472,7 @@ namespace DSTVER.UI.Forms
                     SetColumnWidth(column, width);
                 }
 
+                PartsListViewLogic.ResetCachedColumnWidths(partsGridView);
                 partsGridView.LoadLayout();
                 partsGridView.Refresh();
                 SynchronizeFilterLayout(force: true);
@@ -796,7 +797,7 @@ namespace DSTVER.UI.Forms
             partsPathInput.BorderHover = palette.Hover;
             partsPathInput.BorderActive = palette.Focus;
             partsPathInput.Radius = theme.Compact ? 4 : 6;
-            browsePartsPathButton.IconSvg = FluentIconCatalog.Get("open-file", palette.TextPrimary);
+            ApplyPartsButtonIcon(browsePartsPathButton, "open-file", theme, alwaysShowSimplified: true);
             browsePartsPathButton.IconRatio = 0.65f;
             ApplyButtonTheme(browsePartsPathButton, theme);
             ApplyButtonTheme(refreshButton, theme);
@@ -806,7 +807,12 @@ namespace DSTVER.UI.Forms
             footerSummaryLabel.ForeColor = palette.TextMuted;
             footerSelectionLabel.ForeColor = palette.TextMuted;
 
-            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>()) ApplyButtonTheme(button, theme);
+            ApplyPartsButtonIcon(refreshButton, "reload-reprocess", theme);
+            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
+            {
+                ApplyButtonTheme(button, theme);
+                ApplyPartsButtonIcon(button, GetPartsButtonIconId(button.Text), theme);
+            }
             foreach (AntdUI.Input input in filterControls.Values)
             {
                 input.Height = Math.Max(34, textHeight + 14);
@@ -820,7 +826,12 @@ namespace DSTVER.UI.Forms
             int controlHeight = Math.Max(36, textHeight + 14);
             foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
             {
-                int width = Math.Max(124, TextRenderer.MeasureText(button.Text, button.Font).Width + 28);
+                int iconAllowance = button.Icon is not null || !string.IsNullOrWhiteSpace(button.IconSvg)
+                    ? 54
+                    : 28;
+                int width = Math.Max(
+                    124,
+                    TextRenderer.MeasureText(button.Text, button.Font).Width + iconAllowance);
                 button.Size = new Size(width, controlHeight);
             }
             commandStrip.Height = controlHeight + 20;
@@ -835,6 +846,43 @@ namespace DSTVER.UI.Forms
             filterPanel.Height = Math.Max(controlHeight, filterControls.Values.DefaultIfEmpty().Max(input => input?.Height ?? 0)) + 16;
             EnsureHeadersFit();
         }
+
+        private void ApplyPartsButtonIcon(
+            AntdUI.Button button,
+            string? iconId,
+            ThemeContext theme,
+            bool alwaysShowSimplified = false)
+        {
+            bool full = string.Equals(
+                appSettings.ButtonIconMode,
+                "Full",
+                StringComparison.OrdinalIgnoreCase);
+            button.Icon = null;
+            button.IconSvg = null;
+            if (string.IsNullOrWhiteSpace(iconId) || (!full && !alwaysShowSimplified))
+            {
+                return;
+            }
+
+            Image? fullIcon = full
+                ? BrandIconProvider.GetRibbonIcon(iconId, theme.Palette)
+                : null;
+            button.Icon = fullIcon;
+            button.IconSvg = full && fullIcon is not null
+                ? null
+                : FluentIconCatalog.Get(iconId, theme.Palette.TextPrimary);
+            button.IconPosition = AntdUI.TAlignMini.Left;
+            button.IconSize = new Size(20, 20);
+        }
+
+        private static string? GetPartsButtonIconId(string? text) => text switch
+        {
+            "Import selected" => "open-file",
+            "Columns" => "parts-list",
+            "Use Best Fit" => "reset-view",
+            "Clear filters" => "clear-all",
+            _ => null
+        };
 
         private static void ApplyButtonTheme(AntdUI.Button button, ThemeContext theme)
         {
