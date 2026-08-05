@@ -2,7 +2,10 @@ namespace DSTVER.UI.Controls
 {
     internal static class ProjectExplorerNavigation
     {
-        internal static int GetAdjacentIndex(int itemCount, int selectedIndex, int direction)
+        internal static int GetAdjacentIndex(
+            int itemCount,
+            int selectedIndex,
+            int direction)
         {
             if (itemCount <= 0 || direction == 0)
             {

@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a class="active" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a class="active" aria-current="page" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Review Faster</strong>
                     <p>Use <span class="kbd">Ctrl+M</span> to cycle render modes, <span class="kbd">Ctrl+H</span> to toggle overlays, and <span class="kbd">Ctrl+R</span> to run the single Reset View command.</p>
                 </div>
@@ -73,26 +86,29 @@
                         </tr>
                         <tr>
                             <td>Snap to a major face</td>
-                            <td>Click the orientation cube</td>
+                            <td>Click the Classic orientation cube</td>
                             <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
                         </tr>
                         <tr>
                             <td>Reset view</td>
                             <td>Right-click without dragging, then choose Reset View</td>
-                            <td>Restores the default camera, target, fitted zoom, and viewport offset.</td>
+                            <td>Restores only the fitted home camera. Selection, processing, render mode, Overlays, and markings are unchanged.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
             <h2>HUD Readout</h2>
-            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. Include that context when capturing or communicating review evidence.</p>
+            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. When the optional face indicator is enabled, it also reports the nearest major face while you orbit. Include that context when capturing or communicating review evidence.</p>
 
-            <p>The orientation widget can use its classic cube, match the active render mode, or show solid three-dimensional directional arrows. The arrows use the cube's camera transform, so their depth and rotation follow the model view. When <strong>Show Face</strong> is enabled in Settings, a label beneath the widget reports the nearest major face currently being viewed.</p>
+            <div class="kb-callout">
+                <strong>Orientation widget choices</strong>
+                <p>Classic remains the default clickable cube. The optional Directional Arrows presentation uses the same camera transform and shows the four planar +X, -X, +Y, and -Y model directions. Those arrows are a visual reference rather than an invisible cube control, so face-click snapping is available only in Classic.</p>
+            </div>
 
             <div class="kb-callout">
                 <strong>Visible versus hidden lines</strong>
-                <p>The combined Overlay diagnostic view uses translucent surfaces and faint through-model lines. Semantic shape/operation contours, KO/PU geometry markings, and SI/Sn text markings use three distinct theme-aware colors. Visible lines are strongest; occluded evidence remains lighter so entry, exit, and internal intent can still be traced.</p>
+                <p>Overlays are independent from the surface render mode. When enabled, physical and semantic shape/feature contours use strong yellow visible lines and softer blue through-model lines. KO/PU geometry markings and SI/Sn text markings use their own theme-aware colors and remain visible in every render mode, even when contour overlays are off.</p>
             </div>
 
             <h2>Render Modes</h2>
@@ -107,29 +123,24 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Inspection Shaded</td>
+                            <td>Translucent Blue</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>General solid review with inexpensive two-direction lighting that separates adjacent manufactured surfaces.</td>
+                            <td>See-through blue surface review for following features across near and far faces.</td>
                         </tr>
                         <tr>
-                            <td>Neutral Flat</td>
+                            <td>Light Grey</td>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Simple face-color review when lighting should not influence the reading.</td>
+                            <td>Neutral light-grey inspection with restrained directional shading for face readability.</td>
                         </tr>
                         <tr>
-                            <td>Face Orientation</td>
+                            <td>Colored Faces</td>
                             <td><span class="kbd">Ctrl+3</span></td>
                             <td>Normal-based axis coloring that follows faces and curved walls. Moving the part does not change its colors.</td>
                         </tr>
                         <tr>
-                            <td>Wireframe</td>
+                            <td>Metal Material</td>
                             <td><span class="kbd">Ctrl+4</span></td>
-                            <td>Edge-focused inspection and light silhouette checking.</td>
-                        </tr>
-                        <tr>
-                            <td>Inspection Bands</td>
-                            <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Stepped inspection tones and a subtle view-aware silhouette for quick surface separation.</td>
+                            <td>Opaque metal-like material with directional diffuse, view-dependent highlights, and edge response.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -137,27 +148,27 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>The checked <strong>Overlays</strong> command is the single control for the translucent X-ray presentation and its contour, feature, and marking overlays; <span class="kbd">Ctrl+H</span> toggles that same combined state. Turning it off restores the last solid render mode, including after restarting DSTVER while Overlays was active. Keep it on for geometry validation and off for cleaner screenshots or silhouette review.</p>
+                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. Geometry and text markings remain available with overlays either on or off, and both the render mode and overlay choice persist across restarts.</p>
             </div>
 
             <div class="kb-callout">
                 <strong>Detailed geometry processing</strong>
-                <p>A coherent nominal profile appears immediately while complex topology is built in the background. The status-bar progress indicator remains active and the workspace stays usable. Export remains disabled until the detailed result is published. Returning to a processed part in the same session reuses its cached geometry; Reload &amp; Reprocess intentionally rebuilds it.</p>
+                <p>A coherent nominal profile appears promptly while complex topology is built in the background. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until the selected detailed result is published. Returning to a processed part reuses the result retained for that loaded source and options without briefly returning to PROCESSING; Reload &amp; Reprocess intentionally rebuilds only that part.</p>
             </div>
 
             <h2>Inspector Tabs</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Header Info</h3>
                     <p>Displays labeled values for the 26-line DSTV header, such as piece identification, steel quality, profile, length, flange dimensions, and text lines.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>DSTV</h3>
                     <p>Shows the source file line by line with search filtering. Selecting a line reveals its line number, character length, token count, and full content.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Export</h3>
-                    <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are reasonable faceted approximations for display, visualization, and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
+                    <p>Provides Validated STL (Beta) and Faceted STEP (Beta) output for processed meshes that pass the closed-manifold exchange gate, plus viewport screenshot capture. Both geometry formats are faceted display models for visualization and information sharing; the STEP route is a shaded solid rather than an editable analytic feature model.</p>
                 </div>
             </div>
 
@@ -173,19 +184,19 @@
             <p>The <span class="kb-command-highlight">Reset View</span> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reload &amp; Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
 
             <h2>Common Review Tasks</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Check Hole Placement</h3>
                 <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Review Profile Shape Quickly</h3>
-                <p>Use Wireframe or Neutral Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
+                <p>Use Light Grey or Metal Material mode, toggle contours as needed, orbit around the member, then reset the view before moving on to the next part.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Prepare a Screenshot for Review</h3>
-                <p>Move to Inspection Bands or Inspection Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
+                <p>Choose the surface mode and contour-overlay state that best communicates the issue, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
             </div>
 
             <h2>See Also</h2>

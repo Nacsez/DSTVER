@@ -124,7 +124,7 @@ public static class ExportEligibilityEvaluator
             case GeometryFidelity.ApproximatePreview:
                 reasons.Add(new ExportBlockReason(
                     ExportBlockCodes.GeometryApproximate,
-                    "Approximate geometry cannot satisfy this authoritative canonical export request. It may still qualify for topology-gated beta display-model export."));
+                    "Display-only geometry cannot satisfy this authoritative canonical export request. It may still qualify for topology-gated beta display-model export."));
                 break;
             case GeometryFidelity.Unsupported:
                 reasons.Add(new ExportBlockReason(
@@ -215,7 +215,7 @@ public static class ExportEligibilityEvaluator
                     reasons.Add(new ExportBlockReason(
                         ExportBlockCodes.OperationBlocked,
                         $"Source operation {record.SourceFeatureId} is present only in " +
-                        "approximate display geometry and is not canonical.",
+                        "display geometry and is not canonical.",
                         record.SourceFeatureId,
                         record.Diagnostic?.SourceSpan ?? record.SourceSpans[0]));
                     break;

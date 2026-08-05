@@ -309,6 +309,11 @@ public sealed record CanonicalAppliedOperation
 /// </summary>
 public sealed class PreviewExportRequest
 {
+    public const string DisplayModelReviewStatement =
+        "FACETED DISPLAY MODEL FOR REVIEW AND VISUALIZATION";
+
+    // Retained in serialized export metadata for backward-compatible machine-readable
+    // identification. Human-facing UI uses DisplayModelReviewStatement.
     public const string DisplayApproximationStatement =
         "REASONABLE APPROXIMATION FOR DISPLAY AND VISUALIZATION";
 

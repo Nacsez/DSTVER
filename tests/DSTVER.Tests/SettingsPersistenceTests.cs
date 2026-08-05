@@ -140,6 +140,67 @@ public sealed class SettingsPersistenceTests
     }
 
     [Fact]
+    public void Load_InvalidIconDisplayMode_UsesLargeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nIconDisplayMode=medium\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(IconDisplayMode.Large, result.Settings.CommandIconDisplay);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("medium", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("None, Small, and Large", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_UndefinedIconDisplayMode_WritesLargeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.CommandIconDisplay = (IconDisplayMode)999;
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED", diagnostic.Code);
+        Assert.Equal(IconDisplayMode.Large, loadResult.Settings.CommandIconDisplay);
+        Assert.Contains("IconDisplayMode=Large", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_UnsupportedOrientationWidget_WritesClassicAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.RenderCubeMode = "Match Render Mode";
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(
+            saveResult.Diagnostics,
+            candidate => candidate.Code ==
+                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED");
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal("Classic", loadResult.Settings.RenderCubeMode);
+        Assert.Contains("RenderCubeMode=Classic", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Empty(loadResult.Diagnostics);
+    }
+
+    [Fact]
     public void Load_MaliciouslyHugeFeatureArcSegments_ClampsToCanonicalMaximumAndReportsWarning()
     {
         using TempDirectory temp = TempDirectory.Create();
@@ -169,7 +230,7 @@ public sealed class SettingsPersistenceTests
     }
 
     [Fact]
-    public void Load_LegacyFileWithoutLastSolidMode_UsesCurrentSolidMode()
+    public void Load_LegacyStudioMode_MigratesToMetalWithIndependentOverlayOff()
     {
         using TempDirectory temp = TempDirectory.Create();
         string path = Path.Combine(temp.Path, "appConfig.ini");
@@ -181,13 +242,13 @@ public sealed class SettingsPersistenceTests
 
         SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
 
-        Assert.Equal("Studio", result.Settings.ViewRenderMode);
-        Assert.Equal("Studio", result.Settings.LastSolidRenderMode);
+        Assert.Equal("Metal", result.Settings.ViewRenderMode);
+        Assert.False(result.Settings.ShowOverlayLines);
         Assert.Empty(result.Diagnostics);
     }
 
     [Fact]
-    public void Load_XRayViewWithStoredSolidMode_PreservesOverlayReturnTarget()
+    public void Load_LegacyXRayView_MigratesSurfaceAndOverlayStateIndependently()
     {
         using TempDirectory temp = TempDirectory.Create();
         string path = Path.Combine(temp.Path, "appConfig.ini");
@@ -199,64 +260,84 @@ public sealed class SettingsPersistenceTests
 
         SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
 
-        Assert.Equal("XRay", result.Settings.ViewRenderMode);
-        Assert.Equal("Wireframe", result.Settings.LastSolidRenderMode);
+        Assert.Equal("TranslucentBlue", result.Settings.ViewRenderMode);
+        Assert.True(result.Settings.ShowOverlayLines);
         Assert.Empty(result.Diagnostics);
     }
 
     [Theory]
-    [InlineData("XRay")]
-    [InlineData("unsupported")]
-    [InlineData("999")]
-    public void Load_InvalidLastSolidMode_NormalizesToShadedAndReportsWarning(
-        string configuredMode)
+    [InlineData("XRay", "TranslucentBlue", true)]
+    [InlineData("Shaded", "Metal", false)]
+    [InlineData("Flat", "LightGray", false)]
+    [InlineData("Colorful", "ColoredFaces", false)]
+    [InlineData("Wireframe", "LightGray", false)]
+    [InlineData("Studio", "Metal", false)]
+    [InlineData("0", "Metal", false)]
+    [InlineData("1", "LightGray", false)]
+    [InlineData("2", "ColoredFaces", false)]
+    [InlineData("3", "LightGray", false)]
+    [InlineData("4", "TranslucentBlue", true)]
+    [InlineData("5", "Metal", false)]
+    public void Load_LegacyRenderMode_PreservesClosestSurfaceAndEncodedOverlayState(
+        string configuredMode,
+        string expectedMode,
+        bool expectedOverlay)
     {
         using TempDirectory temp = TempDirectory.Create();
         string path = Path.Combine(temp.Path, "appConfig.ini");
         File.WriteAllText(
             path,
             $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
-            "[Appearance]\r\nViewRenderMode=XRay\r\n" +
-            $"LastSolidRenderMode={configuredMode}\r\n",
+            $"[Appearance]\r\nViewRenderMode={configuredMode}\r\n",
             new UTF8Encoding(false));
 
         SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
 
-        Assert.Equal("XRay", result.Settings.ViewRenderMode);
-        Assert.Equal("Shaded", result.Settings.LastSolidRenderMode);
-        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
-        Assert.Equal(
-            "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-            diagnostic.Code);
-        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
-        Assert.Contains(configuredMode, diagnostic.Message, StringComparison.Ordinal);
-        Assert.Contains("Shaded", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(expectedMode, result.Settings.ViewRenderMode);
+        Assert.Equal(expectedOverlay, result.Settings.ShowOverlayLines);
+        Assert.Empty(result.Diagnostics);
     }
 
     [Fact]
-    public void Save_XRayAsLastSolidMode_WritesShadedAndReportsWarning()
+    public void Save_RenderModeAndOverlay_RoundTripsAsOrthogonalSettings()
     {
         using TempDirectory temp = TempDirectory.Create();
         string path = Path.Combine(temp.Path, "appConfig.ini");
         AppSettings settings = CreateSettings(3);
-        settings.ViewRenderMode = "XRay";
-        settings.LastSolidRenderMode = "XRay";
+        settings.ViewRenderMode = "LightGray";
+        settings.ShowOverlayLines = true;
 
         SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
         SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
 
         Assert.True(saveResult.Succeeded);
-        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
-        Assert.Equal(
-            "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-            diagnostic.Code);
-        Assert.Equal("XRay", loadResult.Settings.ViewRenderMode);
-        Assert.Equal("Shaded", loadResult.Settings.LastSolidRenderMode);
+        Assert.Empty(saveResult.Diagnostics);
+        Assert.Equal("LightGray", loadResult.Settings.ViewRenderMode);
+        Assert.True(loadResult.Settings.ShowOverlayLines);
         Assert.Empty(loadResult.Diagnostics);
-        Assert.Contains(
-            "LastSolidRenderMode=Shaded",
-            File.ReadAllText(path),
-            StringComparison.Ordinal);
+        string saved = File.ReadAllText(path);
+        Assert.Contains("ViewRenderMode=LightGray", saved, StringComparison.Ordinal);
+        Assert.Contains("ShowOverlayLines=True", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_UnsupportedRenderMode_NormalizesToTranslucentBlueAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewRenderMode=unsupported\r\nShowOverlayLines=False\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal("TranslucentBlue", result.Settings.ViewRenderMode);
+        Assert.False(result.Settings.ShowOverlayLines);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
     }
 
     [Fact]
@@ -279,11 +360,33 @@ public sealed class SettingsPersistenceTests
         Assert.True(migrated.MigrationPersisted);
         Assert.Equal(@"C:\legacy\imports", migrated.Settings.ImportPath);
         Assert.Equal("Dark", migrated.Settings.ThemeMode);
+        Assert.Equal("Dark Blue", migrated.Settings.ViewportBackground);
         Assert.Contains(migrated.Diagnostics, diagnostic =>
             diagnostic.Code == "DSTVER-SETTINGS-SCHEMA-MIGRATED");
         Assert.Contains("[Metadata]\r\nSchemaVersion=1\r\n", migratedText, StringComparison.Ordinal);
         Assert.Contains("[ProducerExtension]\r\nKeepMe=unchanged\r\n", migratedText, StringComparison.Ordinal);
+        Assert.Contains("ViewportBackground=Dark Blue", migratedText, StringComparison.Ordinal);
         Assert.Equal(SettingsSchemaStatus.Current, current.SchemaStatus);
+    }
+
+    [Fact]
+    public void InvalidViewportBackground_UsesThemeAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Appearance]\r\nViewportBackground=Purple\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(ViewportBackgroundSettings.Default, result.Settings.ViewportBackground);
+        SettingsDiagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal("DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED", diagnostic.Code);
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("Purple", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -407,17 +510,18 @@ public sealed class SettingsPersistenceTests
         WindowColor = "Black",
         ThemeMode = "Dark",
         AccentColor = $"#00{index:D4}",
+        ViewportBackground = index % 2 == 0 ? "Dark Blue" : "Light Blue",
         UiDensity = "Compact",
+        CommandIconDisplay = (IconDisplayMode)(index % 3),
         ShowLineNumbers = index % 2 != 0,
         ShowStatusHints = index % 3 == 0,
         LastWorkspaceLayout = $"layout:{index}",
         UseCompactCommandBar = true,
         FeatureArcSegments = 24 + index,
-        ViewRenderMode = "Studio",
-        LastSolidRenderMode = "Studio",
-        RenderCubeMode = index % 2 == 0 ? "Match Render Mode" : "Directional Arrows",
-        ShowFace = index % 2 == 0,
-        ButtonIconMode = index % 2 == 0 ? "Full" : "Simplified",
+        ViewRenderMode = "Metal",
+        ShowOverlayLines = index % 2 == 0,
+        RenderCubeMode = index % 2 == 0 ? "Classic" : "Directional Arrows",
+        ShowFace = index % 2 != 0,
         FontSize = 8 + (index % 11)
     };
 

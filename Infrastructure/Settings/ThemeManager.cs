@@ -59,6 +59,9 @@ namespace DSTVER.Infrastructure.Settings
                 Color success = ColorTranslator.FromHtml("#6CCB8E");
                 Color warning = ColorTranslator.FromHtml("#E5B85C");
                 Color danger = ColorTranslator.FromHtml("#F07178");
+                Color viewportBackground = ViewportBackgroundSettings.Resolve(
+                    settings.ViewportBackground,
+                    ColorTranslator.FromHtml("#101215"));
 
                 return new ThemePalette
                 {
@@ -85,7 +88,7 @@ namespace DSTVER.Infrastructure.Settings
                     SuccessBackground = BlendColors(surface, success, 0.18d),
                     WarningBackground = BlendColors(surface, warning, 0.18d),
                     DangerBackground = BlendColors(surface, danger, 0.18d),
-                    ViewportBackground = ColorTranslator.FromHtml("#101215")
+                    ViewportBackground = viewportBackground
                 };
             }
 
@@ -99,6 +102,9 @@ namespace DSTVER.Infrastructure.Settings
             Color lightSuccess = ColorTranslator.FromHtml("#217346");
             Color lightWarning = ColorTranslator.FromHtml("#8A6100");
             Color lightDanger = ColorTranslator.FromHtml("#C42B1C");
+            Color lightViewportBackground = ViewportBackgroundSettings.Resolve(
+                settings.ViewportBackground,
+                ColorTranslator.FromHtml("#D9E0E8"));
 
             return new ThemePalette
             {
@@ -125,7 +131,7 @@ namespace DSTVER.Infrastructure.Settings
                 SuccessBackground = BlendColors(lightSurfaceAlt, lightSuccess, 0.1d),
                 WarningBackground = BlendColors(lightSurfaceAlt, lightWarning, 0.1d),
                 DangerBackground = BlendColors(lightSurfaceAlt, lightDanger, 0.1d),
-                ViewportBackground = ColorTranslator.FromHtml("#D9E0E8")
+                ViewportBackground = lightViewportBackground
             };
         }
 
@@ -364,17 +370,7 @@ namespace DSTVER.Infrastructure.Settings
         private static bool IsDark(Color color) => GetRelativeLuminance(color) < 0.5d;
 
         // Legacy compatibility helper.
-        public static Color GetBackgroundColor(string colorName)
-        {
-            return colorName switch
-            {
-                "Black" => Color.Black,
-                "White" => Color.White,
-                "LightGray" => Color.LightGray,
-                "DarkGray" => Color.DarkGray,
-                "LightBlue" => Color.LightBlue,
-                _ => Color.LightGray
-            };
-        }
+        public static Color GetBackgroundColor(string colorName) =>
+            ViewportBackgroundSettings.Resolve(colorName, Color.LightGray);
     }
 }

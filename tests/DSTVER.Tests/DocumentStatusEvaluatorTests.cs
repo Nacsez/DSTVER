@@ -238,7 +238,7 @@ public sealed class DocumentStatusEvaluatorTests
     }
 
     [Fact]
-    public void Evaluate_PreviewRemainsApproximateAndOrdersPipelineReasons()
+    public void Evaluate_PreviewRetainsInternalFidelityWhilePresentingProcessedState()
     {
         SourceSnapshot snapshot = CreateSnapshot();
         PartLifecycleStatus lifecycle = CreateLifecycle(
@@ -255,7 +255,8 @@ public sealed class DocumentStatusEvaluatorTests
 
         Assert.Equal(DocumentStatusBadge.Approximate, result.Badge);
         Assert.Equal("APPROXIMATE", result.BadgeText);
-        Assert.Equal("PROCESSED · APPROXIMATE", result.ProcessedBadgeText);
+        Assert.Equal("PROCESSED", result.ProcessingStateText);
+        Assert.Equal(result.ProcessingStateText, result.ProcessedBadgeText);
         Assert.Equal(
             [
                 DocumentStatusDiagnosticCodes.GeometryPreview,
@@ -266,6 +267,34 @@ public sealed class DocumentStatusEvaluatorTests
         Assert.True(result.Commands.CanDisplayGeometry);
         Assert.False(result.Commands.CanMeasure);
         Assert.False(result.Commands.CanExport);
+    }
+
+    [Theory]
+    [InlineData(SemanticCompleteness.Complete, GeometryFidelity.ExactValidated, "PROCESSED")]
+    [InlineData(SemanticCompleteness.Complete, GeometryFidelity.ApproximatePreview, "PROCESSED")]
+    [InlineData(SemanticCompleteness.Complete, GeometryFidelity.Unsupported, "PROCESSING ERROR")]
+    [InlineData(SemanticCompleteness.Invalid, GeometryFidelity.Failed, "PROCESSING ERROR")]
+    public void Evaluate_UsesSimpleUserFacingProcessingVocabulary(
+        SemanticCompleteness semantic,
+        GeometryFidelity geometry,
+        string expectedState)
+    {
+        SourceSnapshot snapshot = CreateSnapshot();
+        PartLifecycleStatus lifecycle = CreateLifecycle(
+            snapshot,
+            semantic,
+            geometry,
+            ExportEligibility.Blocked(
+                new ExportBlockReason("DSTV-EXPORT-BLOCKED", "Lifecycle is not exportable.")));
+
+        DocumentStatusResult result = new DocumentStatusEvaluator().Evaluate(
+            snapshot,
+            lifecycle,
+            [],
+            DocumentValidationEvidence.Performed());
+
+        Assert.Equal(expectedState, result.ProcessingStateText);
+        Assert.DoesNotContain("APPROXIMATE", result.ProcessingStateText, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

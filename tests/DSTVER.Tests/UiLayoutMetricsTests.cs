@@ -124,10 +124,54 @@ public sealed class UiLayoutMetricsTests
         Assert.Equal(234, width);
     }
 
+    [Theory]
+    [InlineData(100, 60, 20, 20)]
+    [InlineData(101, 60, 20, 21)]
+    [InlineData(40, 60, 0, 0)]
+    public void VerticalCenterInsets_BalanceCompleteContentBlock(
+        int availableHeight,
+        int contentHeight,
+        int expectedTop,
+        int expectedBottom)
+    {
+        VerticalCenterInsets result = UiLayoutMetrics.CalculateVerticalCenterInsets(
+            availableHeight,
+            contentHeight);
+
+        Assert.Equal(expectedTop, result.Top);
+        Assert.Equal(expectedBottom, result.Bottom);
+    }
+
+    [Theory]
+    [InlineData(20, 18, false, 4, 5, 28, 28)]
+    [InlineData(20, 18, true, 4, 5, 28, 51)]
+    [InlineData(34, 30, true, 7, 8, 40, 86)]
+    public void StatusSurfaceHeight_ExpandsForWrappedTextAndProgressRow(
+        int messageHeight,
+        int progressHeight,
+        bool progressVisible,
+        int verticalPadding,
+        int rowGap,
+        int minimumHeight,
+        int expected)
+    {
+        Assert.Equal(
+            expected,
+            UiLayoutMetrics.CalculateStatusSurfaceHeight(
+                messageHeight,
+                progressHeight,
+                progressVisible,
+                verticalPadding,
+                rowGap,
+                minimumHeight));
+    }
+
     [Fact]
     public void SupportedFontDensityAndDpiMatrix_ContainsMeasuredCaptionsAndHeaders()
     {
-        int[] fontSizes = [8, 13, 18];
+        int[] fontSizes = Enumerable.Range(
+            AppSettings.MinimumSupportedFontSize,
+            AppSettings.MaximumSupportedFontSize - AppSettings.MinimumSupportedFontSize + 1).ToArray();
         int[] dpis = [96, 144, 192];
         bool[] densities = [false, true];
         string[] commandCaptions =
@@ -194,6 +238,95 @@ public sealed class UiLayoutMetricsTests
                     height > measuredTextHeight,
                     $"{caption}; font={fontSize}; dpi={dpi}; compact={compact}");
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(260, 0, 144, 390)]
+    [InlineData(390, 144, 192, 520)]
+    [InlineData(520, 192, 96, 260)]
+    public void PaneWidths_RestoreAcrossDpiIncludingLegacyRawValues(
+        int savedPixels,
+        int savedDpi,
+        int currentDpi,
+        int expectedPixels)
+    {
+        Assert.Equal(
+            expectedPixels,
+            UiLayoutMetrics.ScalePixelsBetweenDpi(
+                savedPixels,
+                savedDpi,
+                currentDpi));
+    }
+
+    [Theory]
+    [InlineData(96)]
+    [InlineData(144)]
+    [InlineData(192)]
+    public void SplitterBounds_ScaleBothPaneReservations(int dpi)
+    {
+        int leftMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(180, 96, dpi);
+        int rightMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(220, 96, dpi);
+        int splitter = UiLayoutMetrics.ScalePixelsBetweenDpi(8, 96, dpi);
+        int container = UiLayoutMetrics.ScalePixelsBetweenDpi(900, 96, dpi);
+
+        int result = UiLayoutMetrics.ClampSplitterDistance(
+            int.MaxValue,
+            container,
+            splitter,
+            leftMinimum,
+            rightMinimum);
+
+        Assert.True(result >= leftMinimum);
+        Assert.True(container - splitter - result >= rightMinimum);
+    }
+
+    [Fact]
+    public void LegacyBalloonedWindow_IsClampedEntirelyInsideWorkingArea()
+    {
+        Rectangle workingArea = new(0, 0, 1920, 1080);
+
+        Rectangle result = UiLayoutMetrics.ClampWindowBoundsToWorkingArea(
+            new Rectangle(1840, 960, 3136, 2254),
+            workingArea,
+            new Size(1180, 700));
+
+        Assert.Equal(workingArea, result);
+        Assert.True(workingArea.Contains(result));
+    }
+
+    [Fact]
+    public void WindowClamp_RespectsFeasibleMinimumAndMovesVisibleCandidateFullyOnScreen()
+    {
+        Rectangle workingArea = new(-1920, 0, 1920, 1080);
+
+        Rectangle result = UiLayoutMetrics.ClampWindowBoundsToWorkingArea(
+            new Rectangle(-100, 1000, 800, 500),
+            workingArea,
+            new Size(1180, 700));
+
+        Assert.Equal(new Size(1180, 700), result.Size);
+        Assert.True(workingArea.Contains(result));
+    }
+
+    [Fact]
+    public void ExportContent_AllSupportedFontsAndDpisNeverShrinksBelowCaptionAndIcon()
+    {
+        foreach (int fontSize in Enumerable.Range(
+                     AppSettings.MinimumSupportedFontSize,
+                     AppSettings.MaximumSupportedFontSize - AppSettings.MinimumSupportedFontSize + 1))
+        foreach (int dpi in new[] { 96, 144, 192 })
+        {
+            int measuredCaption = (int)Math.Ceiling(11 * fontSize * dpi / 96f * 0.62f);
+            int icon = (int)Math.Ceiling(fontSize * 1.5f * dpi / 96f);
+            int contentMinimum = measuredCaption + icon + 24;
+            int narrowInspector = Math.Max(1, contentMinimum / 2);
+
+            int result = UiLayoutMetrics.CalculateScrollableContentWidth(
+                narrowInspector,
+                contentMinimum);
+
+            Assert.True(result >= contentMinimum, $"font={fontSize}; dpi={dpi}");
         }
     }
 }

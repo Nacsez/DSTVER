@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$')]
-    [string]$Version = "0.1.0-beta.1",
+    [string]$Version = "0.1.0-beta.6",
     [ValidateSet("win-x64")]
     [string]$RuntimeIdentifier = "win-x64",
     [string]$OutputRoot = ".\artifacts\release",
@@ -165,8 +165,12 @@ try {
         Invoke-LoggedCommand -FilePath $dotnet -Arguments $publishArgs -LogPath (Join-Path $releaseDirectory "publish.log")
 
         Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $publishDirectory
+        Copy-Item -LiteralPath (Join-Path $repoRoot "NOTICE") -Destination $publishDirectory
         Copy-Item -LiteralPath (Join-Path $repoRoot "THIRD_PARTY_NOTICES.md") -Destination $publishDirectory
         Copy-Item -LiteralPath (Join-Path $repoRoot "installer\OPENGL_PREREQUISITE.txt") -Destination $publishDirectory
+        & (Join-Path $repoRoot "tools\release\Copy-ThirdPartyLegalFiles.ps1") `
+            -RepoRoot $repoRoot `
+            -PublishDirectory $publishDirectory | Out-Host
 
         $payloadManifest = Join-Path $publishDirectory "DSTVER-PAYLOAD.sha256"
         Get-ChildItem -LiteralPath $publishDirectory -Recurse -File |

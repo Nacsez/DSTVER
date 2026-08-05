@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a class="active" href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a class="active" aria-current="page" href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Quick Access</strong>
                     <p>Open Settings with <span class="kbd">Ctrl+,</span>. Changes are applied after you save and return to the main window.</p>
                 </div>
@@ -41,30 +54,34 @@
             <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
             <h2>Appearance Tab</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Theme Mode</h3>
-                    <p>Choose Light or Dark mode for the main application surfaces, command bar, grids, and help window styling.</p>
+                    <p>Choose System to follow Windows, or select Light or Dark explicitly for the application surfaces, command bar, grids, dialogs, and help window.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
+                    <h3>Viewport Background</h3>
+                    <p>Use the active theme color or choose Black, White, Light Gray, Dark Gray, Light Blue, or Dark Blue independently for the 3D workspace.</p>
+                </div>
+                <div class="kb-article">
                     <h3>Accent Color</h3>
                     <p>Enter a hex color or pick one with the color dialog to personalize highlights, emphasis, and action elements.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>UI Density and Font Size</h3>
                     <p>Adjust spacing and typography for either a denser information layout or a roomier presentation layout. Supported UI font sizes are 8&ndash;18 pt; persisted values outside that range or malformed values are normalized safely and reported in the application log.</p>
                 </div>
-                <div class="kb-card">
-                    <h3>Render Cube and Face Label</h3>
-                    <p><strong>Classic</strong> keeps the familiar colored cube, <strong>Match Render Mode</strong> gives the cube the active model presentation, and <strong>Directional Arrows</strong> replaces it with solid three-dimensional arrows that rotate through the same camera orientation as the cube. Enable <strong>Show Face</strong> to display the nearest major viewing face below the widget.</p>
+                <div class="kb-article">
+                    <h3>Command Icons</h3>
+                    <p>Choose None for text-only commands, Small for icons two-thirds of the command text height, or Large for icons one-and-a-half times the text height. The setting applies consistently to command buttons, overflow items, and related action surfaces.</p>
                 </div>
-                <div class="kb-card">
-                    <h3>Button Icon Mode</h3>
-                    <p><strong>Simplified</strong> uses the streamlined command icons. <strong>Full</strong> restores the detailed command artwork throughout the ribbon and related action buttons.</p>
+                <div class="kb-article">
+                    <h3>Orientation Widget and Face Indicator</h3>
+                    <p><strong>Classic</strong> is the default and keeps the familiar clickable colored cube unchanged. <strong>Directional Arrows</strong> replaces the cube with display-only arrows for the positive and negative X/Y model directions; switch back to Classic to click a face. The optional face indicator adds the nearest Front, Back, Left, Right, Top, or Bottom face to the existing viewport HUD.</p>
                 </div>
             </div>
 
-            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, accent, density, and font size together.</p>
+            <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, viewport background, accent, density, font size, and command icons together.</p>
 
             <h2>Paths Tab</h2>
             <div class="kb-table-wrap">
@@ -85,12 +102,12 @@
                             <td>Defines the folder scanned by the Parts List form when it loads <span class="kbd">.nc1</span> files.</td>
                         </tr>
                         <tr>
-                            <td>STL Path</td>
-                            <td>Defines the initial destination folder offered when exporting a Validated STL (Beta) file.</td>
+                            <td>STL Export Path</td>
+                            <td>Sets the initial folder shown by the STL save dialog. If the folder is unavailable, DSTVER safely falls back to Documents, the current working folder, or finally the application folder.</td>
                         </tr>
                         <tr>
-                            <td>STEP Path</td>
-                            <td>Defines the initial destination folder offered when exporting a Faceted STEP (Beta) file.</td>
+                            <td>STEP Export Path</td>
+                            <td>Sets the initial folder shown by the STEP save dialog. STL and STEP destinations are stored independently so each workflow can keep its own location.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -106,17 +123,17 @@
             <h2>Workspace Tab</h2>
             <ul>
                 <li><strong>Use compact ribbon layout</strong>: switches the command bar to a smaller, denser layout.</li>
-                <li><strong>Process all parts on import</strong>: sequentially processes every part in a multi-file Open Files, drag/drop, or Parts List import. When disabled, only the final imported part is selected and processed automatically.</li>
+                <li><strong>Pre-render all imported parts</strong>: sequentially processes every part in a multi-file Open Files, drag/drop, or Parts List import without driving the tree selection. The footer reports completed/total progress and each successful result remains available while that part is loaded. When disabled, only the final imported part is selected and processed automatically.</li>
                 <li><strong>Reset workspace layout on save</strong>: clears the stored layout so splitter positions and related state return to default behavior.</li>
             </ul>
 
             <h2>Workspace Persistence</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
                 <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact-ribbon state, and Parts List layout preferences such as columns and filters.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>How Screen Safety Works</h3>
                 <p>Saved window positions are restored only when they are still visible on an attached display. If a monitor configuration changes, DSTVER recenters the window instead of restoring it off-screen.</p>
             </div>
@@ -127,12 +144,12 @@
             </div>
 
             <h2>Common Use Cases</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Set Up a Review Station</h3>
-                <p>Choose theme, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
+                <p>Choose theme, viewport background, icon mode, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Recover From a Bad Layout</h3>
                 <p>If panes feel cramped or a screen configuration has changed, enable <strong>Reset workspace layout on save</strong>, save, and reopen the relevant window.</p>
             </div>

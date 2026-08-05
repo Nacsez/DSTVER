@@ -1,13 +1,17 @@
+using System.Drawing;
+using System.Reflection;
+
 namespace DSTVER.UI.Forms
 {
     internal readonly record struct PartsListFilter(string Key, bool Visible, string Text);
 
     internal static class PartsListViewLogic
     {
-        private static readonly System.Reflection.FieldInfo? CachedColumnWidthsField =
+        private const string CachedColumnWidthsFieldName = "tmpcol_width";
+        private static readonly FieldInfo? CachedColumnWidthsField =
             typeof(AntdUI.Table).GetField(
-                "tmpcol_width",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                CachedColumnWidthsFieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
 
         public static bool MatchesFilters(
             IEnumerable<PartsListFilter> filters,
@@ -47,6 +51,69 @@ namespace DSTVER.UI.Forms
                 .ToArray();
         }
 
+        public static int[] BuildOneBasedDragRange(
+            int anchorRow,
+            int currentRow,
+            int rowCount)
+        {
+            if (rowCount <= 0 ||
+                anchorRow <= 0 || anchorRow > rowCount ||
+                currentRow <= 0 || currentRow > rowCount) return [];
+
+            int first = Math.Min(anchorRow, currentRow);
+            int last = Math.Max(anchorRow, currentRow);
+            return Enumerable.Range(first, (last - first) + 1).ToArray();
+        }
+
+        public static int HitTestVerticallyScrolledRow(
+            int clientY,
+            int verticalScrollOffset,
+            int rowCount,
+            Func<int, Rectangle> getContentRowRectangle)
+        {
+            ArgumentNullException.ThrowIfNull(getContentRowRectangle);
+            if (rowCount <= 0) return -1;
+
+            // AntdUI.Table.CellRectangle returns the stable, unscrolled content
+            // rectangle. Convert the pointer once into that same coordinate space.
+            long contentY = (long)clientY + Math.Max(0, verticalScrollOffset);
+
+            int low = 1;
+            int high = rowCount;
+            while (low <= high)
+            {
+                int row = low + ((high - low) / 2);
+                Rectangle rowRectangle = getContentRowRectangle(row);
+                if (rowRectangle.IsEmpty) return -1;
+
+                if (contentY < rowRectangle.Top) high = row - 1;
+                else if (contentY >= rowRectangle.Bottom) low = row + 1;
+                else return row;
+            }
+
+            return -1;
+        }
+
+        public static bool IsWithinFixedHeader(
+            int clientY,
+            Rectangle fixedHeaderRectangle) =>
+            !fixedHeaderRectangle.IsEmpty &&
+            clientY >= fixedHeaderRectangle.Top &&
+            clientY < fixedHeaderRectangle.Bottom;
+
+        public static int[]? CaptureCommittedDragRange(
+            bool leftButtonReleased,
+            bool rangeSelectionActive,
+            bool rangeSelectionCommitted,
+            IEnumerable<int> selectedIndices)
+        {
+            ArgumentNullException.ThrowIfNull(selectedIndices);
+            if (!leftButtonReleased || !rangeSelectionActive || !rangeSelectionCommitted) return null;
+
+            int[] snapshot = selectedIndices.ToArray();
+            return snapshot.Length == 0 ? null : snapshot;
+        }
+
         public static IReadOnlyList<T> OrderByVisibleIndex<T>(
             IReadOnlyList<T> items,
             Func<T, int> visibleIndexSelector)
@@ -83,20 +150,85 @@ namespace DSTVER.UI.Forms
             return Math.Clamp(desired, lowerBound, upperBound);
         }
 
-        public static bool ResetCachedColumnWidths(AntdUI.Table table)
+        public static bool ResetCachedColumnWidths(
+            AntdUI.Table table,
+            Action<string>? writeDiagnostic = null) =>
+            ResetCachedColumnWidthsCore(
+                table,
+                CachedColumnWidthsField,
+                writeDiagnostic);
+
+        internal static bool ResetCachedColumnWidthsCore(
+            AntdUI.Table table,
+            FieldInfo? cachedColumnWidthsField,
+            Action<string>? writeDiagnostic = null)
         {
             ArgumentNullException.ThrowIfNull(table);
 
-            // AntdUI keeps widths produced by header dragging in a private cache and
-            // gives those values precedence over Column.Width during LoadLayout().
-            // Best Fit is an explicit reset of those user-resized values.
-            if (CachedColumnWidthsField?.GetValue(table) is not IDictionary<int, int> cachedWidths)
+            string antdUiVersion =
+                typeof(AntdUI.Table).Assembly.GetName().Version?.ToString() ?? "unknown";
+            if (cachedColumnWidthsField is null)
             {
+                WriteBestFitCacheDiagnostic(
+                    writeDiagnostic,
+                    antdUiVersion,
+                    "field-not-found");
                 return false;
             }
 
-            cachedWidths.Clear();
-            return true;
+            try
+            {
+                if (cachedColumnWidthsField.GetValue(table) is not IDictionary<int, int> cachedWidths)
+                {
+                    WriteBestFitCacheDiagnostic(
+                        writeDiagnostic,
+                        antdUiVersion,
+                        "unexpected-cache-type");
+                    return false;
+                }
+
+                // AntdUI 2.4.3 gives widths created by header dragging precedence
+                // over Column.Width during LoadLayout(). Best Fit is an explicit
+                // request to discard those manual overrides before layout reloads.
+                cachedWidths.Clear();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                WriteBestFitCacheDiagnostic(
+                    writeDiagnostic,
+                    antdUiVersion,
+                    $"{ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void WriteBestFitCacheDiagnostic(
+            Action<string>? writeDiagnostic,
+            string antdUiVersion,
+            string reason)
+        {
+            if (writeDiagnostic is null)
+            {
+                return;
+            }
+
+            string message =
+                "[DSTVER-PARTS-BEST-FIT-CACHE-RESET-SKIPPED] " +
+                $"AntdUI={antdUiVersion}; Field={CachedColumnWidthsFieldName}; " +
+                $"Reason={reason}. Best Fit will continue through the public layout path.";
+            try
+            {
+                writeDiagnostic(message);
+            }
+            catch (Exception ex)
+            {
+                // Diagnostics must never turn the fail-open compatibility path into
+                // a user-facing Best Fit failure.
+                System.Diagnostics.Debug.WriteLine(
+                    "[DSTVER-PARTS-BEST-FIT-DIAGNOSTIC-FAILED] " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+            }
         }
     }
 }

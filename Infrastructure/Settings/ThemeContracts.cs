@@ -77,11 +77,19 @@ namespace DSTVER.Infrastructure.Settings
 
     public sealed class WorkspaceLayoutState
     {
+        /// <summary>
+        /// DPI at which pane widths were captured. Zero identifies layouts saved
+        /// by versions that stored unqualified design-time pixel widths; those
+        /// values are restored against the 96-DPI WinForms baseline.
+        /// </summary>
+        public int PaneWidthDpi { get; set; } = 0;
         public int LeftPaneWidth { get; set; } = 240;
         public int CenterPaneWidth { get; set; } = 760;
         public int InspectorTabIndex { get; set; } = 0;
         public bool LeftPaneCollapsed { get; set; } = false;
         public bool RightPaneCollapsed { get; set; } = false;
+        // Retained in the serialized workspace contract for older builds. Current
+        // builds restore command-bar density from the first-class AppSettings value.
         public bool CompactCommandBar { get; set; } = false;
     }
 }

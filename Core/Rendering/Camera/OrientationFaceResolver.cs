@@ -3,8 +3,8 @@ using System.Numerics;
 namespace DSTVER.Core.Rendering.Camera;
 
 /// <summary>
-/// Resolves an arbitrary orbit orientation to the nearest named part face. Roll
-/// is intentionally ignored: the viewed face is determined by gaze direction.
+/// Resolves an arbitrary orbit orientation to the nearest named part face. Roll is
+/// intentionally ignored: the viewed face is determined only by gaze direction.
 /// </summary>
 public static class OrientationFaceResolver
 {

@@ -13,6 +13,7 @@ public sealed class ThemeManagerTests
 
         Assert.Equal("System", settings.ThemeMode);
         Assert.Equal("#007ACC", settings.AccentColor);
+        Assert.Equal(ViewportBackgroundSettings.Default, settings.ViewportBackground);
     }
 
     [Theory]
@@ -83,5 +84,38 @@ public sealed class ThemeManagerTests
     public void AccentParserAcceptsOnlySixDigitHex(string raw, bool expected)
     {
         Assert.Equal(expected, ThemeManager.TryParseHexColor(raw, out _));
+    }
+
+    [Theory]
+    [InlineData("Light Blue", 173, 216, 230)]
+    [InlineData("DarkBlue", 30, 64, 96)]
+    [InlineData("Black", 0, 0, 0)]
+    public void ExplicitViewportBackgroundOverridesThemeDefault(
+        string selection,
+        int red,
+        int green,
+        int blue)
+    {
+        if (SystemInformation.HighContrast) return;
+        var settings = new AppSettings
+        {
+            ThemeMode = "Dark",
+            ViewportBackground = selection
+        };
+
+        ThemePalette palette = ThemeManager.GetPalette(settings, ThemeMode.Dark);
+
+        Assert.Equal(Color.FromArgb(red, green, blue).ToArgb(), palette.ViewportBackground.ToArgb());
+        Assert.Equal(ThemeMode.Dark, palette.Mode);
+    }
+
+    [Theory]
+    [InlineData("LightBlue", "Light Blue")]
+    [InlineData("Dark Grey", "Dark Gray")]
+    [InlineData("default", "Theme")]
+    public void ViewportBackgroundNamesNormalizeLegacySpellings(string raw, string expected)
+    {
+        Assert.True(ViewportBackgroundSettings.TryNormalize(raw, out string normalized));
+        Assert.Equal(expected, normalized);
     }
 }

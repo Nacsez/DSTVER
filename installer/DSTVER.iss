@@ -5,7 +5,7 @@
   #error OutputDir must point to the release artifact directory.
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.1"
+  #define AppVersion "0.1.0-beta.6"
 #endif
 #ifndef NumericVersion
   #define NumericVersion "0.1.0.0"
@@ -31,7 +31,7 @@ VersionInfoVersion={#NumericVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} offline installer
 VersionInfoCompany={#AppPublisher}
-VersionInfoCopyright=Copyright (c) DSTVER contributors
+VersionInfoCopyright=Copyright 2024-2026 Robert Choudury and Andrew Kisch
 VersionInfoProductVersion={#NumericVersion}
 DefaultDirName={autopf}\DSTVER
 DefaultGroupName=DSTVER

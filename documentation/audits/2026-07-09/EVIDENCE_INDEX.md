@@ -1,9 +1,20 @@
 # DSTVER Audit Evidence Index
 
-Last updated: 2026-07-25
+Last updated: 2026-08-05
 
 ## Current release-candidate evidence
 
+- Beta.6 clean-source release package:
+  `artifacts/release/DSTVER-0.1.0-beta.6-win-x64-20260805-022726-896/`, commit
+  `2b9c445d6dde07aa474783fcc0a87fbd2a1d2ec2`.
+- Its offline validation records locked restore, a zero-warning/zero-error build, 586/586
+  redistributable tests, source and published five-second startup smokes, a verified 534-file
+  self-contained payload/legal/Help/icon gate, and a disposable Inno install/start/uninstall
+  pass with registry and Start Menu cleanup. The final local-fixture slice separately passed
+  79/79; the focused remote-reconciliation gate passed 163/163. Network
+  auditing was intentionally skipped under the remote-isolation boundary, so a connected audit
+  remains a publication gate; exact scope, hashes, and manual checks are in
+  `documentation/validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`.
 - Connected bounded Release run:
   `artifacts/validation/20260725-112726-075-p12192-d67cfe79/`.
 - Pinned SDK: .NET 8.0.422; connected NuGet audit enabled; locked restore passed; Release
@@ -16,10 +27,11 @@ Last updated: 2026-07-25
   Missing-SDK and native process-start cases both retained the expected failed-step summary
   and log.
 - Responsive geometry evidence: detailed topology/validation and CPU render-buffer packing run
-  on a worker; `glControl_Paint` performs no geometry build; the UI thread creates/uploads only
-  OpenGL objects. Nominal-first display, cancellation/stale-result rejection, progress, and an
-  8-entry/256 MiB session LRU are covered by regression contracts. The cache's conservative
-  byte estimate includes canonical topology/index structures.
+  on a selection-independent keyed worker; `glControl_Paint` performs no geometry build; the UI
+  thread creates/uploads only OpenGL objects. Independent nominal previews, revision-safe
+  publication, per-loaded-part result retention, overlapping-batch progress, guarded source
+  refresh, and a 64-entry/768 MiB secondary LRU are covered by regression contracts. The
+  cache's conservative byte estimate includes canonical topology/index structures.
 - Release diagnostic logging is opt-in through `DSTVER_OVERLAY_DEBUG=1` and supports a custom
   `DSTVER_OVERLAY_DEBUG_LOG_PATH`. It records geometry timings, cache decisions, cancellation,
   CPU packing, mesh counts, and GL upload duration in Release builds.

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using DSTVER.Core.Geometry;
+using DSTVER.Core.Rendering;
 
 namespace DSTVER.Infrastructure.Settings
 {
@@ -11,25 +12,33 @@ namespace DSTVER.Infrastructure.Settings
         private static readonly IReadOnlyDictionary<string, string> SupportedRenderModes =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["Shaded"] = "Shaded",
-                ["Flat"] = "Flat",
-                ["Colorful"] = "Colorful",
-                ["Wireframe"] = "Wireframe",
-                ["Studio"] = "Studio",
-                ["XRay"] = "XRay"
-            };
-        private static readonly IReadOnlyDictionary<string, string> SupportedRenderCubeModes =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Classic"] = "Classic",
-                ["Match Render Mode"] = "Match Render Mode",
-                ["Directional Arrows"] = "Directional Arrows"
-            };
-        private static readonly IReadOnlyDictionary<string, string> SupportedButtonIconModes =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Simplified"] = "Simplified",
-                ["Full"] = "Full"
+                ["TranslucentBlue"] = "TranslucentBlue",
+                ["Translucent Blue"] = "TranslucentBlue",
+                ["LightGray"] = "LightGray",
+                ["LightGrey"] = "LightGray",
+                ["Light Gray"] = "LightGray",
+                ["Light Grey"] = "LightGray",
+                ["ColoredFaces"] = "ColoredFaces",
+                ["Colored Faces"] = "ColoredFaces",
+                ["Metal"] = "Metal",
+                ["Metal Material"] = "Metal",
+
+                // Beta.4 and earlier names. They remain accepted so an existing local
+                // configuration moves into the four-mode model without user action.
+                ["XRay"] = "TranslucentBlue",
+                ["Flat"] = "LightGray",
+                ["Shaded"] = "Metal",
+                ["Wireframe"] = "LightGray",
+                ["Colorful"] = "ColoredFaces",
+                ["Studio"] = "Metal",
+
+                // Early development builds could serialize the enum's numeric value.
+                ["0"] = "Metal",
+                ["1"] = "LightGray",
+                ["2"] = "ColoredFaces",
+                ["3"] = "LightGray",
+                ["4"] = "TranslucentBlue",
+                ["5"] = "Metal"
             };
 
         public static void SaveSettings(AppSettings settings, string savePath)
@@ -201,6 +210,15 @@ namespace DSTVER.Infrastructure.Settings
                 bool migrationPersisted;
                 try
                 {
+                    // Persist the derived viewport choice while the legacy value is still
+                    // available. Otherwise the schema stamp makes the migration look complete,
+                    // but a later release cannot distinguish the intentional legacy color from
+                    // an absent modern setting.
+                    SetValue(
+                        data,
+                        "Appearance",
+                        "ViewportBackground",
+                        loaded.ViewportBackground);
                     SettingsSchema.StampCurrent(data);
                     data.Save(canonicalPath);
                     migrationPersisted = true;
@@ -552,10 +570,25 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(featureArcSegmentsDiagnostic);
             }
 
+            IconDisplayMode normalizedIconDisplay = NormalizeIconDisplayMode(
+                settings.CommandIconDisplay,
+                out SettingsDiagnostic? iconDisplayDiagnostic);
+            if (iconDisplayDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(iconDisplayDiagnostic);
+            }
+
+            string normalizedViewportBackground = NormalizeViewportBackground(
+                settings.ViewportBackground,
+                out SettingsDiagnostic? viewportBackgroundDiagnostic);
+            if (viewportBackgroundDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(viewportBackgroundDiagnostic);
+            }
+
             string normalizedViewRenderMode = NormalizeRenderMode(
                 settings.ViewRenderMode,
-                allowXRay: true,
-                fallback: "XRay",
+                fallback: "TranslucentBlue",
                 settingName: "view render mode",
                 diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
                 out SettingsDiagnostic? viewModeDiagnostic);
@@ -564,43 +597,12 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(viewModeDiagnostic);
             }
 
-            string lastSolidFallback = IsSolidRenderMode(normalizedViewRenderMode)
-                ? normalizedViewRenderMode
-                : "Shaded";
-            string normalizedLastSolidRenderMode = NormalizeRenderMode(
-                settings.LastSolidRenderMode,
-                allowXRay: false,
-                fallback: lastSolidFallback,
-                settingName: "last solid render mode",
-                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-                out SettingsDiagnostic? lastSolidModeDiagnostic);
-            if (lastSolidModeDiagnostic is not null)
-            {
-                normalizationDiagnostics.Add(lastSolidModeDiagnostic);
-            }
-
-            string normalizedRenderCubeMode = NormalizeNamedChoice(
+            string normalizedOrientationWidgetMode = NormalizeOrientationWidgetMode(
                 settings.RenderCubeMode,
-                SupportedRenderCubeModes,
-                fallback: "Classic",
-                settingName: "render cube mode",
-                diagnosticCode: "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
-                out SettingsDiagnostic? renderCubeModeDiagnostic);
-            if (renderCubeModeDiagnostic is not null)
+                out SettingsDiagnostic? orientationWidgetDiagnostic);
+            if (orientationWidgetDiagnostic is not null)
             {
-                normalizationDiagnostics.Add(renderCubeModeDiagnostic);
-            }
-
-            string normalizedButtonIconMode = NormalizeNamedChoice(
-                settings.ButtonIconMode,
-                SupportedButtonIconModes,
-                fallback: "Simplified",
-                settingName: "button icon mode",
-                diagnosticCode: "DSTVER-SETTINGS-BUTTON-ICON-MODE-NORMALIZED",
-                out SettingsDiagnostic? buttonIconModeDiagnostic);
-            if (buttonIconModeDiagnostic is not null)
-            {
-                normalizationDiagnostics.Add(buttonIconModeDiagnostic);
+                normalizationDiagnostics.Add(orientationWidgetDiagnostic);
             }
 
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
@@ -616,8 +618,10 @@ namespace DSTVER.Infrastructure.Settings
 
             SetValue(data, "Appearance", "ThemeMode", settings.ThemeMode);
             SetValue(data, "Appearance", "AccentColor", settings.AccentColor);
+            SetValue(data, "Appearance", "ViewportBackground", normalizedViewportBackground);
             SetValue(data, "Appearance", "UiDensity", settings.UiDensity);
             SetValue(data, "Appearance", "FontSize", normalizedFontSize.ToString(CultureInfo.InvariantCulture));
+            SetValue(data, "Appearance", "IconDisplayMode", normalizedIconDisplay.ToString());
             SetValue(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar.ToString());
             SetValue(
                 data,
@@ -625,10 +629,9 @@ namespace DSTVER.Infrastructure.Settings
                 "FeatureArcSegments",
                 normalizedFeatureArcSegments.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
-            SetValue(data, "Appearance", "LastSolidRenderMode", normalizedLastSolidRenderMode);
-            SetValue(data, "Appearance", "RenderCubeMode", normalizedRenderCubeMode);
+            SetValue(data, "Appearance", "ShowOverlayLines", settings.ShowOverlayLines.ToString());
+            SetValue(data, "Appearance", "RenderCubeMode", normalizedOrientationWidgetMode);
             SetValue(data, "Appearance", "ShowFace", settings.ShowFace.ToString());
-            SetValue(data, "Appearance", "ButtonIconMode", normalizedButtonIconMode);
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
@@ -656,8 +659,16 @@ namespace DSTVER.Infrastructure.Settings
             settings.WindowColor = GetString(data, "Appearance", "WindowColor", settings.WindowColor);
             settings.ThemeMode = GetMigratedThemeMode(data, settings.BackgroundColor, settings.WindowColor);
             settings.AccentColor = GetMigratedAccentColor(data, settings.BackgroundColor, settings.AccentColor);
+            settings.ViewportBackground = ReadViewportBackground(
+                data,
+                settings.BackgroundColor,
+                diagnostics);
             settings.UiDensity = GetString(data, "Appearance", "UiDensity", settings.UiDensity);
             settings.FontSize = ReadFontSize(data, settings.FontSize, diagnostics);
+            settings.CommandIconDisplay = ReadIconDisplayMode(
+                data,
+                settings.CommandIconDisplay,
+                diagnostics);
             settings.UseCompactCommandBar = GetBool(data, "Appearance", "UseCompactCommandBar", settings.UseCompactCommandBar);
             settings.FeatureArcSegments = ReadFeatureArcSegments(
                 data,
@@ -667,36 +678,14 @@ namespace DSTVER.Infrastructure.Settings
                 data,
                 "ViewRenderMode",
                 settings.ViewRenderMode,
-                allowXRay: true,
                 diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
                 diagnostics: diagnostics);
-            string legacyLastSolidFallback = IsSolidRenderMode(settings.ViewRenderMode)
-                ? settings.ViewRenderMode
-                : settings.LastSolidRenderMode;
-            settings.LastSolidRenderMode = ReadRenderMode(
+            settings.ShowOverlayLines = ReadOverlayLines(data, settings.ShowOverlayLines);
+            settings.RenderCubeMode = ReadOrientationWidgetMode(
                 data,
-                "LastSolidRenderMode",
-                legacyLastSolidFallback,
-                allowXRay: false,
-                diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
-                diagnostics: diagnostics);
-            settings.RenderCubeMode = ReadNamedChoice(
-                data,
-                "RenderCubeMode",
                 settings.RenderCubeMode,
-                SupportedRenderCubeModes,
-                "render cube mode",
-                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
                 diagnostics);
             settings.ShowFace = GetBool(data, "Appearance", "ShowFace", settings.ShowFace);
-            settings.ButtonIconMode = ReadNamedChoice(
-                data,
-                "ButtonIconMode",
-                settings.ButtonIconMode,
-                SupportedButtonIconModes,
-                "button icon mode",
-                "DSTVER-SETTINGS-BUTTON-ICON-MODE-NORMALIZED",
-                diagnostics);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
@@ -795,6 +784,90 @@ namespace DSTVER.Infrastructure.Settings
             return normalizedValue;
         }
 
+        private static IconDisplayMode ReadIconDisplayMode(
+            IniStore data,
+            IconDisplayMode defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "IconDisplayMode", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            if (IconDisplaySettings.TryParse(rawValue, out IconDisplayMode parsedValue))
+            {
+                return parsedValue;
+            }
+
+            diagnostics.Add(new SettingsDiagnostic(
+                "DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured icon display mode '{rawValue}' is unsupported and was " +
+                $"normalized to '{IconDisplaySettings.DefaultMode}'. Supported values are " +
+                "None, Small, and Large."));
+            return IconDisplaySettings.DefaultMode;
+        }
+
+        private static IconDisplayMode NormalizeIconDisplayMode(
+            IconDisplayMode requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (Enum.IsDefined(requestedValue))
+            {
+                diagnostic = null;
+                return requestedValue;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                "DSTVER-SETTINGS-ICON-DISPLAY-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured icon display mode '{requestedValue}' is unsupported and was " +
+                $"normalized to '{IconDisplaySettings.DefaultMode}'. Supported values are " +
+                "None, Small, and Large.");
+            return IconDisplaySettings.DefaultMode;
+        }
+
+        private static string ReadViewportBackground(
+            IniStore data,
+            string legacyBackgroundColor,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "ViewportBackground", out string rawValue))
+            {
+                return ViewportBackgroundSettings.MigrateLegacy(legacyBackgroundColor);
+            }
+
+            if (ViewportBackgroundSettings.TryNormalize(rawValue, out string normalized))
+            {
+                return normalized;
+            }
+
+            diagnostics.Add(new SettingsDiagnostic(
+                "DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured viewport background '{rawValue}' is unsupported and was " +
+                $"normalized to '{ViewportBackgroundSettings.Default}'."));
+            return ViewportBackgroundSettings.Default;
+        }
+
+        private static string NormalizeViewportBackground(
+            string? requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (ViewportBackgroundSettings.TryNormalize(requestedValue, out string normalized))
+            {
+                diagnostic = null;
+                return normalized;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                "DSTVER-SETTINGS-VIEWPORT-BACKGROUND-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured viewport background '{requestedValue}' is unsupported and was " +
+                $"normalized to '{ViewportBackgroundSettings.Default}'.");
+            return ViewportBackgroundSettings.Default;
+        }
+
         private static int NormalizeFeatureArcSegments(
             int requestedValue,
             out SettingsDiagnostic? diagnostic)
@@ -817,7 +890,6 @@ namespace DSTVER.Infrastructure.Settings
             IniStore data,
             string key,
             string defaultValue,
-            bool allowXRay,
             string diagnosticCode,
             ICollection<SettingsDiagnostic> diagnostics)
         {
@@ -828,9 +900,8 @@ namespace DSTVER.Infrastructure.Settings
 
             string normalizedValue = NormalizeRenderMode(
                 rawValue,
-                allowXRay,
                 defaultValue,
-                key == "ViewRenderMode" ? "view render mode" : "last solid render mode",
+                "view render mode",
                 diagnosticCode,
                 out SettingsDiagnostic? diagnostic);
             if (diagnostic is not null)
@@ -843,18 +914,13 @@ namespace DSTVER.Infrastructure.Settings
 
         private static string NormalizeRenderMode(
             string? requestedValue,
-            bool allowXRay,
             string fallback,
             string settingName,
             string diagnosticCode,
             out SettingsDiagnostic? diagnostic)
         {
             string candidate = requestedValue?.Trim() ?? string.Empty;
-            if (SupportedRenderModes.TryGetValue(candidate, out string? canonicalValue) &&
-                (allowXRay || !string.Equals(
-                    canonicalValue,
-                    "XRay",
-                    StringComparison.Ordinal)))
+            if (SupportedRenderModes.TryGetValue(candidate, out string? canonicalValue))
             {
                 diagnostic = null;
                 return canonicalValue;
@@ -868,30 +934,18 @@ namespace DSTVER.Infrastructure.Settings
             return fallback;
         }
 
-        private static bool IsSolidRenderMode(string value) =>
-            SupportedRenderModes.ContainsKey(value) &&
-            !string.Equals(value, "XRay", StringComparison.OrdinalIgnoreCase);
-
-        private static string ReadNamedChoice(
+        private static string ReadOrientationWidgetMode(
             IniStore data,
-            string key,
             string defaultValue,
-            IReadOnlyDictionary<string, string> supportedValues,
-            string settingName,
-            string diagnosticCode,
             ICollection<SettingsDiagnostic> diagnostics)
         {
-            if (!data.TryGetValue("Appearance", key, out string rawValue))
+            if (!data.TryGetValue("Appearance", "RenderCubeMode", out string rawValue))
             {
                 return defaultValue;
             }
 
-            string normalizedValue = NormalizeNamedChoice(
+            string normalizedValue = NormalizeOrientationWidgetMode(
                 rawValue,
-                supportedValues,
-                defaultValue,
-                settingName,
-                diagnosticCode,
                 out SettingsDiagnostic? diagnostic);
             if (diagnostic is not null)
             {
@@ -901,27 +955,53 @@ namespace DSTVER.Infrastructure.Settings
             return normalizedValue;
         }
 
-        private static string NormalizeNamedChoice(
+        private static string NormalizeOrientationWidgetMode(
             string? requestedValue,
-            IReadOnlyDictionary<string, string> supportedValues,
-            string fallback,
-            string settingName,
-            string diagnosticCode,
             out SettingsDiagnostic? diagnostic)
         {
-            string candidate = requestedValue?.Trim() ?? string.Empty;
-            if (supportedValues.TryGetValue(candidate, out string? canonicalValue))
+            if (OrientationWidgetPresentation.TryParse(
+                    requestedValue,
+                    out OrientationWidgetMode parsedMode))
             {
                 diagnostic = null;
-                return canonicalValue;
+                return OrientationWidgetPresentation.ToSettingValue(parsedMode);
             }
 
+            string fallback = OrientationWidgetPresentation.ClassicSettingValue;
             diagnostic = new SettingsDiagnostic(
-                diagnosticCode,
+                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
                 SettingsDiagnosticSeverity.Warning,
-                $"Configured {settingName} '{requestedValue}' is unsupported and was " +
-                $"normalized to '{fallback}'.");
+                $"Configured orientation widget mode '{requestedValue}' is unsupported and was " +
+                $"normalized to '{fallback}'. Supported values are Classic and Directional Arrows.");
             return fallback;
+        }
+
+        private static bool ReadOverlayLines(IniStore data, bool defaultValue)
+        {
+            if (data.TryGetValue("Appearance", "ShowOverlayLines", out _))
+            {
+                return GetBool(data, "Appearance", "ShowOverlayLines", defaultValue);
+            }
+
+            // Beta.4 encoded overlay state by switching the surface mode to XRay.
+            // Preserve that state once, while leaving all new surface modes independent.
+            if (!data.TryGetValue("Appearance", "ViewRenderMode", out string legacyMode))
+            {
+                return defaultValue;
+            }
+
+            return legacyMode.Trim() switch
+            {
+                string value when value.Equals("XRay", StringComparison.OrdinalIgnoreCase) => true,
+                "4" => true,
+                string value when value.Equals("Shaded", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Flat", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Colorful", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Wireframe", StringComparison.OrdinalIgnoreCase) ||
+                    value.Equals("Studio", StringComparison.OrdinalIgnoreCase) => false,
+                "0" or "1" or "2" or "3" or "5" => false,
+                _ => defaultValue
+            };
         }
 
         private static void SetValue(IniStore data, string section, string key, string value)

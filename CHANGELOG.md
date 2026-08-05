@@ -7,6 +7,26 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Added
 
+- An opt-in Directional Arrows orientation widget for the four planar X/Y directions, with the
+  established clickable Classic cube retained unchanged as the default and an independent
+  optional nearest-face readout in the existing viewport HUD.
+- Independent default STL and STEP export folders, Project Explorer Up/Down navigation and a
+  session-only right-click Remove from workspace action, plus a drag-aware viewport context
+  Reset View command.
+- A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
+  revision-safe publication, prompt foreground nominal previews, and completed/total footer
+  progress for opt-in pre-render batches.
+- Responsive layout regression coverage across every supported 8-18 pt font, Compact and
+  Comfortable density, and representative 100%, 150%, and 200% DPI metrics.
+- A persisted command-icon display setting with None, Small (approximately two-thirds of text
+  height), and Large (approximately one-and-a-half times text height) options, plus a live
+  settings preview and DPI/font-relative layout sizing.
+- A real tooltip and accessible description for the retained multi-file pre-render option,
+  explaining sequential background processing, faster later selections, and batch/cache costs.
+- Exact PNG asset hashes/dimension regression coverage and documented asset provenance.
+- Apache-2.0 project metadata, `NOTICE`, and a release-time legal payload that bundles and
+  hashes applicable dependency and self-contained-runtime license notices.
+
 - Immutable SHA-256 source snapshots, structured diagnostics/lifecycle state, and operation
   accounting.
 - Lossless DSTV lexer/parser modes, named dialect attribution, typed hole/contour semantics,
@@ -19,7 +39,7 @@ published; audit-integration commits do not by themselves constitute a release.
 - Bounds-aware camera controller/integration, DPI-aware cube interaction, atomic versioned
   settings, and cancellable generation/cache foundations.
 - Responsive safe-preview policy, explicit reload/reprocess command, per-node processing labels,
-  combined Overlay diagnostic view, and capability-registry-generated help table.
+  orthogonal surface/contour presentation controls, and capability-registry-generated help table.
 - Topology-gated Validated STL (Beta) and shading-capable Faceted STEP (Beta) display and
   visualization output with immutable mesh capture, deterministic serialization, atomic
   replacement, hashes, and role/unit metadata. Legacy preview/wire serializers remain
@@ -39,13 +59,50 @@ published; audit-integration commits do not by themselves constitute a release.
 - Theme-aware manufacturing viewport palettes, lightweight inspection/face-orientation shaders,
   separate semantic/geometry-marking/text-marking line layers, and one-time OpenGL capability
   diagnostics.
-- Configurable orientation-widget presentation with Classic, render-mode-matched, and
-  volumetric Directional Arrows modes; an optional nearest-face label; simplified/full button
-  artwork; and separate default STL and STEP export folders.
-- Project Explorer keyboard navigation and part context actions, plus a drag-aware viewport
-  context menu for resetting the camera.
 
 ### Changed
+
+- Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
+  columns and fails open with opt-in diagnostic evidence if that private compatibility seam
+  changes. The DSTV inspector's designer font is converted through DPI-aware device units.
+- Alerts, Parts List banners/footer/filters, the main status/progress area, Settings, Command
+  Search, the DSTV inspector, export descriptions, and viewport HUD now derive their occupied
+  sizes from measured text and wrap or scroll constrained content instead of clipping it.
+- Ribbon buttons and separators are vertically centered as a complete icon/text block and can
+  shrink again after a larger font pass; the dedicated compact-command-bar setting now affects
+  ribbon metrics.
+- Pre-render batches no longer drive tree selection or cancel work when the user navigates.
+  Selecting a retained processed part binds it directly without an intermediate `PROCESSING`
+  state, while Remove, Clear All, Reprocess, identity changes, and shutdown clean up their
+  corresponding work.
+- Command icons now keep a vertically centered icon/text block and retain their PNG in normal,
+  hover, toggled, and disabled states; Reprocess uses the reviewed reset/refresh artwork.
+- The AntdUI Parts List restores unmodified click-drag selection of contiguous rows while
+  preserving Ctrl/Shift and keyboard selection behavior. Drag-range hit testing now uses the
+  table's real content coordinate system and follows a stationary pointer while the table scrolls
+  in either direction, without collapsing the committed range on mouse-up.
+- Render Mode now cycles exactly four surface presentations—Translucent Blue, Light Grey,
+  Colored Faces, and Metal—while Overlays independently toggles yellow visible and blue hidden
+  stock/feature contours. Geometry and text markings remain visible in all eight combinations;
+  persisted beta.4 render settings migrate deterministically.
+- Appearance settings again offer black, white, gray, and blue viewport backgrounds independently
+  of System/Light/Dark application chrome, with legacy color migration.
+- Project-tree, HUD, status-bar, dialog, and help presentation now use the direct processing
+  states `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and `PROCESSING ERROR`; detailed fidelity
+  and source-operation evidence remain available separately for diagnostics and export gates.
+- The modern command bar, overflow menu, inline export actions, and parts-folder control use the
+  reviewed 64x64 light/dark DSTVER PNGs instead of the temporary embedded Fluent SVG subset.
+- Project licensing changed from MIT to Apache-2.0 by maintainer decision; third-party
+  components remain under their own listed terms.
+- SI/Sn stroke text now derives readability from the handedness of its rotated face or
+  reference-plane frame. Mirrored faces reflect only the glyph advance coordinate inside the
+  existing bounds, so the selected surface, marking angle, vertical direction, and world-space
+  bounding footprint do not move. Reference-plane normal alignment ignores perpendicular side
+  walls near thin-stock edges before deciding the outward side.
+- The bundled Help window again uses a grouped knowledge-base tree and article presentation
+  instead of dashboard-style cards. Its new search page and index are fully local, ship with
+  the self-contained application, and retain the current processing, appearance, Parts List,
+  and beta-export guidance.
 
 - Beta UI export accepts usable processed display geometry after topology preflight and
   identifies the result as a reasonable approximation for display and visualization.
@@ -61,33 +118,33 @@ published; audit-integration commits do not by themselves constitute a release.
 - B-profile preview accounting records only individually committed AK/IK/BO/SC operations;
   secondary, unsupported, invalid, outside-domain, no-effect, and fallback operations stay
   blocked with source-line diagnostics.
-- The combined Overlay diagnostic view renders translucent surfaces and stronger through-model
-  overlays without depending on leaked GL state. Other hidden lines retain a distinct muted
-  style. Front-face KO marking coordinates now share the positive face-local Y mapping used by
-  hole placement.
+- The translucent surface mode and contour overlay no longer depend on leaked GL state or mutate
+  one another. Hidden contours retain a distinct muted style. Front-face KO marking coordinates
+  share the positive face-local Y mapping used by hole placement.
+- Validated non-plate fallback no longer merges unapplied AK/IK/SC source paths into the
+  physical feature-edge overlay. This removes floating I/U contour diagonals, winding-sensitive
+  channel bowties, and duplicated angle perimeters while preserving bounded BO entry/exit
+  rings, successful solid geometry, countersinks, markings, and source-linked diagnostics.
+  Operation disclosure no longer claims that a deliberately suppressed fallback path is visible.
 - Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
   distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
   diagnostic hidden passes do not write depth, improving grazing-angle readability.
-- The former position-radial Colorful shader is now the translation-invariant **Face
-  Orientation** view. **Inspection Shaded**, **Neutral Flat**, and **Inspection Bands** use
-  inexpensive fixed-function-style normal lighting without textures, shadows, or extra render
+- The former position-radial Colorful shader is now the translation-invariant **Colored Faces**
+  view. **Light Grey**, **Metal**, and **Translucent Blue** use inexpensive normal-based lighting
+  without textures, shadows, or extra render
   targets.
 - Directional BO overlays now anchor to the requested local material surface rather than an
   unrelated stock extremum. Compatible KO/PU construction geometry is clipped to its face's AK
-  material domain, and completed preview status reads `PROCESSED · APPROXIMATE`.
-- The release UI now exposes one checked Overlays command that combines translucent X-ray
-  presentation with contour, feature, and marking overlays. Turning it off restores the last
-  solid render mode, including across a restart. Reload & Reprocess preserves the user's
-  camera, while Reset View remains the sole command that restores the home orientation and
-  fitted zoom.
+  material domain, and completed preview status reads `PROCESSED`.
+- The checked Overlays command and `Ctrl+H` now affect contour visibility only; their live
+  checked state and tooltip also stay synchronized in ribbon overflow. Reload & Reprocess
+  preserves the user's camera, while Reset View remains the sole command that restores the home
+  orientation and fitted zoom.
 - Command-bar widths are measured from their full captions and overflow as complete buttons.
   The four-row viewport HUD, DSTV search header, inspector tabs, inline export controls,
   settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware
   layout metrics with regression coverage. The documented DPI/font/density matrix remains a
   manual publication gate for clipping.
-- Repeated font changes now shrink the complete ribbon and workspace row without cumulative
-  scaling, Parts List Best Fit clears stale manual-width overrides before measuring content,
-  Settings actions remain aligned, and Help content uses a complete dark-theme palette.
 - Overlay diagnostics default off and write outside the repository when explicitly enabled.
 - The workbook-level application launcher reuses restored packages and performs a locked
   restore only when dependency inputs change; it remains independent of tests and smoke runs.
