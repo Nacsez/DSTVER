@@ -28,6 +28,9 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/validation/2026-08-05-beta5-render-parts-installer-validation.md`: exact
   beta.5 source, recovered render/Overlay contract, scroll-aware Parts List evidence, full test
   totals, package hashes, payload gates, and disposable install/start/uninstall result.
+- `documentation/validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`:
+  divergent-history provenance and dispositions, protected local contracts, beta.6 source and
+  package hashes, full/local/redistributable test totals, and installer smoke evidence.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, responsive exact-geometry presentation,
   selection-independent multi-part processing, orthogonal surface/contour/marking state, and

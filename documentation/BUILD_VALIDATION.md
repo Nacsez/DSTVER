@@ -71,15 +71,20 @@ zero-warning/zero-error Release build, 403 of 403 tests, a verified 5.06-second 
 startup smoke, and a total bounded duration of 173.49 seconds.
 
 The latest release-candidate run is
-`artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/`, built from clean commit
-`5fe1156eac12c2b167564665ccd62c747133bf53`. Its validation summary records a locked restore,
-zero-warning/zero-error Release build, 528 of 528 redistributable tests, and a verified
-five-second source startup. Payload validation checked 534 self-contained files and their legal,
-icon, Help, native-library, and SHA-256 manifests; the published application started; and the
-Inno package passed a real install/start/uninstall smoke cycle with registry and Start Menu
-cleanup. This isolated candidate records `nuGetAuditEnabled: false`; the 2026-07-25 evidence
-above remains the latest connected dependency audit. Exact beta.5 history, render/Overlay and
-Parts List contracts, hashes, and remaining visual/gesture checks are recorded in
+`artifacts/release/DSTVER-0.1.0-beta.6-win-x64-20260805-022726-896/`, built from clean commit
+`2b9c445d6dde07aa474783fcc0a87fbd2a1d2ec2`. Its validation summary records a locked restore,
+zero-warning/zero-error Release build, 586 of 586 redistributable tests, and a verified
+five-second source startup. The separate retained local-fixture run passed 79 of 79 tests and its
+startup smoke. Payload validation checked 534 self-contained files and their legal, icon, Help,
+native-library, and SHA-256 manifests; the published application started; and the Inno package
+passed a real install/start/uninstall smoke cycle with registry and Start Menu cleanup. This
+isolated candidate records `nuGetAuditEnabled: false`; the 2026-07-25 evidence above remains the
+latest connected dependency audit. Exact divergent-history provenance, selective dispositions,
+hashes, and remaining visual/gesture checks are recorded in
+[`validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`](validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md).
+
+The prior beta.5 release-candidate evidence remains under
+`artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/` and is documented in
 [`validation/2026-08-05-beta5-render-parts-installer-validation.md`](validation/2026-08-05-beta5-render-parts-installer-validation.md).
 
 The final beta.5 local-fixture run is
