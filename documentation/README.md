@@ -25,9 +25,12 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
 - `documentation/validation/2026-08-05-local-regression-recovery.md`: local-only history
   divergence evidence, selectively recovered contour/text/Help contracts, exact regression
   fixtures, validation runs, and the deliberate remote-isolation boundary.
+- `documentation/validation/2026-08-05-beta5-render-parts-installer-validation.md`: exact
+  beta.5 source, recovered render/Overlay contract, scroll-aware Parts List evidence, full test
+  totals, package hashes, payload gates, and disposable install/start/uninstall result.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
-  topology-gated beta exchange, responsive exact-geometry presentation, and
-  selection-independent multi-part processing.
+  topology-gated beta exchange, responsive exact-geometry presentation,
+  selection-independent multi-part processing, and orthogonal surface/contour/marking state.
 - `documentation/validation/`: connected Release evidence, independent export-consumer
   checks, and the public-beta manual release checklist.
 - `documentation/audits/2026-07-09/`: QA audit, acceptance checklist, implementation decisions, and evidence index.
