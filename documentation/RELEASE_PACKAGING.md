@@ -1,6 +1,6 @@
 # Release Packaging and Offline Installation
 
-Last updated: 2026-08-04
+Last updated: 2026-08-05
 
 ## Supported package
 
@@ -18,14 +18,14 @@ normal Windows or GPU-vendor update policy.
 Install the .NET SDK pinned by `global.json` and Inno Setup 6.7.0 or later, then run:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.4
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.5
 ```
 
 The release orchestrator fails closed when the Git worktree is dirty. For a local integration
 package that is intentionally built from uncommitted work, use:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.4 -AllowDirty
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.5 -AllowDirty
 ```
 
 The dirty state and source commit are recorded in `release-manifest.json`. Such a package is not
@@ -81,7 +81,7 @@ Interactive Setup defaults to a per-user installation and permits an administrat
 all-users installation. Automation can use:
 
 ```powershell
-.\DSTVER-0.1.0-beta.4-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
+.\DSTVER-0.1.0-beta.5-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
 ```
 
 Use `/ALLUSERS` for a machine-wide installation from an elevated process. Installer and

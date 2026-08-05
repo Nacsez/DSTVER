@@ -162,6 +162,7 @@ namespace DSTVER.UI.Controls
                 if (item.Tag is string commandId && renderedCommands.FirstOrDefault(command => command.Id == commandId) is UiCommand command)
                 {
                     item.Enabled = command.IsEnabled;
+                    item.ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text;
                     if (item is ToolStripMenuItem menuItem)
                     {
                         menuItem.Checked = toggleState?.Invoke(commandId) == true;

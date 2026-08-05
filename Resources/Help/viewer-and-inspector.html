@@ -98,7 +98,7 @@
 
             <div class="kb-callout">
                 <strong>Visible versus hidden lines</strong>
-                <p>The combined Overlay diagnostic view uses translucent surfaces and faint through-model lines. Semantic shape/operation contours, KO/PU geometry markings, and SI/Sn text markings use three distinct theme-aware colors. Visible lines are strongest; occluded evidence remains lighter so entry, exit, and internal intent can still be traced.</p>
+                <p>Overlays are independent from the surface render mode. When enabled, physical and semantic shape/feature contours use strong yellow visible lines and softer blue through-model lines. KO/PU geometry markings and SI/Sn text markings use their own theme-aware colors and remain visible in every render mode, even when contour overlays are off.</p>
             </div>
 
             <h2>Render Modes</h2>
@@ -113,29 +113,24 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Inspection Shaded</td>
+                            <td>Translucent Blue</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>General solid review with inexpensive two-direction lighting that separates adjacent manufactured surfaces.</td>
+                            <td>See-through blue surface review for following features across near and far faces.</td>
                         </tr>
                         <tr>
-                            <td>Neutral Flat</td>
+                            <td>Light Grey</td>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Simple face-color review when lighting should not influence the reading.</td>
+                            <td>Neutral light-grey inspection with restrained directional shading for face readability.</td>
                         </tr>
                         <tr>
-                            <td>Face Orientation</td>
+                            <td>Colored Faces</td>
                             <td><span class="kbd">Ctrl+3</span></td>
                             <td>Normal-based axis coloring that follows faces and curved walls. Moving the part does not change its colors.</td>
                         </tr>
                         <tr>
-                            <td>Wireframe</td>
+                            <td>Metal Material</td>
                             <td><span class="kbd">Ctrl+4</span></td>
-                            <td>Edge-focused inspection and light silhouette checking.</td>
-                        </tr>
-                        <tr>
-                            <td>Inspection Bands</td>
-                            <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Stepped inspection tones and a subtle view-aware silhouette for quick surface separation.</td>
+                            <td>Opaque metal-like material with directional diffuse, view-dependent highlights, and edge response.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -143,7 +138,7 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>The checked <strong>Overlays</strong> command is the single control for the translucent X-ray presentation and its contour, feature, and marking overlays; <span class="kbd">Ctrl+H</span> toggles that same combined state. Turning it off restores the last solid render mode, including after restarting DSTVER while Overlays was active. Keep it on for geometry validation and off for cleaner screenshots or silhouette review.</p>
+                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. Geometry and text markings remain available with overlays either on or off, and both the render mode and overlay choice persist across restarts.</p>
             </div>
 
             <div class="kb-callout">
@@ -186,12 +181,12 @@
 
             <div class="kb-article">
                 <h3>Review Profile Shape Quickly</h3>
-                <p>Use Wireframe or Neutral Flat mode, orbit around the member, then reset the view before moving on to the next part.</p>
+                <p>Use Light Grey or Metal Material mode, toggle contours as needed, orbit around the member, then reset the view before moving on to the next part.</p>
             </div>
 
             <div class="kb-article">
                 <h3>Prepare a Screenshot for Review</h3>
-                <p>Move to Inspection Bands or Inspection Shaded, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
+                <p>Choose the surface mode and contour-overlay state that best communicates the issue, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
             </div>
 
             <h2>See Also</h2>

@@ -181,6 +181,42 @@ public sealed class ModernCommandBarTests
     }
 
     [Fact]
+    public void RefreshStates_UpdatesLiveTooltipForRibbonAndOverflowCopies()
+    {
+        bool toggled = false;
+        var command = new UiCommand
+        {
+            Id = "toggle-overlays",
+            Text = "Overlays",
+            Execute = () => { }
+        };
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings { ThemeMode = "Dark" });
+        using var bar = new ModernCommandBar();
+
+        bar.Render(
+            [command],
+            _ => $"Contour overlays: {(toggled ? "on" : "off")}",
+            _ => { },
+            _ => toggled,
+            theme,
+            IconDisplayMode.Large);
+
+        MethodInfo addOverflowItem = typeof(ModernCommandBar).GetMethod(
+            "AddOverflowItem",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        addOverflowItem.Invoke(bar, [command]);
+        ContextMenuStrip overflow = GetPrivateField<ContextMenuStrip>(bar, "overflowMenu");
+        ToolStripItem overflowItem = Assert.Single(overflow.Items.Cast<ToolStripItem>());
+        Assert.Equal("Contour overlays: off", overflowItem.ToolTipText);
+
+        toggled = true;
+        bar.RefreshStates();
+
+        Assert.True(((ToolStripMenuItem)overflowItem).Checked);
+        Assert.Equal("Contour overlays: on", overflowItem.ToolTipText);
+    }
+
+    [Fact]
     public void Reprocess_UsesReviewedResetRefreshPngFallback()
     {
         ThemePalette palette = ThemeManager.GetContext(

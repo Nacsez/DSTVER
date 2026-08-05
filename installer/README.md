@@ -10,7 +10,7 @@ repository notices and exact restored runtime-package legal files.
 Use the release orchestrator from the repository root:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.4
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.5
 ```
 
 Release candidates normally require a clean Git worktree. `-AllowDirty` exists only for local

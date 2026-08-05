@@ -142,9 +142,9 @@ from 8 through 18 point in both Comfortable and Compact density. Include a live
 default, and maximized window sizes, verify:
 
 - command captions are complete or the whole command is moved into ribbon overflow;
-- Overlays is the only X-ray/overlay control, its checked state follows `Ctrl+H`, and
-  turning it off restores the last solid render mode, including after restarting the
-  application while Overlays is active;
+- Render Mode cycles Translucent Blue, Light Grey, Colored Faces, and Metal without changing
+  Overlay; Overlays and `Ctrl+H` independently toggle only the yellow visible and blue hidden
+  contour highlights without changing the current surface mode;
 - all four viewport HUD rows are separate, with a long selected filename wrapped and readable;
 - Header Info, DSTV, and Export tab captions remain complete, including when tabs use multiple rows;
 - the DSTV search label/count never overlaps its full-width query field;
@@ -162,11 +162,12 @@ default, and maximized window sizes, verify:
 - after selecting every processed part twice, each prior detailed shape returns from its
   retained loaded-part result without a `PROCESSED -> PROCESSING -> PROCESSED` transition or
   another CPU build; Reprocess still performs an intentional rebuild of only that part;
-- Inspection Shaded, Neutral Flat, Face Orientation, and Inspection Bands separate adjacent
-  faces in both light and dark themes. Face Orientation follows surface normals rather than
-  producing a position-radial splash;
-- with Overlay enabled, semantic contours, KO/PU geometry markings, and SI/Sn text markings use
-  three visibly distinct colors and remain legible at front, isometric, and grazing angles;
+- all eight render-mode/Overlay combinations preserve the part, camera, processing state, and
+  cached result. Colored Faces follows surface normals rather than position, and Metal has a
+  distinct stable shaded/specular response at every camera angle;
+- with Overlay enabled, semantic contours use distinct yellow visible and blue hidden styles;
+  with Overlay either enabled or disabled, KO/PU geometry markings and SI/Sn text markings retain
+  their separate theme-aware colors and remain legible at front, isometric, and grazing angles;
 - the TopPlate/BasePlate compound countersink fixtures visibly open at the larger entry diameter,
   taper to the smaller through core, and do not show a flat annular cover over the cone.
 
