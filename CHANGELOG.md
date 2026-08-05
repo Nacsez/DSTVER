@@ -3,6 +3,10 @@
 Notable changes are recorded here. The project follows semantic versioning once releases are
 published; audit-integration commits do not by themselves constitute a release.
 
+`Unreleased` can include changes exercised in numbered internal development/test installers.
+Those packages are not project releases unless a dated release section and publication record
+are added under `RELEASE_POLICY.md`.
+
 ## Unreleased
 
 ### Added
@@ -26,6 +30,12 @@ published; audit-integration commits do not by themselves constitute a release.
 - Exact PNG asset hashes/dimension regression coverage and documented asset provenance.
 - Apache-2.0 project metadata, `NOTICE`, and a release-time legal payload that bundles and
   hashes applicable dependency and self-contained-runtime license notices.
+- Clone-local agent/contributor guidance, a normative product/UI design contract, a concise
+  current-status page, an explicit DSTV source policy, and a regression-oriented pull request
+  template. The July audit set is now clearly archived rather than advertised as live policy.
+- A beginner-first pass over the bundled offline Help, with task outcomes, prerequisites,
+  ordered steps, expected results, recovery guidance, plain-language definitions, and novice
+  search vocabulary.
 
 - Immutable SHA-256 source snapshots, structured diagnostics/lifecycle state, and operation
   accounting.
@@ -82,7 +92,7 @@ published; audit-integration commits do not by themselves constitute a release.
   table's real content coordinate system and follows a stationary pointer while the table scrolls
   in either direction, without collapsing the committed range on mouse-up.
 - Render Mode now cycles exactly four surface presentations—Translucent Blue, Light Grey,
-  Colored Faces, and Metal—while Overlays independently toggles yellow visible and blue hidden
+  Colored Faces, and Metal Material—while Overlays independently toggles yellow visible and blue hidden
   stock/feature contours. Geometry and text markings remain visible in all eight combinations;
   persisted beta.4 render settings migrate deterministically.
 - Appearance settings again offer black, white, gray, and blue viewport backgrounds independently
@@ -130,7 +140,7 @@ published; audit-integration commits do not by themselves constitute a release.
   distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
   diagnostic hidden passes do not write depth, improving grazing-angle readability.
 - The former position-radial Colorful shader is now the translation-invariant **Colored Faces**
-  view. **Light Grey**, **Metal**, and **Translucent Blue** use inexpensive normal-based lighting
+  view. **Light Grey**, **Metal Material**, and **Translucent Blue** use inexpensive normal-based lighting
   without textures, shadows, or extra render
   targets.
 - Directional BO overlays now anchor to the requested local material surface rather than an

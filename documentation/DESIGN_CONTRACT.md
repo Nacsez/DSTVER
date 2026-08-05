@@ -1,0 +1,231 @@
+# Product and UI design contract
+
+Last updated: 2026-08-05
+
+This document is the current non-regression contract for DSTVER's public-beta experience. It
+turns design intent into reviewable behavior so a future contributor can improve one area
+without accidentally undoing another. Accepted ADRs provide deeper rationale; dated audit and
+validation documents remain evidence, not a newer specification.
+
+## Product posture
+
+DSTVER helps a user inspect DSTV/NC1 source, understand a part, review processed geometry, and
+create faceted exchange models for communication. It must distinguish source truth, processing
+state, visible presentation, diagnostics, and export eligibility instead of blending those
+concepts together.
+
+The application is a public beta. A usable processed model is not a fabrication certification.
+Validated STL (Beta) and Faceted STEP (Beta) are faceted display/visualization outputs governed
+by preflight and operation-disclosure gates. The UI must explain a concrete limitation or
+processing failure without vague status hedging.
+
+## Language and lifecycle states
+
+The normal UI and installed Help use exactly four processing states:
+
+| State | Meaning |
+| --- | --- |
+| `NOT PROCESSED` | The source is loaded but detailed processing has not completed. |
+| `PROCESSING` | A detailed result is actively being built for that part identity. |
+| `PROCESSED` | Processing completed and produced a usable review model. |
+| `PROCESSING ERROR` | Processing did not produce a usable detailed result; diagnostics explain why. |
+
+Do not append “approximate” to a part or processing state and do not use it as a normal badge.
+Fidelity, unapplied operations, topology blockers, and export limitations belong in precise
+diagnostics and export reports. Stable internal diagnostic codes and serialized beta-exchange
+markers may retain compatibility terminology; they are not user-facing lifecycle labels.
+
+Status is never conveyed by color alone. Text, symbols, tooltips, and accessible descriptions
+must agree. A selected document and its visible geometry must not disagree with the Project
+Explorer status.
+
+## Responsive application layout
+
+All application-owned surfaces support:
+
+- integer font sizes from 8 through 18 pt;
+- Compact and Comfortable density;
+- 100%, 150%, and 200% Windows display scaling;
+- System, Light, Dark, and Windows High Contrast application chrome; and
+- minimum/default/maximized windows plus live setting changes without restarting.
+
+These are functional configurations, not visual suggestions. Text must never be silently cut
+off. A constrained surface must measure and resize, wrap, scroll, or move whole commands into a
+stable overflow menu. Alerts, banners, footer progress, tabs, forms, tables, filters, HUD text,
+and status rows must preserve their meaning at every supported size. Controls must be able to
+shrink again after an 18 pt Comfortable to 8 pt Compact transition.
+
+Keyboard focus is visible; logical Tab order, Enter, Escape, shortcuts, High Contrast system
+colors, and screen-reader names/descriptions remain usable. Native Windows dialogs and the
+native frame keep their normal resize, snap, minimize, and maximize behavior.
+
+## Ribbon commands and artwork
+
+The command ribbon presents a complete icon/text block centered vertically within each button.
+Buttons use measured content and spacing rather than fixed offsets that happen to fit one font.
+When width is constrained, a whole secondary command moves to the **More** menu in stable order;
+captions are not truncated into ambiguous fragments.
+
+Only reviewed repository PNG artwork is authoritative. Light/dark variants and their recorded
+hashes/dimensions are protected by the asset regression gate. The icon setting has three
+choices:
+
+- **None**: no command image, with the full action still visible and operable;
+- **Small**: approximately two-thirds of adjacent rendered text height; and
+- **Large**: approximately one-and-a-half times adjacent rendered text height.
+
+Transparent padding may be normalized at render time without rewriting the source PNG. An icon
+must not disappear because its command is toggled, hovered, focused, or disabled. Do not revive
+the superseded Simplified/Full icon system or substitute unreviewed remote artwork. See
+[`ASSET_PROVENANCE.md`](ASSET_PROVENANCE.md).
+
+## Appearance and settings
+
+System, Light, and Dark control application chrome. The viewport background is independent and
+offers Theme, Black, White, Light Gray, Dark Gray, Light Blue, and Dark Blue. Changing render
+material, contour visibility, or viewport background must not mutate either of the other two.
+
+Settings use a live isolated preview; **Cancel** leaves the owning workspace unchanged and
+**Save** applies the complete validated snapshot. Persistence is versioned and atomic. Invalid
+or legacy values normalize to a documented fallback with diagnostic evidence rather than
+causing partial settings or startup failure.
+
+The pre-render option explains its tradeoff: parts are processed sequentially in the background,
+later selections are faster, imports can take longer, and retained session results consume
+memory. Settings also preserve independent default STL and STEP export folders, workspace pane
+state, icon size, density, font, theme, viewport background, orientation widget choice, and the
+optional nearest-face indicator.
+
+## Project Explorer, Parts List, and file safety
+
+Project Explorer selection belongs to the user. Import and background processing never drive it
+to advertise work happening elsewhere. Up/Down navigation preserves normal selection rules.
+**Remove from workspace** removes only the loaded session entry and never modifies or deletes
+the NC1 source file. **Clear All** follows the same file-safety rule.
+
+Parts List supports pointer drag to select a contiguous range, including while the table scrolls
+under a stationary pointer. Hit testing uses the live scrolled content coordinate system through
+mouse-up; the committed range must not jump or collapse afterward. Ctrl/Shift and keyboard
+selection, double-click import, sorting, filters, column visibility/order/width persistence, and
+Best Fit remain compatible. Best Fit clears AntdUI's stale manual-width override before it
+remeasures and fails open with opt-in diagnostic evidence if that compatibility seam changes.
+
+## Background processing and retained results
+
+Detailed geometry is CPU work performed away from the UI thread. The user can orbit, resize,
+change presentation, and navigate among parts while a batch runs. The footer reports readable
+completed/total progress without obscuring the current message or lifecycle state.
+
+Each loaded immutable source/options/pipeline identity owns its work and retained authoritative
+result. Tree selection does not own or cancel that work. Required behavior:
+
+1. Selecting a queued part promptly shows a coherent nominal preview while its detailed build
+   continues.
+2. A nominal preview is not `PROCESSED` and cannot enter the beta export routes.
+3. Selecting a completed loaded part binds its retained detailed result directly. It must not
+   flicker through `PROCESSING` or launch another CPU build.
+4. Rapid A/B/C navigation cannot publish an old generation into the current viewport.
+5. **Reprocess** deliberately replaces only the selected identity/result and preserves camera
+   state. Remove, Clear All, identity changes, and shutdown cancel/release only their owned work.
+6. Cache eviction cannot revoke the authoritative result retained by a still-loaded part.
+
+Detailed reasoning is in
+[`architecture/ADR-0003-responsive-geometry-presentation.md`](architecture/ADR-0003-responsive-geometry-presentation.md)
+and
+[`architecture/ADR-0004-selection-independent-part-processing.md`](architecture/ADR-0004-selection-independent-part-processing.md).
+
+## Viewport presentation
+
+Surface material, contour inspection, and fabrication markings are three separate concerns.
+
+**Render Mode** cycles exactly four surface styles:
+
+1. Translucent Blue;
+2. Light Grey;
+3. Colored Faces; and
+4. Metal Material.
+
+**Overlays** independently shows or hides inspection contours. When enabled, visible contours
+are yellow and hidden/X-ray contour evidence is blue. It does not select a translucent mode,
+change surface material, or own the markings.
+
+KO/PU geometry markings and SI/Sn text markings remain visible in every one of the eight
+surface/Overlay combinations. Their face, footprint, orientation, and readable handedness do
+not move when presentation changes. Contours must represent coherent stock/physical feature
+boundaries; unsupported fallback paths must not create diagonals, bowties, duplicate perimeters,
+or pretend to be applied geometry.
+
+Changing Render Mode or Overlays is presentation-only. It preserves selection, camera,
+processing state, work queue, cached result, and geometry identity. **Reset View** is the only
+command that restores the home orientation and fitted zoom; **Reprocess** preserves the current
+review angle. See
+[`architecture/ADR-0005-orthogonal-render-modes-and-overlays.md`](architecture/ADR-0005-orthogonal-render-modes-and-overlays.md).
+
+## Orientation widget
+
+The Classic clickable cube is the default and retains face picking. Directional Arrows is an
+optional display-only widget for the four planar `+X`, `-X`, `+Y`, and `-Y` directions; it does
+not provide an invisible cube target and does not claim front/back Z arrows. The nearest-face
+HUD line is another independent opt-in display aid. Neither setting follows render material or
+changes geometry, camera controls, or overlay state.
+
+## Installed Help
+
+F1 opens a bundled, searchable knowledge base that works without a browser, server, or network
+connection. It is task-oriented documentation for a person who may not know DSTV, NC1, CAD
+rendering terms, or DSTVER's workflow.
+
+Every article should:
+
+- begin with what the user can accomplish and any prerequisite state;
+- explain unfamiliar terms at first use;
+- give ordered steps with visible UI labels and a clear expected result;
+- distinguish processing, presentation, diagnostics, and export concepts;
+- include a practical recovery path where failure is likely; and
+- link to the next relevant task without marketing claims or capsule-dashboard clutter.
+
+The fixed grouped article tree, current-page indication, keyboard focus, readable line length,
+semantic headings/tables, local search, and theme integration are part of the product. Every
+article and local fragment must resolve inside the bundled Help directory. Search vocabulary
+must include the labels a user sees in the application as well as common beginner phrasing.
+
+## Export, installation, and legal posture
+
+Export captures one immutable processed mesh and writes only after the relevant gate succeeds.
+STL and faceted STEP use separate configured folders and exclude display overlays and unapplied
+operations. A destination is replaced atomically only after successful serialization/read-back
+where required. Reports retain source identity, units, topology, operation disclosure, and hash
+evidence.
+
+Release packages are Windows x64, self-contained, and built by the checked-in pipeline from a
+clean immutable commit. The Inno installer must install/start/uninstall without downloading the
+application or .NET runtime. It presents the OpenGL 3.3 driver requirement and may offer an
+unchecked Windows Update action. Unsigned beta packages disclose their publisher/SmartScreen
+expectation and ship project/dependency legal notices.
+
+## Verification map
+
+| Contract | Automated evidence | Manual evidence |
+| --- | --- | --- |
+| Processing identity/cache | processing coordinator, queue, cache, and integration tests | 12-part responsive batch scenario |
+| Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
+| Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
+| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix |
+| Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
+| Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
+| Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart |
+| Export/package | preflight, serializer, layout, legal, and release tests | consumer and disposable install/start/uninstall checks |
+
+Use [`UI_VALIDATION_CHECKLIST.md`](UI_VALIDATION_CHECKLIST.md) for the complete manual matrix and
+[`BUILD_VALIDATION.md`](BUILD_VALIDATION.md) for reproducible automated evidence.
+
+## Changing this contract
+
+A deliberate behavior change is allowed; an accidental regression is not. A change to this
+contract requires:
+
+1. an explicit maintainer decision and documented user outcome;
+2. an ADR when the decision is architectural or long-lived;
+3. implementation and regression tests in the same change;
+4. updated installed Help and validation checklist where user behavior changes; and
+5. recorded migration/compatibility consequences for settings, source, export, or packaging.

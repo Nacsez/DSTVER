@@ -51,11 +51,98 @@ public sealed class HelpKnowledgeBaseShellTests
         string css = File.ReadAllText(Path.Combine(HelpDirectory, "kb.css"));
         Assert.Contains("position: fixed;", css, StringComparison.Ordinal);
         Assert.Contains(".kb-article-list", css, StringComparison.Ordinal);
-        Assert.Contains(".kb-facts", css, StringComparison.Ordinal);
+        Assert.Contains(".kb-page-nav", css, StringComparison.Ordinal);
+        Assert.Contains(".kb-skip-link", css, StringComparison.Ordinal);
         Assert.Contains(".kb-search-input", css, StringComparison.Ordinal);
+        Assert.Contains("@media (forced-colors: active)", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".kb-card", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".kb-stat", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".kb-panel", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".kb-facts", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".kb-chip", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InstalledPages_ExposeConsistentAccessibleArticleStructure()
+    {
+        string[] articleFiles = Directory
+            .EnumerateFiles(HelpDirectory, "*.html")
+            .Select(Path.GetFileName)
+            .Where(fileName =>
+                fileName is not null &&
+                !string.Equals(fileName, "search.html", StringComparison.OrdinalIgnoreCase))
+            .Select(fileName => fileName!)
+            .OrderBy(fileName => fileName, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
+        {
+            string fileName = Path.GetFileName(path) ?? throw new InvalidOperationException(
+                $"Help path has no file name: {path}");
+            string content = File.ReadAllText(path);
+            Assert.Contains("<html lang=\"en\">", content, StringComparison.Ordinal);
+            Assert.Matches(
+                "<a class=\"kb-skip-link\" href=\"#main-content\">[^<]+</a>",
+                content);
+            Assert.Single(Regex.Matches(
+                content,
+                "<main id=\"main-content\" class=\"kb-content\" tabindex=\"-1\">",
+                RegexOptions.CultureInvariant));
+
+            string[] ids = Regex.Matches(
+                    content,
+                    "\\bid=\"(?<id>[^\"]+)\"",
+                    RegexOptions.CultureInvariant)
+                .Cast<Match>()
+                .Select(match => match.Groups["id"].Value)
+                .ToArray();
+            Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+
+            Match currentPage = Assert.Single(Regex.Matches(
+                    content,
+                    "<a class=\"active\" aria-current=\"page\" href=\"(?<target>[^\"]+)\"",
+                    RegexOptions.CultureInvariant)
+                .Cast<Match>());
+            Assert.Equal(fileName, currentPage.Groups["target"].Value);
+
+            int treeStart = content.IndexOf("<ul class=\"kb-tree\">", StringComparison.Ordinal);
+            int treeEnd = content.IndexOf("<div class=\"kb-sidebar-note\">", StringComparison.Ordinal);
+            Assert.True(treeStart >= 0 && treeEnd > treeStart);
+            string tree = content[treeStart..treeEnd];
+            foreach (string articleFile in articleFiles)
+            {
+                Assert.Single(Regex.Matches(
+                        tree,
+                        $"href=\"{Regex.Escape(articleFile)}\"",
+                        RegexOptions.CultureInvariant)
+                    .Cast<Match>());
+            }
+
+            foreach (Match tableMatch in Regex.Matches(
+                         content,
+                         "<table\\b[\\s\\S]*?</table>",
+                         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+            {
+                string table = tableMatch.Value;
+                Assert.Contains("<caption>", table, StringComparison.OrdinalIgnoreCase);
+                foreach (Match header in Regex.Matches(
+                             table,
+                             "<th\\b(?<attributes>[^>]*)>",
+                             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+                {
+                    Assert.Contains(
+                        "scope=\"",
+                        header.Groups["attributes"].Value,
+                        StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+
+        string css = File.ReadAllText(Path.Combine(HelpDirectory, "kb.css"));
+        Assert.Matches("h1\\s*\\{[\\s\\S]*?font-size:\\s*2em;", css);
+        Assert.Matches("h2\\s*\\{[\\s\\S]*?font-size:\\s*1\\.45em;", css);
+        Assert.Matches("h3\\s*\\{[\\s\\S]*?font-size:\\s*1\\.12em;", css);
+        Assert.Matches("\\.kb-content\\s*\\{[\\s\\S]*?display:\\s*block;", css);
     }
 
     [Fact]
@@ -105,6 +192,17 @@ public sealed class HelpKnowledgeBaseShellTests
                 Assert.True(
                     File.Exists(resolved),
                     $"Broken bundled Help target '{target}' in '{Path.GetFileName(path)}'.");
+
+                int fragmentIndex = target.IndexOf('#');
+                if (fragmentIndex >= 0 && fragmentIndex < target.Length - 1)
+                {
+                    string fragment = Uri.UnescapeDataString(target[(fragmentIndex + 1)..].Split('?', 2)[0]);
+                    string targetContent = File.ReadAllText(resolved);
+                    Assert.Contains(
+                        $"id=\"{fragment}\"",
+                        targetContent,
+                        StringComparison.Ordinal);
+                }
             }
         }
     }
@@ -115,7 +213,8 @@ public sealed class HelpKnowledgeBaseShellTests
         string searchPage = File.ReadAllText(Path.Combine(HelpDirectory, "search.html"));
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
         Assert.Contains("src=\"kb-search.js\"", searchPage, StringComparison.Ordinal);
-        Assert.Contains("Fully Offline", searchPage, StringComparison.Ordinal);
+        Assert.Contains("Search scope", searchPage, StringComparison.Ordinal);
+        Assert.Contains("does not use a network connection", searchPage, StringComparison.Ordinal);
         Assert.DoesNotContain("http://", searchScript, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("https://", searchScript, StringComparison.OrdinalIgnoreCase);
 
@@ -158,12 +257,28 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("export folder")]
     [InlineData("remove from workspace")]
     [InlineData("best fit")]
+    [InlineData("open nc1")]
+    [InlineData("rotate model")]
+    [InlineData("delete part")]
+    [InlineData("save image")]
+    [InlineData("blank screen")]
+    [InlineData("text backwards")]
+    [InlineData("cannot export")]
+    [InlineData("icons too big")]
+    [InlineData("why is processing slow")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
+        HashSet<string> ignoredWords =
+        [
+            "a", "an", "and", "do", "for", "how", "i", "is", "my", "of", "the", "to",
+            "what", "why"
+        ];
         string[] queryWords = query.Split(
             ' ',
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(word => !ignoredWords.Contains(word))
+            .ToArray();
         Match[] articles = Regex.Matches(
                 searchScript,
                 "title:\\s*\"(?<title>[^\"]+)\"[\\s\\S]*?" +

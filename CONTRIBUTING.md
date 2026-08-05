@@ -5,12 +5,18 @@ over accepting more input or producing more geometry.
 
 ## Before changing code
 
-1. Read `documentation/audits/2026-07-09/IMPLEMENTATION_STATUS.md` and the relevant
-   architecture/standards documents.
-2. State the capability cell or internal contract affected by the change.
-3. Identify the source fixtures or safe synthetic cases that prove the behavior.
-4. For parallel work, claim file ownership in `WORK_SESSION_LEDGER.md`; one owner at a
-   time applies to parser, geometry-builder, renderer, and `MainForm` integration files.
+1. Read `AGENTS.md`, `documentation/DESIGN_CONTRACT.md`, and
+   `documentation/PROJECT_STATUS.md`, followed by the relevant architecture/standards documents.
+2. State the user-visible outcome, non-goals, capability cell or internal contract affected,
+   and the existing behaviors that must remain unchanged.
+3. Identify redistribution-safe synthetic cases or authorized local fixtures that prove the
+   behavior and its failure path.
+4. For parallel work, communicate file ownership in the active issue, pull request, or team
+   channel. Give parser, geometry-builder, renderer, and shared `MainForm` integration files one
+   active owner at a time.
+
+The detailed impact map, debugging evidence, collaboration protocol, and handoff checklist are
+in `documentation/TEAM_DEVELOPMENT_GUIDE.md`.
 
 ## Safety rules
 
@@ -21,7 +27,9 @@ over accepting more input or producing more geometry.
 - Legacy or display-only meshes may be displayed but are never certified or exported through
   authoritative canonical routes.
 - Manufacturing lines come from semantic/topological ownership, not triangle adjacency.
-- STEP remains experimental until its separate ADR/interoperability gate passes.
+- Faceted STEP (Beta) is a topology-gated display/visualization route. Analytic, parametric, or
+  fabrication-certified STEP remains deferred behind its separate representation and consumer
+  gates.
 - Do not weaken a validator, tolerance, status, or export gate just to make a fixture pass.
 
 ## Fixture and data handling
@@ -57,8 +65,12 @@ looks plausible.
 - Keep commits single-purpose and do not mix generated artifacts with source.
 - Update architecture, behavior, evidence, and process documentation in the same series
   as the implementation it describes.
+- Update the installed Help when a visible label, task sequence, expected result, or recovery
+  path changes. Write for a first-time user and define specialized terms before using them.
 - Call out compatibility changes, new diagnostics, tolerance changes, and capability-cell
   promotions explicitly.
+- In the pull request, identify protected design contracts, exact automated commands/counts,
+  fixture provenance, manual checks, documentation impact, and remaining risk.
 - Do not push, tag, publish, or rewrite history unless that action is separately authorized.
 
 ## Contribution license

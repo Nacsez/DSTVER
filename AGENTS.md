@@ -1,0 +1,115 @@
+# DSTVER repository guidance
+
+This file applies to the entire repository. It is written for coding agents and human
+contributors who need a reliable starting point without depending on files outside this clone.
+
+## Read this before changing the project
+
+Use the following authority order when sources disagree:
+
+1. The maintainer's current request and an accepted decision made for that work.
+2. [`documentation/DESIGN_CONTRACT.md`](documentation/DESIGN_CONTRACT.md) for product,
+   interaction, rendering, processing, Help, and packaging invariants.
+3. [`documentation/PROJECT_STATUS.md`](documentation/PROJECT_STATUS.md) for the current tested
+   baseline and open gates, plus accepted records in
+   [`documentation/architecture/`](documentation/architecture/) for long-lived architecture
+   decisions.
+4. [`documentation/FOUNDATION.md`](documentation/FOUNDATION.md), current code, and passing
+   regression tests for implemented behavior.
+5. Dated audit and validation records as evidence of what was tested at that point in time.
+
+Dated audits are not the current product specification. Do not restore an old label, workflow,
+or visual treatment merely because it appears in historical evidence. If the current contract
+and implementation disagree, stop, document the discrepancy, and resolve it explicitly.
+
+For DSTV/NC1 semantics, follow
+[`documentation/DSTV_SOURCE_POLICY.md`](documentation/DSTV_SOURCE_POLICY.md). The checked-in
+standard PDF is normative; its text extraction is only a search aid.
+
+## Non-regression baseline
+
+Do not change these behaviors incidentally:
+
+- The UI uses only `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and `PROCESSING ERROR` as
+  user-facing processing states. Internal diagnostic and exchange identifiers may retain
+  fidelity terminology, but the normal UI and Help do not label a part “approximate.”
+- Render Mode selects one of Translucent Blue, Light Grey, Colored Faces, or Metal Material. Overlays
+  independently toggles only yellow visible and blue hidden contours. Geometry and text
+  markings remain visible in every combination.
+- The Classic clickable orientation cube remains the default. Directional Arrows and the
+  nearest-face HUD line are independent opt-in display aids.
+- Command artwork uses the reviewed light/dark PNG assets. Icon choices are None, Small, and
+  Large; sizing stays relative to rendered text, icons remain present across toggle/disabled
+  states, and the complete icon/text block stays vertically centered.
+- Every supported 8–18 pt font, Compact/Comfortable density, and 100/150/200% DPI combination
+  must remain usable. Text must wrap, scroll, resize, or move into overflow; it must not be cut
+  off.
+- Parts List pointer range selection remains scroll-aware until mouse-up. Ctrl/Shift, keyboard,
+  sorting, filtering, Best Fit, and saved column layout continue to work.
+- Multi-part processing does not take over selection or the UI thread. A queued selection shows
+  its nominal preview; a completed loaded part reuses its retained result without a false
+  `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action.
+- The bundled Help system is a searchable, fully offline knowledge base written for a first-time
+  user. Project Explorer removal is session-only and never deletes source files.
+- Settings remain versioned, normalized with diagnostics, and written atomically. Pre-rendering,
+  separate STL/STEP folders, viewport backgrounds, and all appearance choices remain preserved.
+- Public-beta STL and faceted STEP outputs are display/visualization exchange models and stay
+  behind their topology and operation-disclosure gates. Do not imply fabrication certification.
+- The Windows installer remains self-contained for application/runtime dependencies. A display
+  driver update may be offered through Windows, but Setup does not silently download the app.
+
+The complete rationale and verification map are in
+[`documentation/DESIGN_CONTRACT.md`](documentation/DESIGN_CONTRACT.md).
+
+## Working method
+
+Before editing:
+
+1. Inspect `git status`, the relevant tests, and the current implementation. Preserve unrelated
+   or pre-existing work.
+2. State the user-visible outcome, non-goals, affected pipeline stages, and contracts at risk.
+3. Search history and dated validation records when a regression is suspected, but port fixes
+   selectively against the current architecture. Do not replace current UI files wholesale.
+4. Coordinate ownership before multiple contributors touch a conflict hotspot such as
+   `MainForm.State.cs`, `MainForm.Rendering.cs`, `MainForm.GeometryProcessing.cs`,
+   `DstvGeometryBuilder.cs`, or `DstvPartParser.cs`.
+
+During implementation:
+
+- Keep source snapshots immutable and preserve source-linked diagnostics and operation
+  accounting.
+- Prefer small, testable changes with explicit state transitions. Do not introduce hidden
+  mutable global state or selection-driven background work.
+- Preserve logging that explains source identity, cache decisions, processing generations,
+  normalization, export gates, and failures. High-volume tracing must be opt-in, bounded, and
+  written outside tracked source directories.
+- Fail closed for unresolved manufacturing semantics and export eligibility. A warning or
+  blocker must explain what happened and point to source context when available.
+- Update user Help, design/architecture guidance, tests, and release notes in the same change
+  when their behavior changes.
+
+Follow [`documentation/TEAM_DEVELOPMENT_GUIDE.md`](documentation/TEAM_DEVELOPMENT_GUIDE.md)
+for the impact map, debugging evidence, collaboration protocol, and handoff requirements.
+
+## Validation and handoff
+
+Run focused tests while editing, then the repository-local bounded validation command before a
+code handoff:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release
+```
+
+Use `-TestFilter "FixtureSource!=Local"` when only redistributable fixtures are available. A
+network-isolated run may use `-SkipNuGetAudit`, but it does not replace a connected dependency
+audit before publication. See [`documentation/BUILD_VALIDATION.md`](documentation/BUILD_VALIDATION.md).
+
+UI changes also require the applicable scenarios in
+[`documentation/UI_VALIDATION_CHECKLIST.md`](documentation/UI_VALIDATION_CHECKLIST.md). Record
+the exact command, commit, SDK, test counts, duration, fixture provenance, and any remaining
+manual checks. A build that merely starts, a nonempty export, or a plausible screenshot is not
+sufficient evidence by itself.
+
+Do not commit customer/project NC1 files, generated exports, screenshots, raw logs, local
+standard mirrors, build artifacts, secrets, or machine-specific paths. Do not push, tag,
+publish an installer, rewrite history, or weaken a release gate without maintainer authority.

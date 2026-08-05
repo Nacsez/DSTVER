@@ -1,14 +1,18 @@
 # Research Sources
 
-Last updated: 2026-02-20.
+Last updated: 2026-08-05.
 
 ## Canonical NC1 source of truth (authoritative)
 
-1. Official DSTV standard, mirrored locally for stable workflow access:
+1. Official DSTV standard, retained only as an authorized local reference:
 `documentation/references/dstv_nc_eng.pdf`
 - Upstream mirror used for retrieval:
 `https://support.tekla.com/dist/sxf/document/dstv_nc_eng.pdf`
 - Local mirror retrieval date: `2026-02-19`.
+- Expected SHA-256:
+  `6AFAB25DD619CC7925BBBE619C46C31D29CD25C92DF06861650CEC8C620F1761`.
+- The PDF is not redistributed in Git. Setup and verification instructions are in
+  `documentation/references/README.md`.
 
 2. Search helper derived from the standard:
 `documentation/references/dstv_nc_eng_extract.txt`
@@ -52,9 +56,9 @@ Last updated: 2026-02-20.
 `Core/Rendering/ProfileRender.cs`
 
 7. Test contracts:
-`tests/DSTVER.Tests/ParserTests.cs`
-`tests/DSTVER.Tests/GeometryTests.cs`
-`tests/DSTVER.Tests/ExportTests.cs`
+`tests/DSTVER.Tests/` contains source/parser/semantic, topology/geometry, presentation,
+processing/cache, responsive UI, Help, export-safety, and package-layout suites. The categorized
+map is in `documentation/FOUNDATION.md`.
 
 8. Local sample inventory:
 `testdata/dstv-samples`
