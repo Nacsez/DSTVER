@@ -23,7 +23,7 @@ switch:
 The viewport owns two orthogonal user-controlled states:
 
 - **Render Mode** selects exactly one surface presentation: Translucent Blue, Light Grey,
-  Colored Faces, or Metal.
+  Colored Faces, or Metal Material.
 - **Overlays** independently shows or hides inspection contours. The enabled presentation uses
   the established yellow visible contours and blue hidden/X-ray contour shadows.
 
@@ -54,7 +54,7 @@ Every cell below is supported. Geometry and text markings remain visible in all 
 | Translucent Blue | translucent blue triangles | translucent triangles plus yellow visible and blue hidden contours |
 | Light Grey | neutral light-grey triangles | light-grey triangles plus yellow visible and blue hidden contours |
 | Colored Faces | orientation-colored triangles | colored triangles plus yellow visible and blue hidden contours |
-| Metal | metal-like shaded triangles | metal-like triangles plus yellow visible and blue hidden contours |
+| Metal Material | metal-like shaded triangles | metal-like triangles plus yellow visible and blue hidden contours |
 
 ## Validation contract
 

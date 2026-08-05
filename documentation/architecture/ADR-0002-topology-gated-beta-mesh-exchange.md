@@ -77,7 +77,7 @@ categories, and exclude display overlays from the physical mesh.
 
 ## Verification gate
 
-Every release candidate must retain automated rejection tests for an open mesh, deterministic
+Every publication release candidate must retain automated rejection tests for an open mesh, deterministic
 serialization tests for a closed mesh, STEP entity/reference integrity tests, and a regression
 that places coincident points on opposite weld-grid boundaries. Release evidence must also
 include independent reads:

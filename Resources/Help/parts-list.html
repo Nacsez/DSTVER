@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
+    <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Parts List</h1>
-        <p class="kb-subtitle">Use the Parts List form as a searchable library browser for the configured parts directory, then import one or many members back into the main viewer for inspection.</p>
+        <p class="kb-subtitle">Search a folder of NC1 files, compare header values in a table, and add one or more selected parts to the main workspace.</p>
     </div>
 
     <div class="kb-wrap">
@@ -44,84 +45,87 @@
                 </ul>
 
                 <div class="kb-sidebar-note">
-                    <strong>Quick Access</strong>
+                    <strong>Parts folder</strong>
                     <p>Open the Parts List with <span class="kbd">Ctrl+L</span>. The form reads <span class="kbd">.nc1</span> files from the configured <strong>Parts Path</strong>.</p>
                 </div>
             </div>
         </div>
 
-        <div class="kb-content">
+        <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Parts List</div>
 
-            <h2>What the Parts List Reads</h2>
-            <p>The Parts List scans the folder shown in the <strong>Parts folder</strong> bar and loads every <span class="kbd">.nc1</span> file it finds there. Enter a different folder or use the folder icon, then choose <strong>Refresh</strong>. The selected folder is also saved as the configured Parts Path. For each file, DSTVER extracts file name, creation date, and a focused set of header fields such as order id, drawing id, piece id, profile, profile dimensions, and weight-related values.</p>
+            <p class="kb-summary">The Parts List is a folder browser, not a second workspace. It reads file names and header values so you can find parts before importing them. Opening, filtering, or selecting a row does not modify its source file.</p>
+
+            <h2>Choose the Folder to Scan</h2>
+            <p>The Parts List reads every <span class="kbd">.nc1</span> file in the folder shown in the <strong>Parts folder</strong> bar. Enter a folder or select it with the folder button, then choose <strong>Refresh</strong>. DSTVER saves that location as the Parts Path. Each table row contains the file name, creation date, and commonly used header values such as order, drawing, piece, profile, dimensions, and weight.</p>
 
             <div class="kb-callout kb-callout-warning">
-                <strong>Important</strong>
+                <strong>If no rows appear</strong>
                 <p>If the parts folder does not exist, the Parts List shows an error banner instead of loading rows. Correct the path in the Parts folder bar or use its folder picker before refreshing.</p>
             </div>
 
             <h2>Toolbar Commands</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
+                    <caption>Commands above the Parts List table</caption>
                     <thead>
                         <tr>
-                            <th>Command</th>
-                            <th>What It Does</th>
+                            <th scope="col">Command</th>
+                            <th scope="col">What It Does</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Import Selected</td>
-                            <td>Imports all currently selected rows back into the main form. Multi-select is supported.</td>
+                            <th class="kb-row-heading" scope="row">Import Selected</th>
+                            <td>Adds all selected rows to the Project Explorer in the main window.</td>
                         </tr>
                         <tr>
-                            <td>Refresh</td>
-                            <td>Loads the folder currently shown in the Parts folder bar while preserving active filters.</td>
+                            <th class="kb-row-heading" scope="row">Refresh</th>
+                            <td>Scans the folder shown in the Parts folder bar again while preserving active filters.</td>
                         </tr>
                         <tr>
-                            <td>Columns</td>
+                            <th class="kb-row-heading" scope="row">Columns</th>
                             <td>Opens the column selector menu so you can show, hide, or search available columns.</td>
                         </tr>
                         <tr>
-                            <td>Use Best Fit</td>
-                            <td>Resizes every column to fit its heading and the widest loaded value in that column.</td>
+                            <th class="kb-row-heading" scope="row">Use Best Fit</th>
+                            <td>Clears saved manual widths and resizes every column to fit its heading and widest loaded value.</td>
                         </tr>
                         <tr>
-                            <td>Clear Filters</td>
+                            <th class="kb-row-heading" scope="row">Clear Filters</th>
                             <td>Restores all visible filters to their default placeholder values and shows every row again.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <h2>Filtering and Column Management</h2>
+            <h2>Find the Rows You Need</h2>
             <div class="kb-article-list">
                 <div class="kb-article">
-                    <h3>Per-Column Filters</h3>
+                    <h3>Filter a Column</h3>
                     <p>Every visible column gets its own aligned filter box. Type any substring to keep only rows containing that value. The filters follow their columns while horizontally scrolling.</p>
                 </div>
                 <div class="kb-article">
-                    <h3>Persistent Layout</h3>
+                    <h3>Reuse Your Layout</h3>
                     <p>Column widths, display order, sort direction, filter values, and visible columns are remembered between sessions.</p>
                 </div>
                 <div class="kb-article">
-                    <h3>Column Selector Search</h3>
+                    <h3>Choose Columns</h3>
                     <p>The Columns menu includes a search field plus Select All and Select None actions for fast layout changes.</p>
                 </div>
             </div>
 
             <p>The footer reports total loaded parts, currently visible rows, and the current selection count.</p>
 
-            <h2>Import Behavior</h2>
+            <h2>Select and Import Rows</h2>
             <ul>
-                <li>Press and drag with the left mouse button across rows to select one continuous range, including while the grid is scrolled.</li>
+                <li>Press and drag with the left mouse button across rows to select one continuous range. If the pointer reaches the top or bottom edge, the table scrolls and the range follows the visible rows.</li>
                 <li>Double-clicking a row selects it, imports it, and closes the Parts List window.</li>
                 <li>Using <strong>Import Selected</strong> keeps the form open so you can continue importing additional rows.</li>
                 <li>If a selected file is already loaded in the main window, DSTVER focuses the existing session entry instead of creating a duplicate.</li>
             </ul>
 
-            <h2>Good Use Cases</h2>
+            <h2>Examples</h2>
             <div class="kb-article">
                 <h3>Find by Piece Mark</h3>
                 <p>Show the <strong>Piece Identification</strong> column, type a partial mark in its filter box, then import the matching part for 3D review.</p>
@@ -146,7 +150,7 @@
                 <li><a href="settings-and-workspace.html">Settings and Workspace</a> for the Parts Path configuration used by this form.</li>
                 <li><a href="troubleshooting.html">Troubleshooting</a> for empty grids and missing folder issues.</li>
             </ul>
-        </div>
+        </main>
     </div>
 </body>
 </html>
