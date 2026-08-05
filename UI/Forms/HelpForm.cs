@@ -37,6 +37,7 @@ namespace DSTVER.UI.Forms
             Font font = theme.CreateFont();
             FontManager.ApplyGlobalFont(this, font);
             UiStyler.ApplyTheme(this, palette, UiStyler.IsCompact(appSettings));
+            ApplyDocumentTheme(theme);
         }
 
         private void LoadHelpContent()
@@ -65,7 +66,7 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            ApplyDocumentTheme();
+            ApplyDocumentTheme(ThemeManager.GetContext(appSettings));
             ApplyCapabilityMatrix();
 
             string documentTitle = helpBrowser.DocumentTitle?.Trim() ?? string.Empty;
@@ -90,7 +91,7 @@ namespace DSTVER.UI.Forms
             host.InnerHtml = CapabilityMatrixHtmlRenderer.Render(CapabilityRegistry.InitialBetaPolicy);
         }
 
-        private void ApplyDocumentTheme()
+        private void ApplyDocumentTheme(ThemeContext theme)
         {
             if (helpBrowser.Document is null)
             {
@@ -118,33 +119,59 @@ namespace DSTVER.UI.Forms
 
             styleElement.SetAttribute("type", "text/css");
             styleElement.SetAttribute("id", "dstver-runtime-theme");
-            styleElement.InnerHtml = BuildDocumentThemeCss(ThemeManager.GetPalette(appSettings));
+            styleElement.InnerHtml = BuildDocumentThemeCss(theme);
             if (styleElement.Parent == null)
             {
                 head.AppendChild(styleElement);
             }
         }
 
-        private string BuildDocumentThemeCss(ThemePalette palette)
+        private static string BuildDocumentThemeCss(ThemeContext theme)
         {
-            string fontSize = $"{Font.SizeInPoints:0.##}pt";
+            ThemePalette palette = theme.Palette;
+            string fontSize = $"{theme.FontSize:0.##}pt";
             string surface = CssColor(palette.Surface);
             string surfaceAlt = CssColor(palette.SurfaceAlt);
             string card = CssColor(palette.Card);
-            string chrome = CssColor(palette.Chrome);
+            string inputSurface = CssColor(palette.InputSurface);
             string accent = CssColor(palette.Accent);
             string border = CssColor(palette.Border);
+            string softBorder = CssColor(palette.SoftBorder);
             string separator = CssColor(palette.Separator);
             string textPrimary = CssColor(palette.TextPrimary);
             string textMuted = CssColor(palette.TextMuted);
+            string hover = CssColor(palette.Hover);
+            string selection = CssColor(palette.Selection);
             string success = CssColor(palette.Success);
+            string successBackground = CssColor(palette.SuccessBackground);
+            string warning = CssColor(palette.Warning);
+            string warningBackground = CssColor(palette.WarningBackground);
             string danger = CssColor(palette.Danger);
+            string dangerBackground = CssColor(palette.DangerBackground);
 
             return $$"""
+                html,
+                body {
+                    background: {{surface}};
+                    color: {{textPrimary}};
+                }
+
                 body {
                     font-family: 'Segoe UI', Tahoma, sans-serif;
                     font-size: {{fontSize}};
-                    background: {{surfaceAlt}};
+                    scrollbar-arrow-color: {{textMuted}};
+                    scrollbar-base-color: {{card}};
+                    scrollbar-darkshadow-color: {{surface}};
+                    scrollbar-face-color: {{card}};
+                    scrollbar-highlight-color: {{border}};
+                    scrollbar-shadow-color: {{border}};
+                    scrollbar-track-color: {{surface}};
+                }
+
+                h1,
+                h2,
+                h3,
+                strong {
                     color: {{textPrimary}};
                 }
 
@@ -152,16 +179,34 @@ namespace DSTVER.UI.Forms
                     color: {{accent}};
                 }
 
+                a:focus {
+                    outline: 2px solid {{accent}};
+                    outline-offset: 2px;
+                }
+
+                .kb-wrap {
+                    background: {{surface}};
+                }
+
                 .kb-header,
                 .kb-nav,
                 .kb-card,
-                .kb-note,
                 .kb-table-wrap,
-                .kb-callout,
                 .kb-stat,
                 .kb-panel {
                     background: {{card}};
                     border-color: {{border}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-header {
+                    border-bottom-color: {{border}};
+                }
+
+                .kb-note {
+                    background: {{surfaceAlt}};
+                    border-color: {{softBorder}};
+                    color: {{textPrimary}};
                 }
 
                 .kb-brand,
@@ -174,14 +219,34 @@ namespace DSTVER.UI.Forms
                     color: {{textMuted}};
                 }
 
-                .kb-nav a:hover,
-                .kb-nav a.active,
+                .kb-stat-value {
+                    color: {{accent}};
+                }
+
+                .kb-nav a:hover {
+                    background: {{hover}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-nav a.active {
+                    background: {{selection}};
+                    color: {{textPrimary}};
+                    font-weight: 600;
+                }
+
                 .kb-chip,
                 .kb-command-highlight {
-                    background: {{chrome}};
+                    background: {{selection}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-table th {
+                    background: {{surface}};
+                    color: {{textPrimary}};
                 }
 
                 .kb-table th,
+                .kb-table td,
                 .kb-section-divider,
                 hr {
                     border-color: {{separator}};
@@ -190,17 +255,43 @@ namespace DSTVER.UI.Forms
                 code,
                 pre,
                 .kbd {
-                    background: {{surface}};
+                    background: {{inputSurface}};
+                    border-color: {{softBorder}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-callout {
+                    background: {{hover}};
                     border-color: {{border}};
+                    border-left-color: {{accent}};
                     color: {{textPrimary}};
                 }
 
                 .kb-callout-success {
+                    background: {{successBackground}};
                     border-left-color: {{success}};
                 }
 
                 .kb-callout-warning {
-                    border-left-color: {{danger}};
+                    background: {{warningBackground}};
+                    border-left-color: {{warning}};
+                }
+
+                .kb-capability-certified {
+                    background: {{successBackground}};
+                    color: {{success}};
+                }
+
+                .kb-capability-preview,
+                .kb-capability-pending {
+                    background: {{warningBackground}};
+                    color: {{warning}};
+                }
+
+                .kb-capability-unsupported,
+                .kb-capability-missing {
+                    background: {{dangerBackground}};
+                    color: {{danger}};
                 }
                 """;
         }

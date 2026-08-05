@@ -8,6 +8,9 @@ namespace DSTVER.UI.Forms
     {
         private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
         private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
+        private static readonly string[] RenderCubeChoices =
+            ["Classic", "Match Render Mode", "Directional Arrows"];
+        private static readonly string[] ButtonIconChoices = ["Simplified", "Full"];
 
         private readonly AppSettings appSettings;
         private readonly string iniFilePath;
@@ -17,6 +20,9 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.ColorPicker accentPicker;
         private readonly AntdUI.Select densityCombo;
         private readonly AntdUI.Select fontSizeCombo;
+        private readonly AntdUI.Select renderCubeModeCombo;
+        private readonly AntdUI.Checkbox showFaceCheckBox;
+        private readonly AntdUI.Select buttonIconModeCombo;
         private readonly TableLayoutPanel appearanceLayout;
         private readonly TableLayoutPanel pathsLayout;
         private readonly Panel previewPanel;
@@ -27,6 +33,8 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Button previewButton;
         private readonly AntdUI.Input importPathTextBox;
         private readonly AntdUI.Input partsPathTextBox;
+        private readonly AntdUI.Input stlPathTextBox;
+        private readonly AntdUI.Input stepPathTextBox;
         private readonly AntdUI.Checkbox reverseScrollCheckBox;
         private readonly AntdUI.Checkbox showLineNumbersCheckBox;
         private readonly AntdUI.Checkbox showStatusHintsCheckBox;
@@ -35,6 +43,7 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Checkbox resetLayoutCheckBox;
         private readonly AntdUI.Button saveButton;
         private readonly AntdUI.Button cancelButton;
+        private int lastThemeClientHeight = 680;
 
         public SettingsForm(AppSettings settings, string iniPath)
         {
@@ -102,7 +111,8 @@ namespace DSTVER.UI.Forms
                 Size = new Size(104, 38),
                 Type = AntdUI.TTypeMini.Primary,
                 DialogResult = DialogResult.OK,
-                Radius = 6
+                Radius = 6,
+                Margin = Padding.Empty
             };
             cancelButton = new AntdUI.Button
             {
@@ -120,16 +130,24 @@ namespace DSTVER.UI.Forms
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            appearanceLayout = CreateFormLayout(rowCount: 6);
+            appearanceLayout = CreateFormLayout(rowCount: 8);
             appearanceTab.Controls.Add(appearanceLayout);
             themeModeCombo = CreateSelect(ThemeChoices);
             accentColorTextBox = CreateInput("#007ACC");
             accentPicker = new AntdUI.ColorPicker { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
             densityCombo = CreateSelect(DensityChoices);
             fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
+            renderCubeModeCombo = CreateSelect(RenderCubeChoices);
+            showFaceCheckBox = CreateCheckbox("Show face");
+            showFaceCheckBox.Anchor = AnchorStyles.Left;
+            showFaceCheckBox.Margin = new Padding(8, 0, 4, 0);
+            buttonIconModeCombo = CreateSelect(ButtonIconChoices);
             themeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             densityCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            renderCubeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            showFaceCheckBox.CheckedChanged += (_, _) => ApplyPreview();
+            buttonIconModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             accentColorTextBox.TextChanged += (_, _) => SyncAccentAndPreview(fromPicker: false);
             accentPicker.ValueChanged += (_, _) => SyncAccentAndPreview(fromPicker: true);
 
@@ -165,22 +183,32 @@ namespace DSTVER.UI.Forms
             AddFormRow(appearanceLayout, 1, "Accent color", accentColorTextBox, accentPicker);
             AddFormRow(appearanceLayout, 2, "UI density", densityCombo, span: 2);
             AddFormRow(appearanceLayout, 3, "Font size", fontSizeCombo, span: 2);
-            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 4);
-            appearanceLayout.Controls.Add(previewPanel, 0, 5);
+            AddFormRow(appearanceLayout, 4, "Render cube", renderCubeModeCombo, showFaceCheckBox);
+            AddFormRow(appearanceLayout, 5, "Button icon mode", buttonIconModeCombo);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 6);
+            appearanceLayout.Controls.Add(previewPanel, 0, 7);
             appearanceLayout.SetColumnSpan(previewPanel, 3);
 
-            pathsLayout = CreateFormLayout(rowCount: 2, fillLastRow: false);
+            pathsLayout = CreateFormLayout(rowCount: 4, fillLastRow: false);
             pathsLayout.Dock = DockStyle.Top;
             pathsLayout.AutoSize = true;
             pathsTab.Controls.Add(pathsLayout);
             importPathTextBox = CreateInput("Folder containing NC1 files");
             partsPathTextBox = CreateInput("Parts-list folder");
+            stlPathTextBox = CreateInput("Default STL export folder");
+            stepPathTextBox = CreateInput("Default STEP export folder");
             var browseImportButton = CreateSecondaryButton("Browse…");
             var browsePartsButton = CreateSecondaryButton("Browse…");
+            var browseStlButton = CreateSecondaryButton("Browse...");
+            var browseStepButton = CreateSecondaryButton("Browse...");
             browseImportButton.Click += (_, _) => BrowseFolderInto(importPathTextBox, "Select Import Path");
             browsePartsButton.Click += (_, _) => BrowseFolderInto(partsPathTextBox, "Select Parts Path");
+            browseStlButton.Click += (_, _) => BrowseFolderInto(stlPathTextBox, "Select Default STL Export Path");
+            browseStepButton.Click += (_, _) => BrowseFolderInto(stepPathTextBox, "Select Default STEP Export Path");
             AddFormRow(pathsLayout, 0, "Import path", importPathTextBox, browseImportButton);
             AddFormRow(pathsLayout, 1, "Parts path", partsPathTextBox, browsePartsButton);
+            AddFormRow(pathsLayout, 2, "STL path", stlPathTextBox, browseStlButton);
+            AddFormRow(pathsLayout, 3, "STEP path", stepPathTextBox, browseStepButton);
 
             var interactionLayout = CreateOptionsLayout();
             interactionTab.Controls.Add(interactionLayout);
@@ -227,8 +255,13 @@ namespace DSTVER.UI.Forms
             if (ThemeManager.TryParseHexColor(appSettings.AccentColor, out Color accent)) accentPicker.Value = accent;
             SelectValue(densityCombo, DensityChoices, appSettings.UiDensity, fallbackIndex: 0);
             SelectValue(fontSizeCombo, Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray(), appSettings.FontSize.ToString(), fallbackIndex: 2);
+            SelectValue(renderCubeModeCombo, RenderCubeChoices, appSettings.RenderCubeMode, fallbackIndex: 0);
+            showFaceCheckBox.Checked = appSettings.ShowFace;
+            SelectValue(buttonIconModeCombo, ButtonIconChoices, appSettings.ButtonIconMode, fallbackIndex: 0);
             importPathTextBox.Text = appSettings.ImportPath;
             partsPathTextBox.Text = appSettings.PartsPath;
+            stlPathTextBox.Text = appSettings.StlPath;
+            stepPathTextBox.Text = appSettings.StepPath;
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
             showStatusHintsCheckBox.Checked = appSettings.ShowStatusHints;
@@ -281,6 +314,7 @@ namespace DSTVER.UI.Forms
             ApplyInputTheme(previewInput, palette, compact);
             ApplyCheckboxTheme(previewCheck, palette);
             ApplyButtonTheme(previewButton, palette, compact, primary: true);
+            ApplyPreviewButtonIcon(previewButton, previewSettings.ButtonIconMode, palette);
             previewButton.Width = Math.Max(150, TextRenderer.MeasureText(previewButton.Text, previewButton.Font).Width + 28);
         }
 
@@ -289,6 +323,9 @@ namespace DSTVER.UI.Forms
             ThemeMode = SelectedText(themeModeCombo, "System"),
             AccentColor = accentColorTextBox.Text,
             UiDensity = SelectedText(densityCombo, "Comfortable"),
+            RenderCubeMode = SelectedText(renderCubeModeCombo, "Classic"),
+            ShowFace = showFaceCheckBox.Checked,
+            ButtonIconMode = SelectedText(buttonIconModeCombo, "Simplified"),
             FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10
         };
 
@@ -311,9 +348,9 @@ namespace DSTVER.UI.Forms
             tabs.FillHover = palette.Hover;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Type = AntdUI.TabType.Line;
-            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo }) ApplyInputTheme(select, palette, theme.Compact);
-            foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
-            foreach (AntdUI.Checkbox checkbox in new[] { reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
+            foreach (AntdUI.Select select in new[] { themeModeCombo, densityCombo, fontSizeCombo, renderCubeModeCombo, buttonIconModeCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox, stlPathTextBox, stepPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
+            foreach (AntdUI.Checkbox checkbox in new[] { showFaceCheckBox, reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
             ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
             ApplyButtonTheme(cancelButton, palette, theme.Compact, primary: false);
 
@@ -325,7 +362,10 @@ namespace DSTVER.UI.Forms
             int fieldRowHeight = Math.Max(42, textHeight + 16);
             appearanceLayout.ColumnStyles[0].Width = Math.Max(
                 160,
-                TextRenderer.MeasureText("Theme mode", theme.CreateFont()).Width + 32);
+                TextRenderer.MeasureText("Button icon mode", theme.CreateFont()).Width + 32);
+            appearanceLayout.ColumnStyles[2].Width = Math.Max(
+                136,
+                TextRenderer.MeasureText("Show face", theme.CreateFont()).Width + 48);
             for (int row = 0; row < appearanceLayout.RowCount - 1; row++)
             {
                 appearanceLayout.RowStyles[row].SizeType = SizeType.Absolute;
@@ -344,10 +384,12 @@ namespace DSTVER.UI.Forms
                 rowStyle.Height = pathRowHeight;
             }
             pathsLayout.Height = pathRowHeight * pathsLayout.RowCount;
-            int heightExpansion = Math.Max(0, (int)Math.Ceiling((theme.FontSize - 10f) * 8f));
+            int heightExpansion = Math.Max(0, (int)Math.Ceiling((theme.FontSize - 10f) * 14f));
             MinimumSize = new Size(760, 640 + heightExpansion);
             int requiredClientHeight = 680 + heightExpansion;
-            if (ClientSize.Height < requiredClientHeight)
+            bool wasAtThemeHeight = ClientSize.Height <= lastThemeClientHeight;
+            lastThemeClientHeight = requiredClientHeight;
+            if (wasAtThemeHeight || ClientSize.Height < requiredClientHeight)
             {
                 ClientSize = new Size(ClientSize.Width, requiredClientHeight);
             }
@@ -372,8 +414,13 @@ namespace DSTVER.UI.Forms
             appSettings.AccentColor = accent;
             appSettings.UiDensity = SelectedText(densityCombo, "Comfortable");
             appSettings.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : appSettings.FontSize;
+            appSettings.RenderCubeMode = SelectedText(renderCubeModeCombo, "Classic");
+            appSettings.ShowFace = showFaceCheckBox.Checked;
+            appSettings.ButtonIconMode = SelectedText(buttonIconModeCombo, "Simplified");
             appSettings.ImportPath = importPathTextBox.Text;
             appSettings.PartsPath = partsPathTextBox.Text;
+            appSettings.StlPath = stlPathTextBox.Text;
+            appSettings.StepPath = stepPathTextBox.Text;
             appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;
             appSettings.ShowLineNumbers = showLineNumbersCheckBox.Checked;
             appSettings.ShowStatusHints = showStatusHintsCheckBox.Checked;
@@ -493,6 +540,20 @@ namespace DSTVER.UI.Forms
         {
             checkbox.BackColor = Color.Transparent;
             checkbox.ForeColor = palette.TextPrimary;
+        }
+
+        private static void ApplyPreviewButtonIcon(
+            AntdUI.Button button,
+            string iconMode,
+            ThemePalette palette)
+        {
+            bool full = string.Equals(iconMode, "Full", StringComparison.OrdinalIgnoreCase);
+            button.IconPosition = AntdUI.TAlignMini.Left;
+            button.IconSize = new Size(22, 22);
+            button.Icon = full ? BrandIconProvider.GetRibbonIcon("settings", palette) : null;
+            button.IconSvg = full
+                ? null
+                : FluentIconCatalog.Get("settings", palette.TextPrimary);
         }
 
         private static void ApplyButtonTheme(AntdUI.Button button, ThemePalette palette, bool compact, bool primary)

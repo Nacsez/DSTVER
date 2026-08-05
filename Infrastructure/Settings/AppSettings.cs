@@ -8,6 +8,8 @@ namespace DSTVER.Infrastructure.Settings
 
         public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
+        public string StlPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        public string StepPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public bool ReverseScrollWheel { get; set; } = false;
         public bool ProcessAllPartsOnImport { get; set; } = false;
 
@@ -25,6 +27,9 @@ namespace DSTVER.Infrastructure.Settings
         public int FeatureArcSegments { get; set; } = 24;
         public string ViewRenderMode { get; set; } = "XRay";
         public string LastSolidRenderMode { get; set; } = "Shaded";
+        public string RenderCubeMode { get; set; } = "Classic";
+        public bool ShowFace { get; set; } = false;
+        public string ButtonIconMode { get; set; } = "Simplified";
 
         public int FontSize { get; set; } = DefaultFontSize;
     }

@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Diagnostics;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Rendering.Camera;
+using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
 
@@ -299,6 +301,13 @@ namespace DSTVER.UI.Forms
             hudSelectionLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
+            orientationFaceLabel.ForeColor = palette.TextPrimary;
+            orientationFaceLabel.Font = new Font(
+                font.FontFamily,
+                Math.Max(8f, font.SizeInPoints - 0.5f),
+                FontStyle.Bold);
+            orientationFaceLabel.Visible = appSettings.ShowFace;
+            UiStyler.ApplyCardStyle(orientationFaceLabel, palette, compact);
             projectLabel.Text = "PROJECT EXPLORER";
             queueLabel.Text = "IMPORT QUEUE";
             projectLabel.ForeColor = palette.TextMuted;
@@ -309,6 +318,7 @@ namespace DSTVER.UI.Forms
             projectLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
             queueLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
             UpdateViewportHudLayout();
+            UpdateOrientationWidgetLayout();
 
             if (glInitialized)
             {
@@ -331,11 +341,24 @@ namespace DSTVER.UI.Forms
             tree.Gap = compact ? 2 : 4;
         }
 
-        private static void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
+        private void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
         {
             ThemePalette palette = theme.Palette;
-            button.IconSvg = FluentIconCatalog.Get(iconId, button.Enabled ? palette.TextPrimary : palette.DisabledText);
+            bool fullIcons = string.Equals(
+                appSettings.ButtonIconMode,
+                "Full",
+                StringComparison.OrdinalIgnoreCase);
+            Image? fullIcon = fullIcons
+                ? BrandIconProvider.GetRibbonIcon(iconId, palette)
+                : null;
+            button.Icon = fullIcon;
+            button.IconSvg = fullIcons && fullIcon is not null
+                ? null
+                : FluentIconCatalog.Get(
+                    iconId,
+                    button.Enabled ? palette.TextPrimary : palette.DisabledText);
             button.IconPosition = AntdUI.TAlignMini.Left;
+            button.IconSize = new Size(22, 22);
             button.Radius = theme.Compact ? 4 : 6;
             button.BorderWidth = 1f;
             button.DefaultBorderColor = palette.Border;
@@ -380,7 +403,51 @@ namespace DSTVER.UI.Forms
         }
 
         private void exportButtonsFlow_Resize(object sender, EventArgs e) => UpdateExportButtonLayout();
-        private void viewportHostPanel_Resize(object sender, EventArgs e) => UpdateViewportHudLayout();
+        private void viewportHostPanel_Resize(object sender, EventArgs e)
+        {
+            UpdateViewportHudLayout();
+            UpdateOrientationWidgetLayout();
+        }
+
+        private void UpdateOrientationWidgetLayout()
+        {
+            CanonicalCameraView nearestFace =
+                OrientationFaceResolver.GetNearestFace(cameraState.Orientation);
+            orientationFaceLabel.Text = $"Viewing: {nearestFace}";
+            orientationFaceLabel.Visible = appSettings.ShowFace;
+            if (!orientationFaceLabel.Visible || glControl.Width <= 0 || glControl.Height <= 0)
+            {
+                return;
+            }
+
+            DevicePixelRect cubeViewport = GetOrientationCubeViewport();
+            int labelHeight = Math.Max(
+                28,
+                TextRenderer.MeasureText(
+                    orientationFaceLabel.Text,
+                    orientationFaceLabel.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height + 10);
+            int labelWidth = Math.Max(
+                120,
+                TextRenderer.MeasureText(
+                    orientationFaceLabel.Text,
+                    orientationFaceLabel.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width + 20);
+            labelWidth = Math.Min(labelWidth, Math.Max(1, glControl.ClientSize.Width));
+            int centerX = (int)Math.Round(cubeViewport.X + (cubeViewport.Width / 2f));
+            int left = Math.Clamp(
+                centerX - (labelWidth / 2),
+                0,
+                Math.Max(0, glControl.ClientSize.Width - labelWidth));
+            int top = Math.Min(
+                Math.Max(0, glControl.ClientSize.Height - labelHeight),
+                (int)Math.Round(cubeViewport.Y + cubeViewport.Height + 6f));
+            orientationFaceLabel.Bounds = new Rectangle(left, top, labelWidth, labelHeight);
+            orientationFaceLabel.BringToFront();
+            viewportHudPanel.BringToFront();
+        }
 
         private void UpdateExportButtonLayout()
         {

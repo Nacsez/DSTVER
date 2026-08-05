@@ -145,10 +145,24 @@ public sealed class UiSurfaceContractTests
             "UI",
             "Forms",
             "PartsListForm.cs"));
+        string mainDesigner = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
+        string fileReaderDesigner = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Controls",
+            "DSTVFileReader.Designer.cs"));
 
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", commandPalette, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", settings, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", partsList, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleDimensions = new SizeF(96F, 96F);", mainDesigner, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", mainDesigner, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleDimensions = new SizeF(96F, 96F);", fileReaderDesigner, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", fileReaderDesigner, StringComparison.Ordinal);
         Assert.Contains("suppressGridStatePersistence = true", partsList, StringComparison.Ordinal);
         Assert.Contains("if (!suppressGridStatePersistence)", partsList, StringComparison.Ordinal);
         Assert.Contains("suppressGridStatePersistence = false", partsList, StringComparison.Ordinal);
@@ -181,6 +195,7 @@ public sealed class UiSurfaceContractTests
             "PartsListForm.cs"));
 
         Assert.Contains("CreateCommandButton(\"Use Best Fit\")", source, StringComparison.Ordinal);
+        Assert.Contains("ResetCachedColumnWidths(partsGridView);", source, StringComparison.Ordinal);
         Assert.Contains("partsGridView.LoadLayout();", source, StringComparison.Ordinal);
         Assert.Contains("maximumWidth: 4096", source, StringComparison.Ordinal);
         Assert.Contains("AccessibleName = \"Select parts folder\"", source, StringComparison.Ordinal);

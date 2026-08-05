@@ -18,6 +18,19 @@ namespace DSTVER.Infrastructure.Settings
                 ["Studio"] = "Studio",
                 ["XRay"] = "XRay"
             };
+        private static readonly IReadOnlyDictionary<string, string> SupportedRenderCubeModes =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Classic"] = "Classic",
+                ["Match Render Mode"] = "Match Render Mode",
+                ["Directional Arrows"] = "Directional Arrows"
+            };
+        private static readonly IReadOnlyDictionary<string, string> SupportedButtonIconModes =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Simplified"] = "Simplified",
+                ["Full"] = "Full"
+            };
 
         public static void SaveSettings(AppSettings settings, string savePath)
         {
@@ -566,8 +579,34 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(lastSolidModeDiagnostic);
             }
 
+            string normalizedRenderCubeMode = NormalizeNamedChoice(
+                settings.RenderCubeMode,
+                SupportedRenderCubeModes,
+                fallback: "Classic",
+                settingName: "render cube mode",
+                diagnosticCode: "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
+                out SettingsDiagnostic? renderCubeModeDiagnostic);
+            if (renderCubeModeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(renderCubeModeDiagnostic);
+            }
+
+            string normalizedButtonIconMode = NormalizeNamedChoice(
+                settings.ButtonIconMode,
+                SupportedButtonIconModes,
+                fallback: "Simplified",
+                settingName: "button icon mode",
+                diagnosticCode: "DSTVER-SETTINGS-BUTTON-ICON-MODE-NORMALIZED",
+                out SettingsDiagnostic? buttonIconModeDiagnostic);
+            if (buttonIconModeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(buttonIconModeDiagnostic);
+            }
+
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
+            SetValue(data, "Paths", "StlPath", settings.StlPath);
+            SetValue(data, "Paths", "StepPath", settings.StepPath);
             SetValue(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel.ToString());
             SetValue(data, "System Options", "ProcessAllPartsOnImport", settings.ProcessAllPartsOnImport.ToString());
 
@@ -587,6 +626,9 @@ namespace DSTVER.Infrastructure.Settings
                 normalizedFeatureArcSegments.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
             SetValue(data, "Appearance", "LastSolidRenderMode", normalizedLastSolidRenderMode);
+            SetValue(data, "Appearance", "RenderCubeMode", normalizedRenderCubeMode);
+            SetValue(data, "Appearance", "ShowFace", settings.ShowFace.ToString());
+            SetValue(data, "Appearance", "ButtonIconMode", normalizedButtonIconMode);
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
@@ -602,6 +644,8 @@ namespace DSTVER.Infrastructure.Settings
             var settings = new AppSettings();
             settings.ImportPath = GetString(data, "Paths", "ImportPath", settings.ImportPath);
             settings.PartsPath = GetString(data, "Paths", "PartsPath", settings.PartsPath);
+            settings.StlPath = GetString(data, "Paths", "StlPath", settings.StlPath);
+            settings.StepPath = GetString(data, "Paths", "StepPath", settings.StepPath);
             settings.ReverseScrollWheel = GetBool(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel);
             settings.ProcessAllPartsOnImport = GetBool(
                 data,
@@ -636,6 +680,23 @@ namespace DSTVER.Infrastructure.Settings
                 allowXRay: false,
                 diagnosticCode: "DSTVER-SETTINGS-LAST-SOLID-RENDER-MODE-NORMALIZED",
                 diagnostics: diagnostics);
+            settings.RenderCubeMode = ReadNamedChoice(
+                data,
+                "RenderCubeMode",
+                settings.RenderCubeMode,
+                SupportedRenderCubeModes,
+                "render cube mode",
+                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
+                diagnostics);
+            settings.ShowFace = GetBool(data, "Appearance", "ShowFace", settings.ShowFace);
+            settings.ButtonIconMode = ReadNamedChoice(
+                data,
+                "ButtonIconMode",
+                settings.ButtonIconMode,
+                SupportedButtonIconModes,
+                "button icon mode",
+                "DSTVER-SETTINGS-BUTTON-ICON-MODE-NORMALIZED",
+                diagnostics);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
@@ -810,6 +871,58 @@ namespace DSTVER.Infrastructure.Settings
         private static bool IsSolidRenderMode(string value) =>
             SupportedRenderModes.ContainsKey(value) &&
             !string.Equals(value, "XRay", StringComparison.OrdinalIgnoreCase);
+
+        private static string ReadNamedChoice(
+            IniStore data,
+            string key,
+            string defaultValue,
+            IReadOnlyDictionary<string, string> supportedValues,
+            string settingName,
+            string diagnosticCode,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", key, out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            string normalizedValue = NormalizeNamedChoice(
+                rawValue,
+                supportedValues,
+                defaultValue,
+                settingName,
+                diagnosticCode,
+                out SettingsDiagnostic? diagnostic);
+            if (diagnostic is not null)
+            {
+                diagnostics.Add(diagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static string NormalizeNamedChoice(
+            string? requestedValue,
+            IReadOnlyDictionary<string, string> supportedValues,
+            string fallback,
+            string settingName,
+            string diagnosticCode,
+            out SettingsDiagnostic? diagnostic)
+        {
+            string candidate = requestedValue?.Trim() ?? string.Empty;
+            if (supportedValues.TryGetValue(candidate, out string? canonicalValue))
+            {
+                diagnostic = null;
+                return canonicalValue;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                diagnosticCode,
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured {settingName} '{requestedValue}' is unsupported and was " +
+                $"normalized to '{fallback}'.");
+            return fallback;
+        }
 
         private static void SetValue(IniStore data, string section, string key, string value)
         {

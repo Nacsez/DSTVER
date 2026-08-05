@@ -39,6 +39,11 @@ published; audit-integration commits do not by themselves constitute a release.
 - Theme-aware manufacturing viewport palettes, lightweight inspection/face-orientation shaders,
   separate semantic/geometry-marking/text-marking line layers, and one-time OpenGL capability
   diagnostics.
+- Configurable orientation-widget presentation with Classic, render-mode-matched, and
+  volumetric Directional Arrows modes; an optional nearest-face label; simplified/full button
+  artwork; and separate default STL and STEP export folders.
+- Project Explorer keyboard navigation and part context actions, plus a drag-aware viewport
+  context menu for resetting the camera.
 
 ### Changed
 
@@ -80,6 +85,9 @@ published; audit-integration commits do not by themselves constitute a release.
   settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware
   layout metrics with regression coverage. The documented DPI/font/density matrix remains a
   manual publication gate for clipping.
+- Repeated font changes now shrink the complete ribbon and workspace row without cumulative
+  scaling, Parts List Best Fit clears stale manual-width overrides before measuring content,
+  Settings actions remain aligned, and Help content uses a complete dark-theme palette.
 - Overlay diagnostics default off and write outside the repository when explicitly enabled.
 - The workbook-level application launcher reuses restored packages and performs a locked
   restore only when dependency inputs change; it remains independent of tests and smoke runs.

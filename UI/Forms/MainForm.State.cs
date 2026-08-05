@@ -113,6 +113,8 @@ namespace DSTVER.UI.Forms
                     new System.Numerics.Vector3(0.5f)),
                 aspectRatio: 1d);
             InitializeComponent();
+            InitializeProjectExplorerInteractions();
+            InitializeViewportContextMenu();
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
             InitializeCommands();

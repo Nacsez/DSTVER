@@ -4,6 +4,11 @@ namespace DSTVER.UI.Forms
 
     internal static class PartsListViewLogic
     {
+        private static readonly System.Reflection.FieldInfo? CachedColumnWidthsField =
+            typeof(AntdUI.Table).GetField(
+                "tmpcol_width",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
         public static bool MatchesFilters(
             IEnumerable<PartsListFilter> filters,
             Func<string, string> valueAccessor)
@@ -76,6 +81,22 @@ namespace DSTVER.UI.Forms
             }
 
             return Math.Clamp(desired, lowerBound, upperBound);
+        }
+
+        public static bool ResetCachedColumnWidths(AntdUI.Table table)
+        {
+            ArgumentNullException.ThrowIfNull(table);
+
+            // AntdUI keeps widths produced by header dragging in a private cache and
+            // gives those values precedence over Column.Width during LoadLayout().
+            // Best Fit is an explicit reset of those user-resized values.
+            if (CachedColumnWidthsField?.GetValue(table) is not IDictionary<int, int> cachedWidths)
+            {
+                return false;
+            }
+
+            cachedWidths.Clear();
+            return true;
         }
     }
 }

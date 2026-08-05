@@ -139,7 +139,14 @@ namespace DSTVER.UI.Forms
         private void glControl_MouseDown(object sender, MouseEventArgs e)
         {
             lastPointerPosition = e.Location;
-            if (e.Button == MouseButtons.Left && glControl.Width > 0 && glControl.Height > 0)
+            if (e.Button == MouseButtons.Right)
+            {
+                BeginViewportRightPointer(e.Location);
+            }
+            if (e.Button == MouseButtons.Left &&
+                glControl.Width > 0 &&
+                glControl.Height > 0 &&
+                !UsesDirectionalArrowWidget(appSettings.RenderCubeMode))
             {
                 NumericsVector2 point = new(e.X, e.Y);
                 CanonicalCameraView? target = OrientationCubeInteraction.HitTest(
@@ -171,6 +178,13 @@ namespace DSTVER.UI.Forms
             }
             else if ((e.Button & (MouseButtons.Right | MouseButtons.Middle)) != MouseButtons.None)
             {
+                if ((e.Button & MouseButtons.Right) != MouseButtons.None)
+                {
+                    if (!TrackViewportRightPointer(e.Location))
+                    {
+                        return;
+                    }
+                }
                 NumericsVector2 delta = PointerDelta(e.Location);
                 lastPointerPosition = e.Location;
                 ApplyCameraUpdate(cameraNavigation.Pan(
@@ -273,15 +287,82 @@ namespace DSTVER.UI.Forms
             Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(45f), 1f, 0.1f, 100f);
             Matrix4 mvpCube = Matrix4.CreateScale(OrientationCubeInteraction.CubeScale) * viewCube * projCube;
             GL.UniformMatrix4(mvpUniformLocation, false, ref mvpCube);
-            GL.Uniform1(renderModeUniformLocation, 0);
-            GL.Uniform1(useForcedColorUniformLocation, 0);
-            GL.Uniform1(baseAlphaUniformLocation, 1f);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
-            renderCube.Draw();
+            DrawOrientationWidget(renderCube, cubeEye, modeProfile);
             GL.BindVertexArray(0);
             GL.UseProgram(0);
             GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
             glControl.SwapBuffers();
+        }
+
+        private void DrawOrientationWidget(
+            RenderCube widget,
+            NumericsVector3 cubeEye,
+            RenderModeVisualProfile partModeProfile)
+        {
+            bool directionalArrows = UsesDirectionalArrowWidget(appSettings.RenderCubeMode);
+            bool matchRenderMode = string.Equals(
+                appSettings.RenderCubeMode,
+                "Match Render Mode",
+                StringComparison.OrdinalIgnoreCase);
+
+            GL.Disable(EnableCap.Blend);
+            GL.DepthMask(true);
+            GL.DepthFunc(DepthFunction.Less);
+            GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
+
+            if (directionalArrows)
+            {
+                // The directional widget is real 3D geometry in the same world axes
+                // as the classic cube. Keep the cube MVP installed by glControl_Paint
+                // so orbiting the part rotates the arrows exactly like the cube.
+                GL.Uniform1(renderModeUniformLocation, 0);
+                GL.Uniform1(useForcedColorUniformLocation, 0);
+                GL.Uniform1(baseAlphaUniformLocation, 1f);
+                widget.DrawDirectionalArrows();
+                return;
+            }
+
+            if (matchRenderMode)
+            {
+                GL.Uniform3(cameraPositionUniformLocation, ToOpenTk(cubeEye));
+                GL.Uniform1(renderModeUniformLocation, GetTriangleShaderMode(renderViewMode));
+                GL.Uniform1(useForcedColorUniformLocation, 1);
+                GL.Uniform3(forcedColorUniformLocation, ToOpenTk(viewportVisualPalette.SurfaceBase));
+                GL.Uniform1(baseAlphaUniformLocation, partModeProfile.SurfaceAlpha);
+                GL.PolygonMode(
+                    TriangleFace.FrontAndBack,
+                    partModeProfile.WireframeTriangles ? PolygonMode.Line : PolygonMode.Fill);
+                if (partModeProfile.EnableSurfaceBlend)
+                {
+                    GL.ColorMask(false, false, false, false);
+                    GL.Disable(EnableCap.Blend);
+                    GL.DepthMask(true);
+                    widget.DrawClassic();
+                    GL.ColorMask(true, true, true, true);
+
+                    GL.DepthFunc(ResolveSurfaceColorDepthFunction(depthPrepassCompleted: true));
+                    GL.Enable(EnableCap.Blend);
+                    GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                    GL.DepthMask(false);
+                    widget.DrawClassic();
+                }
+                else
+                {
+                    widget.DrawClassic();
+                }
+
+                GL.DepthMask(true);
+                GL.Disable(EnableCap.Blend);
+                GL.DepthFunc(DepthFunction.Less);
+                GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+                return;
+            }
+
+            GL.Uniform1(renderModeUniformLocation, 0);
+            GL.Uniform1(useForcedColorUniformLocation, 0);
+            GL.Uniform1(baseAlphaUniformLocation, 1f);
+            widget.DrawClassic();
         }
 
         private void DrawOverlayPasses(RenderMesh renderer, RenderModeVisualProfile modeProfile)
@@ -502,9 +583,16 @@ namespace DSTVER.UI.Forms
 
         private void glControl_MouseUp(object sender, MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Right)
+            {
+                CompleteViewportRightPointer(e.Location);
+                return;
+            }
+
             if (e.Button != MouseButtons.Left) return;
             OrientationCubePointerPress? press = orientationCubePress;
             orientationCubePress = null;
+            if (UsesDirectionalArrowWidget(appSettings.RenderCubeMode)) return;
             if (!press.HasValue || glControl.Width <= 0 || glControl.Height <= 0) return;
 
             NumericsVector2 releasePoint = new(e.X, e.Y);
@@ -652,6 +740,7 @@ namespace DSTVER.UI.Forms
                     GetViewportAspectRatio(),
                     CameraController.DefaultOrientation);
                 UpdateHud();
+                UpdateOrientationWidgetLayout();
             }
             catch (ArgumentException ex)
             {
@@ -705,6 +794,8 @@ namespace DSTVER.UI.Forms
                 UpdateHud();
             }
 
+            UpdateOrientationWidgetLayout();
+
             glControl.Invalidate();
         }
 
@@ -718,6 +809,12 @@ namespace DSTVER.UI.Forms
             OrientationCubeInteraction.CalculateViewport(
                 Math.Max(1, glControl.Width),
                 Math.Max(1, glControl.Height));
+
+        internal static bool UsesDirectionalArrowWidget(string? renderCubeMode) =>
+            string.Equals(
+                renderCubeMode,
+                "Directional Arrows",
+                StringComparison.OrdinalIgnoreCase);
 
         private static Vector3 ToOpenTk(NumericsVector3 value) =>
             new(value.X, value.Y, value.Z);

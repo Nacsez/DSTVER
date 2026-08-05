@@ -244,15 +244,12 @@ namespace DSTVER.UI.Forms
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
             int primaryButtonHeight = Math.Max(theme.Compact ? 54 : 64, textHeight + 32);
-            commandStrip.Height = primaryButtonHeight + (theme.Compact ? 10 : 14);
-            commandStrip.MinimumSize = new Size(0, commandStrip.Height);
+            int commandStripHeight = primaryButtonHeight + (theme.Compact ? 10 : 14);
+            ApplyCommandStripHeight(
+                commandStrip,
+                mainLayout.RowStyles.Count > 0 ? mainLayout.RowStyles[0] : null,
+                commandStripHeight);
             commandStrip.Margin = Padding.Empty;
-
-            if (mainLayout.RowStyles.Count > 0)
-            {
-                mainLayout.RowStyles[0].SizeType = SizeType.Absolute;
-                mainLayout.RowStyles[0].Height = commandStrip.Height;
-            }
 
             splitWorkspace.Margin = new Padding(0, workspaceTopGap, 0, 0);
             commandStrip.Render(
@@ -260,7 +257,28 @@ namespace DSTVER.UI.Forms
                 GetCommandToolTipText,
                 ExecuteCommand,
                 commandId => commandId == "toggle-overlays" && showOverlayLines,
-                theme);
+                theme,
+                appSettings.ButtonIconMode);
+        }
+
+        internal static void ApplyCommandStripHeight(
+            Control strip,
+            RowStyle? layoutRow,
+            int requestedHeight)
+        {
+            ArgumentNullException.ThrowIfNull(strip);
+
+            int targetHeight = Math.Max(1, requestedHeight);
+            // A prior large-font pass leaves MinimumSize pinned to the larger
+            // height. Release it before assigning Height so the strip and its
+            // table-layout row can shrink together on the next theme pass.
+            strip.MinimumSize = Size.Empty;
+            strip.Height = targetHeight;
+            strip.MinimumSize = new Size(0, targetHeight);
+
+            if (layoutRow is null) return;
+            layoutRow.SizeType = SizeType.Absolute;
+            layoutRow.Height = targetHeight;
         }
 
         private void ExecuteCommand(string commandId)

@@ -76,12 +76,19 @@
                             <td>Click the orientation cube</td>
                             <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
                         </tr>
+                        <tr>
+                            <td>Reset view</td>
+                            <td>Right-click without dragging, then choose Reset View</td>
+                            <td>Restores the default camera, target, fitted zoom, and viewport offset.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
 
             <h2>HUD Readout</h2>
             <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. Include that context when capturing or communicating review evidence.</p>
+
+            <p>The orientation widget can use its classic cube, match the active render mode, or show solid three-dimensional directional arrows. The arrows use the cube's camera transform, so their depth and rotation follow the model view. When <strong>Show Face</strong> is enabled in Settings, a label beneath the widget reports the nearest major face currently being viewed.</p>
 
             <div class="kb-callout">
                 <strong>Visible versus hidden lines</strong>
