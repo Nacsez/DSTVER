@@ -1,9 +1,8 @@
 namespace DSTVER.UI.Controls
 {
     /// <summary>
-    /// AntdUI's tree handles arrow keys after delegating command processing to
-    /// its parent. Handling navigation here first keeps Project Explorer focus
-    /// and selection deterministic when the containing form previews keys.
+    /// Keeps unmodified Up/Down navigation inside Project Explorer even when
+    /// the containing form previews command keys.
     /// </summary>
     public sealed class ProjectExplorerTree : AntdUI.Tree
     {
@@ -27,7 +26,7 @@ namespace DSTVER.UI.Controls
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        private bool TryMoveSelection(int direction)
+        internal bool TryMoveSelection(int direction)
         {
             AntdUI.TreeItem[] selectableItems = Items
                 .Cast<AntdUI.TreeItem>()
@@ -51,7 +50,7 @@ namespace DSTVER.UI.Controls
             AntdUI.TreeItem nextItem = selectableItems[nextIndex];
             if (!ReferenceEquals(SelectItem, nextItem))
             {
-                // Tree.Select scrolls the newly selected row into view.
+                // Tree.Select also scrolls the newly selected row into view.
                 Select(nextItem);
             }
 

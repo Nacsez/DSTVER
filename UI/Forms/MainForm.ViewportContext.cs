@@ -18,6 +18,18 @@ namespace DSTVER.UI.Forms
                 height);
             return !clickBounds.Contains(currentLocation);
         }
+
+        internal static bool ShouldShowContextMenu(
+            Point? pressLocation,
+            Point releaseLocation,
+            bool dragObserved,
+            Size dragSize) =>
+            pressLocation.HasValue &&
+            !dragObserved &&
+            !HasExceededDragThreshold(
+                pressLocation.Value,
+                releaseLocation,
+                dragSize);
     }
 
     public partial class MainForm
@@ -35,7 +47,8 @@ namespace DSTVER.UI.Forms
             };
             resetViewportMenuItem = new ToolStripMenuItem("Reset View")
             {
-                ShortcutKeyDisplayString = "Ctrl+R"
+                ShortcutKeyDisplayString = "Ctrl+R",
+                ToolTipText = "Restore the fitted home camera without changing the part or rendering state."
             };
             resetViewportMenuItem.Click += (_, _) => ExecuteCommand("reset-view");
             viewportContextMenu.Items.Add(resetViewportMenuItem);
@@ -50,7 +63,11 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            control.MouseDown -= viewportOverlay_MouseDown;
+            control.MouseMove -= viewportOverlay_MouseMove;
             control.MouseUp -= viewportOverlay_MouseUp;
+            control.MouseDown += viewportOverlay_MouseDown;
+            control.MouseMove += viewportOverlay_MouseMove;
             control.MouseUp += viewportOverlay_MouseUp;
             foreach (Control child in control.Controls)
             {
@@ -58,15 +75,35 @@ namespace DSTVER.UI.Forms
             }
         }
 
+        private void viewportOverlay_MouseDown(object? sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right && sender is Control sourceControl)
+            {
+                BeginViewportRightPointer(ToViewportPoint(sourceControl, e.Location));
+            }
+        }
+
+        private void viewportOverlay_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if ((e.Button & MouseButtons.Right) != MouseButtons.None &&
+                sender is Control sourceControl)
+            {
+                TrackViewportRightPointer(ToViewportPoint(sourceControl, e.Location));
+            }
+        }
+
         private void viewportOverlay_MouseUp(object? sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right &&
-                sender is Control sourceControl &&
-                viewportContextMenu is not null)
+                sender is Control sourceControl)
             {
-                viewportContextMenu.Show(sourceControl, e.Location);
+                CompleteViewportRightPointer(
+                    ToViewportPoint(sourceControl, e.Location));
             }
         }
+
+        private Point ToViewportPoint(Control sourceControl, Point location) =>
+            glControl.PointToClient(sourceControl.PointToScreen(location));
 
         private void BeginViewportRightPointer(Point location)
         {
@@ -95,8 +132,11 @@ namespace DSTVER.UI.Forms
 
         private void CompleteViewportRightPointer(Point location)
         {
-            bool showMenu = viewportRightPointerPress.HasValue &&
-                !viewportRightPointerDragged;
+            bool showMenu = ViewportContextInteraction.ShouldShowContextMenu(
+                viewportRightPointerPress,
+                location,
+                viewportRightPointerDragged,
+                SystemInformation.DragSize);
             viewportRightPointerPress = null;
             viewportRightPointerDragged = false;
             if (!showMenu || viewportContextMenu is null)

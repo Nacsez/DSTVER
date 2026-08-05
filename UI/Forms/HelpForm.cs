@@ -37,7 +37,9 @@ namespace DSTVER.UI.Forms
             Font font = theme.CreateFont();
             FontManager.ApplyGlobalFont(this, font);
             UiStyler.ApplyTheme(this, palette, UiStyler.IsCompact(appSettings));
-            ApplyDocumentTheme(theme);
+            // System theme changes can arrive while an article is already loaded. Refresh
+            // the injected document palette immediately instead of waiting for navigation.
+            ApplyDocumentTheme();
         }
 
         private void LoadHelpContent()
@@ -66,7 +68,7 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            ApplyDocumentTheme(ThemeManager.GetContext(appSettings));
+            ApplyDocumentTheme();
             ApplyCapabilityMatrix();
 
             string documentTitle = helpBrowser.DocumentTitle?.Trim() ?? string.Empty;
@@ -91,7 +93,7 @@ namespace DSTVER.UI.Forms
             host.InnerHtml = CapabilityMatrixHtmlRenderer.Render(CapabilityRegistry.InitialBetaPolicy);
         }
 
-        private void ApplyDocumentTheme(ThemeContext theme)
+        private void ApplyDocumentTheme()
         {
             if (helpBrowser.Document is null)
             {
@@ -119,179 +121,185 @@ namespace DSTVER.UI.Forms
 
             styleElement.SetAttribute("type", "text/css");
             styleElement.SetAttribute("id", "dstver-runtime-theme");
-            styleElement.InnerHtml = BuildDocumentThemeCss(theme);
+            styleElement.InnerHtml = BuildDocumentThemeCss(ThemeManager.GetPalette(appSettings));
             if (styleElement.Parent == null)
             {
                 head.AppendChild(styleElement);
             }
         }
 
-        private static string BuildDocumentThemeCss(ThemeContext theme)
+        private string BuildDocumentThemeCss(ThemePalette palette)
         {
-            ThemePalette palette = theme.Palette;
-            string fontSize = $"{theme.FontSize:0.##}pt";
+            string fontSize = $"{Font.SizeInPoints:0.##}pt";
             string surface = CssColor(palette.Surface);
             string surfaceAlt = CssColor(palette.SurfaceAlt);
             string card = CssColor(palette.Card);
-            string inputSurface = CssColor(palette.InputSurface);
-            string accent = CssColor(palette.Accent);
+            string chrome = CssColor(palette.Chrome);
             string border = CssColor(palette.Border);
-            string softBorder = CssColor(palette.SoftBorder);
             string separator = CssColor(palette.Separator);
             string textPrimary = CssColor(palette.TextPrimary);
             string textMuted = CssColor(palette.TextMuted);
-            string hover = CssColor(palette.Hover);
-            string selection = CssColor(palette.Selection);
             string success = CssColor(palette.Success);
-            string successBackground = CssColor(palette.SuccessBackground);
-            string warning = CssColor(palette.Warning);
-            string warningBackground = CssColor(palette.WarningBackground);
             string danger = CssColor(palette.Danger);
-            string dangerBackground = CssColor(palette.DangerBackground);
+            // Documentation links intentionally use a stable, accessible blue instead of
+            // the configurable command accent. User-selected accents that work on large
+            // buttons can be difficult to read in article-sized text.
+            string link = palette.Mode == ThemeMode.Dark ? "#8CCBFF" : "#075EA8";
+            string focus = palette.Mode == ThemeMode.Dark ? "#F5C451" : "#8A4F00";
+            string certifiedBackground = palette.Mode == ThemeMode.Dark ? "#173D29" : "#E6F4EA";
+            string certifiedText = palette.Mode == ThemeMode.Dark ? "#A9E8BA" : "#176B3A";
+            string pendingBackground = palette.Mode == ThemeMode.Dark ? "#493A0F" : "#FFF4CE";
+            string pendingText = palette.Mode == ThemeMode.Dark ? "#FFE08A" : "#6B4F00";
+            string blockedBackground = palette.Mode == ThemeMode.Dark ? "#4A2428" : "#FDE7E9";
+            string blockedText = palette.Mode == ThemeMode.Dark ? "#FFB5BD" : "#8B1E2D";
 
             return $$"""
-                html,
-                body {
-                    background: {{surface}};
-                    color: {{textPrimary}};
-                }
-
                 body {
                     font-family: 'Segoe UI', Tahoma, sans-serif;
                     font-size: {{fontSize}};
-                    scrollbar-arrow-color: {{textMuted}};
-                    scrollbar-base-color: {{card}};
-                    scrollbar-darkshadow-color: {{surface}};
-                    scrollbar-face-color: {{card}};
-                    scrollbar-highlight-color: {{border}};
-                    scrollbar-shadow-color: {{border}};
-                    scrollbar-track-color: {{surface}};
+                    background: {{surfaceAlt}};
+                    color: {{textPrimary}};
                 }
 
                 h1,
                 h2,
                 h3,
-                strong {
+                strong,
+                .kb-nav-title {
                     color: {{textPrimary}};
                 }
 
                 a {
-                    color: {{accent}};
+                    color: {{link}};
                 }
 
-                a:focus {
-                    outline: 2px solid {{accent}};
-                    outline-offset: 2px;
+                a:visited {
+                    color: {{link}};
                 }
 
-                .kb-wrap {
-                    background: {{surface}};
-                }
-
-                .kb-header,
-                .kb-nav,
-                .kb-card,
-                .kb-table-wrap,
-                .kb-stat,
-                .kb-panel {
-                    background: {{card}};
-                    border-color: {{border}};
-                    color: {{textPrimary}};
+                a:focus,
+                .kb-nav a:focus,
+                .kb-search-input:focus,
+                .kb-search-button:focus {
+                    outline: 2px solid {{focus}};
                 }
 
                 .kb-header {
-                    border-bottom-color: {{border}};
+                    background: {{surfaceAlt}};
+                    border-color: {{separator}};
                 }
 
-                .kb-note {
-                    background: {{surfaceAlt}};
-                    border-color: {{softBorder}};
-                    color: {{textPrimary}};
+                .kb-sidebar {
+                    background: {{surface}};
+                    border-color: {{border}};
+                }
+
+                .kb-tree-group,
+                .kb-nav,
+                .kb-table-wrap,
+                .kb-callout,
+                .kb-sidebar-note,
+                .kb-search-input,
+                .kb-search-button {
+                    border-color: {{border}};
                 }
 
                 .kb-brand,
                 .kb-subtitle,
                 .kb-breadcrumbs,
-                .kb-table td:first-child,
                 .kb-list-muted li,
                 .kb-link-list li,
-                .kb-meta {
+                .kb-meta,
+                .kb-tree-label,
+                .kb-sidebar-note,
+                .kb-search-status {
                     color: {{textMuted}};
                 }
 
-                .kb-stat-value {
-                    color: {{accent}};
-                }
-
-                .kb-nav a:hover {
-                    background: {{hover}};
+                .kb-nav a {
                     color: {{textPrimary}};
                 }
 
-                .kb-nav a.active {
-                    background: {{selection}};
-                    color: {{textPrimary}};
-                    font-weight: 600;
-                }
-
+                .kb-nav a:hover,
+                .kb-nav a.active,
                 .kb-chip,
                 .kb-command-highlight {
-                    background: {{selection}};
+                    background: {{chrome}};
                     color: {{textPrimary}};
                 }
 
-                .kb-table th {
-                    background: {{surface}};
-                    color: {{textPrimary}};
+                .kb-nav a:hover,
+                .kb-nav a.active,
+                .kb-summary {
+                    border-left-color: {{link}};
                 }
 
                 .kb-table th,
                 .kb-table td,
+                .kb-article,
+                .kb-fact,
+                .kb-search-result,
+                h2,
                 .kb-section-divider,
                 hr {
                     border-color: {{separator}};
                 }
 
-                code,
-                pre,
-                .kbd {
-                    background: {{inputSurface}};
-                    border-color: {{softBorder}};
+                .kb-table th,
+                .kb-search-button {
+                    background: {{chrome}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-table td:first-child {
                     color: {{textPrimary}};
                 }
 
                 .kb-callout {
-                    background: {{hover}};
+                    background: {{card}};
+                    color: {{textPrimary}};
+                }
+
+                .kb-search-input {
+                    background: {{surfaceAlt}};
+                    color: {{textPrimary}};
+                }
+
+                code,
+                pre,
+                .kbd {
+                    background: {{surface}};
                     border-color: {{border}};
-                    border-left-color: {{accent}};
                     color: {{textPrimary}};
                 }
 
                 .kb-callout-success {
-                    background: {{successBackground}};
                     border-left-color: {{success}};
                 }
 
                 .kb-callout-warning {
-                    background: {{warningBackground}};
-                    border-left-color: {{warning}};
+                    border-left-color: {{danger}};
+                }
+
+                .kb-fact-value {
+                    color: {{link}};
                 }
 
                 .kb-capability-certified {
-                    background: {{successBackground}};
-                    color: {{success}};
+                    background: {{certifiedBackground}};
+                    color: {{certifiedText}};
                 }
 
                 .kb-capability-preview,
                 .kb-capability-pending {
-                    background: {{warningBackground}};
-                    color: {{warning}};
+                    background: {{pendingBackground}};
+                    color: {{pendingText}};
                 }
 
                 .kb-capability-unsupported,
                 .kb-capability-missing {
-                    background: {{dangerBackground}};
-                    color: {{danger}};
+                    background: {{blockedBackground}};
+                    color: {{blockedText}};
                 }
                 """;
         }

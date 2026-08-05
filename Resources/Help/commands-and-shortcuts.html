@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a class="active" href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a class="active" aria-current="page" href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Fastest Command Entry</strong>
                     <p>Press <span class="kbd">Ctrl+K</span> to search commands by label, group, or id, then press <span class="kbd">Enter</span> to run the highlighted result.</p>
                 </div>
@@ -105,39 +118,33 @@
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Inspection Shaded</td>
+                            <td>Translucent Blue</td>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>Jumps directly to lightweight inspection lighting.</td>
+                            <td>Jumps directly to the see-through blue surface mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Neutral Flat</td>
+                            <td>Light Grey</td>
                             <td><span class="kbd">Ctrl+2</span></td>
-                            <td>Jumps directly to the neutral unlit solid mode.</td>
+                            <td>Jumps directly to the neutral light-grey shaded mode.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Face Orientation</td>
+                            <td>Colored Faces</td>
                             <td><span class="kbd">Ctrl+3</span></td>
                             <td>Jumps directly to translation-invariant normal/axis coloring.</td>
                         </tr>
                         <tr>
                             <td>View</td>
-                            <td>Wireframe</td>
+                            <td>Metal Material</td>
                             <td><span class="kbd">Ctrl+4</span></td>
-                            <td>Jumps directly to Wireframe mode.</td>
-                        </tr>
-                        <tr>
-                            <td>View</td>
-                            <td>Inspection Bands</td>
-                            <td><span class="kbd">Ctrl+6</span></td>
-                            <td>Jumps directly to stepped inspection tones.</td>
+                            <td>Jumps directly to the view-responsive metal material.</td>
                         </tr>
                         <tr>
                             <td>View</td>
                             <td>Overlays</td>
                             <td><span class="kbd">Ctrl+H</span></td>
-                            <td>Toggles the combined translucent X-ray and semantic contour/feature overlay view.</td>
+                            <td>Toggles yellow visible and blue hidden contour/feature highlights without changing the surface mode. Geometry and text markings remain visible.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -181,22 +188,22 @@
 
             <h2>Notes on Availability</h2>
             <ul>
-                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate. Both are labeled as reasonable approximations for display and visualization.</li>
+                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate. Both are faceted models intended for display and visualization.</li>
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
                 <li>Reload &amp; Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
-                <li>The checked Overlays button is the only X-ray/overlay control. It enters the translucent diagnostic view and shows contour, feature, and marking overlays as one state. Turning it off restores the remembered solid mode, even if DSTVER was closed while Overlays was active.</li>
+                <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>After a command runs, DSTVER refreshes command states so the UI reflects the new context immediately.</li>
             </ul>
 
             <h2>Common Use Cases</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Keyboard-First Review</h3>
                 <p>Use <span class="kbd">Ctrl+O</span>, <span class="kbd">Ctrl+M</span>, <span class="kbd">Ctrl+H</span>, and <span class="kbd">F12</span> to complete a fast import-review-capture cycle with minimal mouse travel.</p>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Command Discovery</h3>
                 <p>Use <span class="kbd">Ctrl+K</span> when you know the task but not the button location. This is especially useful when the compact ribbon is active.</p>
             </div>

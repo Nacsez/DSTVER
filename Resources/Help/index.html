@@ -16,21 +16,34 @@
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
-            <div class="kb-nav">
-                <h2>Browse Articles</h2>
-                <ul>
-                    <li><a class="active" href="index.html">Help Home</a></li>
-                    <li><a href="getting-started.html">Getting Started</a></li>
-                    <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
-                    <li><a href="parts-list.html">Parts List</a></li>
-                    <li><a href="exporting.html">Exporting</a></li>
-                    <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
-                    <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
-                    <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
-                    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a class="active" aria-current="page" href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                    </ul></li>
                 </ul>
 
-                <div class="kb-note">
+                <div class="kb-sidebar-note">
                     <strong>Open Help Quickly</strong>
                     <p>Select the help icon on the command bar or press <span class="kbd">F1</span> anywhere in the main window to open this suite.</p>
                 </div>
@@ -40,40 +53,40 @@
         <div class="kb-content">
             <div class="kb-breadcrumbs">Knowledge Base / Home</div>
 
-            <div class="kb-stat-grid">
-                <div class="kb-stat">
-                    <span class="kb-stat-value">3</span>
+            <div class="kb-facts">
+                <div class="kb-fact">
+                    <span class="kb-fact-value">3</span>
                     <h3>Main Work Areas</h3>
                     <p>Project Explorer, 3D viewer, and the inspector tabs work together as the primary review surface.</p>
                 </div>
-                <div class="kb-stat">
-                    <span class="kb-stat-value">6</span>
+                <div class="kb-fact">
+                    <span class="kb-fact-value">6</span>
                     <h3>Render Modes</h3>
                     <p>Cycle visual styles to move between presentation review, detail checks, and edge-first inspection.</p>
                 </div>
-                <div class="kb-stat">
-                    <span class="kb-stat-value">4</span>
-                    <h3>Persistent Document States</h3>
-                    <p>VALIDATED, APPROXIMATE, UNSUPPORTED, or INVALID remains visible with the selected part.</p>
+                <div class="kb-fact">
+                    <span class="kb-fact-value">4</span>
+                    <h3>Clear Processing States</h3>
+                    <p>NOT PROCESSED, PROCESSING, PROCESSED, or PROCESSING ERROR remains visible with the selected part.</p>
                 </div>
-                <div class="kb-stat">
-                    <span class="kb-stat-value">1</span>
+                <div class="kb-fact">
+                    <span class="kb-fact-value">1</span>
                     <h3>Command Search</h3>
                     <p>Use <span class="kbd">Ctrl+K</span> to search commands by name, group, or internal id.</p>
                 </div>
             </div>
 
             <h2>What DSTVER Is Built For</h2>
-            <div class="kb-card-grid">
-                <div class="kb-card">
+            <div class="kb-article-list">
+                <div class="kb-article">
                     <h3>Open and Review Files</h3>
                     <p>Load one or more local DSTV files, switch between them in the Project Explorer, and inspect their geometry in the OpenGL viewport.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Inspect Raw and Parsed Data</h3>
                     <p>Compare the rendered part with header fields and searchable source lines without leaving the application.</p>
                 </div>
-                <div class="kb-card">
+                <div class="kb-article">
                     <h3>Check Downstream Eligibility</h3>
                     <p>Review the live capability matrix and operation disclosure. Share a viewport image or an eligible topology-gated beta model for downstream review.</p>
                 </div>
@@ -130,7 +143,7 @@
             </div>
 
             <h2>Typical Workflows</h2>
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Single-Part Review</h3>
                 <ol>
                     <li>Open one or more <span class="kbd">.nc1</span> or <span class="kbd">.txt</span> files with <span class="kbd">Ctrl+O</span>.</li>
@@ -140,7 +153,7 @@
                 </ol>
             </div>
 
-            <div class="kb-panel">
+            <div class="kb-article">
                 <h3>Parts Library Review</h3>
                 <ol>
                     <li>Set the parts folder in <a href="settings-and-workspace.html">Settings and Workspace</a>.</li>
@@ -152,7 +165,7 @@
 
             <div class="kb-callout kb-callout-success">
                 <strong>Common Use Cases</strong>
-                <p>DSTVER supports traceable source inspection, explicit lifecycle diagnostics, and clear processed-part visualization for engineers, operators, and technicians. Meshes that pass the closed-manifold exchange gate can be shared as Validated STL (Beta) or shading-capable Faceted STEP (Beta) files labeled as reasonable approximations for display and visualization. Reports and screenshots support part and job communication without changing the NC1 program run at the machine.</p>
+                <p>DSTVER supports traceable source inspection, explicit lifecycle diagnostics, and clear processed-part visualization for engineers, operators, and technicians. Meshes that pass the closed-manifold exchange gate can be shared as Validated STL (Beta) or shading-capable Faceted STEP (Beta) files intended for display and visualization. Reports and screenshots support part and job communication without changing the NC1 program run at the machine.</p>
             </div>
 
             <h2>Where To Go Next</h2>

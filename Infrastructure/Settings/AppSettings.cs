@@ -1,3 +1,5 @@
+using DSTVER.Core.Rendering;
+
 namespace DSTVER.Infrastructure.Settings
 {
     public class AppSettings
@@ -19,17 +21,19 @@ namespace DSTVER.Infrastructure.Settings
 
         public string ThemeMode { get; set; } = "System";
         public string AccentColor { get; set; } = "#007ACC";
+        public string ViewportBackground { get; set; } = ViewportBackgroundSettings.Default;
         public string UiDensity { get; set; } = "Comfortable";
+        public IconDisplayMode CommandIconDisplay { get; set; } = IconDisplaySettings.DefaultMode;
         public bool ShowLineNumbers { get; set; } = true;
         public bool ShowStatusHints { get; set; } = true;
         public string LastWorkspaceLayout { get; set; } = string.Empty;
         public bool UseCompactCommandBar { get; set; } = false;
         public int FeatureArcSegments { get; set; } = 24;
-        public string ViewRenderMode { get; set; } = "XRay";
-        public string LastSolidRenderMode { get; set; } = "Shaded";
-        public string RenderCubeMode { get; set; } = "Classic";
+        public string ViewRenderMode { get; set; } = "TranslucentBlue";
+        public bool ShowOverlayLines { get; set; } = true;
+        public string RenderCubeMode { get; set; } =
+            OrientationWidgetPresentation.ClassicSettingValue;
         public bool ShowFace { get; set; } = false;
-        public string ButtonIconMode { get; set; } = "Simplified";
 
         public int FontSize { get; set; } = DefaultFontSize;
     }

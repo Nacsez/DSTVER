@@ -11,7 +11,7 @@ namespace DSTVER.Tests;
 public sealed class RenderingRegressionTests
 {
     [Fact]
-    public void XRayDepthPrepass_AllowsEqualDepthSurfaceColorPass()
+    public void TranslucentDepthPrepass_AllowsEqualDepthSurfaceColorPass()
     {
         Assert.Equal(
             DepthFunction.Lequal,
@@ -22,10 +22,10 @@ public sealed class RenderingRegressionTests
     }
 
     [Fact]
-    public void NewSettings_DefaultToXRayMode()
+    public void NewSettings_DefaultToTranslucentBlueWithContoursEnabled()
     {
-        Assert.Equal("XRay", new AppSettings().ViewRenderMode);
-        Assert.Equal("Shaded", new AppSettings().LastSolidRenderMode);
+        Assert.Equal("TranslucentBlue", new AppSettings().ViewRenderMode);
+        Assert.True(new AppSettings().ShowOverlayLines);
     }
 
     [Fact]
@@ -39,7 +39,10 @@ public sealed class RenderingRegressionTests
 
         Assert.DoesNotContain("normalize(abs(vPosition)", source, StringComparison.Ordinal);
         Assert.Contains("vec3 weights = n * n;", source, StringComparison.Ordinal);
-        Assert.Contains("surfaceBaseColor * inspection", source, StringComparison.Ordinal);
+        Assert.Contains("lightGraySurfaceColor * neutralTone", source, StringComparison.Ordinal);
+        Assert.Contains("diffuseMetal + coolHighlight", source, StringComparison.Ordinal);
+        Assert.Contains("halfLengthSquared > 0.000001", source, StringComparison.Ordinal);
+        Assert.Contains("translucentSurfaceColor", source, StringComparison.Ordinal);
         Assert.Contains("uniform float clipDepthBias;", source, StringComparison.Ordinal);
         Assert.Contains(
             "gl_Position.z -= clipDepthBias * gl_Position.w;",

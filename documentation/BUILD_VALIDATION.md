@@ -1,6 +1,6 @@
 # Build and Validation Pipeline
 
-Last updated: 2026-07-25
+Last updated: 2026-08-05
 
 The canonical repository-local validation entry point is:
 
@@ -70,6 +70,31 @@ success with the pinned .NET 8.0.422 host, connected NuGet audit enabled, locked
 zero-warning/zero-error Release build, 403 of 403 tests, a verified 5.06-second application
 startup smoke, and a total bounded duration of 173.49 seconds.
 
+The latest release-candidate run is
+`artifacts/release/DSTVER-0.1.0-beta.6-win-x64-20260805-022726-896/`, built from clean commit
+`d4294a8292a9859a3c08d25506a50cbaf37adea5`. Its validation summary records a locked restore,
+zero-warning/zero-error Release build, 586 of 586 redistributable tests, and a verified
+five-second source startup. The separate retained local-fixture run passed 79 of 79 tests and its
+startup smoke. Payload validation checked 534 self-contained files and their legal, icon, Help,
+native-library, and SHA-256 manifests; the published application started; and the Inno package
+passed a real install/start/uninstall smoke cycle with registry and Start Menu cleanup. This
+isolated candidate records `nuGetAuditEnabled: false`; the 2026-07-25 evidence above remains the
+latest connected dependency audit. Exact divergent-history provenance, selective dispositions,
+hashes, and remaining visual/gesture checks are recorded in
+[`validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`](validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md).
+
+The prior beta.5 release-candidate evidence remains under
+`artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/` and is documented in
+[`validation/2026-08-05-beta5-render-parts-installer-validation.md`](validation/2026-08-05-beta5-render-parts-installer-validation.md).
+
+The final beta.5 local-fixture run is
+`artifacts/validation/20260805-010938-490-p34020-52752468/`. It passed all 79 local-fixture
+tests after the complete 528-test redistributable slice and a 141-test focused interaction gate.
+Each runner invocation repeated the locked restore, zero-warning/zero-error Release build, and
+verified startup smoke. The prior selective history recovery and affected fixture hashes remain
+documented in
+[`validation/2026-08-05-local-regression-recovery.md`](validation/2026-08-05-local-regression-recovery.md).
+
 The failure-evidence self-test also passed. Its retained local summary is
 `%TEMP%\DSTVER-validation-runner-selftest\20260725-113100-657-p26852-12ef0e10\self-test-summary.json`;
 both the missing-SDK and native process-start cases produced the expected failed-step summary
@@ -87,7 +112,7 @@ The current post-label-amendment consumer files are under
 `artifacts/validation/20260725-export-consumers-r5/` and
 `artifacts/validation/20260725-heb400-consumers-r9/`, with real compound-countersink evidence
 under `artifacts/validation/20260725-topplate-countersink-consumers-r1/`. They describe
-validated STL and faceted STEP as reasonable approximations for display and visualization.
+validated STL and faceted STEP as faceted models for display and visualization.
 FreeCAD 1.0 independently recognized all three STEP files as one valid closed solid and all
 three STL files as solid meshes with the expected dimensions. The TopPlate STEP also retained
 the measured 57.15 mm entry radius, 50.8 mm shoulder/core radius, and 50.8 mm exit radius.
@@ -116,36 +141,43 @@ Without a custom path, opt-in logs are written below the operating-system tempor
 Use the focused [`UI validation checklist`](UI_VALIDATION_CHECKLIST.md) for the complete
 System/Light/Dark/High Contrast state matrix and screenshot naming guidance.
 
-Run the release candidate at 100%, 150%, and 200% display scaling with UI fonts
-8, 13, and 18 point in both Comfortable and Compact density. At minimum,
+Run the release candidate at 100%, 150%, and 200% display scaling with every supported UI font
+from 8 through 18 point in both Comfortable and Compact density. Include a live
+18-Comfortable -> 8-Compact -> 18-Comfortable transition. At minimum,
 default, and maximized window sizes, verify:
 
 - command captions are complete or the whole command is moved into ribbon overflow;
-- Overlays is the only X-ray/overlay control, its checked state follows `Ctrl+H`, and
-  turning it off restores the last solid render mode, including after restarting the
-  application while Overlays is active;
-- all four viewport HUD rows are separate, with a long selected filename safely constrained;
+- Render Mode cycles Translucent Blue, Light Grey, Colored Faces, and Metal without changing
+  Overlay; Overlays and `Ctrl+H` independently toggle only the yellow visible and blue hidden
+  contour highlights without changing the current surface mode;
+- all four viewport HUD rows are separate, with a long selected filename wrapped and readable;
 - Header Info, DSTV, and Export tab captions remain complete, including when tabs use multiple rows;
 - the DSTV search label/count never overlaps its full-width query field;
-- Settings rows/footer/preview and Parts List banners, filters, rows, and headers do not clip;
+- Settings rows/footer/preview, Command Search shortcuts, DSTV line numbers, Parts List alerts,
+  filters, rows, headers, and both status/progress-bar rows do not clip; constrained content is
+  reachable by wrapping or scrolling;
 - Reprocess retains the current camera angle, target, and zoom, while Reset View alone
   restores the home orientation and fitted zoom.
 - on a cold HEB/I-section selection, a coherent nominal profile appears first, the status-bar
   geometry progress indicator continues animating, and orbit/resize/render-mode/file-selection
   input remains responsive until the detailed shape replaces it;
-- after switching to another part and back, the prior detailed shape returns from the session
-  cache without another multi-second build; Reprocess still performs an intentional
-  rebuild;
-- Inspection Shaded, Neutral Flat, Face Orientation, and Inspection Bands separate adjacent
-  faces in both light and dark themes. Face Orientation follows surface normals rather than
-  producing a position-radial splash;
-- with Overlay enabled, semantic contours, KO/PU geometry markings, and SI/Sn text markings use
-  three visibly distinct colors and remain legible at front, isometric, and grazing angles;
+- with at least 12 imported parts pre-rendering, the tree selection remains under user control,
+  footer completed/total progress stays visible, and selecting a queued part promptly shows its
+  nominal preview;
+- after selecting every processed part twice, each prior detailed shape returns from its
+  retained loaded-part result without a `PROCESSED -> PROCESSING -> PROCESSED` transition or
+  another CPU build; Reprocess still performs an intentional rebuild of only that part;
+- all eight render-mode/Overlay combinations preserve the part, camera, processing state, and
+  cached result. Colored Faces follows surface normals rather than position, and Metal has a
+  distinct stable shaded/specular response at every camera angle;
+- with Overlay enabled, semantic contours use distinct yellow visible and blue hidden styles;
+  with Overlay either enabled or disabled, KO/PU geometry markings and SI/Sn text markings retain
+  their separate theme-aware colors and remain legible at front, isometric, and grazing angles;
 - the TopPlate/BasePlate compound countersink fixtures visibly open at the larger entry diameter,
   taper to the smaller through core, and do not show a flat annular cover over the cone.
 
 For the beta exchange gate, regenerate final-candidate STL and faceted STEP after any geometry or
-metadata change. These outputs are reasonable approximations for display and visualization.
+metadata change. These outputs are faceted models intended for display and visualization.
 Open STEP in FreeCAD with shaded display and open STL in Cura. Confirm one closed component, no
 repair/overlap warning, and recognizable overall NC1 appearance when Cura applies a uniform 20%
 scale. Record the source SHA-256, output SHA-256, application/consumer versions, and screenshots

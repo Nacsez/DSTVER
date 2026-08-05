@@ -2,6 +2,7 @@
 using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Execution;
 using DSTVER.Core.Export;
@@ -30,6 +31,8 @@ namespace DSTVER.UI.Forms
         private int clipDepthBiasUniformLocation = -1;
         private int cameraPositionUniformLocation = -1;
         private int surfaceBaseUniformLocation = -1;
+        private int lightGraySurfaceUniformLocation = -1;
+        private int translucentSurfaceUniformLocation = -1;
         private int orientationXUniformLocation = -1;
         private int orientationYUniformLocation = -1;
         private int orientationZUniformLocation = -1;
@@ -43,11 +46,17 @@ namespace DSTVER.UI.Forms
         private bool geometryBuildInProgress;
         private GeometryPreviewUpload? pendingGeometryPreview;
         private GeometryFinalUpload? pendingGeometryUpload;
-        private readonly GenerationWorkCoordinator geometryWorkCoordinator;
+        private readonly KeyedBackgroundWorkQueue<FileNode, GeometryWorkPayload> partProcessingQueue;
         private readonly BoundedLruCache<string, GeometryPresentationBuild> geometryBuildCache;
-        private readonly SemaphoreSlim geometryBuildSemaphore = new(1, 1);
+        private readonly ConcurrentDictionary<FileNode, GeometryProcessingPreview> geometryPreviews = new();
+        private readonly ConcurrentDictionary<FileNode, GeometryPreviewWork> geometryPreviewWork = new();
+        private readonly ImportWorkspaceGeneration importWorkspaceGeneration = new();
+        private readonly KeyedRequestGeneration<FileNode> sourceReloadRequests = new();
+        private readonly KeyedBatchProgressLedger<FileNode> partBatchProgress = new();
         private bool mainFormClosing;
-        private CancellationTokenSource? importBatchProcessingCancellation;
+        private string activePartBatchStage = "Processing imported parts";
+        private string activePartBatchMessage = "Background processing";
+        private string activePartBatchCompletion = "Import processing";
         private bool glInitialized;
         private bool cameraFitPending = true;
         private bool preserveCameraOnNextGeometryBuild;
@@ -58,6 +67,7 @@ namespace DSTVER.UI.Forms
         private OrientationCubePointerPress? orientationCubePress;
 
         private string selectedFilePath = string.Empty;
+        private string? selectedProcessingIdentity;
         private string appConfigPath = string.Empty;
         private AppSettings appSettings;
         private ThemePalette palette;
@@ -68,35 +78,26 @@ namespace DSTVER.UI.Forms
         private CanonicalSolidBuildResult? currentCanonicalResult;
         private GeometryBuildResult? currentGeometryResult;
         private DocumentStatusResult? currentDocumentStatus;
+        private string? documentProcessingStateOverride;
         private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
         private readonly PreviewExportService previewExportService = new();
         private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;
         private bool hasValidPartData;
         private bool previewExportInProgress;
-        private RenderViewMode renderViewMode = RenderViewMode.XRay;
-        private RenderViewMode lastSolidRenderViewMode = RenderViewMode.Shaded;
+        private ViewportRenderMode renderViewMode = ViewportRenderMode.TranslucentBlue;
         private bool showOverlayLines = true;
 
         private readonly Dictionary<string, UiCommand> commands = new();
         private readonly List<string> commandOrder = new();
 
-        private enum RenderViewMode
-        {
-            Shaded,
-            Flat,
-            Colorful,
-            Wireframe,
-            XRay,
-            Studio
-        }
-
         public MainForm()
         {
-            geometryWorkCoordinator = new GenerationWorkCoordinator(
-                new DebugExecutionLogSink());
+            partProcessingQueue = new KeyedBackgroundWorkQueue<FileNode, GeometryWorkPayload>(
+                maximumConcurrency: 1);
+            partProcessingQueue.StateChanged += HandlePartProcessingStateChanged;
             geometryBuildCache = new BoundedLruCache<string, GeometryPresentationBuild>(
-                maximumItemCount: 8,
-                maximumByteWeight: 256L * 1024L * 1024L,
+                maximumItemCount: 64,
+                maximumByteWeight: 768L * 1024L * 1024L,
                 onEvicted: LogGeometryCacheEviction,
                 comparer: StringComparer.Ordinal);
             cameraController = new CameraController();
@@ -113,11 +114,11 @@ namespace DSTVER.UI.Forms
                     new System.Numerics.Vector3(0.5f)),
                 aspectRatio: 1d);
             InitializeComponent();
-            InitializeProjectExplorerInteractions();
-            InitializeViewportContextMenu();
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
             InitializeCommands();
+            InitializeProjectExplorerInteractions();
+            InitializeViewportContextMenu();
             BuildCommandStrip();
             NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyAppTheme);
         }

@@ -1,7 +1,9 @@
 # Modern CAD UI manual validation checklist
 
+Last updated: 2026-08-05
+
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
-density, font size, window state, and screenshot path for each run. A blank result is not a
+density, font size, command-bar compact setting, window state, and screenshot path for each run. A blank result is not a
 pass. Do not treat this checklist as completed until evidence has been captured from the built
 application.
 
@@ -9,31 +11,54 @@ application.
 
 Run all application-owned windows in System, Light, Dark, and Windows High Contrast. For the
 System preference, change the Windows app theme while DSTVER is open and confirm every open
-form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact density; and 8,
-10, 14, and 18 pt fonts. At minimum, default, and maximized window sizes verify:
+form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact density; and every
+supported integer font size from 8 through 18 pt. Include the transition **18 pt Comfortable ->
+8 pt Compact -> 18 pt Comfortable** without restarting, which detects stale minimum-size state.
+At minimum, default, and maximized window sizes verify:
 
 - primary commands never clip; secondary commands enter **More** in a stable order;
+- None removes command images without hiding actions; Small images target two-thirds of
+  adjacent text height; Large images target one-and-a-half times
+  text height; both light/dark PNG sets remain crisp at each tested DPI;
 - keyboard focus is visible, Tab order is usable, Ctrl+K opens command search, Enter executes,
   and Escape closes dialogs and the command search;
 - there are no white client borders, tab frames, dropdown arrows, progress tracks, menus,
   scrollbars, or focus rectangles in Dark mode;
 - splitters remain draggable and saved pane widths, collapsed panes, and inspector tab restore;
+  save at 100%, reopen at 150% and 200%, and confirm pane proportions remain usable rather
+  than replaying the old device-pixel width;
 - project explorer and import queue empty states remain readable and file drag/drop still works;
-- Header, DSTV, Export, Settings, Parts List, Command Search, Help, modal, and message surfaces
-  use the same effective theme and do not clip or overlap;
+- Header, DSTV, Export, Settings, Parts List, Command Search, Help, modal, alert/banner, and
+  status/progress surfaces use the same effective theme and do not clip or overlap; long text
+  wraps or remains reachable by scrolling rather than being cut off;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
-  resize/reorder, and persisted layout behave as before;
+  resize/reorder, and persisted layout behave as before. During a left-button range drag,
+  scroll down and back up with the wheel or touchpad while holding the pointer still; the
+  highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
 - Settings preview updates immediately, Cancel leaves the owner unchanged, and Save applies all
   appearance, path, interaction, and workspace choices;
-- viewport orbit, pan, zoom, reset, render modes, overlays, geometry colors, and geometry output
-  are unchanged; the HUD remains compact and readable over the viewport;
+- Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
+  apply independently of the readable System/Light/Dark application chrome;
+- the **Pre-render all imported parts** tooltip and accessible description explain sequential
+  background work, faster later selection, longer imports, and session-cache use;
+- viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
+  Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
+  and geometry/text markings remain visible in every combination; every ribbon button's complete
+  icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
+  readable;
 - native open/save/folder dialogs remain Windows-owned and the native frame still snaps,
   minimizes, maximizes, and resizes normally.
 
+Also seed the legacy main-window settings with `3136 x 2254` at a position having only an
+80-pixel intersection with a `1920 x 1080` monitor. The restored normal window must fit wholly
+inside the selected monitor's working area. Narrow the inspector until Export needs horizontal
+scrolling, trigger a long unavailable reason, and verify each caption, icon, and wrapped reason
+remains reachable without ellipsis or cropping.
+
 ## State and accessibility coverage
 
-Capture empty, processing, validated, approximate, unsupported, and invalid document states,
-plus enabled, disabled, hovered, focused, and selected controls. Confirm every lifecycle state
+Capture empty, not-processed, processing, processed, and processing-error states, plus enabled,
+disabled, hovered, focused, and selected controls. Confirm every lifecycle state
 has a symbol and text as well as color. Check text at WCAG AA contrast, interactive boundaries
 at 3:1, selection text readability, error/warning/success distinction, and complete keyboard
 operation. In High Contrast, confirm DSTVER uses Windows system colors rather than its custom
@@ -41,3 +66,61 @@ accent palette.
 
 Acceptance requires zero clipping or overlap, visible keyboard focus, no color-only status,
 no unexpected workflow changes, and no light client chrome in Dark mode.
+
+## Multi-part background-processing coverage
+
+Import at least 12 distinct synthetic or redistribution-approved parts with **Pre-render all
+imported parts** enabled, including one intentionally slow detailed build and one processing
+failure. Verify:
+
+- the batch never changes the user's tree selection after the initial import selection;
+- the footer continuously reports completed/total progress without obscuring its message or
+  lifecycle state, and orbit, resize, render-mode, and part-selection input remain responsive;
+- each tree node independently advances through `PROCESSING` to `PROCESSED` or
+  `PROCESSING ERROR`; a non-selected failure does not change the selected document;
+- selecting a queued part promptly displays its nominal preview, while selecting a completed
+  part displays its retained detailed model without a `PROCESSED -> PROCESSING -> PROCESSED`
+  label or footer flicker;
+- selecting every completed part twice performs only one detailed CPU build for each immutable
+  source/options identity;
+- rapid A/B/C navigation cannot publish an old result into the current viewport and does not
+  cancel useful background work for another loaded part;
+- **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
+  and Clear All cancel and release the corresponding retained work.
+
+## Render-mode, contour, marking, and Help regression spot checks
+
+On a fully processed fixture containing physical holes, a geometry marking, and asymmetric text,
+exercise the complete presentation matrix:
+
+| Surface mode | Overlays off | Overlays on |
+| --- | --- | --- |
+| Translucent Blue | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Light Grey | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Colored Faces | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Metal | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+
+For every transition, confirm the selected part, camera, processing state, and cached result remain
+unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
+and overflow copies; checked state and live tooltips must agree.
+
+With Overlays enabled, orbit the following local fixtures from both visible and hidden-face
+angles:
+
+- `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1`;
+- `0008-SE0004__DNA__U_MCP-200__L322p25.nc1`;
+- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1`; and
+- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1`.
+
+Confirm the nominal/applied physical boundary remains coherent and no unapplied AK/IK/SC
+source path appears as a diagonal, bowtie, or duplicated perimeter. Bounded BO rings may remain
+visible. `0008-SE0008` is a deliberately disclosed nominal fallback with 12 bounded BO rings;
+do not report those rings as physical holes when Overlays is off. Read an asymmetric SI/Sn
+marking from the outward material side on Front, Behind, Top,
+and Bottom where fixtures are available. The characters must read forward and upright without
+moving to another face or shifting their bounding footprint.
+
+Open Help with F1 at minimum and default window sizes. Confirm the grouped article tree remains
+fixed and readable, article sections use separators/whitespace rather than capsule dashboards,
+and searches such as `icon size`, `blue background`, and `processing error` return local
+articles without launching a browser or requiring a network connection.

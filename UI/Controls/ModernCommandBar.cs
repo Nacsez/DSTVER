@@ -18,8 +18,9 @@ namespace DSTVER.UI.Controls
         private Action<string>? execute;
         private Func<string, bool>? toggleState;
         private ThemeContext? theme;
-        private string buttonIconMode = "Simplified";
+        private IconDisplayMode iconDisplayMode = IconDisplaySettings.DefaultMode;
         private bool updatingOverflow;
+        private bool centeringContent;
 
         public ModernCommandBar()
         {
@@ -66,7 +67,13 @@ namespace DSTVER.UI.Controls
             rootLayout.Controls.Add(commandFlow, 0, 0);
             rootLayout.Controls.Add(utilityFlow, 1, 0);
             Controls.Add(rootLayout);
-            Resize += (_, _) => UpdateOverflow();
+            commandFlow.Resize += (_, _) => CenterRibbonContent();
+            utilityFlow.Resize += (_, _) => CenterRibbonContent();
+            Resize += (_, _) =>
+            {
+                CenterRibbonContent();
+                UpdateOverflow();
+            };
             HandleCreated += (_, _) => BeginInvoke(UpdateOverflow);
         }
 
@@ -76,7 +83,7 @@ namespace DSTVER.UI.Controls
             Action<string> executeCommand,
             Func<string, bool> checkedState,
             ThemeContext themeContext,
-            string iconMode = "Simplified")
+            IconDisplayMode commandIconDisplay)
         {
             renderedCommands.Clear();
             renderedCommands.AddRange(commands.Where(command => command.ShowInCommandBar));
@@ -84,7 +91,7 @@ namespace DSTVER.UI.Controls
             execute = executeCommand;
             toggleState = checkedState;
             theme = themeContext;
-            buttonIconMode = iconMode;
+            iconDisplayMode = commandIconDisplay;
 
             SuspendLayout();
             commandFlow.SuspendLayout();
@@ -120,6 +127,7 @@ namespace DSTVER.UI.Controls
             commandFlow.ResumeLayout();
             utilityFlow.ResumeLayout();
             ResumeLayout();
+            CenterRibbonContent();
             if (IsHandleCreated)
             {
                 BeginInvoke(UpdateOverflow);
@@ -139,12 +147,8 @@ namespace DSTVER.UI.Controls
                 button.Toggle = toggleState?.Invoke(command.Id) == true;
                 if (theme is not null)
                 {
-                    StyleButton(button, command, theme);
-                    ApplyCommandIcon(
-                        button,
-                        command.Id,
-                        command.IsEnabled ? theme.Palette.TextPrimary : theme.Palette.DisabledText,
-                        theme.Palette);
+                    bool hasIcon = ApplyCommandIcon(button, command, theme);
+                    StyleButton(button, command, theme, hasIcon);
                 }
                 if (tooltipProvider is not null)
                 {
@@ -158,9 +162,14 @@ namespace DSTVER.UI.Controls
                 if (item.Tag is string commandId && renderedCommands.FirstOrDefault(command => command.Id == commandId) is UiCommand command)
                 {
                     item.Enabled = command.IsEnabled;
+                    item.ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text;
                     if (item is ToolStripMenuItem menuItem)
                     {
                         menuItem.Checked = toggleState?.Invoke(commandId) == true;
+                        if (theme is not null)
+                        {
+                            ApplyOverflowIcon(menuItem, command, theme);
+                        }
                     }
                 }
             }
@@ -182,12 +191,8 @@ namespace DSTVER.UI.Controls
                 UiCommand? command = renderedCommands.FirstOrDefault(candidate => candidate.Id == pair.Key);
                 if (command is not null)
                 {
-                    StyleButton(pair.Value, command, themeContext);
-                    ApplyCommandIcon(
-                        pair.Value,
-                        command.Id,
-                        themeContext.Palette.TextPrimary,
-                        themeContext.Palette);
+                    bool hasIcon = ApplyCommandIcon(pair.Value, command, themeContext);
+                    StyleButton(pair.Value, command, themeContext, hasIcon);
                 }
             }
 
@@ -198,9 +203,11 @@ namespace DSTVER.UI.Controls
                 Group = "Utility",
                 Presentation = CommandPresentation.Utility,
                 Execute = () => { }
-            }, themeContext);
+            }, themeContext, hasIcon: false);
             UiStyler.ApplyToolStripTheme(overflowMenu, palette, themeContext.Compact);
+            overflowMenu.ShowImageMargin = iconDisplayMode != IconDisplayMode.None;
             RefreshStates();
+            CenterRibbonContent();
         }
 
         private AntdUI.Button CreateButton(UiCommand command, ThemeContext context)
@@ -210,7 +217,10 @@ namespace DSTVER.UI.Controls
                 Tag = command.Id,
                 Text = command.Text,
                 IconPosition = AntdUI.TAlignMini.Top,
-                TextCenterHasIcon = true,
+                // AntdUI's true mode centers the text alone and then places a top icon above it,
+                // which biases the combined icon/text block toward the top edge. The false mode
+                // centers the complete content block with equal top and bottom space.
+                TextCenterHasIcon = false,
                 Radius = 6,
                 BorderWidth = 1F,
                 WaveSize = 0,
@@ -222,34 +232,15 @@ namespace DSTVER.UI.Controls
             button.Click += (_, _) => execute?.Invoke(command.Id);
             buttons[command.Id] = button;
             toolTip.SetToolTip(button, tooltipProvider?.Invoke(command) ?? command.Text);
-            ApplyCommandIcon(button, command.Id, context.Palette.TextPrimary, context.Palette);
-            StyleButton(button, command, context);
+            bool hasIcon = ApplyCommandIcon(button, command, context);
+            StyleButton(button, command, context, hasIcon);
             return button;
-        }
-
-        private void ApplyCommandIcon(
-            AntdUI.Button button,
-            string commandId,
-            Color simplifiedColor,
-            ThemePalette palette)
-        {
-            bool full = string.Equals(
-                buttonIconMode,
-                "Full",
-                StringComparison.OrdinalIgnoreCase);
-            Image? fullIcon = full
-                ? BrandIconProvider.GetRibbonIcon(commandId, palette)
-                : null;
-            button.Icon = fullIcon;
-            button.IconSvg = full && fullIcon is not null
-                ? null
-                : FluentIconCatalog.Get(commandId, simplifiedColor);
         }
 
         private static Panel CreateSeparator(ThemePalette palette) => new()
         {
             BackColor = palette.Separator,
-            Margin = new Padding(7, 9, 7, 9),
+            Margin = new Padding(7, 0, 7, 0),
             Size = new Size(1, 42)
         };
 
@@ -263,7 +254,62 @@ namespace DSTVER.UI.Controls
             AutoScroll = false
         };
 
-        private static void StyleButton(AntdUI.Button button, UiCommand command, ThemeContext context)
+        private bool ApplyCommandIcon(
+            AntdUI.Button button,
+            UiCommand command,
+            ThemeContext context)
+        {
+            int textHeight = MeasureTextHeight(button.Font);
+            bool hasIcon = BrandIconProvider.ApplyCommandIcon(
+                button,
+                command.Id,
+                context.Palette,
+                iconDisplayMode,
+                textHeight);
+            button.IconPosition = AntdUI.TAlignMini.Top;
+            button.TextCenterHasIcon = false;
+            button.IconRatio = hasIcon && textHeight > 0
+                ? (float)button.IconSize.Height / textHeight
+                : 0.7f;
+            button.IconGap = hasIcon ? 0.3f : 0f;
+            return hasIcon;
+        }
+
+        private void ApplyOverflowIcon(
+            ToolStripMenuItem item,
+            UiCommand command,
+            ThemeContext context)
+        {
+            item.Image = null;
+            int pixelSize = IconDisplaySettings.CalculatePixelSize(
+                iconDisplayMode,
+                MeasureTextHeight(item.Font));
+            if (pixelSize == 0)
+            {
+                return;
+            }
+
+            Image? icon = BrandIconProvider.GetCommandIcon(command.Id, context.Palette);
+            if (icon is null)
+            {
+                return;
+            }
+
+            overflowMenu.ImageScalingSize = new Size(pixelSize, pixelSize);
+            item.Image = icon;
+        }
+
+        private static int MeasureTextHeight(Font font) => TextRenderer.MeasureText(
+            "Ag",
+            font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+
+        private void StyleButton(
+            AntdUI.Button button,
+            UiCommand command,
+            ThemeContext context,
+            bool hasIcon)
         {
             ThemePalette palette = context.Palette;
             bool primary = command.Presentation == CommandPresentation.Primary;
@@ -272,17 +318,22 @@ namespace DSTVER.UI.Controls
                 button.Font,
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            int textHeight = MeasureTextHeight(button.Font);
+            int iconSlotPixels = IconDisplaySettings.CalculatePixelSize(iconDisplayMode, textHeight);
+            int renderedIconWidth = hasIcon ? button.IconSize.Width : 0;
+            int iconGap = iconSlotPixels > 0
+                ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.25f))
+                : 0;
             int baseHeight = context.Compact ? 54 : 64;
-            int height = Math.Max(baseHeight, measuredText.Height + 32);
+            int height = Math.Max(
+                baseHeight,
+                textHeight + iconSlotPixels + iconGap + (context.Compact ? 16 : 20));
             int baseWidth = primary ? (context.Compact ? 84 : 96) : (context.Compact ? 80 : 88);
-            int width = Math.Max(baseWidth, measuredText.Width + 32);
-            int iconSize = context.Compact ? 22 : 28;
-            button.IconSize = new Size(iconSize, iconSize);
+            int width = Math.Max(baseWidth, Math.Max(measuredText.Width, renderedIconWidth) + 32);
             Size targetSize = new(width, height);
-            // Lower the previous minimum before assigning Size so switching back
-            // from a larger font can actually shrink the ribbon button again.
-            button.MinimumSize = targetSize;
+            button.MinimumSize = Size.Empty;
             button.Size = targetSize;
+            button.MinimumSize = targetSize;
             button.BackColor = primary ? palette.Card : palette.Chrome;
             button.BackHover = palette.Hover;
             button.BackActive = palette.Pressed;
@@ -292,6 +343,56 @@ namespace DSTVER.UI.Controls
             button.DefaultBorderColor = primary ? palette.SoftBorder : palette.Separator;
             button.ToggleBack = palette.Selection;
             button.ToggleFore = palette.TextPrimary;
+        }
+
+        private void CenterRibbonContent()
+        {
+            if (centeringContent) return;
+
+            centeringContent = true;
+            try
+            {
+                CenterFlowContent(commandFlow);
+                CenterFlowContent(utilityFlow);
+            }
+            finally
+            {
+                centeringContent = false;
+            }
+        }
+
+        private static void CenterFlowContent(FlowLayoutPanel flow)
+        {
+            int availableHeight = flow.ClientSize.Height - flow.Padding.Vertical;
+            if (availableHeight <= 0) return;
+
+            AntdUI.Button[] buttons = flow.Controls.OfType<AntdUI.Button>().ToArray();
+            int tallestButton = buttons.Length == 0 ? 0 : buttons.Max(button => button.Height);
+            foreach (AntdUI.Button button in buttons)
+            {
+                VerticalCenterInsets insets = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                    availableHeight,
+                    button.Height);
+                button.Margin = new Padding(
+                    button.Margin.Left,
+                    insets.Top,
+                    button.Margin.Right,
+                    insets.Bottom);
+            }
+
+            foreach (Panel separator in flow.Controls.OfType<Panel>())
+            {
+                int separatorHeight = Math.Max(20, tallestButton - 16);
+                separator.Height = Math.Min(availableHeight, separatorHeight);
+                VerticalCenterInsets insets = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                    availableHeight,
+                    separator.Height);
+                separator.Margin = new Padding(
+                    separator.Margin.Left,
+                    insets.Top,
+                    separator.Margin.Right,
+                    insets.Bottom);
+            }
         }
 
         private void UpdateOverflow()
@@ -341,6 +442,7 @@ namespace DSTVER.UI.Controls
                 UpdateSeparatorVisibility();
                 moreButton.Visible = overflowMenu.Items.Count > 0;
                 RefreshStates();
+                CenterRibbonContent();
             }
             finally
             {
@@ -355,11 +457,12 @@ namespace DSTVER.UI.Controls
                 Tag = command.Id,
                 Enabled = command.IsEnabled,
                 Checked = toggleState?.Invoke(command.Id) == true,
-                ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text,
-                Image = string.Equals(buttonIconMode, "Full", StringComparison.OrdinalIgnoreCase) && theme is not null
-                    ? BrandIconProvider.GetRibbonIcon(command.Id, theme.Palette)
-                    : null
+                ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text
             };
+            if (theme is not null)
+            {
+                ApplyOverflowIcon(item, command, theme);
+            }
             item.Click += (_, _) => execute?.Invoke(command.Id);
             overflowMenu.Items.Add(item);
         }

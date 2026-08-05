@@ -11,7 +11,7 @@ namespace DSTVER.Core.Geometry
 {
     public static class DstvGeometryBuilder
     {
-        public const string AlgorithmVersion = "validated-solid-preview-2026.07.25.2";
+        public const string AlgorithmVersion = "validated-solid-preview-2026.08.04.1";
 
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
@@ -180,7 +180,6 @@ namespace DSTVER.Core.Geometry
 
                 bool validatedSolidPreview =
                     options.LegacyPreviewOperationMode == LegacyPreviewOperationMode.ValidatedSolidPreview;
-                bool validatedSolidPreviewFellBack = false;
                 HashSet<int> previewAppliedOperationLines = [];
                 Mesh legacyMesh;
                 Mesh? profileBoundarySourceMesh;
@@ -199,16 +198,33 @@ namespace DSTVER.Core.Geometry
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
-                        validatedSolidPreviewFellBack = true;
                         warnings.Add(new DstvParseWarning
                         {
                             LineNumber = 0,
                             Code = "VALIDATED-SOLID-PREVIEW-BLOCKED",
                             Message =
                                 $"Validated solid feature build was rejected: {exception.Message} " +
-                                "A coherent nominal section is shown; bounded source-intent " +
-                                "evidence is retained where it maps to that stock."
+                                "A coherent nominal section is shown. Unapplied AK, IK, and SC " +
+                                "contours remain available in the source data and operation " +
+                                "diagnostics instead of being drawn as physical model edges."
                         });
+                        int suppressedSourceContourCount =
+                            part.OuterBorders.Count +
+                            part.InnerBorders.Count +
+                            part.Cuts.Count;
+                        if (suppressedSourceContourCount > 0)
+                        {
+                            warnings.Add(new DstvParseWarning
+                            {
+                                LineNumber = 0,
+                                Code = "FALLBACK-SOURCE-OVERLAY-SUPPRESSED",
+                                Message =
+                                    "Suppressed unapplied source contours from the physical " +
+                                    $"overlay (AK={part.OuterBorders.Count}, " +
+                                    $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
+                                    "Bounded BO entry/exit rings remain eligible for display."
+                            });
+                        }
                         legacyMesh = UnifiedProfileMeshBuilder.BuildNominal(
                             part.Header,
                             options.ArcSegments);
@@ -273,8 +289,12 @@ namespace DSTVER.Core.Geometry
                             HoleCoordinateMode.LegacyProfile,
                             options,
                             warnings,
-                            includeManufacturingIntentContours:
-                                validatedSolidPreviewFellBack)
+                            // Applied AK/IK geometry already contributes edges through the
+                            // physical boundary-source mesh. Unapplied fallback AK/IK/SC paths
+                            // must not share that VBO: their offset source coordinates create
+                            // false diagonals, bowties, and visible/X-ray classification errors
+                            // on open profiles. Only bounded BO rings are admitted here.
+                            includeManufacturingIntentContours: false)
                         : hasRenderableStock
                             ? BuildContourOverlays(
                                 part,
@@ -1029,7 +1049,7 @@ namespace DSTVER.Core.Geometry
                         "partially in the topology-gated beta preview mesh, but it has not " +
                         "passed canonical semantic and dimensional certification.",
                         "The reference mesh contains this source-linked preview feature, while " +
-                        "qualifiers such as preparations or analytic curvature may remain approximate.",
+                        "qualifiers such as preparations or analytic curvature may remain unresolved.",
                         "Review the feature disclosure and verify the beta mesh in the intended " +
                         "viewer or slicer.",
                         operation.SourceSpans[0],
@@ -1056,8 +1076,8 @@ namespace DSTVER.Core.Geometry
                     "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Geometry,
-                    $"Operation {operation.SourceFeatureId} is displayed as source intent but was not applied to the solid display mesh.",
-                    "A beta model export can therefore omit this operation even when its overlay is visible in DSTVER.",
+                    $"Operation {operation.SourceFeatureId} was not applied to the solid display mesh; its source definition remains available in the source data and operation disclosure.",
+                    "A beta model export omits this unapplied operation. Any viewport overlay evidence, when a coherent face mapping is available, is diagnostic only and is not part of the exported solid.",
                     "Review the operation disclosure and compare the display model with the source NC1 program.",
                     operation.SourceSpans[0],
                     operation.SourceFeatureId,
@@ -4101,6 +4121,7 @@ namespace DSTVER.Core.Geometry
                 Vector3 center;
                 Vector3 axisX;
                 Vector3 axisY;
+                Vector3 outwardNormal;
 
                 if (marking.ReferencePlane is not null)
                 {
@@ -4134,6 +4155,7 @@ namespace DSTVER.Core.Geometry
                     }
 
                     center = placement.PointAt((float)marking.X, (float)marking.Y, MarkingSurfaceOffset);
+                    outwardNormal = placement.Normal;
                 }
                 else
                 {
@@ -4158,6 +4180,8 @@ namespace DSTVER.Core.Geometry
                         });
                         continue;
                     }
+
+                    outwardNormal = GetAxisVector(axis) * entrySign;
                 }
 
                 string text = string.IsNullOrWhiteSpace(marking.Text) ? marking.Code : marking.Text.Trim();
@@ -4183,14 +4207,24 @@ namespace DSTVER.Core.Geometry
 
                 float minX = float.MaxValue;
                 float minY = float.MaxValue;
+                float maxX = float.MinValue;
                 foreach (StrokeSegment2 segment in textSegments)
                 {
                     minX = Math.Min(minX, Math.Min(segment.Start.X, segment.End.X));
                     minY = Math.Min(minY, Math.Min(segment.Start.Y, segment.End.Y));
+                    maxX = Math.Max(maxX, Math.Max(segment.Start.X, segment.End.X));
                 }
 
                 float xOffset = float.IsFinite(minX) ? -minX : 0f;
                 float yOffset = float.IsFinite(minY) ? -minY : 0f;
+                float textAdvanceExtent =
+                    float.IsFinite(maxX) && float.IsFinite(minX)
+                        ? Math.Max(0f, (maxX - minX) * scale)
+                        : 0f;
+                bool reflectAdvance = TextMarkingOrientation.RequiresAdvanceReflection(
+                    axisX,
+                    axisY,
+                    outwardNormal);
 
                 foreach (StrokeSegment2 segment in textSegments)
                 {
@@ -4198,6 +4232,17 @@ namespace DSTVER.Core.Geometry
                     float ay = (segment.Start.Y + yOffset) * scale;
                     float bx = (segment.End.X + xOffset) * scale;
                     float by = (segment.End.Y + yOffset) * scale;
+
+                    // Reflect inside the exact pre-existing advance extent. This corrects
+                    // mirrored lettering without moving its insertion plane or footprint.
+                    ax = TextMarkingOrientation.PlaceAdvanceCoordinate(
+                        ax,
+                        textAdvanceExtent,
+                        reflectAdvance);
+                    bx = TextMarkingOrientation.PlaceAdvanceCoordinate(
+                        bx,
+                        textAdvanceExtent,
+                        reflectAdvance);
 
                     Vector3 a = center + axisX * ax + axisY * ay;
                     Vector3 b = center + axisX * bx + axisY * by;
@@ -4700,6 +4745,7 @@ namespace DSTVER.Core.Geometry
             Vector3 normal,
             IReadOnlyList<TriangleFace> triangles)
         {
+            const float minimumNormalAlignment = 0.9f;
             float bestDistanceSq = float.MaxValue;
             Vector3 bestNormal = Vector3.Zero;
             bool found = false;
@@ -4708,6 +4754,16 @@ namespace DSTVER.Core.Geometry
             {
                 TriangleFace triangle = triangles[i];
                 if (!TryGetTriangleNormal(triangle, out Vector3 triangleNormal))
+                {
+                    continue;
+                }
+
+                // A thin part or a sample near an edge can make a perpendicular side-wall
+                // centroid closer than the intended face. Such a wall cannot establish which
+                // side of this reference plane is outward, and using it can leave reversed
+                // text offset into the material.
+                float normalAlignment = MathF.Abs(Vector3.Dot(triangleNormal, normal));
+                if (normalAlignment < minimumNormalAlignment)
                 {
                     continue;
                 }
@@ -5598,9 +5654,8 @@ namespace DSTVER.Core.Geometry
                 Code = "SC-SOLID-PREVIEW",
                 Message =
                     $"{part.Cuts.Count} SC cut-plane operation(s) were not applied to " +
-                    "the validated polygonal volume. If validated construction falls " +
-                    "back, bounded source-plane evidence is retained only where mapping " +
-                    "intersects nominal stock."
+                    "the validated polygonal volume. Each operation remains source-linked " +
+                    "in the disclosure and is not drawn as a physical preview edge."
             });
         }
 
@@ -5719,8 +5774,8 @@ namespace DSTVER.Core.Geometry
                 Code = "I-ROOT-RADIUS-PREVIEW-APPROXIMATION",
                 Message =
                     $"The face-integrated I-section solid uses sharp web/flange roots; " +
-                    $"the declared {header.NbRadius:R} mm root radius remains a beta " +
-                    "preview approximation. AK/IK/BO face contours are still applied " +
+                    $"the declared {header.NbRadius:R} mm root radius is not represented " +
+                    "in the beta preview. AK/IK/BO face contours are still applied " +
                     "to the physical mesh."
             });
         }
@@ -5848,7 +5903,7 @@ namespace DSTVER.Core.Geometry
                             Code = code,
                             Message =
                                 "Solid-preview contour arc could not be resolved and was " +
-                                "approximated as a straight segment."
+                                "replaced by a straight segment."
                         });
                     }
 
@@ -7770,7 +7825,7 @@ namespace DSTVER.Core.Geometry
                         {
                             LineNumber = current.LineNumber,
                             Code = block.Code,
-                            Message = "Arc segment could not be resolved and was approximated as a straight line."
+                            Message = "Arc segment could not be resolved and was replaced by a straight line."
                         });
                         expanded.Ring.Add(end);
                         expanded.EdgePreparations.Add(edgePreparation);

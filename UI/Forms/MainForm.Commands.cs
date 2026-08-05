@@ -1,5 +1,7 @@
 ﻿using System.Drawing;
+using System.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Rendering;
 using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
@@ -89,7 +91,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 280,
                 Shortcut = Keys.Control | Keys.Shift | Keys.R,
-                CanExecute = HasSelectedPart,
+                CanExecute = CanReloadAndReprocessSelected,
                 Execute = ReloadAndReprocessSelected
             });
 
@@ -113,48 +115,39 @@ namespace DSTVER.UI.Forms
             });
             AddCommand(new UiCommand
             {
-                Id = "render-shaded",
-                Text = "Inspection Shaded",
+                Id = "render-translucent-blue",
+                Text = "Translucent Blue",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D1,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Shaded)
+                Execute = () => SetRenderMode(ViewportRenderMode.TranslucentBlue)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-flat",
-                Text = "Neutral Flat",
+                Id = "render-light-gray",
+                Text = "Light Grey",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D2,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Flat)
+                Execute = () => SetRenderMode(ViewportRenderMode.LightGray)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-colorful",
-                Text = "Face Orientation",
+                Id = "render-colored-faces",
+                Text = "Colored Faces",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D3,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Colorful)
+                Execute = () => SetRenderMode(ViewportRenderMode.ColoredFaces)
             });
             AddCommand(new UiCommand
             {
-                Id = "render-wireframe",
-                Text = "Wireframe",
+                Id = "render-metal",
+                Text = "Metal Material",
                 Group = "View",
                 Shortcut = Keys.Control | Keys.D4,
                 ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Wireframe)
-            });
-            AddCommand(new UiCommand
-            {
-                Id = "render-studio",
-                Text = "Inspection Bands",
-                Group = "View",
-                Shortcut = Keys.Control | Keys.D6,
-                ShowInCommandBar = false,
-                Execute = () => SetRenderMode(RenderViewMode.Studio)
+                Execute = () => SetRenderMode(ViewportRenderMode.Metal)
             });
             AddCommand(new UiCommand
             {
@@ -237,19 +230,36 @@ namespace DSTVER.UI.Forms
         private void BuildCommandStrip()
         {
             ThemeContext theme = ThemeManager.GetContext(appSettings);
-            int workspaceTopGap = theme.Compact ? 4 : 6;
+            bool compactRibbon = theme.Compact || appSettings.UseCompactCommandBar;
+            ThemeContext ribbonTheme = theme with { Compact = compactRibbon };
+            int workspaceTopGap = compactRibbon ? 4 : 6;
             int textHeight = TextRenderer.MeasureText(
                 "Ag",
                 theme.CreateFont(),
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
-            int primaryButtonHeight = Math.Max(theme.Compact ? 54 : 64, textHeight + 32);
-            int commandStripHeight = primaryButtonHeight + (theme.Compact ? 10 : 14);
-            ApplyCommandStripHeight(
-                commandStrip,
-                mainLayout.RowStyles.Count > 0 ? mainLayout.RowStyles[0] : null,
-                commandStripHeight);
+            int iconPixels = IconDisplaySettings.CalculatePixelSize(
+                appSettings.CommandIconDisplay,
+                textHeight);
+            int iconGap = iconPixels > 0
+                ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.25f))
+                : 0;
+            int primaryButtonHeight = Math.Max(
+                compactRibbon ? 54 : 64,
+                textHeight + iconPixels + iconGap + (compactRibbon ? 16 : 20));
+            int targetHeight = primaryButtonHeight + (compactRibbon ? 10 : 14);
+            // A prior large-font pass may have raised MinimumSize. Lower it before
+            // assigning the new target or WinForms silently preserves the stale height.
+            commandStrip.MinimumSize = Size.Empty;
+            commandStrip.Height = targetHeight;
+            commandStrip.MinimumSize = new Size(0, targetHeight);
             commandStrip.Margin = Padding.Empty;
+
+            if (mainLayout.RowStyles.Count > 0)
+            {
+                mainLayout.RowStyles[0].SizeType = SizeType.Absolute;
+                mainLayout.RowStyles[0].Height = commandStrip.Height;
+            }
 
             splitWorkspace.Margin = new Padding(0, workspaceTopGap, 0, 0);
             commandStrip.Render(
@@ -257,28 +267,8 @@ namespace DSTVER.UI.Forms
                 GetCommandToolTipText,
                 ExecuteCommand,
                 commandId => commandId == "toggle-overlays" && showOverlayLines,
-                theme,
-                appSettings.ButtonIconMode);
-        }
-
-        internal static void ApplyCommandStripHeight(
-            Control strip,
-            RowStyle? layoutRow,
-            int requestedHeight)
-        {
-            ArgumentNullException.ThrowIfNull(strip);
-
-            int targetHeight = Math.Max(1, requestedHeight);
-            // A prior large-font pass leaves MinimumSize pinned to the larger
-            // height. Release it before assigning Height so the strip and its
-            // table-layout row can shrink together on the next theme pass.
-            strip.MinimumSize = Size.Empty;
-            strip.Height = targetHeight;
-            strip.MinimumSize = new Size(0, targetHeight);
-
-            if (layoutRow is null) return;
-            layoutRow.SizeType = SizeType.Absolute;
-            layoutRow.Height = targetHeight;
+                ribbonTheme,
+                appSettings.CommandIconDisplay);
         }
 
         private void ExecuteCommand(string commandId)
@@ -326,6 +316,7 @@ namespace DSTVER.UI.Forms
             exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
             exportSTEPInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTEPInlineButton);
             captureInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(captureInlineButton);
+            UpdateExportButtonLayout();
         }
 
         private void ShowCommandSearch()
@@ -347,35 +338,21 @@ namespace DSTVER.UI.Forms
 
         private void CycleRenderMode()
         {
-            RenderViewMode[] modes =
-            [
-                RenderViewMode.Shaded,
-                RenderViewMode.Flat,
-                RenderViewMode.Colorful,
-                RenderViewMode.Wireframe,
-                RenderViewMode.Studio
-            ];
-
-            int index = Array.IndexOf(modes, renderViewMode);
-            int next = (index + 1) % modes.Length;
+            IReadOnlyList<ViewportRenderMode> modes =
+                ViewportPresentationContract.SupportedModes;
+            int index = Enumerable.Range(0, modes.Count)
+                .FirstOrDefault(candidate => modes[candidate] == renderViewMode);
+            int next = (index + 1) % modes.Count;
             SetRenderMode(modes[next]);
         }
 
-        private void SetRenderMode(RenderViewMode mode, bool announce = true)
+        private void SetRenderMode(ViewportRenderMode mode, bool announce = true)
         {
-            bool overlayDiagnosticView = mode == RenderViewMode.XRay;
-            if (!overlayDiagnosticView)
-            {
-                lastSolidRenderViewMode = mode;
-                appSettings.LastSolidRenderMode = mode.ToString();
-            }
-
-            bool unchanged =
-                renderViewMode == mode &&
-                showOverlayLines == overlayDiagnosticView;
+            bool unchanged = renderViewMode == mode;
             renderViewMode = mode;
-            showOverlayLines = overlayDiagnosticView;
             appSettings.ViewRenderMode = mode.ToString();
+            Debug.WriteLine(
+                $"[DSTVER-RENDER-MODE] mode={mode} overlay={showOverlayLines}");
             UpdateHud();
             glControl.Invalidate();
 
@@ -393,74 +370,32 @@ namespace DSTVER.UI.Forms
 
         private void ToggleOverlayLines()
         {
-            bool enableOverlayView = renderViewMode != RenderViewMode.XRay;
-            SetRenderMode(
-                enableOverlayView
-                    ? RenderViewMode.XRay
-                    : lastSolidRenderViewMode,
-                announce: false);
-            SetStatus(
-                enableOverlayView
-                    ? "Overlay diagnostic view: on"
-                    : "Overlay diagnostic view: off");
+            showOverlayLines = !showOverlayLines;
+            appSettings.ShowOverlayLines = showOverlayLines;
+            Debug.WriteLine(
+                $"[DSTVER-RENDER-OVERLAY] mode={renderViewMode} overlay={showOverlayLines}");
+            UpdateHud();
+            glControl.Invalidate();
+            SetStatus(showOverlayLines ? "Contour overlays: on" : "Contour overlays: off");
         }
 
         private void SyncRenderModeFromSettings()
         {
-            if (!TryParseSolidRenderMode(
-                    appSettings.LastSolidRenderMode,
-                    out lastSolidRenderViewMode))
-            {
-                lastSolidRenderViewMode = RenderViewMode.Shaded;
-                appSettings.LastSolidRenderMode = lastSolidRenderViewMode.ToString();
-            }
-
             if (!Enum.TryParse(
                     appSettings.ViewRenderMode,
                     true,
-                    out RenderViewMode parsedMode) ||
+                    out ViewportRenderMode parsedMode) ||
                 !Enum.IsDefined(parsedMode))
             {
-                parsedMode = RenderViewMode.XRay;
+                parsedMode = ViewportRenderMode.TranslucentBlue;
             }
 
+            showOverlayLines = appSettings.ShowOverlayLines;
             SetRenderMode(parsedMode, announce: false);
         }
 
-        private static bool TryParseSolidRenderMode(
-            string? value,
-            out RenderViewMode mode)
-        {
-            return Enum.TryParse(value, true, out mode) &&
-                Enum.IsDefined(mode) &&
-                mode != RenderViewMode.XRay;
-        }
-
-        private static int GetTriangleShaderMode(RenderViewMode mode)
-        {
-            return mode switch
-            {
-                RenderViewMode.Shaded => 1,
-                RenderViewMode.Colorful => 2,
-                RenderViewMode.Studio => 3,
-                RenderViewMode.XRay => 4,
-                _ => 0
-            };
-        }
-
-        private static string GetRenderModeDisplayName(RenderViewMode mode)
-        {
-            return mode switch
-            {
-                RenderViewMode.Shaded => "Inspection Shaded",
-                RenderViewMode.Flat => "Neutral Flat",
-                RenderViewMode.Colorful => "Face Orientation",
-                RenderViewMode.Wireframe => "Wireframe",
-                RenderViewMode.XRay => "Overlay",
-                RenderViewMode.Studio => "Inspection Bands",
-                _ => "Inspection Shaded"
-            };
-        }
+        private static string GetRenderModeDisplayName(ViewportRenderMode mode) =>
+            ViewportPresentationContract.GetDisplayName(mode);
 
         private string GetCommandToolTipText(UiCommand command)
         {
@@ -470,7 +405,7 @@ namespace DSTVER.UI.Forms
                 "cycle-render-mode" =>
                     $"Cycle render modes. Current mode: {GetRenderModeDisplayName(renderViewMode)}.",
                 "toggle-overlays" =>
-                    $"Toggle the combined translucent X-ray and semantic contour overlay view. Currently {(showOverlayLines ? "on" : "off")}.",
+                    $"Toggle contour and feature highlights without changing the surface mode. Currently {(showOverlayLines ? "on" : "off")}.",
                 _ => command.Text
             };
 
@@ -492,11 +427,17 @@ namespace DSTVER.UI.Forms
         }
 
         private bool HasSelectedPart() => projectTreeView.SelectItem?.Tag is FileNode;
+        private bool CanReloadAndReprocessSelected() =>
+            projectTreeView.SelectItem?.Tag is FileNode fileNode &&
+            !sourceReloadRequests.IsActive(fileNode);
         private bool CanPreviewExportCurrentPart() => GetPreviewExportUnavailableReason() is null;
 
         private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
             "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Project Explorer",
+            "reload-reprocess" when projectTreeView.SelectItem?.Tag is FileNode fileNode &&
+                                     sourceReloadRequests.IsActive(fileNode) =>
+                "the selected part's source snapshot is already being refreshed",
             "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
             "export-stl" or "export-step" => GetPreviewExportUnavailableReason(),
             _ => null

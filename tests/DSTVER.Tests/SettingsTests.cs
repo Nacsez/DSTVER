@@ -6,6 +6,29 @@ namespace DSTVER.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public void WorkspaceLayoutSerializer_ReadsLegacyRawWidthsAndWritesCaptureDpi()
+    {
+        WorkspaceLayoutState legacy = WorkspaceLayoutSerializer.DeserializeOrDefault(
+            "{\"LeftPaneWidth\":260,\"CenterPaneWidth\":820}");
+
+        Assert.Equal(0, legacy.PaneWidthDpi);
+        Assert.Equal(260, legacy.LeftPaneWidth);
+        Assert.Equal(820, legacy.CenterPaneWidth);
+
+        string serialized = WorkspaceLayoutSerializer.Serialize(new WorkspaceLayoutState
+        {
+            PaneWidthDpi = 144,
+            LeftPaneWidth = 390,
+            CenterPaneWidth = 1230
+        });
+        WorkspaceLayoutState restored = WorkspaceLayoutSerializer.DeserializeOrDefault(serialized);
+
+        Assert.Equal(144, restored.PaneWidthDpi);
+        Assert.Equal(390, restored.LeftPaneWidth);
+        Assert.Equal(1230, restored.CenterPaneWidth);
+    }
+
+    [Fact]
     public void SaveAndLoadSettings_RoundTripsCurrentSchema()
     {
         var settings = new AppSettings
@@ -20,17 +43,18 @@ public sealed class SettingsTests
             WindowColor = "Black",
             ThemeMode = "Dark",
             AccentColor = "#123456",
+            ViewportBackground = "Light Blue",
             UiDensity = "Compact",
+            CommandIconDisplay = IconDisplayMode.Small,
             ShowLineNumbers = false,
             ShowStatusHints = false,
             LastWorkspaceLayout = "{\"LeftPaneWidth\":300}",
             UseCompactCommandBar = true,
             FeatureArcSegments = 32,
-            ViewRenderMode = "Studio",
-            LastSolidRenderMode = "Colorful",
+            ViewRenderMode = "Metal",
+            ShowOverlayLines = false,
             RenderCubeMode = "Directional Arrows",
             ShowFace = true,
-            ButtonIconMode = "Full",
             FontSize = 12
         };
 
@@ -53,17 +77,18 @@ public sealed class SettingsTests
             Assert.Equal(settings.WindowColor, loaded.WindowColor);
             Assert.Equal(settings.ThemeMode, loaded.ThemeMode);
             Assert.Equal(settings.AccentColor, loaded.AccentColor);
+            Assert.Equal(settings.ViewportBackground, loaded.ViewportBackground);
             Assert.Equal(settings.UiDensity, loaded.UiDensity);
+            Assert.Equal(settings.CommandIconDisplay, loaded.CommandIconDisplay);
             Assert.Equal(settings.ShowLineNumbers, loaded.ShowLineNumbers);
             Assert.Equal(settings.ShowStatusHints, loaded.ShowStatusHints);
             Assert.Equal(settings.LastWorkspaceLayout, loaded.LastWorkspaceLayout);
             Assert.Equal(settings.UseCompactCommandBar, loaded.UseCompactCommandBar);
             Assert.Equal(settings.FeatureArcSegments, loaded.FeatureArcSegments);
             Assert.Equal(settings.ViewRenderMode, loaded.ViewRenderMode);
-            Assert.Equal(settings.LastSolidRenderMode, loaded.LastSolidRenderMode);
+            Assert.Equal(settings.ShowOverlayLines, loaded.ShowOverlayLines);
             Assert.Equal(settings.RenderCubeMode, loaded.RenderCubeMode);
             Assert.Equal(settings.ShowFace, loaded.ShowFace);
-            Assert.Equal(settings.ButtonIconMode, loaded.ButtonIconMode);
             Assert.Equal(settings.FontSize, loaded.FontSize);
         }
         finally

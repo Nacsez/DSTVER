@@ -1,6 +1,6 @@
 # Release Packaging and Offline Installation
 
-Last updated: 2026-08-03
+Last updated: 2026-08-05
 
 ## Supported package
 
@@ -18,14 +18,14 @@ normal Windows or GPU-vendor update policy.
 Install the .NET SDK pinned by `global.json` and Inno Setup 6.7.0 or later, then run:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.6
 ```
 
 The release orchestrator fails closed when the Git worktree is dirty. For a local integration
 package that is intentionally built from uncommitted work, use:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.1 -AllowDirty
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.6 -AllowDirty
 ```
 
 The dirty state and source commit are recorded in `release-manifest.json`. Such a package is not
@@ -37,7 +37,7 @@ The orchestrator performs:
 2. locked restore, warnings-as-errors Release build, redistributable tests, and source startup
    smoke through the canonical validation runner;
 3. `win-x64` self-contained publish using the checked-in publish profile;
-4. payload required-content, native-library, self-contained-runtime, and SHA-256 validation;
+4. payload required-content, native-library, self-contained-runtime, legal-notice, and SHA-256 validation;
 5. five-second published-application startup smoke;
 6. portable ZIP and Inno Setup compilation;
 7. silent disposable install, installed-application startup, and silent uninstall smoke;
@@ -67,6 +67,11 @@ A successful run produces:
 - `layout-validation.json` — payload validation result;
 - publish, Inno compiler, canonical validation, install, and uninstall logs.
 
+The installed payload also contains `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and a
+`THIRD_PARTY_LICENSES` directory. The latter combines version-tied repository notices with exact
+legal files from the restored GLFW and self-contained .NET runtime packages and includes its own
+SHA-256 manifest.
+
 The installer contains `DSTVER-PAYLOAD.sha256`, allowing the unpacked payload used to compile
 Setup to be audited independently.
 
@@ -76,7 +81,7 @@ Interactive Setup defaults to a per-user installation and permits an administrat
 all-users installation. Automation can use:
 
 ```powershell
-.\DSTVER-0.1.0-beta.1-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
+.\DSTVER-0.1.0-beta.6-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
 ```
 
 Use `/ALLUSERS` for a machine-wide installation from an elevated process. Installer and

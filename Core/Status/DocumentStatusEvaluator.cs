@@ -186,11 +186,22 @@ public sealed class DocumentStatusResult
     public string BadgeText => Badge.ToString().ToUpperInvariant();
 
     /// <summary>
-    /// Presentation text used after parsing and geometry evaluation have completed.
-    /// Processing completion and geometry fidelity are deliberately separate concepts:
-    /// a processed document can still be an approximate, unsupported, or invalid result.
+    /// User-facing processing state used after parsing and geometry evaluation have
+    /// completed. Detailed fidelity remains available through <see cref="Badge"/> and
+    /// <see cref="Reasons"/> without adding a fidelity qualifier to the normal status.
     /// </summary>
-    public string ProcessedBadgeText => $"PROCESSED · {BadgeText}";
+    public string ProcessingStateText => Badge switch
+    {
+        DocumentStatusBadge.Validated or DocumentStatusBadge.Approximate => "PROCESSED",
+        DocumentStatusBadge.Unsupported or DocumentStatusBadge.Invalid => "PROCESSING ERROR",
+        _ => "PROCESSING ERROR"
+    };
+
+    /// <summary>
+    /// Compatibility alias retained for callers compiled against the earlier presentation
+    /// property. It now follows the simplified processing-state vocabulary.
+    /// </summary>
+    public string ProcessedBadgeText => ProcessingStateText;
 
     public ImmutableArray<DocumentStatusReason> Reasons { get; }
 
@@ -303,7 +314,7 @@ public sealed class DocumentStatusEvaluator
                     new DocumentStatusReason(
                         DocumentStatusDiagnosticCodes.GeometryPreview,
                         DocumentStatusReasonSeverity.Warning,
-                        "Geometry is an approximate display model. Eligible beta STL/STEP exports retain the same approximation and operation disclosure."));
+                        "Geometry is a faceted display model. Eligible beta STL/STEP exports retain its operation and representation disclosures."));
                 break;
             case GeometryFidelity.Unsupported:
                 unsupported = true;
@@ -354,7 +365,7 @@ public sealed class DocumentStatusEvaluator
                             DocumentStatusDiagnosticCodes.OperationPreviewApplied,
                             DocumentStatusReasonSeverity.Blocking,
                             operation.Diagnostic?.Message ??
-                                "A source operation is represented only in approximate display geometry.",
+                                "A source operation is represented only in the display geometry and has not passed canonical certification.",
                             operation.SourceFeatureId,
                             operation.SourceSpans[0],
                             operation.Diagnostic?.Code));

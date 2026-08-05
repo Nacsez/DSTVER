@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Search the Knowledge Base</title>
+    <link rel="stylesheet" href="kb.css" />
+</head>
+<body>
+    <div class="kb-header">
+        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <h1>Search Articles</h1>
+        <p class="kb-subtitle">Search the bundled offline guidance by command, setting, workflow, file state, or troubleshooting symptom.</p>
+    </div>
+
+    <div class="kb-wrap">
+        <div class="kb-sidebar">
+            <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
+                <div class="kb-nav-title">Knowledge base</div>
+                <form class="kb-search" action="search.html" method="get">
+                    <label class="kb-search-label" for="kb-search-query">Search articles</label>
+                    <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
+                    <button class="kb-search-button" type="submit">Search</button>
+                </form>
+                <ul class="kb-tree">
+                    <li class="kb-tree-group"><span class="kb-tree-label">Start here</span><ul>
+                        <li><a href="index.html">Help Home</a></li>
+                        <li><a href="getting-started.html">Getting Started</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
+                        <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
+                        <li><a href="parts-list.html">Parts List</a></li>
+                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
+                        <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
+                        <li><a href="exporting.html">Exporting</a></li>
+                        <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a></li>
+                    </ul></li>
+                    <li class="kb-tree-group"><span class="kb-tree-label">Support</span><ul>
+                        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+                        <li><a class="active" aria-current="page" href="search.html">Search Results</a></li>
+                    </ul></li>
+                </ul>
+
+                <div class="kb-sidebar-note">
+                    <strong>Fully Offline</strong>
+                    <p>Search uses an index bundled with the installer. No network connection or external service is required.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="kb-content">
+            <div class="kb-breadcrumbs">Knowledge Base / Search</div>
+            <p class="kb-summary">Enter one or more words. Results require every word, so a focused query such as <span class="kbd">icon size</span>, <span class="kbd">blue background</span>, or <span class="kbd">processing error</span> works best.</p>
+            <div id="kb-search-status" class="kb-search-status" aria-live="polite">Enter a search above to browse the offline article index.</div>
+            <div id="kb-search-results">
+                <noscript>
+                    <p class="kb-search-empty">Search requires scripting in the embedded help viewer. Use the article tree on the left if scripting is unavailable.</p>
+                </noscript>
+            </div>
+        </div>
+    </div>
+
+    <script src="kb-search.js"></script>
+</body>
+</html>

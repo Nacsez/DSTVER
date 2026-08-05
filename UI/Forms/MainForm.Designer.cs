@@ -11,7 +11,11 @@ namespace DSTVER.UI.Forms
             if (disposing)
             {
                 mainFormClosing = true;
-                geometryWorkCoordinator.Dispose();
+                importWorkspaceGeneration.Invalidate();
+                sourceReloadRequests.InvalidateAll();
+                partBatchProgress.Reset();
+                partProcessingQueue.Dispose();
+                CancelAllGeometryPreviewWork();
                 geometryBuildCache.Dispose();
                 components?.Dispose();
             }
@@ -35,7 +39,6 @@ namespace DSTVER.UI.Forms
             splitCenterRight = new AntdUI.Splitter();
             viewportHostPanel = new Panel();
             glControl = new OpenTK.GLControl.GLControl();
-            orientationFaceLabel = new Label();
             viewportHudPanel = new Panel();
             hudViewLabel = new Label();
             hudZoomLabel = new Label();
@@ -211,7 +214,6 @@ namespace DSTVER.UI.Forms
             // viewportHostPanel
             // 
             viewportHostPanel.Controls.Add(viewportHudPanel);
-            viewportHostPanel.Controls.Add(orientationFaceLabel);
             viewportHostPanel.Controls.Add(glControl);
             viewportHostPanel.Dock = DockStyle.Fill;
             viewportHostPanel.Location = new Point(0, 0);
@@ -245,19 +247,6 @@ namespace DSTVER.UI.Forms
             glControl.MouseUp += glControl_MouseUp;
             glControl.MouseWheel += glControl_MouseWheel;
             glControl.Resize += glControl_Resize;
-            //
-            // orientationFaceLabel
-            //
-            orientationFaceLabel.AutoEllipsis = true;
-            orientationFaceLabel.AutoSize = false;
-            orientationFaceLabel.Location = new Point(676, 188);
-            orientationFaceLabel.Name = "orientationFaceLabel";
-            orientationFaceLabel.Padding = new Padding(6, 3, 6, 3);
-            orientationFaceLabel.Size = new Size(132, 28);
-            orientationFaceLabel.TabIndex = 2;
-            orientationFaceLabel.Text = "Viewing: Front";
-            orientationFaceLabel.TextAlign = ContentAlignment.MiddleCenter;
-            orientationFaceLabel.Visible = false;
             // 
             // viewportHudPanel
             // 
@@ -279,6 +268,7 @@ namespace DSTVER.UI.Forms
             hudViewLabel.Size = new Size(69, 15);
             hudViewLabel.TabIndex = 0;
             hudViewLabel.Text = "View: ISO +";
+            hudViewLabel.TextChanged += viewportHudLabel_TextChanged;
             // 
             // hudZoomLabel
             // 
@@ -288,6 +278,7 @@ namespace DSTVER.UI.Forms
             hudZoomLabel.Size = new Size(67, 15);
             hudZoomLabel.TabIndex = 1;
             hudZoomLabel.Text = "Zoom: 500";
+            hudZoomLabel.TextChanged += viewportHudLabel_TextChanged;
             // 
             // hudSelectionLabel
             // 
@@ -297,6 +288,7 @@ namespace DSTVER.UI.Forms
             hudSelectionLabel.Size = new Size(95, 15);
             hudSelectionLabel.TabIndex = 2;
             hudSelectionLabel.Text = "Selection: none";
+            hudSelectionLabel.TextChanged += viewportHudLabel_TextChanged;
             //
             // hudStatusLabel
             //
@@ -307,6 +299,7 @@ namespace DSTVER.UI.Forms
             hudStatusLabel.Size = new Size(121, 15);
             hudStatusLabel.TabIndex = 3;
             hudStatusLabel.Text = "State: NO DOCUMENT";
+            hudStatusLabel.TextChanged += viewportHudLabel_TextChanged;
             // 
             // inspectorTabControl
             // 
@@ -381,7 +374,7 @@ namespace DSTVER.UI.Forms
             exportButtonsFlow.Controls.Add(exportSTEPDescriptionLabel);
             exportButtonsFlow.Controls.Add(captureInlineButton);
             exportButtonsFlow.Controls.Add(captureDescriptionLabel);
-            exportButtonsFlow.AutoScroll = false;
+            exportButtonsFlow.AutoScroll = true;
             exportButtonsFlow.Dock = DockStyle.Fill;
             exportButtonsFlow.FlowDirection = FlowDirection.TopDown;
             exportButtonsFlow.Location = new Point(8, 8);
@@ -505,7 +498,6 @@ namespace DSTVER.UI.Forms
         private AntdUI.Splitter splitCenterRight;
         private Panel viewportHostPanel;
         private OpenTK.GLControl.GLControl glControl;
-        private Label orientationFaceLabel;
         private Panel viewportHudPanel;
         private Label hudViewLabel;
         private Label hudZoomLabel;

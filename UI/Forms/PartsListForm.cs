@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DSTVER.Core.Diagnostics;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
@@ -21,7 +22,7 @@ namespace DSTVER.UI.Forms
 
         private readonly AppSettings appSettings;
         private readonly string appConfigPath;
-        private readonly AntdUI.Table partsGridView;
+        private readonly RangeSelectableTable partsGridView;
         private readonly Panel filterPanel;
         private readonly Panel filterCanvas;
         private readonly Panel bannerPanel;
@@ -32,8 +33,10 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Button browsePartsPathButton;
         private readonly AntdUI.Button refreshButton;
         private readonly FlowLayoutPanel commandStrip;
+        private readonly AntdUI.Button importButton;
         private readonly AntdUI.Button columnsButton;
         private readonly AntdUI.Button bestFitButton;
+        private readonly AntdUI.Button clearFiltersButton;
         private readonly ContextMenuStrip columnsMenu;
         private readonly System.Windows.Forms.Timer filterLayoutTimer;
         private readonly Panel footerPanel;
@@ -45,7 +48,12 @@ namespace DSTVER.UI.Forms
         private List<PartRow> visibleRows = new();
         private bool suppressGridStatePersistence = true;
         private int lastFilterLayoutSignature;
+        private int dragSelectionAnchorRow = -1;
+        private int dragSelectionLastRow = -1;
+        private Point dragSelectionPointer;
+        private bool dragSelectionPointerTracked;
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
+        private bool updatingResponsiveLayout;
 
         public event Action<string>? FileImported;
         public event Action<IReadOnlyList<string>>? FilesImported;
@@ -120,7 +128,8 @@ namespace DSTVER.UI.Forms
                 Radius = 6,
                 BorderWidth = 1f,
                 WaveSize = 0,
-                AccessibleName = "Select parts folder"
+                AccessibleName = "Select parts folder",
+                AccessibleRole = AccessibleRole.PushButton
             };
             toolTip.SetToolTip(browsePartsPathButton, "Select parts folder");
             browsePartsPathButton.Click += (_, _) => BrowseForPartsFolder();
@@ -128,6 +137,7 @@ namespace DSTVER.UI.Forms
             refreshButton.Dock = DockStyle.Fill;
             refreshButton.Margin = Padding.Empty;
             refreshButton.Click += (_, _) => RefreshPartsFromPath();
+            toolTip.SetToolTip(refreshButton, "Reload NC1 parts from the selected folder");
             partsPathBar.Controls.Add(partsPathLabel, 0, 0);
             partsPathBar.Controls.Add(partsPathInput, 1, 0);
             partsPathBar.Controls.Add(browsePartsPathButton, 2, 0);
@@ -139,26 +149,38 @@ namespace DSTVER.UI.Forms
                 Height = 52,
                 Padding = new Padding(8),
                 WrapContents = false,
-                FlowDirection = FlowDirection.LeftToRight
+                FlowDirection = FlowDirection.LeftToRight,
+                AutoScroll = true
             };
-            var importButton = CreateCommandButton("Import selected", primary: true);
+            importButton = CreateCommandButton("Import selected", primary: true);
             columnsButton = CreateCommandButton("Columns");
             bestFitButton = CreateCommandButton("Use Best Fit");
-            var clearButton = CreateCommandButton("Clear filters");
+            clearFiltersButton = CreateCommandButton("Clear filters");
             importButton.Click += ImportSelectedFile;
             bestFitButton.Click += (_, _) => UseBestFitColumns();
-            clearButton.Click += (_, _) => ClearFilters();
+            clearFiltersButton.Click += (_, _) => ClearFilters();
+            toolTip.SetToolTip(importButton, "Import every selected part into the viewer");
+            toolTip.SetToolTip(columnsButton, "Choose the columns displayed in the parts table");
+            toolTip.SetToolTip(bestFitButton, "Size every column to fit its heading and loaded values");
+            toolTip.SetToolTip(clearFiltersButton, "Clear every column filter");
             commandStrip.Controls.Add(importButton);
             commandStrip.Controls.Add(CreateCommandSeparator());
             commandStrip.Controls.Add(columnsButton);
             commandStrip.Controls.Add(bestFitButton);
             commandStrip.Controls.Add(CreateCommandSeparator());
-            commandStrip.Controls.Add(clearButton);
+            commandStrip.Controls.Add(clearFiltersButton);
 
             columnsMenu = new ContextMenuStrip { ShowImageMargin = false };
             columnsButton.Click += (_, _) => columnsMenu.Show(columnsButton, new Point(0, columnsButton.Height));
 
-            bannerLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 4, 12, 4) };
+            bannerLabel = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 4, 12, 4),
+                AutoEllipsis = false,
+                UseMnemonic = false
+            };
             bannerPanel = new Panel { Dock = DockStyle.Top, Height = 32, Visible = false };
             bannerPanel.Controls.Add(bannerLabel);
             bannerTimer = new System.Windows.Forms.Timer { Interval = 2800 };
@@ -175,7 +197,7 @@ namespace DSTVER.UI.Forms
             filterPanel.Resize += (_, _) => SynchronizeFilterLayout(force: true);
             filterLayoutTimer = new System.Windows.Forms.Timer { Interval = 50 };
             filterLayoutTimer.Tick += (_, _) => SynchronizeFilterLayout();
-            partsGridView = new AntdUI.Table
+            partsGridView = new RangeSelectableTable
             {
                 Dock = DockStyle.Fill,
                 MultipleRows = true,
@@ -189,9 +211,13 @@ namespace DSTVER.UI.Forms
                 FocusNavigationAutoSelectRow = true
             };
             partsGridView.ScrollBar.ValueXChanged += (_, _) => SynchronizeFilterLayout(force: true);
+            partsGridView.ScrollBar.ValueYChanged += (_, _) => PartsGridView_VerticalScrollChanged();
             partsGridView.DoubleClick += PartsGridView_DoubleClick;
+            partsGridView.MouseDown += PartsGridView_MouseDown;
+            partsGridView.MouseMove += PartsGridView_MouseMove;
             partsGridView.MouseUp += (_, _) =>
             {
+                ResetDragSelection();
                 SynchronizeFilterLayout(force: true);
                 if (!suppressGridStatePersistence) SaveColumnSettings();
             };
@@ -206,7 +232,9 @@ namespace DSTVER.UI.Forms
                 Dock = DockStyle.Fill,
                 Text = "Total parts: 0    Showing: 0",
                 TextAlign = ContentAlignment.MiddleLeft,
-                Margin = Padding.Empty
+                Margin = Padding.Empty,
+                AutoEllipsis = false,
+                UseMnemonic = false
             };
             footerSelectionLabel = new Label
             {
@@ -214,7 +242,9 @@ namespace DSTVER.UI.Forms
                 Dock = DockStyle.Fill,
                 Text = "Selected: 0",
                 TextAlign = ContentAlignment.MiddleRight,
-                Margin = Padding.Empty
+                Margin = Padding.Empty,
+                AutoEllipsis = false,
+                UseMnemonic = false
             };
             var footerLayout = new TableLayoutPanel
             {
@@ -257,9 +287,15 @@ namespace DSTVER.UI.Forms
             LoadParts();
             Shown += (_, _) =>
             {
+                // Re-measure after the native handle has its actual monitor DPI.
+                ApplyStyling();
                 SynchronizeFilterLayout(force: true);
                 filterLayoutTimer.Start();
             };
+            Resize += (_, _) => ApplyResponsiveLayout(
+                ThemeManager.GetContext(appSettings),
+                ensureHeaders: false);
+            DpiChanged += (_, _) => ApplyStyling();
             FormClosing += PartsListForm_FormClosing;
         }
 
@@ -472,7 +508,13 @@ namespace DSTVER.UI.Forms
                     SetColumnWidth(column, width);
                 }
 
-                PartsListViewLogic.ResetCachedColumnWidths(partsGridView);
+                PartsListViewLogic.ResetCachedColumnWidths(
+                    partsGridView,
+                    static message =>
+                    {
+                        System.Diagnostics.Debug.WriteLine(message);
+                        OverlayDebugLogger.Write(message);
+                    });
                 partsGridView.LoadLayout();
                 partsGridView.Refresh();
                 SynchronizeFilterLayout(force: true);
@@ -653,6 +695,97 @@ namespace DSTVER.UI.Forms
             Close();
         }
 
+        private void PartsGridView_MouseDown(object? sender, MouseEventArgs e)
+        {
+            ResetDragSelection();
+            if (e.Button != MouseButtons.Left || ModifierKeys != Keys.None) return;
+
+            int row = HitTestPartsGridRow(e.Location);
+            if (row <= 0) return;
+
+            dragSelectionAnchorRow = row;
+            dragSelectionLastRow = row;
+            dragSelectionPointer = e.Location;
+            dragSelectionPointerTracked = true;
+            partsGridView.RangeSelectionActive = true;
+        }
+
+        private void PartsGridView_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if (dragSelectionAnchorRow <= 0) return;
+            if ((e.Button & MouseButtons.Left) == 0)
+            {
+                ResetDragSelection();
+                return;
+            }
+
+            dragSelectionPointer = e.Location;
+            dragSelectionPointerTracked = true;
+            UpdateDragSelectionAt(e.Location);
+        }
+
+        private void PartsGridView_VerticalScrollChanged()
+        {
+            if (dragSelectionAnchorRow <= 0 || !dragSelectionPointerTracked) return;
+            if ((Control.MouseButtons & MouseButtons.Left) == 0)
+            {
+                ResetDragSelection();
+                return;
+            }
+
+            // Mouse-wheel/touchpad scrolling can move rows while the pointer is
+            // stationary, so no MouseMove is guaranteed. Re-evaluate the same
+            // client point whenever the table's vertical viewport changes.
+            UpdateDragSelectionAt(dragSelectionPointer);
+        }
+
+        private void UpdateDragSelectionAt(Point location)
+        {
+            int row = HitTestPartsGridRow(location);
+            if (row <= 0 || row == dragSelectionLastRow) return;
+
+            int[] selection = PartsListViewLogic.BuildOneBasedDragRange(
+                dragSelectionAnchorRow,
+                row,
+                visibleRows.Count);
+            if (selection.Length == 0) return;
+
+            partsGridView.SelectedIndexs = selection;
+            partsGridView.RangeSelectionCommitted = true;
+            dragSelectionLastRow = row;
+        }
+
+        private int HitTestPartsGridRow(Point location)
+        {
+            if (!partsGridView.ClientRectangle.Contains(location)) return -1;
+            if (partsGridView.ScrollBar.ShowY &&
+                location.X >= partsGridView.ClientSize.Width - partsGridView.ScrollBar.SIZE) return -1;
+            if (partsGridView.ScrollBar.ShowX &&
+                location.Y >= partsGridView.ClientSize.Height - partsGridView.ScrollBar.SIZE) return -1;
+
+            Rectangle fixedHeader = partsGridView.CellRectangle(0, 0);
+            if (PartsListViewLogic.IsWithinFixedHeader(location.Y, fixedHeader)) return -1;
+
+            // AntdUI 2.4.3 reports CellRectangle in stable content coordinates.
+            // Account for the current viewport on every hit test; this matters
+            // both after scrolling and while a drag remains active during scroll.
+            return PartsListViewLogic.HitTestVerticallyScrolledRow(
+                location.Y,
+                partsGridView.ScrollBar.ValueY,
+                visibleRows.Count,
+                row => partsGridView.CellRectangle(row, 0));
+        }
+
+        private void ResetDragSelection()
+        {
+            dragSelectionAnchorRow = -1;
+            dragSelectionLastRow = -1;
+            dragSelectionPointer = Point.Empty;
+            dragSelectionPointerTracked = false;
+            partsGridView.RangeSelectionActive = false;
+            partsGridView.RangeSelectionCommitted = false;
+        }
+
         private void SaveColumnVisibilitySettings()
         {
             SettingsManager.SaveDialogSettings(
@@ -730,6 +863,7 @@ namespace DSTVER.UI.Forms
 
         private void PartsListForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
+            bannerTimer.Stop();
             filterLayoutTimer.Stop();
             Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             SettingsManager.SaveDialogIntSettings("PartsListForm:main", new Dictionary<string, int>
@@ -745,12 +879,29 @@ namespace DSTVER.UI.Forms
             SaveFilterState();
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                bannerTimer.Stop();
+                filterLayoutTimer.Stop();
+                bannerTimer.Dispose();
+                filterLayoutTimer.Dispose();
+                columnsMenu.Dispose();
+                toolTip.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
         private void ShowBanner(string message, bool isError)
         {
             bannerLabel.Text = $"{(isError ? "!" : "✓")}  {message}";
             bannerPanel.BackColor = isError ? palette.DangerBackground : palette.SuccessBackground;
             bannerLabel.ForeColor = isError ? palette.Danger : palette.Success;
             bannerPanel.Visible = true;
+            toolTip.SetToolTip(bannerLabel, bannerLabel.Text);
+            UpdateBannerHeight(ThemeManager.GetContext(appSettings));
             bannerTimer.Stop();
             bannerTimer.Start();
         }
@@ -778,16 +929,18 @@ namespace DSTVER.UI.Forms
             partsGridView.RowSelectedFore = palette.TextPrimary;
             partsGridView.CellFocusedBg = palette.Selection;
             partsGridView.CellFocusedBorder = palette.Focus;
-            int textHeight = TextRenderer.MeasureText(
-                "Ag",
-                theme.CreateFont(),
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            int textHeight = Math.Max(
+                partsGridView.Font.Height,
+                TextRenderer.MeasureText(
+                    "Ag",
+                    partsGridView.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
             int rowHeight = Math.Max(
-                theme.Compact ? palette.CompactRowHeight : palette.RowHeight,
-                textHeight + (theme.Compact ? 6 : 10));
+                ScaleLogical(theme.Compact ? palette.CompactRowHeight : palette.RowHeight),
+                textHeight + ScaleLogical(theme.Compact ? 6 : 10));
             partsGridView.RowHeight = rowHeight;
-            partsGridView.RowHeightHeader = rowHeight + (theme.Compact ? 6 : 8);
+            partsGridView.RowHeightHeader = rowHeight + ScaleLogical(theme.Compact ? 6 : 8);
             UiStyler.ApplyToolStripTheme(columnsMenu, palette, theme.Compact);
 
             partsPathBar.BackColor = palette.Chrome;
@@ -797,8 +950,14 @@ namespace DSTVER.UI.Forms
             partsPathInput.BorderHover = palette.Hover;
             partsPathInput.BorderActive = palette.Focus;
             partsPathInput.Radius = theme.Compact ? 4 : 6;
-            ApplyPartsButtonIcon(browsePartsPathButton, "open-file", theme, alwaysShowSimplified: true);
-            browsePartsPathButton.IconRatio = 0.65f;
+            bool browseHasIcon = BrandIconProvider.ApplyCommandIcon(
+                browsePartsPathButton,
+                "open-file",
+                palette,
+                appSettings.CommandIconDisplay,
+                textHeight);
+            browsePartsPathButton.Text = browseHasIcon ? string.Empty : "Browse";
+            browsePartsPathButton.IconPosition = AntdUI.TAlignMini.Left;
             ApplyButtonTheme(browsePartsPathButton, theme);
             ApplyButtonTheme(refreshButton, theme);
             footerPanel.BackColor = palette.Chrome;
@@ -807,12 +966,7 @@ namespace DSTVER.UI.Forms
             footerSummaryLabel.ForeColor = palette.TextMuted;
             footerSelectionLabel.ForeColor = palette.TextMuted;
 
-            ApplyPartsButtonIcon(refreshButton, "reload-reprocess", theme);
-            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
-            {
-                ApplyButtonTheme(button, theme);
-                ApplyPartsButtonIcon(button, GetPartsButtonIconId(button.Text), theme);
-            }
+            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>()) ApplyButtonTheme(button, theme);
             foreach (AntdUI.Input input in filterControls.Values)
             {
                 input.Height = Math.Max(34, textHeight + 14);
@@ -823,66 +977,183 @@ namespace DSTVER.UI.Forms
                 input.BorderActive = palette.Focus;
                 input.Radius = theme.Compact ? 4 : 6;
             }
-            int controlHeight = Math.Max(36, textHeight + 14);
-            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
-            {
-                int iconAllowance = button.Icon is not null || !string.IsNullOrWhiteSpace(button.IconSvg)
-                    ? 54
-                    : 28;
-                int width = Math.Max(
-                    124,
-                    TextRenderer.MeasureText(button.Text, button.Font).Width + iconAllowance);
-                button.Size = new Size(width, controlHeight);
-            }
-            commandStrip.Height = controlHeight + 20;
-            foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
-                separator.Height = Math.Max(20, controlHeight - 8);
-            partsPathBar.Height = controlHeight + 18;
-            partsPathInput.Height = controlHeight;
-            browsePartsPathButton.Size = new Size(controlHeight, controlHeight);
-            refreshButton.Height = controlHeight;
-            refreshButton.Width = Math.Max(104, TextRenderer.MeasureText(refreshButton.Text, refreshButton.Font).Width + 28);
-            footerPanel.Height = Math.Max(theme.Compact ? 28 : 32, textHeight + 8);
-            filterPanel.Height = Math.Max(controlHeight, filterControls.Values.DefaultIfEmpty().Max(input => input?.Height ?? 0)) + 16;
-            EnsureHeadersFit();
+            ApplyResponsiveLayout(theme, ensureHeaders: true, browseHasIcon);
         }
 
-        private void ApplyPartsButtonIcon(
-            AntdUI.Button button,
-            string? iconId,
+        private void ApplyResponsiveLayout(
             ThemeContext theme,
-            bool alwaysShowSimplified = false)
+            bool ensureHeaders,
+            bool? browseHasIconOverride = null)
         {
-            bool full = string.Equals(
-                appSettings.ButtonIconMode,
-                "Full",
-                StringComparison.OrdinalIgnoreCase);
-            button.Icon = null;
-            button.IconSvg = null;
-            if (string.IsNullOrWhiteSpace(iconId) || (!full && !alwaysShowSimplified))
-            {
-                return;
-            }
+            if (updatingResponsiveLayout || IsDisposed) return;
 
-            Image? fullIcon = full
-                ? BrandIconProvider.GetRibbonIcon(iconId, theme.Palette)
-                : null;
-            button.Icon = fullIcon;
-            button.IconSvg = full && fullIcon is not null
-                ? null
-                : FluentIconCatalog.Get(iconId, theme.Palette.TextPrimary);
-            button.IconPosition = AntdUI.TAlignMini.Left;
-            button.IconSize = new Size(20, 20);
+            updatingResponsiveLayout = true;
+            try
+            {
+                int textHeight = Math.Max(
+                    Font.Height,
+                    TextRenderer.MeasureText(
+                        "Ag",
+                        Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height);
+                int controlVerticalInset = ScaleLogical(theme.Compact ? 5 : 7);
+                int controlHeight = UiLayoutMetrics.CalculateTextControlHeight(
+                    textHeight,
+                    controlVerticalInset,
+                    ScaleLogical(theme.Compact ? 34 : 38));
+                int horizontalInset = ScaleLogical(theme.Compact ? 12 : 14);
+                int commandGap = ScaleLogical(theme.Compact ? 6 : 8);
+                int stripHorizontalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                int stripVerticalPadding = ScaleLogical(theme.Compact ? 5 : 7);
+                commandStrip.Padding = new Padding(
+                    stripHorizontalPadding,
+                    stripVerticalPadding,
+                    stripHorizontalPadding,
+                    stripVerticalPadding);
+
+                foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
+                {
+                    Size measured = TextRenderer.MeasureText(
+                        string.IsNullOrWhiteSpace(button.Text) ? " " : button.Text,
+                        button.Font,
+                        Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    int width = UiLayoutMetrics.CalculateTextControlWidth(
+                        measured.Width,
+                        horizontalInset * 2,
+                        2,
+                        ScaleLogical(theme.Compact ? 108 : 124));
+                    button.AutoEllipsis = false;
+                    button.MinimumSize = new Size(width, controlHeight);
+                    button.Size = button.MinimumSize;
+                    button.Margin = new Padding(0, 0, commandGap, 0);
+                }
+
+                foreach (Panel separator in commandStrip.Controls.OfType<Panel>())
+                {
+                    separator.Height = Math.Max(ScaleLogical(20), controlHeight - ScaleLogical(8));
+                    VerticalCenterInsets center = UiLayoutMetrics.CalculateVerticalCenterInsets(
+                        controlHeight,
+                        separator.Height);
+                    separator.Margin = new Padding(
+                        ScaleLogical(4),
+                        center.Top,
+                        ScaleLogical(12),
+                        center.Bottom);
+                }
+
+                int occupiedStripWidth = commandStrip.Controls.Cast<Control>()
+                    .Sum(control => control.Width + control.Margin.Horizontal) +
+                    commandStrip.Padding.Horizontal;
+                bool needsHorizontalScroll = occupiedStripWidth > Math.Max(1, ClientSize.Width);
+                commandStrip.Height = controlHeight + commandStrip.Padding.Vertical +
+                    (needsHorizontalScroll ? SystemInformation.HorizontalScrollBarHeight : 0);
+
+                int browseIconPixels = browseHasIconOverride == true ||
+                    (browseHasIconOverride is null && browsePartsPathButton.Icon is not null)
+                        ? browsePartsPathButton.IconSize.Height
+                        : 0;
+                int pathControlHeight = Math.Max(
+                    controlHeight,
+                    browseIconPixels + ScaleLogical(theme.Compact ? 8 : 10));
+                int pathHorizontalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                int pathVerticalPadding = ScaleLogical(theme.Compact ? 6 : 8);
+                partsPathBar.Padding = new Padding(
+                    pathHorizontalPadding,
+                    pathVerticalPadding,
+                    pathHorizontalPadding,
+                    pathVerticalPadding);
+                partsPathBar.Height = pathControlHeight + partsPathBar.Padding.Vertical;
+                partsPathInput.Height = pathControlHeight;
+                partsPathInput.Margin = new Padding(0, 0, commandGap, 0);
+                Label? pathLabel = partsPathBar.Controls.OfType<Label>().FirstOrDefault();
+                if (pathLabel is not null)
+                {
+                    pathLabel.MinimumSize = new Size(0, textHeight);
+                    pathLabel.Margin = new Padding(0, 0, ScaleLogical(12), 0);
+                }
+
+                int browseWidth = browseIconPixels > 0
+                    ? Math.Max(pathControlHeight, browseIconPixels + (horizontalInset * 2))
+                    : UiLayoutMetrics.CalculateTextControlWidth(
+                        MeasureSingleLineWidth(browsePartsPathButton.Text, browsePartsPathButton.Font),
+                        horizontalInset * 2,
+                        2,
+                        ScaleLogical(88));
+                browsePartsPathButton.Margin = new Padding(0, 0, commandGap, 0);
+                browsePartsPathButton.MinimumSize = new Size(browseWidth, pathControlHeight);
+                browsePartsPathButton.Size = browsePartsPathButton.MinimumSize;
+                partsPathBar.ColumnStyles[2].Width = browseWidth + browsePartsPathButton.Margin.Horizontal;
+
+                int refreshWidth = UiLayoutMetrics.CalculateTextControlWidth(
+                    MeasureSingleLineWidth(refreshButton.Text, refreshButton.Font),
+                    horizontalInset * 2,
+                    2,
+                    ScaleLogical(104));
+                refreshButton.MinimumSize = new Size(refreshWidth, pathControlHeight);
+                refreshButton.Size = refreshButton.MinimumSize;
+
+                foreach (AntdUI.Input input in filterControls.Values)
+                {
+                    input.Height = controlHeight;
+                }
+                filterPanel.Height = controlHeight + (ScaleLogical(theme.Compact ? 6 : 8) * 2);
+
+                int footerVerticalPadding = ScaleLogical(theme.Compact ? 3 : 4);
+                int footerHorizontalPadding = ScaleLogical(theme.Compact ? 8 : 10);
+                footerPanel.Padding = new Padding(
+                    footerHorizontalPadding,
+                    footerVerticalPadding,
+                    footerHorizontalPadding,
+                    footerVerticalPadding);
+                footerSummaryLabel.MinimumSize = new Size(0, textHeight);
+                footerSelectionLabel.MinimumSize = new Size(0, textHeight);
+                footerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                    textHeight,
+                    footerVerticalPadding,
+                    ScaleLogical(theme.Compact ? 28 : 32));
+
+                UpdateBannerHeight(theme);
+                SynchronizeFilterLayout(force: true);
+                if (ensureHeaders) EnsureHeadersFit();
+            }
+            finally
+            {
+                updatingResponsiveLayout = false;
+            }
         }
 
-        private static string? GetPartsButtonIconId(string? text) => text switch
+        private void UpdateBannerHeight(ThemeContext theme)
         {
-            "Import selected" => "open-file",
-            "Columns" => "parts-list",
-            "Use Best Fit" => "reset-view",
-            "Clear filters" => "clear-all",
-            _ => null
-        };
+            int horizontalPadding = ScaleLogical(theme.Compact ? 10 : 12);
+            int verticalPadding = ScaleLogical(theme.Compact ? 4 : 6);
+            bannerLabel.Padding = new Padding(
+                horizontalPadding,
+                verticalPadding,
+                horizontalPadding,
+                verticalPadding);
+            int availableTextWidth = Math.Max(1, ClientSize.Width - bannerLabel.Padding.Horizontal);
+            Size measured = TextRenderer.MeasureText(
+                string.IsNullOrEmpty(bannerLabel.Text) ? " " : bannerLabel.Text,
+                bannerLabel.Font,
+                new Size(availableTextWidth, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            bannerPanel.Height = UiLayoutMetrics.CalculateTextControlHeight(
+                Math.Max(measured.Height, bannerLabel.Font.Height),
+                verticalPadding,
+                ScaleLogical(theme.Compact ? 30 : 34));
+        }
+
+        private static int MeasureSingleLineWidth(string? text, Font font) => TextRenderer.MeasureText(
+            string.IsNullOrWhiteSpace(text) ? " " : text,
+            font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
+
+        private int ScaleLogical(int value) => Math.Max(
+            1,
+            (int)Math.Ceiling(value * Math.Max(96, DeviceDpi) / 96f));
 
         private static void ApplyButtonTheme(AntdUI.Button button, ThemeContext theme)
         {
@@ -900,9 +1171,12 @@ namespace DSTVER.UI.Forms
         private static AntdUI.Button CreateCommandButton(string text, bool primary = false) => new()
         {
             Text = text,
+            AccessibleName = text,
+            AccessibleRole = AccessibleRole.PushButton,
             Size = new Size(124, 36),
             Margin = new Padding(0, 0, 8, 0),
             Radius = 6,
+            AutoEllipsis = false,
             Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default
         };
 
@@ -924,6 +1198,34 @@ namespace DSTVER.UI.Forms
             width = Math.Min(width, area.Width);
             height = Math.Min(height, area.Height);
             return new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
+        }
+
+        private sealed class RangeSelectableTable : AntdUI.Table
+        {
+            public bool RangeSelectionActive { get; set; }
+            public bool RangeSelectionCommitted { get; set; }
+
+            protected override bool OnTouchMove(int x, int y) =>
+                RangeSelectionActive || base.OnTouchMove(x, y);
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                // AntdUI performs its native click selection during mouse-up. Preserve a range
+                // already committed by our mouse-move adapter so that native click handling
+                // cannot collapse the drag back to one row. A click with no drag remains native.
+                int[]? committedRange = PartsListViewLogic.CaptureCommittedDragRange(
+                    e.Button == MouseButtons.Left,
+                    RangeSelectionActive,
+                    RangeSelectionCommitted,
+                    SelectedIndexs);
+
+                base.OnMouseUp(e);
+
+                if (committedRange is { Length: > 0 })
+                {
+                    SelectedIndexs = committedRange;
+                }
+            }
         }
 
         private sealed class PartRow
