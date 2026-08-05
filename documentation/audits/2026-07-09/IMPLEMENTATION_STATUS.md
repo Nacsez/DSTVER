@@ -1,6 +1,6 @@
 # QA Audit Implementation Status
 
-Last updated: 2026-08-04
+Last updated: 2026-08-05
 
 This is the live gate ledger for the QA migration. A capability remains blocked until
 all evidence in its gate is green; code presence alone is not certification.
@@ -14,19 +14,22 @@ all evidence in its gate is green; code presence alone is not certification.
 | 2. Semantics and topology | In progress | Lossless lexer/parser modes and named dialect attribution; typed hole/contour source semantics; every manufacturing row typed or source-linked blocked; double immutable topology, stable IDs/provenance, 0.05 mm tolerance context, corruption validator, managed-kernel ADR | Profile-specific face frames and canonical topology consumers are not connected; unsupported standard diagrams remain blocking |
 | 3. Canonical B | In progress | Managed canonical B stock plus a narrow rectangular line-only AK subset; deterministic identity, topology validation, owned edges, and display routing; physical staged TopPlate countersink in the validated display-solid path with real-fixture topology and consumer evidence | Remaining canonical BO/IK/SC/preparation cells, broader fixture dimensions, and canonical performance evidence |
 | 4. I/L and semantic presentation | In progress | Topology-faithful I-section display solid; face-integrated BO/AK/IK paths; bounded semantic contours; separate geometry/text marking layers; lightweight inspection/orientation shaders; runtime help table generated from the capability registry | Exact I-section root radii, depth-lofted preparations, closed canonical I/L operations, and remaining face-frame ownership |
-| 5. Camera/STL/release | In progress | Bounds-aware camera; one Reset View and one Overlays control; selection-independent keyed detailed processing and CPU render packing; nominal-first display; per-loaded-part retained results plus bounded secondary LRU; topology-gated Validated STL and Faceted STEP as reasonable display/visualization approximations; current FreeCAD/CuraEngine evidence; atomic settings/export writes; beta.4 offline installer smoke | Manual GL/DPI/font/batch-interaction matrix, resolved Cura printer-profile/layer review, accessibility, connected dependency audit, signing, and publication sign-off |
+| 5. Camera/STL/release | In progress | Bounds-aware camera; one Reset View; four surface modes independent from contour Overlays and invariant markings; scroll-stable Parts List range selection; selection-independent keyed detailed processing and CPU render packing; nominal-first display; per-loaded-part retained results plus bounded secondary LRU; topology-gated Validated STL and Faceted STEP as reasonable display/visualization approximations; current FreeCAD/CuraEngine evidence; atomic settings/export writes; beta.5 offline installer smoke | Manual GL/DPI/font/batch-interaction matrix, resolved Cura printer-profile/layer review, accessibility, connected dependency audit, signing, and publication sign-off |
 
 ## Current release-candidate evidence
 
-- Integration branch: `integration/beta2-icons`; beta.4 package source is clean commit
-  `e547e7cbd00d7053a17aee864a9037bb687bc823`.
-- Beta.4 release evidence:
-  `artifacts/release/DSTVER-0.1.0-beta.4-win-x64-20260804-232649-328/`; pinned .NET 8.0.422,
-  locked offline restore, zero-warning/zero-error build, 479/479 redistributable tests,
-  source and self-contained startup smokes, a 532-file payload gate, and disposable Inno
-  install/start/uninstall. The separate local-fixture slice passed 75/75, and 21 concurrency
-  regressions passed ten consecutive runs. NuGet's advisory endpoint was unreachable, so the
-  candidate records the documented offline-audit exception and is not publication evidence.
+- Integration branch: `integration/beta2-icons`; beta.5 package source is clean commit
+  `5bb71be639314d0c0548f4b35e4bfe9b4b12dde7`.
+- Beta.5 release evidence:
+  `artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/`; pinned .NET 8.0.422,
+  locked offline restore, zero-warning/zero-error build, 528/528 redistributable tests,
+  source and self-contained startup smokes, a 534-file payload/legal/Help/icon gate, and
+  disposable Inno install/start/uninstall with registry/Start Menu cleanup. The separate final
+  local-fixture slice passed 79/79 and the focused render/settings/Parts/UI gate passed 141/141.
+  NuGet auditing was intentionally skipped under the isolated-network boundary, so the candidate
+  records the documented offline-audit exception and is not publication evidence. Exact package
+  hashes and manual gates are in
+  `documentation/validation/2026-08-05-beta5-render-parts-installer-validation.md`.
 - Connected Release evidence:
   `artifacts/validation/20260725-112726-075-p12192-d67cfe79/`; pinned .NET 8.0.422,
   connected NuGet audit enabled, locked restore, zero-warning/zero-error build, 403/403 tests,
@@ -44,9 +47,10 @@ all evidence in its gate is green; code presence alone is not certification.
 - Opt-in file diagnostics work in Release with `DSTVER_OVERLAY_DEBUG=1`; geometry timings,
   cancellation, cache hits/evictions, stale publication, CPU packing, mesh counts, and GL upload
   duration use the same file-backed diagnostic stream.
-- Inspection Shaded, Neutral Flat, Face Orientation, and Inspection Bands use inexpensive
-  normal-based presentation. Semantic contours, geometry markings, and text markings have
-  separate theme-aware colors and grazing-angle depth bias.
+- Translucent Blue, Light Grey, Colored Faces, and Metal Material are orthogonal surface modes.
+  Overlays independently gates yellow/blue contour evidence, while geometry and text markings
+  remain visible in all eight state combinations. Their GL passes retain separate theme-aware
+  colors and grazing-angle depth bias.
 - Current consumer artifacts:
   `20260725-export-consumers-r5`, `20260725-heb400-consumers-r9`, and
   `20260725-topplate-countersink-consumers-r1`. FreeCAD recognizes their STEP/STL outputs as

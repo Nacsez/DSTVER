@@ -71,23 +71,23 @@ zero-warning/zero-error Release build, 403 of 403 tests, a verified 5.06-second 
 startup smoke, and a total bounded duration of 173.49 seconds.
 
 The latest release-candidate run is
-`artifacts/release/DSTVER-0.1.0-beta.4-win-x64-20260804-232649-328/`. Its validation summary
-records a locked restore, zero-warning/zero-error Release build, 479 of 479 redistributable
-tests, and a verified five-second source startup. Payload validation then checked 532 files,
-the self-contained executable started for five seconds, and the Inno package passed a real
-install/start/uninstall smoke cycle. NuGet's advisory endpoint was unreachable during the
-connected retry, so this candidate explicitly records `nuGetAuditEnabled: false`; the
-2026-07-25 evidence above remains the latest connected dependency audit. Exact beta.4 scope,
-additional 75/75 local-fixture result, hashes, and remaining manual checks are recorded in
-[`validation/2026-08-04-beta4-responsive-processing-installer-validation.md`](validation/2026-08-04-beta4-responsive-processing-installer-validation.md).
+`artifacts/release/DSTVER-0.1.0-beta.5-win-x64-20260805-011301-487/`, built from clean commit
+`5bb71be639314d0c0548f4b35e4bfe9b4b12dde7`. Its validation summary records a locked restore,
+zero-warning/zero-error Release build, 528 of 528 redistributable tests, and a verified
+five-second source startup. Payload validation checked 534 self-contained files and their legal,
+icon, Help, native-library, and SHA-256 manifests; the published application started; and the
+Inno package passed a real install/start/uninstall smoke cycle with registry and Start Menu
+cleanup. This isolated candidate records `nuGetAuditEnabled: false`; the 2026-07-25 evidence
+above remains the latest connected dependency audit. Exact beta.5 history, render/Overlay and
+Parts List contracts, hashes, and remaining visual/gesture checks are recorded in
+[`validation/2026-08-05-beta5-render-parts-installer-validation.md`](validation/2026-08-05-beta5-render-parts-installer-validation.md).
 
-The latest post-beta.4 local regression run is
-`artifacts/validation/20260805-001713-219-p41816-7fa8b095/`. It passed all 79 local-fixture
-tests after the complete 500-test redistributable slice and a 35-test focused contour,
-text-marking, Help, and render-buffer gate. Each runner invocation also repeated the locked
-restore, zero-warning/zero-error Release build, and verified startup smoke. Exact history
-evidence, affected fixtures, the deliberate remote-isolation boundary, and remaining viewport
-checks are recorded in
+The final beta.5 local-fixture run is
+`artifacts/validation/20260805-010938-490-p34020-52752468/`. It passed all 79 local-fixture
+tests after the complete 528-test redistributable slice and a 141-test focused interaction gate.
+Each runner invocation repeated the locked restore, zero-warning/zero-error Release build, and
+verified startup smoke. The prior selective history recovery and affected fixture hashes remain
+documented in
 [`validation/2026-08-05-local-regression-recovery.md`](validation/2026-08-05-local-regression-recovery.md).
 
 The failure-evidence self-test also passed. Its retained local summary is
