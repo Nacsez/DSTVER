@@ -1,3 +1,5 @@
+using DSTVER.Core.Rendering;
+
 namespace DSTVER.Infrastructure.Settings
 {
     public class AppSettings
@@ -8,6 +10,8 @@ namespace DSTVER.Infrastructure.Settings
 
         public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
+        public string StlPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        public string StepPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public bool ReverseScrollWheel { get; set; } = false;
         public bool ProcessAllPartsOnImport { get; set; } = false;
 
@@ -27,6 +31,9 @@ namespace DSTVER.Infrastructure.Settings
         public int FeatureArcSegments { get; set; } = 24;
         public string ViewRenderMode { get; set; } = "TranslucentBlue";
         public bool ShowOverlayLines { get; set; } = true;
+        public string RenderCubeMode { get; set; } =
+            OrientationWidgetPresentation.ClassicSettingValue;
+        public bool ShowFace { get; set; } = false;
 
         public int FontSize { get; set; } = DefaultFontSize;
     }

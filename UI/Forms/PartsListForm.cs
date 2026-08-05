@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DSTVER.Core.Diagnostics;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
@@ -507,6 +508,13 @@ namespace DSTVER.UI.Forms
                     SetColumnWidth(column, width);
                 }
 
+                PartsListViewLogic.ResetCachedColumnWidths(
+                    partsGridView,
+                    static message =>
+                    {
+                        System.Diagnostics.Debug.WriteLine(message);
+                        OverlayDebugLogger.Write(message);
+                    });
                 partsGridView.LoadLayout();
                 partsGridView.Refresh();
                 SynchronizeFilterLayout(force: true);

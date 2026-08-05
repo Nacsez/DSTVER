@@ -117,6 +117,8 @@ namespace DSTVER.UI.Forms
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
             InitializeCommands();
+            InitializeProjectExplorerInteractions();
+            InitializeViewportContextMenu();
             BuildCommandStrip();
             NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyAppTheme);
         }

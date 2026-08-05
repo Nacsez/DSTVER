@@ -48,7 +48,7 @@ public sealed class ReleaseConfigurationTests
         string version =
             $"{project.Descendants("VersionPrefix").Single().Value}-" +
             project.Descendants("VersionSuffix").Single().Value;
-        Assert.Equal("0.1.0-beta.5", version);
+        Assert.Equal("0.1.0-beta.6", version);
 
         string[] versionedFiles =
         [
@@ -67,6 +67,7 @@ public sealed class ReleaseConfigurationTests
             Assert.DoesNotContain("0.1.0-beta.2", content, StringComparison.Ordinal);
             Assert.DoesNotContain("0.1.0-beta.3", content, StringComparison.Ordinal);
             Assert.DoesNotContain("0.1.0-beta.4", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.1.0-beta.5", content, StringComparison.Ordinal);
         }
     }
 }

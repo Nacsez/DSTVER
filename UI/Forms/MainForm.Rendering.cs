@@ -150,7 +150,16 @@ namespace DSTVER.UI.Forms
         private void glControl_MouseDown(object sender, MouseEventArgs e)
         {
             lastPointerPosition = e.Location;
-            if (e.Button == MouseButtons.Left && glControl.Width > 0 && glControl.Height > 0)
+            if (e.Button == MouseButtons.Right)
+            {
+                BeginViewportRightPointer(e.Location);
+            }
+
+            if (e.Button == MouseButtons.Left &&
+                glControl.Width > 0 &&
+                glControl.Height > 0 &&
+                OrientationWidgetPresentation.SupportsFacePicking(
+                    GetOrientationWidgetMode()))
             {
                 NumericsVector2 point = new(e.X, e.Y);
                 CanonicalCameraView? target = OrientationCubeInteraction.HitTest(
@@ -182,6 +191,12 @@ namespace DSTVER.UI.Forms
             }
             else if ((e.Button & (MouseButtons.Right | MouseButtons.Middle)) != MouseButtons.None)
             {
+                if ((e.Button & MouseButtons.Right) != MouseButtons.None &&
+                    !TrackViewportRightPointer(e.Location))
+                {
+                    return;
+                }
+
                 NumericsVector2 delta = PointerDelta(e.Location);
                 lastPointerPosition = e.Location;
                 ApplyCameraUpdate(cameraNavigation.Pan(
@@ -291,25 +306,44 @@ namespace DSTVER.UI.Forms
             int cubeY = glControl.Height - (int)(cubeViewport.Y + cubeViewport.Height);
             int cubeWidth = (int)cubeViewport.Width;
             int cubeHeight = (int)cubeViewport.Height;
-            GL.Viewport(cubeX, cubeY, cubeWidth, cubeHeight);
-            GL.Clear(ClearBufferMask.DepthBufferBit);
+            try
+            {
+                GL.Viewport(cubeX, cubeY, cubeWidth, cubeHeight);
+                GL.Clear(ClearBufferMask.DepthBufferBit);
 
-            NumericsVector3 cubeEye = -cameraState.Orientation.Forward * OrientationCubeInteraction.CubeCameraDistance;
-            Matrix4 viewCube = Matrix4.LookAt(
-                ToOpenTk(cubeEye),
-                Vector3.Zero,
-                ToOpenTk(cameraState.Orientation.Up));
-            Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(45f), 1f, 0.1f, 100f);
-            Matrix4 mvpCube = Matrix4.CreateScale(OrientationCubeInteraction.CubeScale) * viewCube * projCube;
-            GL.UniformMatrix4(mvpUniformLocation, false, ref mvpCube);
-            GL.Uniform1(renderModeUniformLocation, 0);
-            GL.Uniform1(useForcedColorUniformLocation, 0);
-            GL.Uniform1(baseAlphaUniformLocation, 1f);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0f);
-            renderCube.Draw();
-            GL.BindVertexArray(0);
-            GL.UseProgram(0);
-            GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+                NumericsVector3 cubeEye = -cameraState.Orientation.Forward * OrientationCubeInteraction.CubeCameraDistance;
+                Matrix4 viewCube = Matrix4.LookAt(
+                    ToOpenTk(cubeEye),
+                    Vector3.Zero,
+                    ToOpenTk(cameraState.Orientation.Up));
+                Matrix4 projCube = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(45f), 1f, 0.1f, 100f);
+                Matrix4 mvpCube = Matrix4.CreateScale(OrientationCubeInteraction.CubeScale) * viewCube * projCube;
+                GL.UniformMatrix4(mvpUniformLocation, false, ref mvpCube);
+                GL.ColorMask(true, true, true, true);
+                GL.Enable(EnableCap.DepthTest);
+                GL.DepthFunc(DepthFunction.Less);
+                GL.DepthMask(true);
+                GL.Disable(EnableCap.Blend);
+                GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+                GL.Uniform1(renderModeUniformLocation, 0);
+                GL.Uniform1(useForcedColorUniformLocation, 0);
+                GL.Uniform1(baseAlphaUniformLocation, 1f);
+                GL.Uniform1(clipDepthBiasUniformLocation, 0f);
+                if (GetOrientationWidgetMode() == OrientationWidgetMode.PlanarDirectionalArrows)
+                {
+                    renderCube.DrawDirectionalArrows();
+                }
+                else
+                {
+                    renderCube.Draw();
+                }
+            }
+            finally
+            {
+                GL.BindVertexArray(0);
+                GL.UseProgram(0);
+                GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+            }
             glControl.SwapBuffers();
         }
 
@@ -431,9 +465,21 @@ namespace DSTVER.UI.Forms
 
         private void glControl_MouseUp(object sender, MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Right)
+            {
+                CompleteViewportRightPointer(e.Location);
+                return;
+            }
+
             if (e.Button != MouseButtons.Left) return;
             OrientationCubePointerPress? press = orientationCubePress;
             orientationCubePress = null;
+            if (!OrientationWidgetPresentation.SupportsFacePicking(
+                    GetOrientationWidgetMode()))
+            {
+                return;
+            }
+
             if (!press.HasValue || glControl.Width <= 0 || glControl.Height <= 0) return;
 
             NumericsVector2 releasePoint = new(e.X, e.Y);
@@ -657,6 +703,13 @@ namespace DSTVER.UI.Forms
             OrientationCubeInteraction.CalculateViewport(
                 Math.Max(1, glControl.Width),
                 Math.Max(1, glControl.Height));
+
+        internal OrientationWidgetMode GetOrientationWidgetMode() =>
+            OrientationWidgetPresentation.TryParse(
+                appSettings.RenderCubeMode,
+                out OrientationWidgetMode mode)
+                ? mode
+                : OrientationWidgetPresentation.DefaultMode;
 
         private static Vector3 ToOpenTk(NumericsVector3 value) =>
             new(value.X, value.Y, value.Z);

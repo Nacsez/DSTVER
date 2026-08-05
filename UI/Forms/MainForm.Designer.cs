@@ -33,7 +33,7 @@ namespace DSTVER.UI.Forms
             splitWorkspace = new AntdUI.Splitter();
             leftPaneLayout = new TableLayoutPanel();
             projectLabel = new Label();
-            projectTreeView = new AntdUI.Tree();
+            projectTreeView = new ProjectExplorerTree();
             queueLabel = new Label();
             importQueueListBox = new AntdUI.Tree();
             splitCenterRight = new AntdUI.Splitter();
@@ -492,7 +492,7 @@ namespace DSTVER.UI.Forms
         private AntdUI.Splitter splitWorkspace;
         private TableLayoutPanel leftPaneLayout;
         private Label projectLabel;
-        private AntdUI.Tree projectTreeView;
+        private ProjectExplorerTree projectTreeView;
         private Label queueLabel;
         private AntdUI.Tree importQueueListBox;
         private AntdUI.Splitter splitCenterRight;

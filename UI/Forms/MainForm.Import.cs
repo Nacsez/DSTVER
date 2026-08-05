@@ -204,6 +204,11 @@ namespace DSTVER.UI.Forms
             }
 
             string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
+            string defaultFileName = string.IsNullOrWhiteSpace(sourceName)
+                ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
+                : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl");
+            string initialDirectory = ResolveExportDirectory(
+                isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog
             {
                 Title = $"Export {formatName} Display Model",
@@ -215,9 +220,10 @@ namespace DSTVER.UI.Forms
                 OverwritePrompt = true,
                 CheckPathExists = true,
                 RestoreDirectory = true,
-                FileName = string.IsNullOrWhiteSpace(sourceName)
-                    ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
-                    : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl")
+                InitialDirectory = initialDirectory,
+                // Keep FileName as a basename. InitialDirectory owns folder navigation;
+                // combining the two makes Windows dialogs display inconsistent paths.
+                FileName = defaultFileName
             };
             if (saveDialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -321,6 +327,95 @@ namespace DSTVER.UI.Forms
                 UseWaitCursor = false;
                 RefreshCommandStates();
             }
+        }
+
+        internal static string ResolveExportDirectory(string? configuredPath)
+        {
+            if (TryResolveExistingExportDirectory(
+                    configuredPath,
+                    "configured",
+                    out string resolvedDirectory))
+            {
+                return resolvedDirectory;
+            }
+
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (TryResolveExistingExportDirectory(
+                    documents,
+                    "Documents fallback",
+                    out resolvedDirectory))
+            {
+                return resolvedDirectory;
+            }
+
+            string currentDirectory;
+            try
+            {
+                currentDirectory = Directory.GetCurrentDirectory();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine(
+                    $"[DSTV-EXPORT-DIRECTORY-CURRENT-FAILED] " +
+                    $"Could not read the current directory; using the application directory. {ex}");
+                currentDirectory = AppContext.BaseDirectory;
+            }
+
+            if (TryResolveExistingExportDirectory(
+                    currentDirectory,
+                    "current-directory fallback",
+                    out resolvedDirectory))
+            {
+                return resolvedDirectory;
+            }
+
+            string applicationDirectory = Path.GetFullPath(AppContext.BaseDirectory);
+            Debug.WriteLine(
+                $"[DSTV-EXPORT-DIRECTORY-APPLICATION-FALLBACK] " +
+                $"Documents and current-directory fallbacks were unavailable; " +
+                $"using '{applicationDirectory}'.");
+            return applicationDirectory;
+        }
+
+        private static bool TryResolveExistingExportDirectory(
+            string? candidate,
+            string source,
+            out string resolvedDirectory)
+        {
+            resolvedDirectory = string.Empty;
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                Debug.WriteLine(
+                    $"[DSTV-EXPORT-DIRECTORY-FALLBACK] Source={source}; Reason=blank.");
+                return false;
+            }
+
+            try
+            {
+                resolvedDirectory = Path.GetFullPath(
+                    Environment.ExpandEnvironmentVariables(candidate.Trim()));
+                if (Directory.Exists(resolvedDirectory))
+                {
+                    return true;
+                }
+
+                Debug.WriteLine(
+                    $"[DSTV-EXPORT-DIRECTORY-FALLBACK] Source={source}; " +
+                    $"Path='{resolvedDirectory}'; Reason=missing-or-inaccessible.");
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                                           NotSupportedException or
+                                           PathTooLongException or
+                                           IOException or
+                                           UnauthorizedAccessException)
+            {
+                Debug.WriteLine(
+                    $"[DSTV-EXPORT-DIRECTORY-FALLBACK] Source={source}; " +
+                    $"Path='{candidate}'; Reason={ex.GetType().Name}; Message={ex.Message}");
+            }
+
+            resolvedDirectory = string.Empty;
+            return false;
         }
 
         private static GeometryBuildOptions CreateGeometryBuildOptions(

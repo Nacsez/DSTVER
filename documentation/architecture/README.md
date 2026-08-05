@@ -12,6 +12,7 @@ interoperability, packaging, or long-lived public contracts.
 | [ADR-0003](ADR-0003-responsive-geometry-presentation.md) | Accepted for public beta | Preserve the validated topology algorithm while presenting nominal geometry immediately, processing detailed geometry off-thread, and reusing bounded session results. |
 | [ADR-0004](ADR-0004-selection-independent-part-processing.md) | Accepted for public beta | Make multi-part work independent of tree selection, retain one authoritative result per loaded identity, and publish only identity/revision-safe previews or detailed results. |
 | [ADR-0005](ADR-0005-orthogonal-render-modes-and-overlays.md) | Accepted for public beta | Keep the four surface render modes independent from contour visibility and keep geometry/text markings visible in every presentation state. |
+| [ADR-0006](ADR-0006-selective-remote-history-reconciliation.md) | Accepted | Preserve both divergent histories through an ancestry-only merge, then reimplement accepted remote features as reviewable changes against the validated beta.5 contracts. |
 
 An accepted ADR can be superseded by a later ADR, but must not be silently rewritten
 after implementation depends on it.

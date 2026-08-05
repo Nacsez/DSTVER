@@ -73,6 +73,8 @@ namespace DSTVER.UI.Forms
         {
             int previousArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
+            string previousOrientationWidgetMode = appSettings.RenderCubeMode;
+            bool previousShowFace = appSettings.ShowFace;
             using var settingsForm = new SettingsForm(appSettings, appConfigPath);
             if (settingsForm.ShowDialog(this) != DialogResult.OK) return;
             SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(appConfigPath);
@@ -80,6 +82,19 @@ namespace DSTVER.UI.Forms
             int currentArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
             AnnounceSettingsDiagnostics(loadResult.Diagnostics);
+            orientationCubePress = null;
+            if (!string.Equals(
+                    previousOrientationWidgetMode,
+                    appSettings.RenderCubeMode,
+                    StringComparison.OrdinalIgnoreCase) ||
+                previousShowFace != appSettings.ShowFace)
+            {
+                Debug.WriteLine(
+                    "[DSTVER-ORIENTATION-WIDGET-SETTINGS] " +
+                    $"Mode={appSettings.RenderCubeMode}; " +
+                    $"ShowNearestFace={appSettings.ShowFace}; " +
+                    $"FacePicking={OrientationWidgetPresentation.SupportsFacePicking(GetOrientationWidgetMode())}");
+            }
             SyncRenderModeFromSettings();
             ApplyAppTheme();
             ApplyWorkspaceLayout();

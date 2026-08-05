@@ -7,6 +7,12 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Added
 
+- An opt-in Directional Arrows orientation widget for the four planar X/Y directions, with the
+  established clickable Classic cube retained unchanged as the default and an independent
+  optional nearest-face readout in the existing viewport HUD.
+- Independent default STL and STEP export folders, Project Explorer Up/Down navigation and a
+  session-only right-click Remove from workspace action, plus a drag-aware viewport context
+  Reset View command.
 - A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
   revision-safe publication, prompt foreground nominal previews, and completed/total footer
   progress for opt-in pre-render batches.
@@ -56,6 +62,9 @@ published; audit-integration commits do not by themselves constitute a release.
 
 ### Changed
 
+- Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
+  columns and fails open with opt-in diagnostic evidence if that private compatibility seam
+  changes. The DSTV inspector's designer font is converted through DPI-aware device units.
 - Alerts, Parts List banners/footer/filters, the main status/progress area, Settings, Command
   Search, the DSTV inspector, export descriptions, and viewport HUD now derive their occupied
   sizes from measured text and wrap or scroll constrained content instead of clipping it.

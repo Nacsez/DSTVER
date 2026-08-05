@@ -30,7 +30,8 @@ This folder is the implementation-focused reference for DSTVER's DSTV/NC1 behavi
   totals, package hashes, payload gates, and disposable install/start/uninstall result.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,
   topology-gated beta exchange, responsive exact-geometry presentation,
-  selection-independent multi-part processing, and orthogonal surface/contour/marking state.
+  selection-independent multi-part processing, orthogonal surface/contour/marking state, and
+  the selective ancestry-preserving reconciliation of divergent remote work in ADR-0006.
 - `documentation/validation/`: connected Release evidence, independent export-consumer
   checks, and the public-beta manual release checklist.
 - `documentation/audits/2026-07-09/`: QA audit, acceptance checklist, implementation decisions, and evidence index.

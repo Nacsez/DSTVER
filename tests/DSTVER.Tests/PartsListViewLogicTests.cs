@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 using DSTVER.UI.Forms;
 
 namespace DSTVER.Tests;
@@ -237,5 +238,82 @@ public sealed class PartsListViewLogicTests
     {
         Assert.Equal(96, PartsListViewLogic.CalculateBestFitWidth("A", [], value => value.Length));
         Assert.Equal(200, PartsListViewLogic.CalculateBestFitWidth("A", [new string('x', 500)], value => value.Length, maximumWidth: 200));
+    }
+
+    [Fact]
+    public void BestFitResetClearsAntdUiHeaderResizeOverrides()
+    {
+        using var table = new AntdUI.Table();
+        FieldInfo cacheField = Assert.IsAssignableFrom<FieldInfo>(typeof(AntdUI.Table).GetField(
+            "tmpcol_width",
+            BindingFlags.Instance | BindingFlags.NonPublic));
+        var cachedWidths = Assert.IsAssignableFrom<IDictionary<int, int>>(
+            cacheField.GetValue(table));
+        cachedWidths[0] = 420;
+        cachedWidths[1] = 275;
+        var diagnostics = new List<string>();
+
+        bool reset = PartsListViewLogic.ResetCachedColumnWidths(
+            table,
+            diagnostics.Add);
+
+        Assert.True(reset);
+        Assert.Empty(cachedWidths);
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void BestFitResetFailsOpenWithStableDiagnosticWhenAntdUiContractChanges()
+    {
+        using var table = new AntdUI.Table();
+        var diagnostics = new List<string>();
+
+        bool reset = PartsListViewLogic.ResetCachedColumnWidthsCore(
+            table,
+            cachedColumnWidthsField: null,
+            diagnostics.Add);
+
+        Assert.False(reset);
+        string diagnostic = Assert.Single(diagnostics);
+        Assert.Contains(
+            "[DSTVER-PARTS-BEST-FIT-CACHE-RESET-SKIPPED]",
+            diagnostic,
+            StringComparison.Ordinal);
+        Assert.Contains("Field=tmpcol_width", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("Reason=field-not-found", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("public layout path", diagnostic, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BestFitResetStillFailsOpenWhenTheDiagnosticSinkThrows()
+    {
+        using var table = new AntdUI.Table();
+
+        bool reset = PartsListViewLogic.ResetCachedColumnWidthsCore(
+            table,
+            cachedColumnWidthsField: null,
+            _ => throw new InvalidOperationException("diagnostic sink failed"));
+
+        Assert.False(reset);
+    }
+
+    [Fact]
+    public void BestFitCommandResetsManualOverridesBeforeReloadingLayout()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "PartsListForm.cs"));
+        int reset = source.IndexOf(
+            "PartsListViewLogic.ResetCachedColumnWidths(",
+            StringComparison.Ordinal);
+        int reload = source.IndexOf(
+            "partsGridView.LoadLayout();",
+            reset,
+            StringComparison.Ordinal);
+
+        Assert.True(reset >= 0, "Best Fit must clear AntdUI's manual-width cache.");
+        Assert.True(reload > reset, "The cache reset must happen before LoadLayout().");
     }
 }
