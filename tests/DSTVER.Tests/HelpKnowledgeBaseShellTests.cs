@@ -152,6 +152,12 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("blue background")]
     [InlineData("processing error")]
     [InlineData("wireframe")]
+    [InlineData("directional arrows")]
+    [InlineData("orientation widget")]
+    [InlineData("face indicator")]
+    [InlineData("export folder")]
+    [InlineData("remove from workspace")]
+    [InlineData("best fit")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
@@ -211,6 +217,18 @@ public sealed class HelpKnowledgeBaseShellTests
                 StringComparison.Ordinal);
         }
         Assert.Contains("batch never changes your selection", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Remove from workspace", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("does not modify files on disk", gettingStarted, StringComparison.Ordinal);
+
+        Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
+        Assert.Contains("Classic", settings, StringComparison.Ordinal);
+        Assert.Contains("STL Export Path", settings, StringComparison.Ordinal);
+        Assert.Contains("STEP Export Path", settings, StringComparison.Ordinal);
+
+        string viewer = File.ReadAllText(Path.Combine(HelpDirectory, "viewer-and-inspector.html"));
+        Assert.Contains("Classic orientation cube", viewer, StringComparison.Ordinal);
+        Assert.Contains("optional face indicator", viewer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Right-click without dragging", viewer, StringComparison.Ordinal);
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {

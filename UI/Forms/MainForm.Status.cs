@@ -24,7 +24,12 @@ namespace DSTVER.UI.Forms
 
         private void UpdateHud()
         {
-            hudViewLabel.Text = $"View: {GetViewName()} | Mode: {GetRenderModeDisplayName(renderViewMode)} | Ovl: {(showOverlayLines ? "On" : "Off")}";
+            string nearestFace = appSettings.ShowFace
+                ? $" | Face: {OrientationFaceResolver.GetNearestFace(cameraState.Orientation)}"
+                : string.Empty;
+            hudViewLabel.Text =
+                $"View: {GetViewName()} | Mode: {GetRenderModeDisplayName(renderViewMode)} | " +
+                $"Ovl: {(showOverlayLines ? "On" : "Off")}{nearestFace}";
             hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
             string selectionName = Path.GetFileName(selectedFilePath);
             hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";

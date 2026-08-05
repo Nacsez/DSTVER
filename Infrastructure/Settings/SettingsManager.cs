@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using DSTVER.Core.Geometry;
+using DSTVER.Core.Rendering;
 
 namespace DSTVER.Infrastructure.Settings
 {
@@ -596,8 +597,18 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(viewModeDiagnostic);
             }
 
+            string normalizedOrientationWidgetMode = NormalizeOrientationWidgetMode(
+                settings.RenderCubeMode,
+                out SettingsDiagnostic? orientationWidgetDiagnostic);
+            if (orientationWidgetDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(orientationWidgetDiagnostic);
+            }
+
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
+            SetValue(data, "Paths", "StlPath", settings.StlPath);
+            SetValue(data, "Paths", "StepPath", settings.StepPath);
             SetValue(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel.ToString());
             SetValue(data, "System Options", "ProcessAllPartsOnImport", settings.ProcessAllPartsOnImport.ToString());
 
@@ -619,6 +630,8 @@ namespace DSTVER.Infrastructure.Settings
                 normalizedFeatureArcSegments.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
             SetValue(data, "Appearance", "ShowOverlayLines", settings.ShowOverlayLines.ToString());
+            SetValue(data, "Appearance", "RenderCubeMode", normalizedOrientationWidgetMode);
+            SetValue(data, "Appearance", "ShowFace", settings.ShowFace.ToString());
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
@@ -634,6 +647,8 @@ namespace DSTVER.Infrastructure.Settings
             var settings = new AppSettings();
             settings.ImportPath = GetString(data, "Paths", "ImportPath", settings.ImportPath);
             settings.PartsPath = GetString(data, "Paths", "PartsPath", settings.PartsPath);
+            settings.StlPath = GetString(data, "Paths", "StlPath", settings.StlPath);
+            settings.StepPath = GetString(data, "Paths", "StepPath", settings.StepPath);
             settings.ReverseScrollWheel = GetBool(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel);
             settings.ProcessAllPartsOnImport = GetBool(
                 data,
@@ -666,6 +681,11 @@ namespace DSTVER.Infrastructure.Settings
                 diagnosticCode: "DSTVER-SETTINGS-VIEW-RENDER-MODE-NORMALIZED",
                 diagnostics: diagnostics);
             settings.ShowOverlayLines = ReadOverlayLines(data, settings.ShowOverlayLines);
+            settings.RenderCubeMode = ReadOrientationWidgetMode(
+                data,
+                settings.RenderCubeMode,
+                diagnostics);
+            settings.ShowFace = GetBool(data, "Appearance", "ShowFace", settings.ShowFace);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
@@ -911,6 +931,48 @@ namespace DSTVER.Infrastructure.Settings
                 SettingsDiagnosticSeverity.Warning,
                 $"Configured {settingName} '{requestedValue}' is unsupported and was " +
                 $"normalized to '{fallback}'.");
+            return fallback;
+        }
+
+        private static string ReadOrientationWidgetMode(
+            IniStore data,
+            string defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "RenderCubeMode", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            string normalizedValue = NormalizeOrientationWidgetMode(
+                rawValue,
+                out SettingsDiagnostic? diagnostic);
+            if (diagnostic is not null)
+            {
+                diagnostics.Add(diagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static string NormalizeOrientationWidgetMode(
+            string? requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (OrientationWidgetPresentation.TryParse(
+                    requestedValue,
+                    out OrientationWidgetMode parsedMode))
+            {
+                diagnostic = null;
+                return OrientationWidgetPresentation.ToSettingValue(parsedMode);
+            }
+
+            string fallback = OrientationWidgetPresentation.ClassicSettingValue;
+            diagnostic = new SettingsDiagnostic(
+                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED",
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured orientation widget mode '{requestedValue}' is unsupported and was " +
+                $"normalized to '{fallback}'. Supported values are Classic and Directional Arrows.");
             return fallback;
         }
 

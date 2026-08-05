@@ -86,15 +86,25 @@
                         </tr>
                         <tr>
                             <td>Snap to a major face</td>
-                            <td>Click the orientation cube</td>
+                            <td>Click the Classic orientation cube</td>
                             <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
+                        </tr>
+                        <tr>
+                            <td>Reset view</td>
+                            <td>Right-click without dragging, then choose Reset View</td>
+                            <td>Restores only the fitted home camera. Selection, processing, render mode, Overlays, and markings are unchanged.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
             <h2>HUD Readout</h2>
-            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. Include that context when capturing or communicating review evidence.</p>
+            <p>The viewport HUD reports the current named view, render mode, overlay state, zoom value, selected file, and persistent validation state. When the optional face indicator is enabled, it also reports the nearest major face while you orbit. Include that context when capturing or communicating review evidence.</p>
+
+            <div class="kb-callout">
+                <strong>Orientation widget choices</strong>
+                <p>Classic remains the default clickable cube. The optional Directional Arrows presentation uses the same camera transform and shows the four planar +X, -X, +Y, and -Y model directions. Those arrows are a visual reference rather than an invisible cube control, so face-click snapping is available only in Classic.</p>
+            </div>
 
             <div class="kb-callout">
                 <strong>Visible versus hidden lines</strong>

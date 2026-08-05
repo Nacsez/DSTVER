@@ -35,6 +35,8 @@ public sealed class SettingsTests
         {
             ImportPath = @"C:\temp\import",
             PartsPath = @"C:\temp\parts",
+            StlPath = @"C:\temp\stl",
+            StepPath = @"C:\temp\step",
             ReverseScrollWheel = true,
             ProcessAllPartsOnImport = true,
             BackgroundColor = "DarkGray",
@@ -51,6 +53,8 @@ public sealed class SettingsTests
             FeatureArcSegments = 32,
             ViewRenderMode = "Metal",
             ShowOverlayLines = false,
+            RenderCubeMode = "Directional Arrows",
+            ShowFace = true,
             FontSize = 12
         };
 
@@ -65,6 +69,8 @@ public sealed class SettingsTests
 
             Assert.Equal(settings.ImportPath, loaded.ImportPath);
             Assert.Equal(settings.PartsPath, loaded.PartsPath);
+            Assert.Equal(settings.StlPath, loaded.StlPath);
+            Assert.Equal(settings.StepPath, loaded.StepPath);
             Assert.Equal(settings.ReverseScrollWheel, loaded.ReverseScrollWheel);
             Assert.Equal(settings.ProcessAllPartsOnImport, loaded.ProcessAllPartsOnImport);
             Assert.Equal(settings.BackgroundColor, loaded.BackgroundColor);
@@ -81,6 +87,8 @@ public sealed class SettingsTests
             Assert.Equal(settings.FeatureArcSegments, loaded.FeatureArcSegments);
             Assert.Equal(settings.ViewRenderMode, loaded.ViewRenderMode);
             Assert.Equal(settings.ShowOverlayLines, loaded.ShowOverlayLines);
+            Assert.Equal(settings.RenderCubeMode, loaded.RenderCubeMode);
+            Assert.Equal(settings.ShowFace, loaded.ShowFace);
             Assert.Equal(settings.FontSize, loaded.FontSize);
         }
         finally

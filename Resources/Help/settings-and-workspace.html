@@ -75,6 +75,10 @@
                     <h3>Command Icons</h3>
                     <p>Choose None for text-only commands, Small for icons two-thirds of the command text height, or Large for icons one-and-a-half times the text height. The setting applies consistently to command buttons, overflow items, and related action surfaces.</p>
                 </div>
+                <div class="kb-article">
+                    <h3>Orientation Widget and Face Indicator</h3>
+                    <p><strong>Classic</strong> is the default and keeps the familiar clickable colored cube unchanged. <strong>Directional Arrows</strong> replaces the cube with display-only arrows for the positive and negative X/Y model directions; switch back to Classic to click a face. The optional face indicator adds the nearest Front, Back, Left, Right, Top, or Bottom face to the existing viewport HUD.</p>
+                </div>
             </div>
 
             <p>The live preview panel reflects the current appearance choices before you save them, making it easier to tune theme, viewport background, accent, density, font size, and command icons together.</p>
@@ -96,6 +100,14 @@
                         <tr>
                             <td>Parts Path</td>
                             <td>Defines the folder scanned by the Parts List form when it loads <span class="kbd">.nc1</span> files.</td>
+                        </tr>
+                        <tr>
+                            <td>STL Export Path</td>
+                            <td>Sets the initial folder shown by the STL save dialog. If the folder is unavailable, DSTVER safely falls back to Documents, the current working folder, or finally the application folder.</td>
+                        </tr>
+                        <tr>
+                            <td>STEP Export Path</td>
+                            <td>Sets the initial folder shown by the STEP save dialog. STL and STEP destinations are stored independently so each workflow can keep its own location.</td>
                         </tr>
                     </tbody>
                 </table>

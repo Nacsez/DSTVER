@@ -13,20 +13,20 @@
         {
             href: "getting-started.html",
             title: "Getting Started",
-            summary: "Open files, manage a multi-part session, understand the four processing states, and use selection-independent pre-rendering.",
-            keywords: "open import drag drop duplicate remove clear pre-render prerender footer not processed processing processed processing error"
+            summary: "Open files, navigate the Project Explorer, remove parts from the workspace without deleting files, understand processing states, and use selection-independent pre-rendering.",
+            keywords: "open import drag drop duplicate remove from workspace project explorer up down clear pre-render prerender footer not processed processing processed processing error"
         },
         {
             href: "viewer-and-inspector.html",
             title: "Viewer and Inspector",
-            summary: "Orbit, pan, zoom, render modes, overlays, the viewport HUD, Header Info, and searchable DSTV source rows.",
-            keywords: "camera mouse reset view overlay x-ray wireframe hud render mode source header dstv tab"
+            summary: "Orbit, pan, zoom, reset the view, choose the Classic cube or directional-arrows orientation widget, show the optional face indicator, and inspect render modes and overlays.",
+            keywords: "camera mouse right click reset view overlay x-ray wireframe hud render mode source header dstv tab orientation widget directional arrows face indicator classic cube"
         },
         {
             href: "parts-list.html",
             title: "Parts List",
-            summary: "Scan the configured parts folder, filter and sort columns, drag-select row ranges, and import selected parts.",
-            keywords: "parts library folder filter columns sort selection click drag multiple rows import"
+            summary: "Scan the configured parts folder, filter and sort columns, reset columns with Best Fit, drag-select row ranges, and import selected parts.",
+            keywords: "parts library folder filter columns sort best fit selection click drag multiple rows import"
         },
         {
             href: "dstv-content-support.html",
@@ -37,8 +37,8 @@
         {
             href: "settings-and-workspace.html",
             title: "Settings and Workspace",
-            summary: "Theme, viewport background colors including blue, None Small and Large icon modes, font, paths, interaction, pre-rendering, and layout persistence.",
-            keywords: "settings system light dark theme accent viewport background black white gray blue icon size none small large font density paths workspace prerender"
+            summary: "Theme, viewport colors, None Small and Large icon modes, orientation widget and face indicator options, independent STL and STEP export folders, interaction, pre-rendering, and layout persistence.",
+            keywords: "settings system light dark theme accent viewport background black white gray blue icon size none small large font density paths export path folder stl step orientation widget directional arrows face indicator workspace prerender"
         },
         {
             href: "exporting.html",

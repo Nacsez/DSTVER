@@ -165,6 +165,11 @@ public sealed class UiSurfaceContractTests
             "UI",
             "Forms",
             "PartsListForm.cs"));
+        string fileReader = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Controls",
+            "DSTVFileReader.Designer.cs"));
 
         Assert.Contains("AutoScaleDimensions = new SizeF(96F, 96F);", main, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", main, StringComparison.Ordinal);
@@ -172,6 +177,9 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", commandPalette, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", settings, StringComparison.Ordinal);
         Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", partsList, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleDimensions = new SizeF(96F, 96F);", fileReader, StringComparison.Ordinal);
+        Assert.Contains("AutoScaleMode = AutoScaleMode.Dpi;", fileReader, StringComparison.Ordinal);
+        Assert.DoesNotContain("AutoScaleMode = AutoScaleMode.Font;", fileReader, StringComparison.Ordinal);
         Assert.Contains("suppressGridStatePersistence = true", partsList, StringComparison.Ordinal);
         Assert.Contains("if (!suppressGridStatePersistence)", partsList, StringComparison.Ordinal);
         Assert.Contains("suppressGridStatePersistence = false", partsList, StringComparison.Ordinal);

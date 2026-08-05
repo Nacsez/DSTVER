@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 
 namespace DSTVER.UI.Forms
 {
@@ -6,6 +7,12 @@ namespace DSTVER.UI.Forms
 
     internal static class PartsListViewLogic
     {
+        private const string CachedColumnWidthsFieldName = "tmpcol_width";
+        private static readonly FieldInfo? CachedColumnWidthsField =
+            typeof(AntdUI.Table).GetField(
+                CachedColumnWidthsFieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
         public static bool MatchesFilters(
             IEnumerable<PartsListFilter> filters,
             Func<string, string> valueAccessor)
@@ -141,6 +148,87 @@ namespace DSTVER.UI.Forms
             }
 
             return Math.Clamp(desired, lowerBound, upperBound);
+        }
+
+        public static bool ResetCachedColumnWidths(
+            AntdUI.Table table,
+            Action<string>? writeDiagnostic = null) =>
+            ResetCachedColumnWidthsCore(
+                table,
+                CachedColumnWidthsField,
+                writeDiagnostic);
+
+        internal static bool ResetCachedColumnWidthsCore(
+            AntdUI.Table table,
+            FieldInfo? cachedColumnWidthsField,
+            Action<string>? writeDiagnostic = null)
+        {
+            ArgumentNullException.ThrowIfNull(table);
+
+            string antdUiVersion =
+                typeof(AntdUI.Table).Assembly.GetName().Version?.ToString() ?? "unknown";
+            if (cachedColumnWidthsField is null)
+            {
+                WriteBestFitCacheDiagnostic(
+                    writeDiagnostic,
+                    antdUiVersion,
+                    "field-not-found");
+                return false;
+            }
+
+            try
+            {
+                if (cachedColumnWidthsField.GetValue(table) is not IDictionary<int, int> cachedWidths)
+                {
+                    WriteBestFitCacheDiagnostic(
+                        writeDiagnostic,
+                        antdUiVersion,
+                        "unexpected-cache-type");
+                    return false;
+                }
+
+                // AntdUI 2.4.3 gives widths created by header dragging precedence
+                // over Column.Width during LoadLayout(). Best Fit is an explicit
+                // request to discard those manual overrides before layout reloads.
+                cachedWidths.Clear();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                WriteBestFitCacheDiagnostic(
+                    writeDiagnostic,
+                    antdUiVersion,
+                    $"{ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void WriteBestFitCacheDiagnostic(
+            Action<string>? writeDiagnostic,
+            string antdUiVersion,
+            string reason)
+        {
+            if (writeDiagnostic is null)
+            {
+                return;
+            }
+
+            string message =
+                "[DSTVER-PARTS-BEST-FIT-CACHE-RESET-SKIPPED] " +
+                $"AntdUI={antdUiVersion}; Field={CachedColumnWidthsFieldName}; " +
+                $"Reason={reason}. Best Fit will continue through the public layout path.";
+            try
+            {
+                writeDiagnostic(message);
+            }
+            catch (Exception ex)
+            {
+                // Diagnostics must never turn the fail-open compatibility path into
+                // a user-facing Best Fit failure.
+                System.Diagnostics.Debug.WriteLine(
+                    "[DSTVER-PARTS-BEST-FIT-DIAGNOSTIC-FAILED] " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+            }
         }
     }
 }

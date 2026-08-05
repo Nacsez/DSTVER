@@ -85,6 +85,50 @@ public sealed class ResponsiveSurfaceLayoutTests
     }
 
     [Theory]
+    [InlineData(8, "Compact")]
+    [InlineData(18, "Compact")]
+    [InlineData(8, "Comfortable")]
+    [InlineData(18, "Comfortable")]
+    public void ExpandedSettingsRowsRemainMeasuredAndScrollable(
+        int fontSize,
+        string density)
+    {
+        using var form = new SettingsForm(
+            new AppSettings
+            {
+                FontSize = fontSize,
+                UiDensity = density,
+                ThemeMode = "Dark"
+            },
+            Path.Combine(Path.GetTempPath(), $"dstver-settings-expanded-{Guid.NewGuid():N}.ini"));
+        form.PerformLayout();
+
+        TableLayoutPanel appearance = GetField<TableLayoutPanel>(form, "appearanceLayout");
+        TableLayoutPanel paths = GetField<TableLayoutPanel>(form, "pathsLayout");
+        AntdUI.Select orientation = GetField<AntdUI.Select>(form, "orientationWidgetCombo");
+        AntdUI.Checkbox face = GetField<AntdUI.Checkbox>(form, "showFaceCheckBox");
+        AntdUI.Input stl = GetField<AntdUI.Input>(form, "stlPathTextBox");
+        AntdUI.Input step = GetField<AntdUI.Input>(form, "stepPathTextBox");
+        AntdUI.TabPage appearancePage = GetField<AntdUI.TabPage>(form, "appearanceTab");
+        AntdUI.TabPage pathsPage = GetField<AntdUI.TabPage>(form, "pathsTab");
+
+        Assert.Equal(10, appearance.RowCount);
+        Assert.Equal(4, paths.RowCount);
+        Assert.True(appearancePage.AutoScroll);
+        Assert.True(pathsPage.AutoScroll);
+        Assert.Same(appearance, orientation.Parent);
+        Assert.Same(appearance, face.Parent);
+        Assert.Same(paths, stl.Parent);
+        Assert.Same(paths, step.Parent);
+        Assert.True(appearance.RowStyles[6].Height > orientation.Font.Height);
+        Assert.True(appearance.RowStyles[7].Height > face.Font.Height);
+        Assert.True(paths.RowStyles[2].Height > stl.Font.Height);
+        Assert.True(paths.RowStyles[3].Height > step.Font.Height);
+        Assert.Contains("Classic", orientation.AccessibleDescription, StringComparison.Ordinal);
+        Assert.Contains("nearest", face.AccessibleDescription, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void CommandSearch_EighteenPointSearchAndShortcutColumnFit(bool compact)

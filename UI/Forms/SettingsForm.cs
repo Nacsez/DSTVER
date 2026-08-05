@@ -1,6 +1,7 @@
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
+using DSTVER.Core.Rendering;
 
 namespace DSTVER.UI.Forms
 {
@@ -9,6 +10,11 @@ namespace DSTVER.UI.Forms
         private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
         private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
         private static readonly string[] IconDisplayChoices = ["None", "Small", "Large"];
+        private static readonly string[] OrientationWidgetChoices =
+        [
+            OrientationWidgetPresentation.ClassicSettingValue,
+            OrientationWidgetPresentation.PlanarDirectionalArrowsSettingValue
+        ];
 
         private readonly AppSettings appSettings;
         private readonly string iniFilePath;
@@ -20,6 +26,8 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Select densityCombo;
         private readonly AntdUI.Select fontSizeCombo;
         private readonly AntdUI.Select iconDisplayCombo;
+        private readonly AntdUI.Select orientationWidgetCombo;
+        private readonly AntdUI.Checkbox showFaceCheckBox;
         private readonly TableLayoutPanel rootLayout;
         private readonly TableLayoutPanel appearanceLayout;
         private readonly TableLayoutPanel pathsLayout;
@@ -40,6 +48,8 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Button previewButton;
         private readonly AntdUI.Input importPathTextBox;
         private readonly AntdUI.Input partsPathTextBox;
+        private readonly AntdUI.Input stlPathTextBox;
+        private readonly AntdUI.Input stepPathTextBox;
         private readonly AntdUI.Checkbox reverseScrollCheckBox;
         private readonly AntdUI.Checkbox showLineNumbersCheckBox;
         private readonly AntdUI.Checkbox showStatusHintsCheckBox;
@@ -144,7 +154,7 @@ namespace DSTVER.UI.Forms
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            appearanceLayout = CreateFormLayout(rowCount: 8, fillLastRow: false);
+            appearanceLayout = CreateFormLayout(rowCount: 10, fillLastRow: false);
             appearanceLayout.Dock = DockStyle.Top;
             appearanceTab.Controls.Add(appearanceLayout);
             themeModeCombo = CreateSelect(ThemeChoices);
@@ -154,11 +164,17 @@ namespace DSTVER.UI.Forms
             densityCombo = CreateSelect(DensityChoices);
             fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
             iconDisplayCombo = CreateSelect(IconDisplayChoices);
+            orientationWidgetCombo = CreateSelect(OrientationWidgetChoices);
+            showFaceCheckBox = CreateCheckbox("Show nearest face while orbiting");
+            showFaceCheckBox.Anchor = AnchorStyles.Left;
+            showFaceCheckBox.Margin = new Padding(4);
             themeModeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             viewportBackgroundCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             densityCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             iconDisplayCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            orientationWidgetCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            showFaceCheckBox.CheckedChanged += (_, _) => ApplyPreview();
             accentColorTextBox.TextChanged += (_, _) => SyncAccentAndPreview(fromPicker: false);
             accentPicker.ValueChanged += (_, _) => SyncAccentAndPreview(fromPicker: true);
 
@@ -204,22 +220,43 @@ namespace DSTVER.UI.Forms
             AddFormRow(appearanceLayout, 3, "UI density", densityCombo, span: 2);
             AddFormRow(appearanceLayout, 4, "Font size", fontSizeCombo, span: 2);
             AddFormRow(appearanceLayout, 5, "Command icons", iconDisplayCombo, span: 2);
-            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 6);
-            appearanceLayout.Controls.Add(previewPanel, 0, 7);
+            AddFormRow(appearanceLayout, 6, "Orientation widget", orientationWidgetCombo, span: 2);
+            AddFormRow(appearanceLayout, 7, "Face indicator", showFaceCheckBox, span: 2);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 8);
+            appearanceLayout.Controls.Add(previewPanel, 0, 9);
             appearanceLayout.SetColumnSpan(previewPanel, 3);
 
-            pathsLayout = CreateFormLayout(rowCount: 2, fillLastRow: false);
+            const string orientationWidgetToolTip =
+                "Classic keeps the current clickable colored cube. Directional Arrows shows " +
+                "display-only model-space X/Y arrows; switch back to Classic to click a face.";
+            settingsToolTip.SetToolTip(orientationWidgetCombo, orientationWidgetToolTip);
+            orientationWidgetCombo.AccessibleName = "Orientation widget";
+            orientationWidgetCombo.AccessibleDescription = orientationWidgetToolTip;
+            const string faceIndicatorToolTip =
+                "Adds the nearest Front, Back, Left, Right, Top, or Bottom face to the viewport HUD.";
+            settingsToolTip.SetToolTip(showFaceCheckBox, faceIndicatorToolTip);
+            showFaceCheckBox.AccessibleDescription = faceIndicatorToolTip;
+
+            pathsLayout = CreateFormLayout(rowCount: 4, fillLastRow: false);
             pathsLayout.Dock = DockStyle.Top;
             pathsLayout.AutoSize = true;
             pathsTab.Controls.Add(pathsLayout);
             importPathTextBox = CreateInput("Folder containing NC1 files");
             partsPathTextBox = CreateInput("Parts-list folder");
+            stlPathTextBox = CreateInput("Default STL export folder");
+            stepPathTextBox = CreateInput("Default STEP export folder");
             var browseImportButton = CreateSecondaryButton("Browse…");
             var browsePartsButton = CreateSecondaryButton("Browse…");
+            var browseStlButton = CreateSecondaryButton("Browse…");
+            var browseStepButton = CreateSecondaryButton("Browse…");
             browseImportButton.Click += (_, _) => BrowseFolderInto(importPathTextBox, "Select Import Path");
             browsePartsButton.Click += (_, _) => BrowseFolderInto(partsPathTextBox, "Select Parts Path");
+            browseStlButton.Click += (_, _) => BrowseFolderInto(stlPathTextBox, "Select Default STL Export Folder");
+            browseStepButton.Click += (_, _) => BrowseFolderInto(stepPathTextBox, "Select Default STEP Export Folder");
             AddFormRow(pathsLayout, 0, "Import path", importPathTextBox, browseImportButton);
             AddFormRow(pathsLayout, 1, "Parts path", partsPathTextBox, browsePartsButton);
+            AddFormRow(pathsLayout, 2, "STL export path", stlPathTextBox, browseStlButton);
+            AddFormRow(pathsLayout, 3, "STEP export path", stepPathTextBox, browseStepButton);
 
             interactionLayout = CreateOptionsLayout();
             interactionTab.Controls.Add(interactionLayout);
@@ -294,8 +331,16 @@ namespace DSTVER.UI.Forms
                 IconDisplayChoices,
                 appSettings.CommandIconDisplay.ToString(),
                 fallbackIndex: 2);
+            SelectValue(
+                orientationWidgetCombo,
+                OrientationWidgetChoices,
+                appSettings.RenderCubeMode,
+                fallbackIndex: 0);
+            showFaceCheckBox.Checked = appSettings.ShowFace;
             importPathTextBox.Text = appSettings.ImportPath;
             partsPathTextBox.Text = appSettings.PartsPath;
+            stlPathTextBox.Text = appSettings.StlPath;
+            stepPathTextBox.Text = appSettings.StepPath;
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
             showStatusHintsCheckBox.Checked = appSettings.ShowStatusHints;
@@ -321,8 +366,21 @@ namespace DSTVER.UI.Forms
 
         private void BrowseFolderInto(AntdUI.Input box, string description)
         {
-            using var folderDialog = new FolderBrowserDialog { Description = description };
-            if (folderDialog.ShowDialog() == DialogResult.OK) box.Text = folderDialog.SelectedPath;
+            using var folderDialog = new FolderBrowserDialog
+            {
+                Description = description,
+                UseDescriptionForTitle = true
+            };
+            string requestedPath = box.Text?.Trim() ?? string.Empty;
+            if (Directory.Exists(requestedPath))
+            {
+                folderDialog.SelectedPath = requestedPath;
+            }
+
+            if (folderDialog.ShowDialog(this) == DialogResult.OK)
+            {
+                box.Text = folderDialog.SelectedPath;
+            }
         }
 
         private void ApplyPreview()
@@ -398,7 +456,11 @@ namespace DSTVER.UI.Forms
                     ViewportBackgroundSettings.Default),
                 UiDensity = SelectedText(densityCombo, "Comfortable"),
                 FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : 10,
-                CommandIconDisplay = iconDisplay
+                CommandIconDisplay = iconDisplay,
+                RenderCubeMode = SelectedText(
+                    orientationWidgetCombo,
+                    OrientationWidgetPresentation.ClassicSettingValue),
+                ShowFace = showFaceCheckBox.Checked
             };
         }
 
@@ -421,9 +483,16 @@ namespace DSTVER.UI.Forms
             tabs.FillHover = palette.Hover;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Type = AntdUI.TabType.Line;
-            foreach (AntdUI.Select select in new[] { themeModeCombo, viewportBackgroundCombo, densityCombo, fontSizeCombo, iconDisplayCombo }) ApplyInputTheme(select, palette, theme.Compact);
-            foreach (AntdUI.Input input in new[] { accentColorTextBox, importPathTextBox, partsPathTextBox }) ApplyInputTheme(input, palette, theme.Compact);
-            foreach (AntdUI.Checkbox checkbox in new[] { reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
+            foreach (AntdUI.Select select in new[] { themeModeCombo, viewportBackgroundCombo, densityCombo, fontSizeCombo, iconDisplayCombo, orientationWidgetCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Input input in new[]
+                     {
+                         accentColorTextBox,
+                         importPathTextBox,
+                         partsPathTextBox,
+                         stlPathTextBox,
+                         stepPathTextBox
+                     }) ApplyInputTheme(input, palette, theme.Compact);
+            foreach (AntdUI.Checkbox checkbox in new[] { showFaceCheckBox, reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
             ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
             ApplyButtonTheme(cancelButton, palette, theme.Compact, primary: false);
 
@@ -449,7 +518,8 @@ namespace DSTVER.UI.Forms
             int pathRowHeight = controlHeight + ScaleLogical(8);
             pathsLayout.ColumnStyles[0].Width = Math.Max(
                 ScaleLogical(160),
-                TextRenderer.MeasureText("Parts path", layoutFont).Width + ScaleLogical(32));
+                new[] { "Import path", "Parts path", "STL export path", "STEP export path" }
+                    .Max(label => TextRenderer.MeasureText(label, layoutFont).Width) + ScaleLogical(32));
             pathsLayout.ColumnStyles[2].Width = Math.Max(
                 ScaleLogical(116),
                 TextRenderer.MeasureText("Browse…", layoutFont).Width + ScaleLogical(32));
@@ -633,8 +703,14 @@ namespace DSTVER.UI.Forms
                 out IconDisplayMode iconDisplay)
                 ? iconDisplay
                 : IconDisplaySettings.DefaultMode;
+            appSettings.RenderCubeMode = SelectedText(
+                orientationWidgetCombo,
+                OrientationWidgetPresentation.ClassicSettingValue);
+            appSettings.ShowFace = showFaceCheckBox.Checked;
             appSettings.ImportPath = importPathTextBox.Text;
             appSettings.PartsPath = partsPathTextBox.Text;
+            appSettings.StlPath = stlPathTextBox.Text;
+            appSettings.StepPath = stepPathTextBox.Text;
             appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;
             appSettings.ShowLineNumbers = showLineNumbersCheckBox.Checked;
             appSettings.ShowStatusHints = showStatusHintsCheckBox.Checked;

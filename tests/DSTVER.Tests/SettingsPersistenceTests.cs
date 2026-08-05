@@ -179,6 +179,28 @@ public sealed class SettingsPersistenceTests
     }
 
     [Fact]
+    public void Save_UnsupportedOrientationWidget_WritesClassicAndReportsWarning()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.RenderCubeMode = "Match Render Mode";
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        SettingsDiagnostic diagnostic = Assert.Single(
+            saveResult.Diagnostics,
+            candidate => candidate.Code ==
+                "DSTVER-SETTINGS-RENDER-CUBE-MODE-NORMALIZED");
+        Assert.Equal(SettingsDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal("Classic", loadResult.Settings.RenderCubeMode);
+        Assert.Contains("RenderCubeMode=Classic", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Empty(loadResult.Diagnostics);
+    }
+
+    [Fact]
     public void Load_MaliciouslyHugeFeatureArcSegments_ClampsToCanonicalMaximumAndReportsWarning()
     {
         using TempDirectory temp = TempDirectory.Create();
@@ -480,6 +502,8 @@ public sealed class SettingsPersistenceTests
     {
         ImportPath = $"writer:{index}",
         PartsPath = $"parts:{index}",
+        StlPath = $"stl:{index}",
+        StepPath = $"step:{index}",
         ReverseScrollWheel = index % 2 == 0,
         ProcessAllPartsOnImport = index % 2 != 0,
         BackgroundColor = "DarkGray",
@@ -496,6 +520,8 @@ public sealed class SettingsPersistenceTests
         FeatureArcSegments = 24 + index,
         ViewRenderMode = "Metal",
         ShowOverlayLines = index % 2 == 0,
+        RenderCubeMode = index % 2 == 0 ? "Classic" : "Directional Arrows",
+        ShowFace = index % 2 != 0,
         FontSize = 8 + (index % 11)
     };
 
