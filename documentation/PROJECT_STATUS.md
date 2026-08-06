@@ -54,6 +54,21 @@ scope, commands, accessibility/search assertions, retained evidence, advisory-ne
 and remaining manual Help-renderer checks are recorded in
 [`validation/2026-08-05-documentation-help-guidance-validation.md`](validation/2026-08-05-documentation-help-guidance-validation.md).
 
+## Current non-plate geometry candidate
+
+The local `agent/fix-profile-through-holes` candidate restores physical through-`BO` openings
+on topology-recovery-enabled `I`, `U`, and `M` walls instead of leaving those openings only in
+the inspection overlay. It preserves independent entry/exit contours, counts only committed
+solid work as applied, and keeps blind or otherwise unsupported rows blocked. Geometry cache
+identity is `validated-solid-preview-2026.08.05.1`.
+
+The candidate passed a connected canonical Release gate with locked restore, zero-warning build,
+685/685 tests, a five-second application startup, and verified cleanup. Exact failure analysis,
+scope boundaries, fixture hashes, commands, and evidence are recorded in
+[`validation/2026-08-05-non-plate-through-hole-recovery-validation.md`](validation/2026-08-05-non-plate-through-hole-recovery-validation.md).
+It has not yet been packaged or promoted; the documented overlay-off I/U visual check remains a
+manual gate.
+
 ## Open gates
 
 - Expand canonical/profile/feature coverage and per-feature dimensional certification beyond

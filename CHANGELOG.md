@@ -136,6 +136,13 @@ are added under `RELEASE_POLICY.md`.
   channel bowties, and duplicated angle perimeters while preserving bounded BO entry/exit
   rings, successful solid geometry, countersinks, markings, and source-linked diagnostics.
   Operation disclosure no longer claims that a deliberately suppressed fallback path is visible.
+- Validated `I`, `U`, and `M` recovery now reapplies every individually resolvable through `BO`
+  to a coherent nominal wall when the primary combined feature build is rejected. Accepted
+  recovery remains printable, preserves independent entry/exit overlays, records only committed
+  holes as applied, and reports a partial result instead of silently replacing physical holes
+  with overlay rings. Other unsupported or unapplied work stays blocked. Other profile families
+  retain the existing fail-closed fallback until equivalent recovery support is implemented and
+  verified.
 - Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
   distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
   diagnostic hidden passes do not write depth, improving grazing-angle readability.

@@ -11,7 +11,7 @@ namespace DSTVER.Core.Geometry
 {
     public static class DstvGeometryBuilder
     {
-        public const string AlgorithmVersion = "validated-solid-preview-2026.08.04.1";
+        public const string AlgorithmVersion = "validated-solid-preview-2026.08.05.1";
 
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
@@ -198,37 +198,132 @@ namespace DSTVER.Core.Geometry
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
-                        warnings.Add(new DstvParseWarning
+                        bool recoveredThroughHoles =
+                            ValidatedProfileThroughHoleBuilder.TryBuild(
+                                part,
+                                options.ArcSegments,
+                                options.CancellationToken,
+                                out ValidatedProfileThroughHoleBuilder.RecoveryResult? recovery,
+                                out string recoveryFailure) &&
+                            recovery is not null;
+                        if (recoveredThroughHoles)
                         {
-                            LineNumber = 0,
-                            Code = "VALIDATED-SOLID-PREVIEW-BLOCKED",
-                            Message =
-                                $"Validated solid feature build was rejected: {exception.Message} " +
-                                "A coherent nominal section is shown. Unapplied AK, IK, and SC " +
-                                "contours remain available in the source data and operation " +
-                                "diagnostics instead of being drawn as physical model edges."
-                        });
-                        int suppressedSourceContourCount =
-                            part.OuterBorders.Count +
-                            part.InnerBorders.Count +
-                            part.Cuts.Count;
-                        if (suppressedSourceContourCount > 0)
+                            legacyMesh = recovery!.SolidMesh;
+                            profileBoundarySourceMesh =
+                                UnifiedProfileMeshBuilder.BuildNominal(
+                                    part.Header,
+                                    options.ArcSegments);
+                            previewAppliedOperationLines =
+                                recovery.AppliedHoleLines.ToHashSet();
+
+                            bool hasUnappliedOperations = part.OperationAccounting.Any(
+                                operation => !operation.SourceSpans.Any(span =>
+                                    previewAppliedOperationLines.Any(line =>
+                                        line >= span.StartLine && line <= span.EndLine)));
+                            string primaryFailureSummary = exception.Message
+                                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                                .FirstOrDefault() ?? exception.GetType().Name;
+                            warnings.Add(new DstvParseWarning
+                            {
+                                LineNumber = 0,
+                                Code = hasUnappliedOperations
+                                    ? "VALIDATED-SOLID-PREVIEW-PARTIAL"
+                                    : "VALIDATED-SOLID-PREVIEW-RECOVERED",
+                                Message =
+                                    $"The primary validated-solid path was rejected ({primaryFailureSummary}). " +
+                                    $"Recovered {recovery.AppliedHoleLines.Count} unambiguous through-BO " +
+                                    "feature(s) as physical openings in a topology-validated nominal-wall " +
+                                    "solid. Only those recovered BO source rows are counted as applied; " +
+                                    "unapplied operations remain blocked in the disclosure."
+                            });
+                            warnings.Add(new DstvParseWarning
+                            {
+                                LineNumber = 0,
+                                Code = "VALIDATED-SOLID-PREVIEW",
+                                Message =
+                                    $"Nominal-wall through-BO recovery passed the closed-manifold gate: " +
+                                    $"{recovery.TopologyReport.AcceptedTriangleCount} triangles, " +
+                                    $"{recovery.TopologyReport.BoundaryEdgeCount} boundary edges, " +
+                                    $"{recovery.TopologyReport.NonManifoldEdgeCount} non-manifold edges."
+                            });
+                            foreach (string note in recovery.ConstructionNotes)
+                            {
+                                warnings.Add(new DstvParseWarning
+                                {
+                                    LineNumber = 0,
+                                    Code = note.Contains(
+                                        "not recovered",
+                                        StringComparison.OrdinalIgnoreCase)
+                                        ? "BO-SOLID-RECOVERY-OMITTED"
+                                        : "VALIDATED-SOLID-RECOVERY-DETAIL",
+                                    Message = note
+                                });
+                            }
+
+                            int suppressedSourceContourCount =
+                                part.OuterBorders.Count +
+                                part.InnerBorders.Count +
+                                part.Cuts.Count;
+                            if (suppressedSourceContourCount > 0)
+                            {
+                                warnings.Add(new DstvParseWarning
+                                {
+                                    LineNumber = 0,
+                                    Code = "FALLBACK-SOURCE-OVERLAY-SUPPRESSED",
+                                    Message =
+                                        "Suppressed unapplied source contours from the physical " +
+                                        $"overlay (AK={part.OuterBorders.Count}, " +
+                                        $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
+                                        "Bounded BO entry/exit rings remain eligible for inspection; " +
+                                        "operation accounting distinguishes recovered geometry from " +
+                                        "unapplied source intent."
+                                });
+                            }
+
+                            if (overlayDebug)
+                            {
+                                OverlayDebugLogger.Write(
+                                    $"Validated through-BO recovery profile={part.Header.StCodeProfile} " +
+                                    $"applied={recovery.AppliedHoleLines.Count}/{part.Holes.Count} " +
+                                    $"primaryFailure={exception} topology={recovery.TopologyReport.ToDiagnosticText()}");
+                            }
+                        }
+                        else
                         {
                             warnings.Add(new DstvParseWarning
                             {
                                 LineNumber = 0,
-                                Code = "FALLBACK-SOURCE-OVERLAY-SUPPRESSED",
+                                Code = "VALIDATED-SOLID-PREVIEW-BLOCKED",
                                 Message =
-                                    "Suppressed unapplied source contours from the physical " +
-                                    $"overlay (AK={part.OuterBorders.Count}, " +
-                                    $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
-                                    "Bounded BO entry/exit rings remain eligible for display."
+                                    $"Validated solid feature build was rejected: {exception.Message} " +
+                                    $"Nominal-wall through-BO recovery was unavailable: {recoveryFailure} " +
+                                    "A coherent nominal section is shown. Unapplied AK, IK, and SC " +
+                                    "contours remain available in the source data and operation " +
+                                    "diagnostics instead of being drawn as physical model edges."
                             });
+                            int suppressedSourceContourCount =
+                                part.OuterBorders.Count +
+                                part.InnerBorders.Count +
+                                part.Cuts.Count;
+                            if (suppressedSourceContourCount > 0)
+                            {
+                                warnings.Add(new DstvParseWarning
+                                {
+                                    LineNumber = 0,
+                                    Code = "FALLBACK-SOURCE-OVERLAY-SUPPRESSED",
+                                    Message =
+                                        "Suppressed unapplied source contours from the physical " +
+                                        $"overlay (AK={part.OuterBorders.Count}, " +
+                                        $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
+                                        "Bounded BO entry/exit rings remain eligible for display."
+                                });
+                            }
+
+                            legacyMesh = UnifiedProfileMeshBuilder.BuildNominal(
+                                part.Header,
+                                options.ArcSegments);
+                            profileBoundarySourceMesh = CloneMesh(legacyMesh);
                         }
-                        legacyMesh = UnifiedProfileMeshBuilder.BuildNominal(
-                            part.Header,
-                            options.ArcSegments);
-                        profileBoundarySourceMesh = CloneMesh(legacyMesh);
                     }
                 }
                 else
@@ -7160,6 +7255,26 @@ namespace DSTVER.Core.Geometry
                 }
 
                 return Math.Max(0.5f, (float)ResolvePlateThickness(header));
+            }
+
+            string profileCode = header.StCodeProfile?.Trim().ToUpperInvariant() ??
+                string.Empty;
+            if (profileCode == "U")
+            {
+                // UnifiedProfileMeshBuilder models a U section with the two side
+                // flanges using NbFlangeThickness and the connecting bottom web
+                // using NbWebThickness. The BO exit ring must use that same local
+                // wall thickness or the overlay and physical opening diverge.
+                if (face is DstvFace.Front or DstvFace.Behind &&
+                    header.NbFlangeThickness > 0)
+                {
+                    return Math.Max(0.5f, header.NbFlangeThickness);
+                }
+
+                if (face == DstvFace.Bottom && header.NbWebThickness > 0)
+                {
+                    return Math.Max(0.5f, header.NbWebThickness);
+                }
             }
 
             switch (face)

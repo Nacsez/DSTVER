@@ -107,20 +107,36 @@ For every transition, confirm the selected part, camera, processing state, and c
 unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
 and overflow copies; checked state and live tooltips must agree.
 
-With Overlays enabled, orbit the following local fixtures from both visible and hidden-face
-angles:
+Process these local physical-through-hole fixtures:
 
-- `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1`;
-- `0008-SE0004__DNA__U_MCP-200__L322p25.nc1`;
-- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1`; and
-- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1`.
+- `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1` (six front-face holes and twelve entry/exit
+  contour rings); and
+- `0008-SE0004__DNA__U_MCP-200__L322p25.nc1` (two front-face holes and four entry/exit
+  contour rings).
 
-Confirm the nominal/applied physical boundary remains coherent and no unapplied AK/IK/SC
-source path appears as a diagonal, bowtie, or duplicated perimeter. Bounded BO rings may remain
-visible. `0008-SE0008` is a deliberately disclosed nominal fallback with 12 bounded BO rings;
-do not report those rings as physical holes when Overlays is off. Read an asymmetric SI/Sn
-marking from the outward material side on Front, Behind, Top,
-and Bottom where fixtures are available. The characters must read forward and upright without
+With **Overlays** enabled, orbit each part from visible and hidden-face angles and confirm both
+rings stay bounded to the correct local material wall for every hole. Then disable **Overlays**
+and inspect all four surface modes. Every listed hole must remain visibly open through the solid;
+turning contours off must not reveal an uncut web/wall, change the mesh, restart processing, or
+move the text marking. Operation evidence must record each `BO` as preview-applied. If an
+unrelated operation is blocked, diagnostics may include
+`VALIDATED-SOLID-PREVIEW-PARTIAL`, but must not include the global
+`VALIDATED-SOLID-PREVIEW-BLOCKED` after a printable recovery succeeds. An overlay ring by itself
+does not pass this check.
+
+Separately orbit the remaining fallback-sanitization fixtures with **Overlays** enabled and
+disabled:
+
+- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1` (eight bounded source-intent `BO` rings); and
+- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1` (no `BO` rings).
+
+Confirm the nominal fallback boundary remains coherent and no unapplied `AK`/`IK`/`SC` source
+path appears as a diagonal, bowtie, or duplicated perimeter. The Frame 34 rings remain
+unapplied source intent under the current capability boundary: they must disappear when
+**Overlays** is disabled and must not be reported as physical holes or applied operations.
+
+Read an asymmetric SI/Sn marking from the outward material side on Front, Behind, Top, and
+Bottom where fixtures are available. The characters must read forward and upright without
 moving to another face or shifting their bounding footprint.
 
 Open Help with F1 at minimum and default window sizes, then repeat at 8 pt and 18 pt. Confirm:
