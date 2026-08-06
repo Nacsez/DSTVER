@@ -134,6 +134,34 @@ Detailed reasoning is in
 and
 [`architecture/ADR-0004-selection-independent-part-processing.md`](architecture/ADR-0004-selection-independent-part-processing.md).
 
+## Processed solid geometry and operation evidence
+
+The processed solid and its inspection overlays are independent evidence. For every supported,
+unambiguous through `BO` operation on a non-`B` profile:
+
+1. the final processed solid contains a through-void across the intended local material wall;
+2. that void remains present in every surface mode with **Overlays** either on or off; and
+3. the operation is recorded as preview-applied only after the physical geometry is committed.
+
+Entry/exit rings are useful inspection contours, but they are never a substitute for material
+removed from the solid and never prove that a `BO` operation was applied.
+
+For the recovery-enabled `I`, `U`, and `M` profile families, if the primary combined feature
+build is rejected, the builder must attempt a printable nominal-wall recovery: rebuild coherent
+nominal stock, apply each individually resolvable supported through `BO`, and accept the result
+only when it remains one closed, consistently wound two-manifold component. Every other
+unsupported or unapplied operation stays blocked with source-linked evidence, and the usable
+recovery reports
+`VALIDATED-SOLID-PREVIEW-PARTIAL`; it must not report the whole result as
+`VALIDATED-SOLID-PREVIEW-BLOCKED`. Profile families outside that implemented recovery set retain
+their fail-closed validated fallback.
+
+Only actually committed operations may be counted as applied. An ambiguous, unsupported,
+no-effect, or topology-invalid operation remains unapplied/blocked even when a bounded
+source-intent contour is available for inspection. If no printable recovery can preserve the
+supported physical work, the result fails closed rather than promoting an overlay into solid or
+export geometry.
+
 ## Viewport presentation
 
 Surface material, contour inspection, and fabrication markings are three separate concerns.
@@ -151,9 +179,11 @@ change surface material, or own the markings.
 
 KO/PU geometry markings and SI/Sn text markings remain visible in every one of the eight
 surface/Overlay combinations. Their face, footprint, orientation, and readable handedness do
-not move when presentation changes. Contours must represent coherent stock/physical feature
-boundaries; unsupported fallback paths must not create diagonals, bowties, duplicate perimeters,
-or pretend to be applied geometry.
+not move when presentation changes. Physical-feature contours must agree with coherent
+stock/feature boundaries. A bounded source-intent contour for an unapplied operation must retain
+explicit blocked accounting and must not be presented as proof of physical geometry.
+Unsupported fallback paths must not create diagonals, bowties, duplicate perimeters, or pretend
+to be applied geometry.
 
 Changing Render Mode or Overlays is presentation-only. It preserves selection, camera,
 processing state, work queue, cached result, and geometry identity. **Reset View** is the only
@@ -208,6 +238,7 @@ expectation and ship project/dependency legal notices.
 | Contract | Automated evidence | Manual evidence |
 | --- | --- | --- |
 | Processing identity/cache | processing coordinator, queue, cache, and integration tests | 12-part responsive batch scenario |
+| Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
 | Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
 | Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix |

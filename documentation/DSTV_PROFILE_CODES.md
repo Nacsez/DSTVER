@@ -24,12 +24,17 @@ The release UI selects `DstvGeometryBuilder`'s topology-validated solid-preview 
 | Header code in file | Geometry path used | Matrix feature behavior | Notes |
 | --- | --- | --- | --- |
 | `B` (case-insensitive) | `DstvGeometryBuilder.BuildBProfileMesh` | `AK`, `IK`, `BO`, and `SC` affect the solid; marking blocks generate overlays | Full contour-driven feature path. |
-| `I` (case-insensitive) | Coherent I-section plus face-specific validated feature construction | Supported face `AK` boundaries and unambiguous through `BO`/`IK` openings are applied before a final closed-manifold topology gate; `SC`, blind, and countersunk cases remain explicit limitations | A rejected feature build falls back to coherent nominal stock plus source overlays. Root-radius and edge-preparation fidelity remain public-beta validation gates. |
-| `L`, `U`, `M`, `T`, `RU`, `RO` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder` | Resolvable through `BO` cutters are applied through the polygonal Boolean path; unsupported contours/cuts fail back to nominal stock plus overlays | Every accepted result must be one closed, consistently wound two-manifold component. |
+| `I` (case-insensitive) | Coherent I-section plus face-specific validated feature construction, with printable nominal-wall recovery | Supported face `AK` boundaries and unambiguous through `BO`/`IK` openings are applied before a final topology gate. If the primary combined build is rejected, every individually resolvable through `BO` is reapplied physically to coherent nominal stock. | A usable partial recovery keeps other unsupported or unapplied operations blocked and emits `VALIDATED-SOLID-PREVIEW-PARTIAL`; it does not reduce valid through holes to overlays. Root-radius and edge-preparation fidelity remain public-beta validation gates. |
+| `U`, `M` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder`, with printable nominal-wall recovery | Resolvable through `BO` cutters are applied through the polygonal Boolean path. If the primary combined build is rejected, individually resolvable through `BO` operations are reapplied physically to coherent nominal stock. | A valid recovery must remain one closed, consistently wound two-manifold component. Unsupported or unapplied operations remain blocked with source-linked diagnostics. |
+| `L`, `T`, `RU`, `RO` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder` | Resolvable through `BO` cutters may be applied through the normal polygonal Boolean path, but these families do not yet use nominal-wall recovery after another feature blocks the combined build. | A rejected build fails closed to coherent nominal stock plus bounded source-intent overlays. It must not claim an overlay-only operation as physically applied. |
 | Any other code | No validated nominal generator | Feature processing has no usable base mesh | The result is marked unsupported. |
 
 The old "legacy profile" label refers to retained compatibility modes and should not be used
 to describe the release UI's validated-solid path.
+
+The processed mesh and display overlays are separate outputs. A `BO` entry/exit ring can help
+inspect source intent, but only a through-void in the processed solid plus applied-operation
+accounting establishes that the hole was physically applied.
 
 ## RU/RO mapping conflict
 
