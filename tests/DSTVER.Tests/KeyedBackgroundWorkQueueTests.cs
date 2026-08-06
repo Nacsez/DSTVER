@@ -262,11 +262,15 @@ public sealed class KeyedBackgroundWorkQueueTests
                 context.CancellationToken.ThrowIfCancellationRequested();
                 return "unexpected";
             });
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // Prove the first item owns the single execution lane before adding the
+        // item whose queued-disposal behavior this test is intended to exercise.
+        // Semaphore waiter scheduling is not an enqueue-order guarantee.
         KeyedBackgroundWorkTicket<string, string> queued = queue.Enqueue(
             "part-b",
             "identity-b",
             _ => "unexpected");
-        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         queue.Dispose();
 
