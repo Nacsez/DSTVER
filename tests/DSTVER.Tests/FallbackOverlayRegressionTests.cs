@@ -9,16 +9,14 @@ namespace DSTVER.Tests;
 [Trait("FixtureSource", "Local")]
 public sealed class FallbackOverlayRegressionTests
 {
-    public static TheoryData<string, int> AffectedOpenProfileFixtures => new()
+    public static TheoryData<string, int> RemainingFallbackProfileFixtures => new()
     {
-        { "0008-SE0008__DNA__I_S12X31-8__L943p7.nc1", 12 },
-        { "0008-SE0004__DNA__U_MCP-200__L322p25.nc1", 4 },
         { "Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1", 8 },
         { "DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1", 0 }
     };
 
     [Theory]
-    [MemberData(nameof(AffectedOpenProfileFixtures))]
+    [MemberData(nameof(RemainingFallbackProfileFixtures))]
     public void ValidatedFallback_DoesNotPublishUnappliedAkIkOrScAsPhysicalEdges(
         string fixtureName,
         int expectedBoRingCount)

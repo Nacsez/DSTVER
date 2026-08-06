@@ -92,16 +92,27 @@ supports `NumericAnnotation` tokens, but this path is not the geometry pipeline 
 profile volume, applies supported through `BO` features with polygonal Boolean/planar-region
 construction, applies supported face-specific `AK`/`IK` contours on I sections, and rejects a
 result unless the final mesh is one closed, consistently wound two-manifold component.
-4. The historical `ProfileRender` plus adaptive sampled-cut path remains only as an explicitly
-selected compatibility/characterization mode. It is not the release UI default. When a
-validated feature is ambiguous or unsupported, the release path falls back to coherent nominal
-stock plus source overlays and emits `VALIDATED-SOLID-PREVIEW-BLOCKED`.
-5. Hole/contour overlays and face-mapped markings are generated for both `B` and supported non-`B` profiles.
-6. `SI` and plane-scoped `S0`-`S9` markings render as a dedicated single-stroke text layer.
-7. `KO`/`PU` and plane-scoped `K0`-`K9` / `P0`-`P9` markings render as a separate geometry-marking layer. Semantic contours, geometry markings, and text markings have distinct theme-aware colors and remain display-only.
-8. Additional plane definitions `E0`-`E9` are parsed and used by plane-scoped marking blocks.
-9. Build warnings include all parse warnings plus geometry-stage warnings.
-10. A nominal coherent profile may be displayed while detailed geometry builds in the background.
+4. For `I`, `U`, and `M`, if the primary combined feature build is rejected, the release path
+attempts a printable nominal-wall recovery. It rebuilds coherent nominal stock, physically
+applies every individually resolvable supported through `BO`, and accepts only a printable final
+topology. Unsupported or unapplied operations retain source-linked blocked accounting; a
+usable recovery emits `VALIDATED-SOLID-PREVIEW-PARTIAL`, not
+`VALIDATED-SOLID-PREVIEW-BLOCKED`. `L`, `T`, `RU`, and `RO` do not yet use this recovery helper
+and retain the fail-closed validated fallback.
+5. A through-hole overlay never substitutes for a solid subtraction. Only successfully
+committed physical operations are recorded as preview-applied. When no printable recovery is
+possible, the release path falls back to coherent nominal stock plus bounded source-intent
+overlays, keeps the affected operation unapplied, and emits
+`VALIDATED-SOLID-PREVIEW-BLOCKED`.
+6. The historical `ProfileRender` plus adaptive sampled-cut path remains only as an explicitly
+selected compatibility/characterization mode. It is not the release UI default.
+7. Hole/contour overlays and face-mapped markings are generated independently of the processed
+solid for both `B` and supported non-`B` profiles.
+8. `SI` and plane-scoped `S0`-`S9` markings render as a dedicated single-stroke text layer.
+9. `KO`/`PU` and plane-scoped `K0`-`K9` / `P0`-`P9` markings render as a separate geometry-marking layer. Semantic contours, geometry markings, and text markings have distinct theme-aware colors and remain display-only.
+10. Additional plane definitions `E0`-`E9` are parsed and used by plane-scoped marking blocks.
+11. Build warnings include all parse warnings plus geometry-stage warnings.
+12. A nominal coherent profile may be displayed while detailed geometry builds in the background.
 It is never treated as processed geometry and cannot enter the beta export routes. Multi-part
 work is independent of tree selection, and completed detailed geometry is retained for each
 loaded SHA/options/pipeline identity. A 64-entry/768 MiB LRU is a secondary reuse layer and does
