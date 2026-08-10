@@ -90,20 +90,23 @@ namespace DSTVER.UI.Controls
                 string.IsNullOrEmpty(message) ? " " : message,
                 owner.Font,
                 new Size(desiredContentWidth, int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                TextFormatFlags.WordBreak |
+                TextFormatFlags.NoPadding |
+                TextFormatFlags.NoPrefix);
             int textHeight = MeasureSingleLine("Ag", owner.Font).Height;
             int buttonHeight = DSTVER.Infrastructure.Settings.UiLayoutMetrics.CalculateTextControlHeight(
                 textHeight,
                 Scale(7),
                 Scale(34));
+            int buttonBarHeight = buttonHeight + Scale(18);
             int titleHeight = Math.Max(textHeight, MeasureSingleLine(title, owner.Font).Height);
             int minimumDialogHeight = Math.Min(
                 workingArea.Height - Scale(48),
-                titleHeight + wrappedMessage.Height + buttonHeight +
+                titleHeight + wrappedMessage.Height + buttonBarHeight +
                 (outerVerticalPadding * 2) +
                 (contentVerticalPadding * 2) +
-                Scale(44));
-            int buttonHorizontalPadding = Scale(18);
+                Scale(56));
+            int buttonHorizontalPadding = Scale(20);
 
             AntdUI.Modal.Config config = AntdUI.Modal.config(owner, title, message, type);
             config.Font = owner.Font;
@@ -112,9 +115,12 @@ namespace DSTVER.UI.Controls
             config.OkText = acceptText;
             if (cancelText is not null) config.CancelText = cancelText;
             config.Width = dialogWidth;
+            config.UseIconPadding = true;
             config.ContentPadding = new Size(contentHorizontalPadding, contentVerticalPadding);
             config.Padding = new Size(outerHorizontalPadding, outerVerticalPadding);
-            config.BtnHeight = buttonHeight;
+            // AntdUI's BtnHeight is the complete footer row, not the button
+            // control height. Leave measured breathing room above and below.
+            config.BtnHeight = buttonBarHeight;
             config.MinimumSize = new Size(dialogWidth, Math.Max(Scale(180), minimumDialogHeight));
             config.MaximumSize = new Size(
                 Math.Max(dialogWidth, workingArea.Width - Scale(24)),
@@ -134,6 +140,7 @@ namespace DSTVER.UI.Controls
                 button.MinimumSize = new Size(
                     captionWidth + (buttonHorizontalPadding * 2),
                     buttonHeight);
+                button.Size = button.MinimumSize;
             };
             return config;
         }

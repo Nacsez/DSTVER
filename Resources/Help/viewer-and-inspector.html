@@ -85,7 +85,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">Pan target</th>
                             <td>Right mouse drag</td>
-                            <td>Moves the selected part across the viewport without rotating it.</td>
+                            <td>Moves the selected part across the viewport without rotating it. Releasing after a drag does not open the context menu.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Screen-space reframe</th>
@@ -99,8 +99,13 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Snap to a major face</th>
-                            <td>Click the Classic orientation cube</td>
-                            <td>Jumps to Front, Right, Back, Left, Top, or Bottom while preserving the current zoom and viewport target.</td>
+                            <td>Click the Classic orientation cube, or right-click without dragging and choose Faces</td>
+                            <td>The Faces submenu is ordered Top, Bottom, Left, Right, Front, Back. Either route preserves the current zoom and viewport target.</td>
+                        </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">Remove the active part</th>
+                            <td>Right-click without dragging, then choose Remove from workspace</td>
+                            <td>Removes only the selected session entry. The NC1 source file remains on disk.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Reset view</th>
@@ -112,11 +117,16 @@
             </div>
 
             <h2>Read the HUD and Orientation Widget</h2>
-            <p>The <strong>HUD</strong> is the small text readout in the viewport. It reports the named view, surface render mode, overlay state, zoom value, selected file, and processing state. When the optional face indicator is enabled, it also reports the nearest major face while you orbit.</p>
+            <p>The <strong>HUD</strong> is the small text readout in the viewport. It reports the named view, surface render mode, overlay state, zoom value, selected file, and processing state. When the optional face indicator is enabled, a dedicated <strong>Nearest face</strong> line is measured independently and reports Front, Back, Left, Right, Top, or Bottom without clipping while you orbit.</p>
 
             <div class="kb-callout">
                 <strong>Orientation widget choices</strong>
-                <p>The <strong>Classic orientation cube</strong> is the default. Click one of its faces to look directly at the front, back, left, right, top, or bottom of the part. The optional <strong>Directional Arrows</strong> presentation shows the +X, -X, +Y, and -Y model directions as a visual reference. The arrows are not buttons; switch to Classic when you want face-click snapping.</p>
+                <p>The <strong>Classic orientation cube</strong> is the default. Click one of its faces to look directly at the front, back, left, right, top, or bottom of the part. The optional <strong>Directional Arrows</strong> presentation shows all six +X, -X, +Y, -Y, +Z, and -Z model directions as a visual reference. The arrows are not buttons; switch to Classic when you want face-click snapping. Settings &gt; Appearance offers sizes 1 through 5, with 3 matching the original widget size.</p>
+            </div>
+
+            <div class="kb-callout">
+                <strong>Viewport right-click menu</strong>
+                <p>Right-click without dragging to open Remove from workspace, Faces, and Reset View. Remove is session-only, Faces changes orientation while retaining target and zoom, and Reset View restores the fitted home camera. A right-button drag remains pan.</p>
             </div>
 
             <h2 id="display-layers">Surface Modes, Overlays, and Markings</h2>

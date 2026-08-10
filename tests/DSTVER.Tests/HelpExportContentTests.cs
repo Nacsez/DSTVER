@@ -53,6 +53,18 @@ public sealed class HelpExportContentTests
         Assert.Contains("closed-manifold exchange gate", exporting, StringComparison.Ordinal);
         Assert.Contains("20% in a slicer should preserve", exporting, StringComparison.Ordinal);
         Assert.Contains("Faceted versus analytic STEP", exporting, StringComparison.Ordinal);
+        Assert.Contains("PNG, JPEG, or BMP", exporting, StringComparison.Ordinal);
+        Assert.Contains("true dropdown", exporting, StringComparison.Ordinal);
+        Assert.Contains("current viewport dimensions", exporting, StringComparison.Ordinal);
+        Assert.Contains("{FILENAME}", exporting, StringComparison.Ordinal);
+        Assert.Contains("{DATE}", exporting, StringComparison.Ordinal);
+        Assert.Contains("{TIME}", exporting, StringComparison.Ordinal);
+        Assert.Contains("{ORDER}", exporting, StringComparison.Ordinal);
+        Assert.Contains("{PROFILE}", exporting, StringComparison.Ordinal);
+        Assert.Contains("{TEXT_4}", exporting, StringComparison.Ordinal);
+        Assert.Contains("blank header value becomes", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("validated-beta.stl", exporting, StringComparison.Ordinal);
+        Assert.Contains("faceted-beta", exporting, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
         Assert.Contains("PROCESSING ERROR", gettingStarted, StringComparison.Ordinal);

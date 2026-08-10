@@ -111,7 +111,14 @@ namespace DSTVER.UI.Forms
             {
                 RemovePartProcessing(removedFile);
             }
-            projectTreeView.Items.Remove(selectedNode);
+            if (projectTreeView.Items.Count == 1)
+            {
+                projectTreeView.ClearItemsAndInvalidate();
+            }
+            else
+            {
+                projectTreeView.Items.Remove(selectedNode);
+            }
 
             if (projectTreeView.Items.Count > 0)
             {
@@ -128,6 +135,29 @@ namespace DSTVER.UI.Forms
 
         private void clearAllPartsButton_Click(object? sender, EventArgs e)
         {
+            int loadedPartCount = projectTreeView.Items
+                .Cast<AntdUI.TreeItem>()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .Count();
+            if (loadedPartCount == 0)
+            {
+                return;
+            }
+
+            string partLabel = loadedPartCount == 1 ? "part" : "parts";
+            bool confirmed = ThemedDialog.Confirm(
+                this,
+                "Clear All Parts?",
+                $"Remove all {loadedPartCount:N0} loaded {partLabel} from this workspace?\n\n" +
+                "This clears the Project Explorer and Import Queue, and cancels retained processing.\n\n" +
+                "Your NC1 source files remain on disk. Nothing is deleted.",
+                "Clear all");
+            if (!confirmed)
+            {
+                return;
+            }
+
             importWorkspaceGeneration.Invalidate();
             sourceReloadRequests.InvalidateAll();
             partBatchProgress.Reset();
@@ -140,8 +170,10 @@ namespace DSTVER.UI.Forms
             {
                 RemovePartProcessing(fileNode);
             }
-            projectTreeView.Items.Clear();
+            projectTreeView.ClearItemsAndInvalidate();
+            importQueueListBox.USelect();
             importQueueListBox.Items.Clear();
+            importQueueListBox.Invalidate();
             ClearLoadedData();
             SetStatus("All parts removed.");
             RefreshCommandStates();
@@ -204,9 +236,25 @@ namespace DSTVER.UI.Forms
             }
 
             string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
-            string defaultFileName = string.IsNullOrWhiteSpace(sourceName)
-                ? (isStep ? "DSTVER.faceted-beta.step" : "DSTVER.validated-beta.stl")
-                : sourceName + (isStep ? ".faceted-beta.step" : ".validated-beta.stl");
+            string configuredNamingMask = isStep
+                ? appSettings.StepNamingMask
+                : appSettings.StlNamingMask;
+            string namingMask = ExportFileNaming.TryNormalizeModelMask(
+                configuredNamingMask,
+                out string normalizedNamingMask)
+                    ? normalizedNamingMask
+                    : ExportFileNaming.DefaultModelMask;
+            string defaultFileName = isStep
+                ? ExportFileNaming.BuildFacetedStepFileName(
+                    namingMask,
+                    selectedFilePath,
+                    DateTime.Now,
+                    loadedPart.Header)
+                : ExportFileNaming.BuildValidatedStlFileName(
+                    namingMask,
+                    selectedFilePath,
+                    DateTime.Now,
+                    loadedPart.Header);
             string initialDirectory = ResolveExportDirectory(
                 isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog

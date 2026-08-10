@@ -5,7 +5,7 @@ namespace DSTVER.Core.Rendering
 {
     /// <summary>
     /// OpenGL resources for the orientation widget. <see cref="Draw"/> retains the
-    /// original clickable cube presentation. The planar directional-arrow buffer is
+    /// original clickable cube presentation. The directional-arrow buffer is
     /// created lazily so the default cube path has no additional GPU allocation.
     /// </summary>
     public class RenderCube : IDisposable
@@ -81,13 +81,13 @@ namespace DSTVER.Core.Rendering
             NumericsVector3.Normalize(new(-0.35f, 0.45f, 0.82f));
 
         private static readonly float[] DirectionalArrowVertices =
-            CreatePlanarDirectionalArrowVertices();
+            CreateDirectionalArrowVertices();
 
         internal static ReadOnlySpan<float> ClassicCubeVertexData => CubeVertices;
 
         internal static ReadOnlySpan<uint> ClassicCubeIndexData => CubeIndices;
 
-        internal static ReadOnlySpan<float> PlanarDirectionalArrowVertexData =>
+        internal static ReadOnlySpan<float> DirectionalArrowVertexData =>
             DirectionalArrowVertices;
 
         public RenderCube()
@@ -192,7 +192,7 @@ namespace DSTVER.Core.Rendering
         }
 
         /// <summary>
-        /// Draws four display-only arrows for model-space +X, -X, +Y, and -Y.
+        /// Draws six display-only arrows for model-space +X, -X, +Y, -Y, +Z, and -Z.
         /// The caller owns the orientation-widget MVP and render state.
         /// </summary>
         public void DrawDirectionalArrows()
@@ -206,13 +206,15 @@ namespace DSTVER.Core.Rendering
             GL.BindVertexArray(0);
         }
 
-        private static float[] CreatePlanarDirectionalArrowVertices()
+        private static float[] CreateDirectionalArrowVertices()
         {
-            var vertices = new List<float>(capacity: 4 * 18 * 3 * 6);
+            var vertices = new List<float>(capacity: 6 * 18 * 3 * 6);
             AddVolumetricArrow(vertices, NumericsVector3.UnitX, new(1.0f, 0.0f, 1.0f));
             AddVolumetricArrow(vertices, -NumericsVector3.UnitX, new(0.0f, 1.0f, 1.0f));
             AddVolumetricArrow(vertices, NumericsVector3.UnitY, new(0.0f, 0.35f, 1.0f));
             AddVolumetricArrow(vertices, -NumericsVector3.UnitY, new(1.0f, 0.82f, 0.0f));
+            AddVolumetricArrow(vertices, NumericsVector3.UnitZ, new(1.0f, 0.0f, 0.0f));
+            AddVolumetricArrow(vertices, -NumericsVector3.UnitZ, new(0.0f, 1.0f, 0.0f));
             return vertices.ToArray();
         }
 
@@ -221,10 +223,16 @@ namespace DSTVER.Core.Rendering
             NumericsVector3 axis,
             NumericsVector3 color)
         {
-            // side x up points along each supported planar axis, giving every
-            // arrow the same winding without a special-case coordinate transform.
-            NumericsVector3 side = NumericsVector3.Cross(NumericsVector3.UnitZ, axis);
-            NumericsVector3 up = NumericsVector3.UnitZ;
+            // Choose a helper that cannot be parallel to the arrow, then build an
+            // orthonormal frame where side x up points along the arrow axis. This
+            // keeps the winding stable for all six axes, including +/-Z.
+            NumericsVector3 helper = MathF.Abs(axis.Z) > 0.9f
+                ? NumericsVector3.UnitY
+                : NumericsVector3.UnitZ;
+            NumericsVector3 side = NumericsVector3.Normalize(
+                NumericsVector3.Cross(helper, axis));
+            NumericsVector3 up = NumericsVector3.Normalize(
+                NumericsVector3.Cross(axis, side));
 
             NumericsVector3 shaftStart = axis * ArrowShaftStart;
             NumericsVector3 shaftEnd = axis * ArrowShaftEnd;

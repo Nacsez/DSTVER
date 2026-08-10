@@ -1,3 +1,4 @@
+using DSTVER.Core.Rendering.Camera;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.UI.Forms
@@ -30,11 +31,24 @@ namespace DSTVER.UI.Forms
                 pressLocation.Value,
                 releaseLocation,
                 dragSize);
+
+        internal static IEnumerable<(string Label, CanonicalCameraView View)>
+            GetFaceNavigationTargets()
+        {
+            yield return ("Top", CanonicalCameraView.Top);
+            yield return ("Bottom", CanonicalCameraView.Bottom);
+            yield return ("Left", CanonicalCameraView.Left);
+            yield return ("Right", CanonicalCameraView.Right);
+            yield return ("Front", CanonicalCameraView.Front);
+            yield return ("Back", CanonicalCameraView.Back);
+        }
     }
 
     public partial class MainForm
     {
         private ContextMenuStrip? viewportContextMenu;
+        private ToolStripMenuItem? removeViewportPartMenuItem;
+        private ToolStripMenuItem? viewportFacesMenuItem;
         private ToolStripMenuItem? resetViewportMenuItem;
         private Point? viewportRightPointerPress;
         private bool viewportRightPointerDragged;
@@ -45,16 +59,43 @@ namespace DSTVER.UI.Forms
             {
                 ShowImageMargin = false
             };
+            removeViewportPartMenuItem =
+                ProjectExplorerSessionActions.CreateRemoveMenuItem(
+                    () => ExecuteCommand(ProjectExplorerSessionActions.RemoveCommandId));
+            removeViewportPartMenuItem.Enabled = false;
+
+            viewportFacesMenuItem = new ToolStripMenuItem("Faces")
+            {
+                ToolTipText = "Look directly at a major face without changing the current target or zoom."
+            };
+            foreach ((string label, CanonicalCameraView view) in
+                     ViewportContextInteraction.GetFaceNavigationTargets())
+            {
+                var faceMenuItem = new ToolStripMenuItem(label)
+                {
+                    ToolTipText =
+                        $"Look directly at the {label.ToLowerInvariant()} face without changing the current target or zoom."
+                };
+                faceMenuItem.Click += (_, _) => SnapViewportToFace(view);
+                viewportFacesMenuItem.DropDownItems.Add(faceMenuItem);
+            }
+
             resetViewportMenuItem = new ToolStripMenuItem("Reset View")
             {
                 ShortcutKeyDisplayString = "Ctrl+R",
                 ToolTipText = "Restore the fitted home camera without changing the part or rendering state."
             };
             resetViewportMenuItem.Click += (_, _) => ExecuteCommand("reset-view");
+            viewportContextMenu.Items.Add(removeViewportPartMenuItem);
+            viewportContextMenu.Items.Add(new ToolStripSeparator());
+            viewportContextMenu.Items.Add(viewportFacesMenuItem);
             viewportContextMenu.Items.Add(resetViewportMenuItem);
-            viewportContextMenu.Opening += (_, _) => ApplyViewportContextMenuTheme();
+            viewportContextMenu.Opening += (_, _) => PrepareViewportContextMenu();
             AttachViewportContextMenu(viewportHostPanel);
         }
+
+        private void SnapViewportToFace(CanonicalCameraView view) =>
+            ApplyCameraUpdate(cameraNavigation.SnapCanonical(cameraState, view));
 
         private void AttachViewportContextMenu(Control control)
         {
@@ -147,11 +188,16 @@ namespace DSTVER.UI.Forms
             viewportContextMenu.Show(glControl, location);
         }
 
-        private void ApplyViewportContextMenuTheme()
+        private void PrepareViewportContextMenu()
         {
             if (viewportContextMenu is null)
             {
                 return;
+            }
+
+            if (removeViewportPartMenuItem is not null)
+            {
+                removeViewportPartMenuItem.Enabled = HasSelectedPart();
             }
 
             ThemeContext theme = ThemeManager.GetContext(appSettings);

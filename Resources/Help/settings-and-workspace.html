@@ -12,7 +12,7 @@
     <div class="kb-header">
         <div class="kb-brand">DSTVER Knowledge Base</div>
         <h1>Settings and Workspace</h1>
-        <p class="kb-subtitle">Change text and spacing, choose folders, adjust mouse behavior, and control what DSTVER remembers between sessions.</p>
+        <p class="kb-subtitle">Change text and spacing, choose folders and export defaults, adjust mouse behavior, and control what DSTVER remembers between sessions.</p>
     </div>
 
     <div class="kb-wrap">
@@ -54,13 +54,14 @@
         <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
-            <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. You can change these preferences again without changing any loaded NC1 source file.</p>
+            <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. The window is deliberately fixed-size; scroll within a tab when larger text or display scaling needs more room. Preferences never change a loaded NC1 source file.</p>
 
             <div class="kb-page-nav" aria-label="On this page">
                 <strong>On this page</strong>
                 <ul>
                     <li><a href="#appearance">Appearance</a></li>
                     <li><a href="#paths">Folders</a></li>
+                    <li><a href="#export">Export</a></li>
                     <li><a href="#interaction">Interaction</a></li>
                     <li><a href="#workspace">Workspace</a></li>
                 </ul>
@@ -90,7 +91,7 @@
                 </div>
                 <div class="kb-article">
                     <h3>Orientation Widget and Face Indicator</h3>
-                    <p><strong>Classic</strong> is the default clickable colored cube. <strong>Directional Arrows</strong> shows the positive and negative X/Y model directions as a display-only reference; switch back to Classic to click a face. The optional face indicator adds the nearest Front, Back, Left, Right, Top, or Bottom face to the viewport HUD.</p>
+                    <p><strong>Classic</strong> is the default clickable colored cube. <strong>Directional Arrows</strong> shows the positive and negative X, Y, and Z model directions as six display-only arrows; switch back to Classic to click a face. Set <strong>Widget size</strong> from 1 (smallest) through 5 (largest); level 3 is the original size. The optional face indicator adds an unclipped, dedicated Nearest face line for Front, Back, Left, Right, Top, or Bottom to the viewport HUD.</p>
                 </div>
             </div>
 
@@ -127,6 +128,42 @@
                 </table>
             </div>
 
+            <h2 id="export">Export Tab</h2>
+            <p>These choices supply the initial values used when an export save dialog opens. You can still choose the destination in that dialog.</p>
+
+            <div class="kb-table-wrap">
+                <table class="kb-table">
+                    <caption>Screenshot defaults</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Setting</th>
+                            <th scope="col">Choices</th>
+                            <th scope="col">Behavior</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">Default file type</th>
+                            <td>PNG, JPEG, BMP</td>
+                            <td>PNG is the default. The selected type controls the initial save-dialog filter and extension.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Filename Naming Masks</h3>
+            <p>Every export choice is a finite dropdown list. A naming mask is a safe filename pattern. <span class="kbd">{FILENAME}</span> uses the selected NC1 basename, <span class="kbd">{DATE}</span> becomes <span class="kbd">yyyyMMdd</span>, and <span class="kbd">{TIME}</span> becomes <span class="kbd">HHmmss</span>. Masks create a basename only, not a folder path.</p>
+            <ul>
+                <li><strong>Screenshot naming</strong>: choose <span class="kbd">DSTVER_Screenshot_{DATE}_{TIME}</span> (default), <span class="kbd">Screenshot_{FILENAME}_{DATE}</span>, <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>, or <span class="kbd">{DATE}_{FILENAME}_Screenshot</span>.</li>
+                <li><strong>STL naming</strong>: choose <span class="kbd">{FILENAME}</span> (default), <span class="kbd">{FILENAME}_{DATE}</span>, <span class="kbd">{DATE}_{FILENAME}</span>, or <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>.</li>
+                <li><strong>STEP / STP naming</strong>: uses the same four model-name choices as STL. STEP and STP are extensions for the same faceted export route.</li>
+            </ul>
+            <p>The in-app <strong>Naming mask guide</strong> groups all NC1 header tokens by identity, material/profile, dimensions/properties, cuts, and additional header text. Examples include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PIECE}</span>, <span class="kbd">{STEEL}</span>, <span class="kbd">{PROFILE}</span>, <span class="kbd">{LENGTH}</span>, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span>. Blank fields become <span class="kbd">NA</span>.</p>
+            <div class="kb-callout kb-callout-warning">
+                <strong>Beta disclosure stays in the name</strong>
+                <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask cannot remove that public-beta disclosure.</p>
+            </div>
+
             <h2 id="interaction">Interaction Tab</h2>
             <ul>
                 <li><strong>Reverse scroll wheel for zoom</strong>: flips the direction of mouse-wheel zoom in the viewport.</li>
@@ -137,14 +174,14 @@
             <h2 id="workspace">Workspace Tab</h2>
             <ul>
                 <li><strong>Use compact command-bar layout</strong>: switches the command bar to a smaller, denser layout.</li>
-                <li><strong>Pre-render all imported parts</strong>: processes every part in a multi-file Open Files, drag/drop, or Parts List import in sequence without driving the tree selection. The footer reports completed/total progress, you can continue navigating, and each successful result remains available while the source and options stay loaded. When disabled, only the final imported part is selected and processed automatically.</li>
+                <li><strong>Pre-render all imported parts</strong>: the explanatory subtext begins with a small information icon. It processes every part in a multi-file Open Files, drag/drop, or Parts List import in sequence without driving the tree selection. The footer reports completed/total progress, you can continue navigating, and each successful result remains available while the source and options stay loaded. When disabled, only the final imported part is selected and processed automatically.</li>
                 <li><strong>Reset workspace layout on save</strong>: clears the stored layout so splitter positions and related state return to default behavior.</li>
             </ul>
 
             <h2>Workspace Persistence</h2>
             <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
-                <p>Between sessions, DSTVER stores window size and position, whether a window was maximized, splitter positions, selected inspector tab, compact command-bar state, and Parts List layout preferences such as columns and filters.</p>
+                <p>Between sessions, DSTVER stores main-window size and position, whether that window was maximized, splitter positions, selected inspector tab, compact command-bar state, export defaults, orientation widget size, and Parts List layout preferences such as columns and filters. Settings itself remains fixed-size.</p>
             </div>
 
             <div class="kb-article">
@@ -160,7 +197,7 @@
             <h2>Examples</h2>
             <div class="kb-article">
                     <h3>Set Up a Workstation</h3>
-                <p>Choose theme, viewport background, icon mode, accent, and density; point Parts Path to the shop library; then resize the workspace and save so it reopens the same way next time.</p>
+                <p>Choose theme, viewport background, icon mode, accent, density, orientation-widget size, and export defaults; point Parts Path to the shop library; then arrange the main workspace and save so it reopens the same way next time.</p>
             </div>
 
             <div class="kb-article">
@@ -172,6 +209,7 @@
             <ul class="kb-link-list">
                 <li><a href="parts-list.html">Parts List</a> for the direct effect of Parts Path on the library browser.</li>
                 <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by interaction settings.</li>
+                <li><a href="exporting.html">Exporting</a> for screenshot sizing, naming, and beta geometry limitations.</li>
                 <li><a href="troubleshooting.html">Troubleshooting</a> for layout reset and off-screen window recovery.</li>
             </ul>
         </main>

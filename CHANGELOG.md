@@ -11,12 +11,16 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
-- An opt-in Directional Arrows orientation widget for the four planar X/Y directions, with the
-  established clickable Classic cube retained unchanged as the default and an independent
-  optional nearest-face readout in the existing viewport HUD.
+- An opt-in Directional Arrows orientation widget for all six X/Y/Z directions, with the
+  established clickable Classic cube retained as the default, a persisted 1-5 size setting
+  whose level 3 preserves the former size, and an independent optional nearest-face HUD line.
 - Independent default STL and STEP export folders, Project Explorer Up/Down navigation and a
-  session-only right-click Remove from workspace action, plus a drag-aware viewport context
-  Reset View command.
+  session-only right-click Remove from workspace action, plus a drag-aware viewport context menu
+  with Remove, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
+- A Settings Export tab with true dropdowns for persisted PNG/JPEG/BMP screenshot types and
+  finite naming presets for screenshots, STL, and shared STEP/STP names. Presets can use source
+  filename, date/time, or any NC1 header field; a structured in-app guide explains every token,
+  and required beta suffixes remain outside the customizable mask.
 - A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
   revision-safe publication, prompt foreground nominal previews, and completed/total footer
   progress for opt-in pre-render batches.
@@ -26,7 +30,8 @@ are added under `RELEASE_POLICY.md`.
   height), and Large (approximately one-and-a-half times text height) options, plus a live
   settings preview and DPI/font-relative layout sizing.
 - A real tooltip and accessible description for the retained multi-file pre-render option,
-  explaining sequential background processing, faster later selections, and batch/cache costs.
+  explaining sequential background processing, faster later selections, and batch/cache costs,
+  now accompanied by a visible information glyph.
 - Exact PNG asset hashes/dimension regression coverage and documented asset provenance.
 - Apache-2.0 project metadata, `NOTICE`, and a release-time legal payload that bundles and
   hashes applicable dependency and self-contained-runtime license notices.
@@ -72,6 +77,11 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- Clear All now asks for themed confirmation before changing the session, states that source
+  files remain on disk, and immediately repaints the Project Explorer empty after confirmation.
+- Settings is deliberately fixed-size while retaining scrollable, measured content for every
+  supported font, density, and DPI. The nearest-face value now has a dedicated measured HUD line
+  instead of being clipped inside the main view line.
 - Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
   columns and fails open with opt-in diagnostic evidence if that private compatibility seam
   changes. The DSTV inspector's designer font is converted through DPI-aware device units.

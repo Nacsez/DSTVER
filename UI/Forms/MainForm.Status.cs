@@ -25,7 +25,8 @@ namespace DSTVER.UI.Forms
         private void UpdateHud()
         {
             string nearestFace = appSettings.ShowFace
-                ? $" | Face: {OrientationFaceResolver.GetNearestFace(cameraState.Orientation)}"
+                ? $"{Environment.NewLine}Nearest face: " +
+                  OrientationFaceResolver.GetNearestFace(cameraState.Orientation)
                 : string.Empty;
             hudViewLabel.Text =
                 $"View: {GetViewName()} | Mode: {GetRenderModeDisplayName(renderViewMode)} | " +

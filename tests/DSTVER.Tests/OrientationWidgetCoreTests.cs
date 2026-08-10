@@ -60,7 +60,7 @@ public sealed class OrientationWidgetCoreTests
         Match directionalDraw = Regex.Match(
             source,
             "public void DrawDirectionalArrows\\(\\)(?<body>.*?)" +
-            "private static float\\[\\] CreatePlanarDirectionalArrowVertices",
+            "private static float\\[\\] CreateDirectionalArrowVertices",
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         Assert.True(constructor.Success);
@@ -81,11 +81,11 @@ public sealed class OrientationWidgetCoreTests
     }
 
     [Fact]
-    public void PlanarDirectionalArrowMesh_IsFiniteClosedAndWithinExpectedBounds()
+    public void DirectionalArrowMesh_IsFiniteClosedAndCoversAllSixAxes()
     {
-        ReadOnlySpan<float> data = RenderCube.PlanarDirectionalArrowVertexData;
+        ReadOnlySpan<float> data = RenderCube.DirectionalArrowVertexData;
         Assert.Equal(0, data.Length % 18);
-        Assert.Equal(72, data.Length / 18);
+        Assert.Equal(108, data.Length / 18);
         Assert.All(data.ToArray(), value => Assert.True(float.IsFinite(value)));
 
         Vector3[] positions = ReadVertices(data)
@@ -97,8 +97,8 @@ public sealed class OrientationWidgetCoreTests
         Assert.InRange(maximum.X, 0.759f, 0.761f);
         Assert.InRange(minimum.Y, -0.761f, -0.759f);
         Assert.InRange(maximum.Y, 0.759f, 0.761f);
-        Assert.InRange(minimum.Z, -0.171f, -0.169f);
-        Assert.InRange(maximum.Z, 0.169f, 0.171f);
+        Assert.InRange(minimum.Z, -0.761f, -0.759f);
+        Assert.InRange(maximum.Z, 0.759f, 0.761f);
 
         var edgeUseCounts = new Dictionary<EdgeKey, int>();
         for (int triangleOffset = 0; triangleOffset < data.Length; triangleOffset += 18)
@@ -116,10 +116,10 @@ public sealed class OrientationWidgetCoreTests
     }
 
     [Fact]
-    public void PlanarDirectionalArrowTips_MapAxesToClassicCubeFaceColors()
+    public void DirectionalArrowTips_MapAllAxesToClassicCubeFaceColors()
     {
         WidgetVertex[] vertices = ReadVertices(
-            RenderCube.PlanarDirectionalArrowVertexData);
+            RenderCube.DirectionalArrowVertexData);
 
         AssertTipColors(
             vertices.Where(vertex => vertex.Position.X > 0.759f),
@@ -139,11 +139,25 @@ public sealed class OrientationWidgetCoreTests
             color => color.Z == 0f && color.X > color.Y && color.Y > 0f &&
                 Near(color.Y / color.X, 0.82f),
             "-Y should use the Classic Bottom-face yellow hue.");
+        AssertTipColors(
+            vertices.Where(vertex => vertex.Position.Z > 0.759f),
+            color => color.X > 0f && color.Y == 0f && color.Z == 0f,
+            "+Z should use the Classic Front-face red hue.");
+        AssertTipColors(
+            vertices.Where(vertex => vertex.Position.Z < -0.759f),
+            color => color.X == 0f && color.Y > 0f && color.Z == 0f,
+            "-Z should use the Classic Back-face green hue.");
     }
 
     [Fact]
     public void OrientationWidgetMode_DefaultsToClassicAndRejectsRenderModeCoupling()
     {
+        Assert.Equal(1, OrientationWidgetPresentation.MinimumSizeLevel);
+        Assert.Equal(5, OrientationWidgetPresentation.MaximumSizeLevel);
+        Assert.Equal(3, OrientationWidgetPresentation.DefaultSizeLevel);
+        Assert.Equal(1, OrientationWidgetPresentation.NormalizeSizeLevel(0));
+        Assert.Equal(3, OrientationWidgetPresentation.NormalizeSizeLevel(3));
+        Assert.Equal(5, OrientationWidgetPresentation.NormalizeSizeLevel(6));
         Assert.Equal(
             OrientationWidgetMode.Classic,
             OrientationWidgetPresentation.DefaultMode);
@@ -154,7 +168,7 @@ public sealed class OrientationWidgetCoreTests
         Assert.True(OrientationWidgetPresentation.TryParse(
             "directional arrows",
             out OrientationWidgetMode arrows));
-        Assert.Equal(OrientationWidgetMode.PlanarDirectionalArrows, arrows);
+        Assert.Equal(OrientationWidgetMode.DirectionalArrows, arrows);
         Assert.False(OrientationWidgetPresentation.TryParse(
             "Match Render Mode",
             out OrientationWidgetMode rejected));

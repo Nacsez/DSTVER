@@ -1,5 +1,6 @@
 using System.Text;
 using DSTVER.Core.Rendering;
+using DSTVER.Core.Rendering.Camera;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.Tests;
@@ -14,6 +15,9 @@ public sealed class OrientationWidgetIntegrationTests
         Assert.Equal(
             OrientationWidgetPresentation.ClassicSettingValue,
             settings.RenderCubeMode);
+        Assert.Equal(
+            OrientationWidgetPresentation.DefaultSizeLevel,
+            settings.OrientationWidgetSize);
         Assert.False(settings.ShowFace);
     }
 
@@ -31,6 +35,7 @@ public sealed class OrientationWidgetIntegrationTests
             var settings = new AppSettings
             {
                 RenderCubeMode = "Directional Arrows",
+                OrientationWidgetSize = 5,
                 ShowFace = true,
                 CommandIconDisplay = IconDisplayMode.Large
             };
@@ -39,6 +44,7 @@ public sealed class OrientationWidgetIntegrationTests
             SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
 
             Assert.Equal("Directional Arrows", result.Settings.RenderCubeMode);
+            Assert.Equal(5, result.Settings.OrientationWidgetSize);
             Assert.True(result.Settings.ShowFace);
             Assert.Equal(IconDisplayMode.Large, result.Settings.CommandIconDisplay);
             Assert.DoesNotContain(
@@ -95,18 +101,23 @@ public sealed class OrientationWidgetIntegrationTests
             "MainForm.Rendering.cs"));
 
         Assert.Contains(
-            "GetOrientationWidgetMode() == OrientationWidgetMode.PlanarDirectionalArrows",
+            "GetOrientationWidgetMode() == OrientationWidgetMode.DirectionalArrows",
             rendering,
             StringComparison.Ordinal);
         Assert.Contains("renderCube.DrawDirectionalArrows();", rendering, StringComparison.Ordinal);
         Assert.Contains("renderCube.Draw();", rendering, StringComparison.Ordinal);
+        Assert.Contains("appSettings.OrientationWidgetSize", rendering, StringComparison.Ordinal);
+        Assert.Equal(
+            1.0f,
+            OrientationCubeInteraction.GetViewportScaleFactor(
+                OrientationWidgetPresentation.DefaultSizeLevel));
         Assert.True(
             rendering.Split(
                 "OrientationWidgetPresentation.SupportsFacePicking(",
                 StringSplitOptions.None).Length - 1 >= 2);
 
         int widgetBranch = rendering.IndexOf(
-            "if (GetOrientationWidgetMode() == OrientationWidgetMode.PlanarDirectionalArrows)",
+            "if (GetOrientationWidgetMode() == OrientationWidgetMode.DirectionalArrows)",
             StringComparison.Ordinal);
         int branchEnd = rendering.IndexOf(
             "GL.BindVertexArray(0);",
@@ -140,6 +151,8 @@ public sealed class OrientationWidgetIntegrationTests
         Assert.DoesNotContain("ButtonIconMode", settingsForm, StringComparison.Ordinal);
         Assert.Contains("appSettings.ShowFace", status, StringComparison.Ordinal);
         Assert.Contains("OrientationFaceResolver.GetNearestFace", status, StringComparison.Ordinal);
+        Assert.Contains("Environment.NewLine", status, StringComparison.Ordinal);
+        Assert.Contains("Nearest face:", status, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -162,7 +175,7 @@ public sealed class OrientationWidgetIntegrationTests
             StringComparison.Ordinal);
         int markings = rendering.IndexOf("DrawMarkingPass(meshRenderer);", plan, StringComparison.Ordinal);
         int widget = rendering.IndexOf(
-            "if (GetOrientationWidgetMode() == OrientationWidgetMode.PlanarDirectionalArrows)",
+            "if (GetOrientationWidgetMode() == OrientationWidgetMode.DirectionalArrows)",
             markings,
             StringComparison.Ordinal);
         Assert.True(plan >= 0 && markings > plan && widget > markings);

@@ -87,6 +87,7 @@ public sealed class ResponsiveSurfaceTests
         Assert.True(config.BtnHeight > textHeight);
         Assert.True(config.ContentPadding.Width > 0);
         Assert.True(config.ContentPadding.Height > 0);
+        Assert.True(config.UseIconPadding);
         Assert.True(config.Resizable);
 
         using var button = new AntdUI.Button { Text = "Continue processing" };
@@ -99,7 +100,9 @@ public sealed class ResponsiveSurfaceTests
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
         Assert.False(button.AutoEllipsis);
         Assert.True(button.MinimumSize.Width > measuredCaption);
-        Assert.True(button.MinimumSize.Height >= config.BtnHeight);
+        Assert.Equal(button.MinimumSize, button.Size);
+        Assert.True(button.MinimumSize.Height > textHeight);
+        Assert.True(config.BtnHeight > button.MinimumSize.Height);
 
         AntdUI.Message.Config toast = ThemedDialog.CreateToastConfig(
             owner,

@@ -1,4 +1,5 @@
 using System.Drawing;
+using DSTVER.Core.Rendering.Camera;
 using DSTVER.UI.Forms;
 
 namespace DSTVER.Tests;
@@ -55,6 +56,27 @@ public sealed class ViewportContextInteractionTests
     }
 
     [Fact]
+    public void FaceNavigationTargetsUseTheRequestedOrder()
+    {
+        (string Label, CanonicalCameraView View)[] targets =
+            ViewportContextInteraction.GetFaceNavigationTargets().ToArray();
+
+        Assert.Equal(
+            ["Top", "Bottom", "Left", "Right", "Front", "Back"],
+            targets.Select(target => target.Label));
+        Assert.Equal(
+            [
+                CanonicalCameraView.Top,
+                CanonicalCameraView.Bottom,
+                CanonicalCameraView.Left,
+                CanonicalCameraView.Right,
+                CanonicalCameraView.Front,
+                CanonicalCameraView.Back
+            ],
+            targets.Select(target => target.View));
+    }
+
+    [Fact]
     public void ViewportContextMenuDelegatesToTheExistingCameraOnlyResetCommand()
     {
         string contextSource = File.ReadAllText(Path.Combine(
@@ -70,6 +92,22 @@ public sealed class ViewportContextInteractionTests
 
         Assert.Contains(
             "ExecuteCommand(\"reset-view\")",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ProjectExplorerSessionActions.CreateRemoveMenuItem(",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ExecuteCommand(ProjectExplorerSessionActions.RemoveCommandId)",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "removeViewportPartMenuItem.Enabled = HasSelectedPart();",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ApplyCameraUpdate(cameraNavigation.SnapCanonical(cameraState, view))",
             contextSource,
             StringComparison.Ordinal);
         Assert.Contains(

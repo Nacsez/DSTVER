@@ -1,3 +1,4 @@
+using DSTVER.Core.Export;
 using DSTVER.Core.Rendering;
 
 namespace DSTVER.Infrastructure.Settings
@@ -12,6 +13,10 @@ namespace DSTVER.Infrastructure.Settings
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
         public string StlPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string StepPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        public string ScreenshotFormat { get; set; } = ScreenshotExportSettings.DefaultFormat;
+        public string StlNamingMask { get; set; } = ExportFileNaming.DefaultModelMask;
+        public string StepNamingMask { get; set; } = ExportFileNaming.DefaultModelMask;
+        public string ScreenshotNamingMask { get; set; } = ExportFileNaming.DefaultScreenshotMask;
         public bool ReverseScrollWheel { get; set; } = false;
         public bool ProcessAllPartsOnImport { get; set; } = false;
 
@@ -33,6 +38,8 @@ namespace DSTVER.Infrastructure.Settings
         public bool ShowOverlayLines { get; set; } = true;
         public string RenderCubeMode { get; set; } =
             OrientationWidgetPresentation.ClassicSettingValue;
+        public int OrientationWidgetSize { get; set; } =
+            OrientationWidgetPresentation.DefaultSizeLevel;
         public bool ShowFace { get; set; } = false;
 
         public int FontSize { get; set; } = DefaultFontSize;

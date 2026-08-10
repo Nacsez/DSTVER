@@ -1,5 +1,7 @@
 using System.Text;
+using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
+using DSTVER.Core.Rendering;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.Tests;
@@ -56,6 +58,10 @@ public sealed class SettingsPersistenceTests
         Assert.True(result.MigrationPersisted);
         Assert.Empty(result.Diagnostics);
         Assert.Equal(expected.ImportPath, result.Settings.ImportPath);
+        Assert.Equal(expected.ScreenshotFormat, result.Settings.ScreenshotFormat);
+        Assert.Equal(expected.StlNamingMask, result.Settings.StlNamingMask);
+        Assert.Equal(expected.StepNamingMask, result.Settings.StepNamingMask);
+        Assert.Equal(expected.ScreenshotNamingMask, result.Settings.ScreenshotNamingMask);
         Assert.Contains("[Metadata]\r\nSchemaVersion=1\r\n", Encoding.UTF8.GetString(firstBytes), StringComparison.Ordinal);
     }
 
@@ -198,6 +204,90 @@ public sealed class SettingsPersistenceTests
         Assert.Equal("Classic", loadResult.Settings.RenderCubeMode);
         Assert.Contains("RenderCubeMode=Classic", File.ReadAllText(path), StringComparison.Ordinal);
         Assert.Empty(loadResult.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(-20, OrientationWidgetPresentation.MinimumSizeLevel)]
+    [InlineData(0, OrientationWidgetPresentation.MinimumSizeLevel)]
+    [InlineData(6, OrientationWidgetPresentation.MaximumSizeLevel)]
+    [InlineData(200, OrientationWidgetPresentation.MaximumSizeLevel)]
+    public void Save_OutOfRangeOrientationWidgetSize_ClampsAndReportsWarning(
+        int configured,
+        int expected)
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        AppSettings settings = CreateSettings(3);
+        settings.OrientationWidgetSize = configured;
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        SettingsDiagnostic diagnostic = Assert.Single(saveResult.Diagnostics);
+        Assert.Equal(
+            "DSTVER-SETTINGS-ORIENTATION-WIDGET-SIZE-NORMALIZED",
+            diagnostic.Code);
+        Assert.Equal(expected, loadResult.Settings.OrientationWidgetSize);
+        Assert.Contains(
+            $"OrientationWidgetSize={expected}",
+            File.ReadAllText(path),
+            StringComparison.Ordinal);
+        Assert.Empty(loadResult.Diagnostics);
+    }
+
+    [Fact]
+    public void MissingExportSection_UsesBackwardCompatibleDefaultsWithoutDiagnostics()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(ScreenshotExportSettings.DefaultFormat, result.Settings.ScreenshotFormat);
+        Assert.Equal(ExportFileNaming.DefaultModelMask, result.Settings.StlNamingMask);
+        Assert.Equal(ExportFileNaming.DefaultModelMask, result.Settings.StepNamingMask);
+        Assert.Equal(
+            ExportFileNaming.DefaultScreenshotMask,
+            result.Settings.ScreenshotNamingMask);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void UnsupportedExportPreferences_NormalizeIndependentlyWithDiagnostics()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        File.WriteAllText(
+            path,
+            $"[Metadata]\r\nSchemaVersion={SettingsSchema.CurrentVersion}\r\n\r\n" +
+            "[Export]\r\n" +
+            "ScreenshotFormat=TIFF\r\n" +
+            "StlNamingMask=..\\{FILENAME}\r\n" +
+            "StepNamingMask={UNKNOWN}\r\n" +
+            "ScreenshotNamingMask={FILENAME}_{UNKNOWN}\r\n",
+            new UTF8Encoding(false));
+
+        SettingsLoadResult result = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.Equal(ScreenshotExportSettings.DefaultFormat, result.Settings.ScreenshotFormat);
+        Assert.Equal(ExportFileNaming.DefaultModelMask, result.Settings.StlNamingMask);
+        Assert.Equal(ExportFileNaming.DefaultModelMask, result.Settings.StepNamingMask);
+        Assert.Equal(
+            ExportFileNaming.DefaultScreenshotMask,
+            result.Settings.ScreenshotNamingMask);
+        Assert.Equal(4, result.Diagnostics.Length);
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "DSTVER-SETTINGS-SCREENSHOT-FORMAT-NORMALIZED");
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "DSTVER-SETTINGS-STL-NAMING-MASK-NORMALIZED");
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "DSTVER-SETTINGS-STEP-NAMING-MASK-NORMALIZED");
+        Assert.Contains(result.Diagnostics, diagnostic =>
+            diagnostic.Code == "DSTVER-SETTINGS-SCREENSHOT-NAMING-MASK-NORMALIZED");
     }
 
     [Fact]
@@ -504,6 +594,15 @@ public sealed class SettingsPersistenceTests
         PartsPath = $"parts:{index}",
         StlPath = $"stl:{index}",
         StepPath = $"step:{index}",
+        ScreenshotFormat = index % 2 == 0
+            ? ScreenshotExportSettings.Png
+            : ScreenshotExportSettings.Jpeg,
+        StlNamingMask = ExportFileNaming.ModelMaskChoices[
+            index % ExportFileNaming.ModelMaskChoices.Count],
+        StepNamingMask = ExportFileNaming.ModelMaskChoices[
+            (index + 1) % ExportFileNaming.ModelMaskChoices.Count],
+        ScreenshotNamingMask = ExportFileNaming.ScreenshotMaskChoices[
+            index % ExportFileNaming.ScreenshotMaskChoices.Count],
         ReverseScrollWheel = index % 2 == 0,
         ProcessAllPartsOnImport = index % 2 != 0,
         BackgroundColor = "DarkGray",
@@ -521,6 +620,9 @@ public sealed class SettingsPersistenceTests
         ViewRenderMode = "Metal",
         ShowOverlayLines = index % 2 == 0,
         RenderCubeMode = index % 2 == 0 ? "Classic" : "Directional Arrows",
+        OrientationWidgetSize = OrientationWidgetPresentation.MinimumSizeLevel +
+            (index % (OrientationWidgetPresentation.MaximumSizeLevel -
+                      OrientationWidgetPresentation.MinimumSizeLevel + 1)),
         ShowFace = index % 2 != 0,
         FontSize = 8 + (index % 11)
     };

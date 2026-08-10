@@ -256,9 +256,35 @@ public sealed class DocumentationGuidanceTests
             design,
             StringComparison.Ordinal);
         Assert.Contains(
-            OrientationWidgetPresentation.PlanarDirectionalArrowsSettingValue,
+            OrientationWidgetPresentation.DirectionalArrowsSettingValue,
             design,
             StringComparison.Ordinal);
+        Assert.Contains("all six", design, StringComparison.Ordinal);
+        foreach (string axis in new[] { "+X", "-X", "+Y", "-Y", "+Z", "-Z" })
+        {
+            Assert.Contains($"`{axis}`", design, StringComparison.Ordinal);
+        }
+        Assert.Equal(1, OrientationWidgetPresentation.MinimumSizeLevel);
+        Assert.Equal(5, OrientationWidgetPresentation.MaximumSizeLevel);
+        Assert.Equal(3, OrientationWidgetPresentation.DefaultSizeLevel);
+        Assert.Contains("from 1 through 5", design, StringComparison.Ordinal);
+        Assert.Contains("level 3", design, StringComparison.Ordinal);
+        Assert.DoesNotContain("four planar", design, StringComparison.OrdinalIgnoreCase);
+
+        foreach (string value in new[]
+                 {
+                     "PNG", "JPEG", "BMP", "`{FILENAME}`", "`{DATE}`", "`{TIME}`",
+                     "`{ORDER}`", "`{PIECE}`", "`{PROFILE}`", "`{TEXT_4}`"
+                 })
+        {
+            Assert.Contains(value, design, StringComparison.Ordinal);
+        }
+        Assert.Contains("keyboard-accessible dropdown", design, StringComparison.Ordinal);
+        Assert.Contains("all 26 NC1 header fields", design, StringComparison.Ordinal);
+        Assert.Contains("blank header value expands as `NA`", design, StringComparison.Ordinal);
+        Assert.Contains("**Faces** contains Top, Bottom", design, StringComparison.Ordinal);
+        Assert.Contains("Left, Right, Front, and Back", design, StringComparison.Ordinal);
+        Assert.Contains("Cancel performs no mutation", design, StringComparison.Ordinal);
 
         string uiLifecycleSource = string.Join(
             Environment.NewLine,

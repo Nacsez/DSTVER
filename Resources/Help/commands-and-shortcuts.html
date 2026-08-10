@@ -88,19 +88,19 @@
                             <td>File</td>
                             <th class="kb-row-heading" scope="row">Settings</th>
                             <td><span class="kbd">Ctrl+,</span></td>
-                            <td>Opens the settings dialog for appearance, paths, interaction, and workspace options.</td>
+                            <td>Opens the fixed-size, scrollable settings dialog for appearance, paths, export, interaction, and workspace options.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Remove Part</th>
                             <td><span class="kbd">Delete</span></td>
-                            <td>Removes the selected part from the current session only.</td>
+                            <td>Removes the selected part from the current session only. The same action is available by right-clicking the viewport or Project Explorer.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Clear All</th>
                             <td><span class="kbd">Ctrl+Delete</span></td>
-                            <td>Clears every loaded part and resets the import history list.</td>
+                            <td>Opens a themed confirmation, then clears every loaded part and the Import Queue if confirmed. Source files remain on disk.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
@@ -112,7 +112,7 @@
                             <td>View</td>
                             <th class="kb-row-heading" scope="row">Reset View</th>
                             <td><span class="kbd">Ctrl+R</span></td>
-                            <td>Returns the camera, zoom, and viewport offset to their default review state.</td>
+                            <td>Returns the camera, zoom, and viewport offset to their default review state. It is also available in the viewport right-click menu.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -178,7 +178,7 @@
                             <td>Export</td>
                             <th class="kb-row-heading" scope="row">Screenshot</th>
                             <td><span class="kbd">F12</span></td>
-                            <td>Saves the current viewport image to PNG, JPG, or BMP.</td>
+                            <td>Saves the current viewport image to PNG, JPEG, or BMP using the default size and safe naming preset from Settings &gt; Export.</td>
                         </tr>
                         <tr>
                             <td>Help</td>
@@ -190,12 +190,16 @@
                 </table>
             </div>
 
+            <h2>Viewport Right-Click Actions</h2>
+            <p>A stationary right-click opens a themed menu with <strong>Remove from workspace</strong>, <strong>Faces</strong>, and <strong>Reset View</strong>. Faces contains Top, Bottom, Left, Right, Front, and Back; choosing one changes orientation while preserving target and zoom. A right-button drag remains pan and does not open the menu when released.</p>
+
             <h2>Why a Command May Be Unavailable</h2>
             <ul>
                 <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate: the triangle surface must form one closed, consistently oriented body. Both are faceted models built from flat triangles for display and visualization.</li>
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
                 <li>Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
+                <li>Clear All confirms before mutation, immediately empties the Project Explorer after confirmation, and never deletes an NC1 source file.</li>
                 <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>Commands refresh after the selected part or document state changes. A disabled command therefore indicates that its current requirement has not been met.</li>

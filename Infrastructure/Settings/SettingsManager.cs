@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Rendering;
 
@@ -7,6 +8,10 @@ namespace DSTVER.Infrastructure.Settings
 {
     public static class SettingsManager
     {
+        private delegate bool TryNormalizeStringSetting(
+            string? value,
+            out string normalized);
+
         private static readonly object IniMigrationLock = new();
         private static bool iniMigrationChecked;
         private static readonly IReadOnlyDictionary<string, string> SupportedRenderModes =
@@ -605,10 +610,70 @@ namespace DSTVER.Infrastructure.Settings
                 normalizationDiagnostics.Add(orientationWidgetDiagnostic);
             }
 
+            int normalizedOrientationWidgetSize = NormalizeOrientationWidgetSize(
+                settings.OrientationWidgetSize,
+                out SettingsDiagnostic? orientationWidgetSizeDiagnostic);
+            if (orientationWidgetSizeDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(orientationWidgetSizeDiagnostic);
+            }
+
+            string normalizedScreenshotFormat = NormalizeStringSetting(
+                settings.ScreenshotFormat,
+                ScreenshotExportSettings.DefaultFormat,
+                "screenshot format",
+                "DSTVER-SETTINGS-SCREENSHOT-FORMAT-NORMALIZED",
+                ScreenshotExportSettings.TryNormalizeFormat,
+                out SettingsDiagnostic? screenshotFormatDiagnostic);
+            if (screenshotFormatDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(screenshotFormatDiagnostic);
+            }
+
+            string normalizedStlNamingMask = NormalizeStringSetting(
+                settings.StlNamingMask,
+                ExportFileNaming.DefaultModelMask,
+                "STL naming mask",
+                "DSTVER-SETTINGS-STL-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeModelMask,
+                out SettingsDiagnostic? stlNamingMaskDiagnostic);
+            if (stlNamingMaskDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(stlNamingMaskDiagnostic);
+            }
+
+            string normalizedStepNamingMask = NormalizeStringSetting(
+                settings.StepNamingMask,
+                ExportFileNaming.DefaultModelMask,
+                "STEP/STP naming mask",
+                "DSTVER-SETTINGS-STEP-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeModelMask,
+                out SettingsDiagnostic? stepNamingMaskDiagnostic);
+            if (stepNamingMaskDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(stepNamingMaskDiagnostic);
+            }
+
+            string normalizedScreenshotNamingMask = NormalizeStringSetting(
+                settings.ScreenshotNamingMask,
+                ExportFileNaming.DefaultScreenshotMask,
+                "screenshot naming mask",
+                "DSTVER-SETTINGS-SCREENSHOT-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeScreenshotMask,
+                out SettingsDiagnostic? screenshotNamingMaskDiagnostic);
+            if (screenshotNamingMaskDiagnostic is not null)
+            {
+                normalizationDiagnostics.Add(screenshotNamingMaskDiagnostic);
+            }
+
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
             SetValue(data, "Paths", "StlPath", settings.StlPath);
             SetValue(data, "Paths", "StepPath", settings.StepPath);
+            SetValue(data, "Export", "ScreenshotFormat", normalizedScreenshotFormat);
+            SetValue(data, "Export", "StlNamingMask", normalizedStlNamingMask);
+            SetValue(data, "Export", "StepNamingMask", normalizedStepNamingMask);
+            SetValue(data, "Export", "ScreenshotNamingMask", normalizedScreenshotNamingMask);
             SetValue(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel.ToString());
             SetValue(data, "System Options", "ProcessAllPartsOnImport", settings.ProcessAllPartsOnImport.ToString());
 
@@ -631,6 +696,11 @@ namespace DSTVER.Infrastructure.Settings
             SetValue(data, "Appearance", "ViewRenderMode", normalizedViewRenderMode);
             SetValue(data, "Appearance", "ShowOverlayLines", settings.ShowOverlayLines.ToString());
             SetValue(data, "Appearance", "RenderCubeMode", normalizedOrientationWidgetMode);
+            SetValue(
+                data,
+                "Appearance",
+                "OrientationWidgetSize",
+                normalizedOrientationWidgetSize.ToString(CultureInfo.InvariantCulture));
             SetValue(data, "Appearance", "ShowFace", settings.ShowFace.ToString());
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
@@ -649,6 +719,42 @@ namespace DSTVER.Infrastructure.Settings
             settings.PartsPath = GetString(data, "Paths", "PartsPath", settings.PartsPath);
             settings.StlPath = GetString(data, "Paths", "StlPath", settings.StlPath);
             settings.StepPath = GetString(data, "Paths", "StepPath", settings.StepPath);
+            settings.ScreenshotFormat = ReadNormalizedStringSetting(
+                data,
+                "Export",
+                "ScreenshotFormat",
+                settings.ScreenshotFormat,
+                "screenshot format",
+                "DSTVER-SETTINGS-SCREENSHOT-FORMAT-NORMALIZED",
+                ScreenshotExportSettings.TryNormalizeFormat,
+                diagnostics);
+            settings.StlNamingMask = ReadNormalizedStringSetting(
+                data,
+                "Export",
+                "StlNamingMask",
+                settings.StlNamingMask,
+                "STL naming mask",
+                "DSTVER-SETTINGS-STL-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeModelMask,
+                diagnostics);
+            settings.StepNamingMask = ReadNormalizedStringSetting(
+                data,
+                "Export",
+                "StepNamingMask",
+                settings.StepNamingMask,
+                "STEP/STP naming mask",
+                "DSTVER-SETTINGS-STEP-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeModelMask,
+                diagnostics);
+            settings.ScreenshotNamingMask = ReadNormalizedStringSetting(
+                data,
+                "Export",
+                "ScreenshotNamingMask",
+                settings.ScreenshotNamingMask,
+                "screenshot naming mask",
+                "DSTVER-SETTINGS-SCREENSHOT-NAMING-MASK-NORMALIZED",
+                ExportFileNaming.TryNormalizeScreenshotMask,
+                diagnostics);
             settings.ReverseScrollWheel = GetBool(data, "System Options", "ReverseScrollWheel", settings.ReverseScrollWheel);
             settings.ProcessAllPartsOnImport = GetBool(
                 data,
@@ -684,6 +790,10 @@ namespace DSTVER.Infrastructure.Settings
             settings.RenderCubeMode = ReadOrientationWidgetMode(
                 data,
                 settings.RenderCubeMode,
+                diagnostics);
+            settings.OrientationWidgetSize = ReadOrientationWidgetSize(
+                data,
+                settings.OrientationWidgetSize,
                 diagnostics);
             settings.ShowFace = GetBool(data, "Appearance", "ShowFace", settings.ShowFace);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
@@ -973,6 +1083,113 @@ namespace DSTVER.Infrastructure.Settings
                 SettingsDiagnosticSeverity.Warning,
                 $"Configured orientation widget mode '{requestedValue}' is unsupported and was " +
                 $"normalized to '{fallback}'. Supported values are Classic and Directional Arrows.");
+            return fallback;
+        }
+
+        private static int ReadOrientationWidgetSize(
+            IniStore data,
+            int defaultValue,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue("Appearance", "OrientationWidgetSize", out string rawValue))
+            {
+                return defaultValue;
+            }
+
+            if (!int.TryParse(
+                    rawValue,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int parsedValue))
+            {
+                diagnostics.Add(new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-ORIENTATION-WIDGET-SIZE-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured orientation widget size '{rawValue}' is not an integer. " +
+                    $"The default level {defaultValue} was used; supported levels are " +
+                    $"{OrientationWidgetPresentation.MinimumSizeLevel}-" +
+                    $"{OrientationWidgetPresentation.MaximumSizeLevel}."));
+                return defaultValue;
+            }
+
+            int normalizedValue = NormalizeOrientationWidgetSize(
+                parsedValue,
+                out SettingsDiagnostic? diagnostic);
+            if (diagnostic is not null)
+            {
+                diagnostics.Add(diagnostic);
+            }
+
+            return normalizedValue;
+        }
+
+        private static int NormalizeOrientationWidgetSize(
+            int requestedValue,
+            out SettingsDiagnostic? diagnostic)
+        {
+            int normalizedValue = OrientationWidgetPresentation.NormalizeSizeLevel(
+                requestedValue);
+            diagnostic = normalizedValue == requestedValue
+                ? null
+                : new SettingsDiagnostic(
+                    "DSTVER-SETTINGS-ORIENTATION-WIDGET-SIZE-NORMALIZED",
+                    SettingsDiagnosticSeverity.Warning,
+                    $"Configured orientation widget size {requestedValue} is outside the " +
+                    $"supported range {OrientationWidgetPresentation.MinimumSizeLevel}-" +
+                    $"{OrientationWidgetPresentation.MaximumSizeLevel} and was clamped " +
+                    $"to {normalizedValue}.");
+            return normalizedValue;
+        }
+
+        private static string ReadNormalizedStringSetting(
+            IniStore data,
+            string section,
+            string key,
+            string fallback,
+            string settingName,
+            string diagnosticCode,
+            TryNormalizeStringSetting tryNormalize,
+            ICollection<SettingsDiagnostic> diagnostics)
+        {
+            if (!data.TryGetValue(section, key, out string rawValue))
+            {
+                return fallback;
+            }
+
+            string normalized = NormalizeStringSetting(
+                rawValue,
+                fallback,
+                settingName,
+                diagnosticCode,
+                tryNormalize,
+                out SettingsDiagnostic? diagnostic);
+            if (diagnostic is not null)
+            {
+                diagnostics.Add(diagnostic);
+            }
+
+            return normalized;
+        }
+
+        private static string NormalizeStringSetting(
+            string? requestedValue,
+            string fallback,
+            string settingName,
+            string diagnosticCode,
+            TryNormalizeStringSetting tryNormalize,
+            out SettingsDiagnostic? diagnostic)
+        {
+            if (tryNormalize(requestedValue, out string normalized))
+            {
+                diagnostic = null;
+                return normalized;
+            }
+
+            diagnostic = new SettingsDiagnostic(
+                diagnosticCode,
+                SettingsDiagnosticSeverity.Warning,
+                $"Configured {settingName} '{requestedValue}' is unsupported and was " +
+                $"normalized to '{fallback}'.");
             return fallback;
         }
 

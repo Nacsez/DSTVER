@@ -61,6 +61,7 @@
                 <ul>
                     <li><a href="#choose-output">Choose an output</a></li>
                     <li><a href="#geometry-checks">Geometry checks</a></li>
+                    <li><a href="#screenshots">Screenshot defaults</a></li>
                     <li><a href="#blocked-export">Blocked exports</a></li>
                 </ul>
             </div>
@@ -126,9 +127,9 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Screenshot</th>
-                            <td>PNG, JPG, or BMP</td>
+                            <td>PNG, JPEG, or BMP</td>
                             <td>Review notes, email attachments, issue tracking, and presentations.</td>
-                            <td>Captures the current viewport appearance, including the chosen render mode.</td>
+                            <td>Captures the current viewport appearance and pixel dimensions.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -141,24 +142,33 @@
             <h2>Validated STL (Beta)</h2>
             <p>The STL writer saves the checked triangle mesh as deterministic ASCII. Its solid name records the display-model role, unit assumption, and a geometry-hash prefix. DSTVER writes to a temporary destination first and replaces the requested file only after the export succeeds.</p>
             <p>STL has no dependable unit field, so DSTVER states <strong>millimetres assumed</strong>. Display lines, marking overlays, source-intent rings, and operations not physically applied to the mesh are excluded. Scaling the STL to 20% in a slicer should preserve the NC1 part's overall appearance; very small features remain subject to the selected slicer, nozzle, and layer resolution.</p>
+            <p>The selected STL naming mask supplies only the basename. DSTVER always adds the required <span class="kbd">validated-beta.stl</span> disclosure suffix and extension afterward.</p>
 
             <h2>Faceted STEP (Beta)</h2>
             <p>The STEP writer creates a product-rooted AP203 faceted B-rep in an explicit millimetre context. Every validated mesh triangle becomes one planar face. The faces share welded points, form one <strong>CLOSED_SHELL</strong>, and use a <strong>FACETED_BREP</strong> solid representation so CAD programs can display a shaded body. Confirm the result in the receiving CAD application.</p>
             <p>This is polygonal exchange rather than an analytic or parametric feature model. Circular holes are faceted, and the file contains no editable cylinders, cones, arcs, sketches, dimensions, or feature history. It follows the processed display geometry.</p>
+            <p>STEP and STP use one shared naming setting because they are extensions for this same route. DSTVER adds the required <span class="kbd">faceted-beta</span> disclosure suffix and selected extension after expanding the mask.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Faceted versus analytic STEP</strong>
                 <p>The beta route prioritizes a reliable shaded solid that matches DSTVER's processed mesh. A later analytic representation could add editable cylinders, cones, arcs, and feature ownership without changing this display-focused exchange role.</p>
             </div>
 
-            <h2>Screenshot</h2>
-            <p>Screenshot export reads the current viewport buffer and lets you save a <span class="kbd">.png</span>, <span class="kbd">.jpg</span>, or <span class="kbd">.bmp</span>. The output reflects the exact camera angle, render mode, overlays, and viewport framing visible on screen at the moment of capture.</p>
+            <h2 id="screenshots">Screenshot</h2>
+            <p>Screenshot export reads the current viewport buffer and lets you save a <span class="kbd">.png</span>, <span class="kbd">.jpg</span>/<span class="kbd">.jpeg</span>, or <span class="kbd">.bmp</span>. The output retains the camera angle, render mode, overlays, markings, and viewport framing visible at capture time.</p>
+
+            <p>Settings &gt; Export provides a true dropdown for PNG, JPEG, or BMP. Screenshot export keeps the current viewport dimensions; frame the view at the size you want before capturing.</p>
 
             <ol>
                 <li>Choose Translucent Blue, Light Grey, Colored Faces, or Metal Material.</li>
                 <li>Turn contour overlays on or off independently and frame the part.</li>
-                <li>Press <span class="kbd">F12</span>, choose PNG, JPG, or BMP, and save. Geometry and text markings remain visible in every mode.</li>
+                <li>Optionally choose the default type and naming mask in Settings &gt; Export.</li>
+                <li>Press <span class="kbd">F12</span>, review the proposed filename and type, and save. Geometry and text markings remain visible in every mode.</li>
             </ol>
+
+            <h3>Filename Masks</h3>
+            <p>Screenshot, STL, and shared STEP/STP defaults use finite dropdown presets. <span class="kbd">{FILENAME}</span> expands to the selected NC1 basename, <span class="kbd">{DATE}</span> uses <span class="kbd">yyyyMMdd</span>, and <span class="kbd">{TIME}</span> uses <span class="kbd">HHmmss</span>.</p>
+            <p>Every NC1 header field is also available. Identity tokens include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PHASE}</span>, and <span class="kbd">{PIECE}</span>. Material and profile tokens include <span class="kbd">{STEEL}</span>, <span class="kbd">{QUANTITY}</span>, <span class="kbd">{PROFILE}</span>, and <span class="kbd">{PROFILE_CODE}</span>. Dimensions, properties, cut values, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span> are listed in the Naming mask guide inside Settings. A blank header value becomes <span class="kbd">NA</span>. Expansion creates a sanitized basename only; it cannot choose a directory or remove the model formats' beta disclosure suffixes.</p>
 
             <h2 id="blocked-export">If Geometry Export Is Blocked</h2>
             <p>A Validated STL (Beta) or Faceted STEP (Beta) request requires a selected document whose processing produced one mesh that passes the closed-manifold exchange gate. <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, and <strong>PROCESSING ERROR</strong> documents cannot use these routes. The topology report identifies open, non-manifold, duplicate, disconnected, winding, or volume failures without replacing the destination. Read those stable diagnostic codes instead of repeatedly reprocessing unchanged source.</p>
