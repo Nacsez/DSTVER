@@ -1,6 +1,6 @@
 # Product and UI design contract
 
-Last updated: 2026-08-05
+Last updated: 2026-08-10
 
 This document is the current non-regression contract for DSTVER's public-beta experience. It
 turns design intent into reviewable behavior so a future contributor can improve one area
@@ -47,7 +47,7 @@ All application-owned surfaces support:
 - Compact and Comfortable density;
 - 100%, 150%, and 200% Windows display scaling;
 - System, Light, Dark, and Windows High Contrast application chrome; and
-- minimum/default/maximized windows plus live setting changes without restarting.
+- their supported window states plus live setting changes without restarting.
 
 These are functional configurations, not visual suggestions. Text must never be silently cut
 off. A constrained surface must measure and resize, wrap, scroll, or move whole commands into a
@@ -56,8 +56,11 @@ and status rows must preserve their meaning at every supported size. Controls mu
 shrink again after an 18 pt Comfortable to 8 pt Compact transition.
 
 Keyboard focus is visible; logical Tab order, Enter, Escape, shortcuts, High Contrast system
-colors, and screen-reader names/descriptions remain usable. Native Windows dialogs and the
-native frame keep their normal resize, snap, minimize, and maximize behavior.
+colors, and screen-reader names/descriptions remain usable. The Settings window is deliberately
+fixed-size: the user does not resize or maximize it, and every tab must keep all content
+reachable by scrolling at every supported font, density, and DPI. Native Windows file/folder
+dialogs and the main application frame retain their normal resize, snap, minimize, and maximize
+behavior.
 
 ## Ribbon commands and artwork
 
@@ -90,18 +93,22 @@ Settings use a live isolated preview; **Cancel** leaves the owning workspace unc
 or legacy values normalize to a documented fallback with diagnostic evidence rather than
 causing partial settings or startup failure.
 
-The pre-render option explains its tradeoff: parts are processed sequentially in the background,
-later selections are faster, imports can take longer, and retained session results consume
-memory. Settings also preserve independent default STL and STEP export folders, workspace pane
-state, icon size, density, font, theme, viewport background, orientation widget choice, and the
-optional nearest-face indicator.
+The pre-render option is followed by a visible information glyph and explains its tradeoff:
+parts are processed sequentially in the background, later selections are faster, imports can
+take longer, and retained session results consume memory. Settings also preserve independent
+default STL and STEP export folders, workspace pane state, icon size, density, font, theme,
+viewport background, orientation widget choice and size, the optional nearest-face indicator,
+and the screenshot and filename preferences described under Export below.
 
 ## Project Explorer, Parts List, and file safety
 
 Project Explorer selection belongs to the user. Import and background processing never drive it
 to advertise work happening elsewhere. Up/Down navigation preserves normal selection rules.
 **Remove from workspace** removes only the loaded session entry and never modifies or deletes
-the NC1 source file. **Clear All** follows the same file-safety rule.
+the NC1 source file. **Clear All** first opens a themed confirmation that explains the session
+effects and that source files stay on disk. Cancel performs no mutation. Confirming clears the
+Project Explorer and Import Queue immediately, releases their owned processing/results, and
+never deletes an NC1 source file.
 
 Parts List supports pointer drag to select a contiguous range, including while the table scrolls
 under a stationary pointer. Hit testing uses the live scrolled content coordinate system through
@@ -194,10 +201,22 @@ review angle. See
 ## Orientation widget
 
 The Classic clickable cube is the default and retains face picking. Directional Arrows is an
-optional display-only widget for the four planar `+X`, `-X`, `+Y`, and `-Y` directions; it does
-not provide an invisible cube target and does not claim front/back Z arrows. The nearest-face
-HUD line is another independent opt-in display aid. Neither setting follows render material or
-changes geometry, camera controls, or overlay state.
+optional display-only widget for all six `+X`, `-X`, `+Y`, `-Y`, `+Z`, and `-Z` model-space
+directions. It does not provide an invisible cube target. Widget size is a persisted integer
+from 1 through 5; level 3 is exactly the size used before this setting was introduced. The
+nearest-face HUD line is another independent opt-in display aid and occupies a dedicated,
+measured line so its full
+Front, Back, Left, Right, Top, or Bottom label is not clipped. None of these settings follows
+render material or changes geometry, camera controls, or overlay state.
+
+## Viewport context menu
+
+A right-button drag continues to pan the viewport and never opens a menu on release. A
+right-click without a drag opens the themed viewport menu. **Remove from workspace** performs
+the same session-only action as the Project Explorer command. **Faces** contains Top, Bottom,
+Left, Right, Front, and Back and snaps directly to that canonical view while preserving the
+current target and zoom. **Reset View** remains the only action that restores the fitted home
+camera.
 
 ## Installed Help
 
@@ -227,6 +246,19 @@ operations. A destination is replaced atomically only after successful serializa
 where required. Reports retain source identity, units, topology, operation disclosure, and hash
 evidence.
 
+The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
+export preserves the current captured framebuffer dimensions. Export choices are finite,
+keyboard-accessible dropdown lists rather than free-form text inputs.
+
+Screenshot, STL, and shared STEP/STP filenames use finite, safe presets built from
+`{FILENAME}`, `{DATE}`, `{TIME}`, and all 26 NC1 header fields. Header tokens cover source
+identity, material/profile information, dimensions/properties, cuts, and four additional text
+fields; representative choices include `{ORDER}`, `{PIECE}`, `{PROFILE}`, and `{TEXT_4}`. Date
+and time expand as `yyyyMMdd` and `HHmmss`; a blank header value expands as `NA`;
+and the result is a sanitized basename rather than a path. DSTVER retains ownership of file
+extensions and the mandatory `validated-beta` STL and `faceted-beta` STEP disclosure suffixes,
+which a naming mask cannot remove.
+
 Release packages are Windows x64, self-contained, and built by the checked-in pipeline from a
 clean immutable commit. The Inno installer must install/start/uninstall without downloading the
 application or .NET runtime. It presents the OpenGL 3.3 driver requirement and may offer an
@@ -241,11 +273,11 @@ expectation and ship project/dependency legal notices.
 | Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
 | Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
-| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix |
+| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including fixed Settings scrolling |
 | Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
 | Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
-| Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart |
-| Export/package | preflight, serializer, layout, legal, and release tests | consumer and disposable install/start/uninstall checks |
+| Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart, export defaults |
+| Export/package | preflight, serializer, naming, screenshot format, layout, legal, and release tests | screenshot format/dimension checks, consumer and disposable install/start/uninstall checks |
 
 Use [`UI_VALIDATION_CHECKLIST.md`](UI_VALIDATION_CHECKLIST.md) for the complete manual matrix and
 [`BUILD_VALIDATION.md`](BUILD_VALIDATION.md) for reproducible automated evidence.

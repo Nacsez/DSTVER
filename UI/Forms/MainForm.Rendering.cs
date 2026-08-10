@@ -4,10 +4,12 @@ using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Rendering;
 using DSTVER.Core.Rendering.Camera;
+using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
 using NumericsVector2 = System.Numerics.Vector2;
 using NumericsVector3 = System.Numerics.Vector3;
@@ -329,7 +331,7 @@ namespace DSTVER.UI.Forms
                 GL.Uniform1(useForcedColorUniformLocation, 0);
                 GL.Uniform1(baseAlphaUniformLocation, 1f);
                 GL.Uniform1(clipDepthBiasUniformLocation, 0f);
-                if (GetOrientationWidgetMode() == OrientationWidgetMode.PlanarDirectionalArrows)
+                if (GetOrientationWidgetMode() == OrientationWidgetMode.DirectionalArrows)
                 {
                     renderCube.DrawDirectionalArrows();
                 }
@@ -544,22 +546,54 @@ namespace DSTVER.UI.Forms
                 try { Marshal.Copy(flipped, 0, data.Scan0, flipped.Length); }
                 finally { bitmap.UnlockBits(data); }
 
+                DateTime timestamp = DateTime.Now;
+                string screenshotFormat = ScreenshotExportSettings.TryNormalizeFormat(
+                    appSettings.ScreenshotFormat,
+                    out string normalizedScreenshotFormat)
+                        ? normalizedScreenshotFormat
+                        : ScreenshotExportSettings.DefaultFormat;
+                var defaultProfile = GetScreenshotFormatProfile(screenshotFormat);
+                string namingMask = ExportFileNaming.TryNormalizeScreenshotMask(
+                    appSettings.ScreenshotNamingMask,
+                    out string normalizedNamingMask)
+                        ? normalizedNamingMask
+                        : ExportFileNaming.DefaultScreenshotMask;
+                string defaultBaseName = ExportFileNaming.ExpandMask(
+                    namingMask,
+                    selectedFilePath,
+                    timestamp,
+                    loadedPart?.Header ?? headerizer);
                 using var saveDialog = new SaveFileDialog
                 {
                     Title = "Save Screenshot",
                     Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg;*.jpeg)|*.jpg;*.jpeg|Bitmap Image (*.bmp)|*.bmp",
-                    FileName = $"DSTVER_Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png"
+                    FilterIndex = defaultProfile.FilterIndex,
+                    DefaultExt = defaultProfile.Extension,
+                    AddExtension = true,
+                    OverwritePrompt = true,
+                    CheckPathExists = true,
+                    RestoreDirectory = true,
+                    FileName = $"{defaultBaseName}.{defaultProfile.Extension}"
                 };
 
-                if (saveDialog.ShowDialog() != DialogResult.OK) return;
+                if (saveDialog.ShowDialog(this) != DialogResult.OK) return;
 
-                ImageFormat format = ImageFormat.Png;
-                string ext = Path.GetExtension(saveDialog.FileName)?.ToLowerInvariant() ?? string.Empty;
-                if (ext is ".jpg" or ".jpeg") format = ImageFormat.Jpeg;
-                else if (ext == ".bmp") format = ImageFormat.Bmp;
+                string extension = Path.GetExtension(saveDialog.FileName);
+                if (!ScreenshotExportSettings.TryGetFormatForExtension(
+                        extension,
+                        out string selectedFormat))
+                {
+                    ThemedDialog.Warning(
+                        this,
+                        "Unsupported Screenshot Type",
+                        "Choose a PNG (.png), JPEG (.jpg or .jpeg), or bitmap (.bmp) filename.");
+                    return;
+                }
+                var selectedProfile = GetScreenshotFormatProfile(selectedFormat);
 
-                bitmap.Save(saveDialog.FileName, format);
-                SetStatus($"Screenshot saved: {saveDialog.FileName}");
+                bitmap.Save(saveDialog.FileName, selectedProfile.ImageFormat);
+                SetStatus(
+                    $"Screenshot saved ({bitmap.Width} x {bitmap.Height}): {saveDialog.FileName}");
                 ThemedDialog.ToastSuccess(this, $"Screenshot saved: {Path.GetFileName(saveDialog.FileName)}");
             }
             catch (Exception ex)
@@ -567,6 +601,14 @@ namespace DSTVER.UI.Forms
                 ThemedDialog.Error(this, "Screenshot Error", $"Failed to capture screenshot:\n{ex.Message}");
             }
         }
+
+        private static (string Extension, int FilterIndex, ImageFormat ImageFormat)
+            GetScreenshotFormatProfile(string format) => format switch
+            {
+                ScreenshotExportSettings.Jpeg => ("jpg", 2, ImageFormat.Jpeg),
+                ScreenshotExportSettings.Bitmap => ("bmp", 3, ImageFormat.Bmp),
+                _ => ("png", 1, ImageFormat.Png)
+            };
 
         private void EnsureGeometryBuilt()
         {
@@ -702,7 +744,8 @@ namespace DSTVER.UI.Forms
         private DevicePixelRect GetOrientationCubeViewport() =>
             OrientationCubeInteraction.CalculateViewport(
                 Math.Max(1, glControl.Width),
-                Math.Max(1, glControl.Height));
+                Math.Max(1, glControl.Height),
+                appSettings.OrientationWidgetSize);
 
         internal OrientationWidgetMode GetOrientationWidgetMode() =>
             OrientationWidgetPresentation.TryParse(

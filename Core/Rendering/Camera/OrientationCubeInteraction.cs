@@ -1,4 +1,5 @@
 using System.Numerics;
+using DSTVER.Core.Rendering;
 
 namespace DSTVER.Core.Rendering.Camera;
 
@@ -16,7 +17,10 @@ public static class OrientationCubeInteraction
     public const float CubeCameraDistance = 2f;
     public const double CubeVerticalFieldOfViewRadians = Math.PI / 4d;
 
-    public static DevicePixelRect CalculateViewport(int controlWidth, int controlHeight)
+    public static DevicePixelRect CalculateViewport(
+        int controlWidth,
+        int controlHeight,
+        int sizeLevel = OrientationWidgetPresentation.DefaultSizeLevel)
     {
         if (controlWidth <= 0)
         {
@@ -29,7 +33,10 @@ public static class OrientationCubeInteraction
         }
 
         int minimumDimension = Math.Min(controlWidth, controlHeight);
-        int cubeSize = Math.Max(80, (int)(minimumDimension * 0.20f));
+        int baselineCubeSize = Math.Max(80, (int)(minimumDimension * 0.20f));
+        int cubeSize = (int)Math.Round(
+            baselineCubeSize * GetViewportScaleFactor(sizeLevel),
+            MidpointRounding.AwayFromZero);
         cubeSize = Math.Min(cubeSize, minimumDimension);
         int margin = Math.Max(8, (int)(minimumDimension * 0.02f));
         margin = Math.Min(margin, Math.Max(0, minimumDimension - cubeSize));
@@ -39,6 +46,18 @@ public static class OrientationCubeInteraction
             cubeSize,
             cubeSize);
     }
+
+    public static float GetViewportScaleFactor(int sizeLevel) =>
+        OrientationWidgetPresentation.NormalizeSizeLevel(sizeLevel) switch
+        {
+            1 => 0.6f,
+            2 => 0.8f,
+            3 => 1.0f,
+            4 => 1.2f,
+            5 => 1.4f,
+            _ => throw new InvalidOperationException(
+                "Normalized orientation-widget size is outside the supported range.")
+        };
 
     public static CanonicalCameraView? HitTest(
         Vector2 devicePoint,

@@ -74,6 +74,39 @@ public sealed class ProjectExplorerNavigationTests
     });
 
     [Fact]
+    public void ClearingTheLastExplorerItemRequestsAnAsynchronousRepaint() =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(360, 260),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        var part = new AntdUI.TreeItem("Part");
+        tree.Items.Add(part);
+        host.Controls.Add(tree);
+        host.Show();
+        Application.DoEvents();
+        tree.SelectItem = part;
+        Assert.Same(part, tree.SelectItem);
+
+        int invalidationCount = 0;
+        tree.Invalidated += (_, _) => invalidationCount++;
+
+        tree.ClearItemsAndInvalidate();
+        Application.DoEvents();
+
+        Assert.Empty(tree.Items.Cast<AntdUI.TreeItem>());
+        Assert.Null(tree.SelectItem);
+        Assert.True(
+            invalidationCount > 0,
+            "Clearing the final AntdUI tree item must explicitly invalidate the explorer.");
+        host.Hide();
+    });
+
+    [Fact]
     public void RightClickSelectsOnlyFileNodesAndRemoveMenuDelegatesWithoutDeletingSource() =>
         RunOnStaThread(() =>
     {
@@ -143,7 +176,39 @@ public sealed class ProjectExplorerNavigationTests
 
         Assert.True(command.Success);
         Assert.Contains("RemovePartProcessing(removedFile);", command.Value, StringComparison.Ordinal);
+        Assert.Contains("if (projectTreeView.Items.Count == 1)", command.Value, StringComparison.Ordinal);
+        Assert.Contains("projectTreeView.ClearItemsAndInvalidate();", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.Items.Remove(selectedNode);", command.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("File.Delete", command.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("File.Move", command.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Directory.Delete", command.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClearAllConfirmsBeforeMutationAndKeepsSourceFilesOnDisk()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        Match command = Regex.Match(
+            source,
+            "private void clearAllPartsButton_Click.*?(?=private async void exportSTLButton_Click)",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
+        Assert.True(command.Success);
+        int confirmationIndex = command.Value.IndexOf(
+            "ThemedDialog.Confirm(",
+            StringComparison.Ordinal);
+        int firstMutationIndex = command.Value.IndexOf(
+            "importWorkspaceGeneration.Invalidate();",
+            StringComparison.Ordinal);
+        Assert.True(confirmationIndex >= 0);
+        Assert.True(firstMutationIndex > confirmationIndex);
+        Assert.Contains("if (!confirmed)", command.Value, StringComparison.Ordinal);
+        Assert.Contains("remain on disk. Nothing is deleted", command.Value, StringComparison.Ordinal);
+        Assert.Contains("projectTreeView.ClearItemsAndInvalidate();", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Delete", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Move", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("Directory.Delete", command.Value, StringComparison.Ordinal);

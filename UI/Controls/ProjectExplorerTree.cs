@@ -56,5 +56,16 @@ namespace DSTVER.UI.Controls
 
             return true;
         }
+
+        internal void ClearItemsAndInvalidate()
+        {
+            USelect();
+            Items.Clear();
+
+            // AntdUI 2.4.3 skips its collection-change invalidation after the
+            // final item is removed because its layout path requires a nonempty
+            // collection. Request a normal asynchronous repaint explicitly.
+            Invalidate();
+        }
     }
 }

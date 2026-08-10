@@ -266,6 +266,12 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("cannot export")]
     [InlineData("icons too big")]
     [InlineData("why is processing slow")]
+    [InlineData("clear all confirmation")]
+    [InlineData("jump to face")]
+    [InlineData("orientation widget size")]
+    [InlineData("screenshot file type")]
+    [InlineData("header naming mask")]
+    [InlineData("filename mask")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
@@ -319,6 +325,18 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("Pre-render all imported parts", settings, StringComparison.Ordinal);
         Assert.Contains("without driving the tree selection", settings, StringComparison.Ordinal);
         Assert.Contains("completed/total progress", settings, StringComparison.Ordinal);
+        Assert.Contains("small information icon", settings, StringComparison.Ordinal);
+        Assert.Contains("fixed-size", settings, StringComparison.Ordinal);
+        Assert.Contains("Export Tab", settings, StringComparison.Ordinal);
+        Assert.Contains("PNG, JPEG, BMP", settings, StringComparison.Ordinal);
+        Assert.Contains("finite dropdown list", settings, StringComparison.Ordinal);
+        Assert.Contains("{FILENAME}", settings, StringComparison.Ordinal);
+        Assert.Contains("{DATE}", settings, StringComparison.Ordinal);
+        Assert.Contains("{TIME}", settings, StringComparison.Ordinal);
+        Assert.Contains("{ORDER}", settings, StringComparison.Ordinal);
+        Assert.Contains("{PROFILE}", settings, StringComparison.Ordinal);
+        Assert.Contains("{TEXT_4}", settings, StringComparison.Ordinal);
+        Assert.Contains("Blank fields become", settings, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
         foreach (string state in new[]
@@ -334,9 +352,13 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("batch never changes your selection", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Remove from workspace", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("does not modify files on disk", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("themed confirmation", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("repaints the explorer empty immediately", gettingStarted, StringComparison.Ordinal);
 
         Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
         Assert.Contains("Classic", settings, StringComparison.Ordinal);
+        Assert.Contains("positive and negative X, Y, and Z", settings, StringComparison.Ordinal);
+        Assert.Contains("level 3 is the original size", settings, StringComparison.Ordinal);
         Assert.Contains("STL Export Path", settings, StringComparison.Ordinal);
         Assert.Contains("STEP Export Path", settings, StringComparison.Ordinal);
 
@@ -344,6 +366,10 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("Classic orientation cube", viewer, StringComparison.Ordinal);
         Assert.Contains("optional face indicator", viewer, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Right-click without dragging", viewer, StringComparison.Ordinal);
+        Assert.Contains("Top, Bottom, Left, Right, Front, Back", viewer, StringComparison.Ordinal);
+        Assert.Contains("+Z", viewer, StringComparison.Ordinal);
+        Assert.Contains("dedicated <strong>Nearest face</strong> line", viewer, StringComparison.Ordinal);
+        Assert.Contains("A right-button drag remains pan", viewer, StringComparison.Ordinal);
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {

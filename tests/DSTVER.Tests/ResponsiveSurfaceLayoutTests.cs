@@ -36,6 +36,30 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.Equal(controlHeight + footerPadding.Vertical, footerHeight);
     }
 
+    [Theory]
+    [InlineData(1290, 1020, 1366, 728, 12)]
+    [InlineData(1720, 1360, 1920, 1040, 16)]
+    [InlineData(1720, 1360, 1280, 720, 16)]
+    public void FixedSettingsDialog_IsClampedInsideMonitorWorkingArea(
+        int desiredWidth,
+        int desiredHeight,
+        int workingWidth,
+        int workingHeight,
+        int margin)
+    {
+        Rectangle workingArea = new(0, 0, workingWidth, workingHeight);
+        Rectangle safeArea = Rectangle.Inflate(workingArea, -margin, -margin);
+
+        Rectangle result = SettingsForm.CalculateFixedDialogBounds(
+            new Rectangle(-200, 80, desiredWidth, desiredHeight),
+            workingArea,
+            margin);
+
+        Assert.True(safeArea.Contains(result));
+        Assert.True(result.Width <= safeArea.Width);
+        Assert.True(result.Height <= safeArea.Height);
+    }
+
     [Fact]
     public void SettingsForm_EighteenPointContentWrapsAndTabsRemainScrollable()
     {
@@ -62,11 +86,15 @@ public sealed class ResponsiveSurfaceLayoutTests
         [
             GetField<AntdUI.TabPage>(form, "appearanceTab"),
             GetField<AntdUI.TabPage>(form, "pathsTab"),
+            GetField<AntdUI.TabPage>(form, "exportTab"),
             GetField<AntdUI.TabPage>(form, "interactionTab"),
             GetField<AntdUI.TabPage>(form, "workspaceTab")
         ];
 
         Assert.True(root.RowStyles[1].Height >= save.Height + footer.Padding.Vertical);
+        Assert.Equal(FormBorderStyle.FixedDialog, form.FormBorderStyle);
+        Assert.Equal(SizeGripStyle.Hide, form.SizeGripStyle);
+        Assert.False(form.MaximizeBox);
         Assert.Equal(0, save.Margin.Vertical);
         Assert.Equal(0, cancel.Margin.Vertical);
         Assert.All(pages, page => Assert.True(page.AutoScroll));
@@ -77,6 +105,8 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.True(shortcuts.PreferredSize.Height >= shortcuts.Font.Height);
         Assert.True(preRender.PreferredSize.Height >= preRender.Font.Height);
         Assert.Contains("without changing your selection", preRender.Text);
+        Assert.StartsWith("ⓘ", preRender.Text, StringComparison.Ordinal);
+        Assert.Contains("Information", preRender.AccessibleName, StringComparison.Ordinal);
         Assert.Contains("footer", preRender.Text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(
             settingsToolTip.GetToolTip(preRenderCheckBox),
@@ -105,27 +135,125 @@ public sealed class ResponsiveSurfaceLayoutTests
 
         TableLayoutPanel appearance = GetField<TableLayoutPanel>(form, "appearanceLayout");
         TableLayoutPanel paths = GetField<TableLayoutPanel>(form, "pathsLayout");
+        TableLayoutPanel export = GetField<TableLayoutPanel>(form, "exportLayout");
         AntdUI.Select orientation = GetField<AntdUI.Select>(form, "orientationWidgetCombo");
+        AntdUI.Select orientationSize = GetField<AntdUI.Select>(form, "orientationWidgetSizeCombo");
         AntdUI.Checkbox face = GetField<AntdUI.Checkbox>(form, "showFaceCheckBox");
         AntdUI.Input stl = GetField<AntdUI.Input>(form, "stlPathTextBox");
         AntdUI.Input step = GetField<AntdUI.Input>(form, "stepPathTextBox");
+        AntdUI.Select screenshotFormat = GetField<AntdUI.Select>(form, "screenshotFormatCombo");
+        AntdUI.Select screenshotNaming = GetField<AntdUI.Select>(form, "screenshotNamingMaskCombo");
+        AntdUI.Select stlNaming = GetField<AntdUI.Select>(form, "stlNamingMaskCombo");
+        AntdUI.Select stepNaming = GetField<AntdUI.Select>(form, "stepNamingMaskCombo");
+        TableLayoutPanel maskHelpPanel = GetField<TableLayoutPanel>(form, "exportMaskHelpPanel");
+        Label maskHelpTitle = GetField<Label>(form, "exportMaskHelpTitleLabel");
+        Label maskDescription = GetField<Label>(form, "exportMaskDescriptionLabel");
         AntdUI.TabPage appearancePage = GetField<AntdUI.TabPage>(form, "appearanceTab");
         AntdUI.TabPage pathsPage = GetField<AntdUI.TabPage>(form, "pathsTab");
+        AntdUI.TabPage exportPage = GetField<AntdUI.TabPage>(form, "exportTab");
 
-        Assert.Equal(10, appearance.RowCount);
+        Assert.Equal(11, appearance.RowCount);
         Assert.Equal(4, paths.RowCount);
+        Assert.Equal(7, export.RowCount);
         Assert.True(appearancePage.AutoScroll);
         Assert.True(pathsPage.AutoScroll);
+        Assert.True(exportPage.AutoScroll);
         Assert.Same(appearance, orientation.Parent);
+        Assert.Same(appearance, orientationSize.Parent);
         Assert.Same(appearance, face.Parent);
         Assert.Same(paths, stl.Parent);
         Assert.Same(paths, step.Parent);
+        Assert.Same(export, screenshotFormat.Parent);
+        Assert.Same(export, screenshotNaming.Parent);
+        Assert.Same(export, stlNaming.Parent);
+        Assert.Same(export, stepNaming.Parent);
         Assert.True(appearance.RowStyles[6].Height > orientation.Font.Height);
-        Assert.True(appearance.RowStyles[7].Height > face.Font.Height);
+        Assert.True(appearance.RowStyles[7].Height > orientationSize.Font.Height);
+        Assert.True(appearance.RowStyles[8].Height > face.Font.Height);
         Assert.True(paths.RowStyles[2].Height > stl.Font.Height);
         Assert.True(paths.RowStyles[3].Height > step.Font.Height);
+        Assert.True(export.RowStyles[1].Height > screenshotFormat.Font.Height);
+        Assert.True(export.RowStyles[2].Height > screenshotNaming.Font.Height);
+        Assert.True(export.RowStyles[4].Height > stlNaming.Font.Height);
+        Assert.True(export.RowStyles[5].Height > stepNaming.Font.Height);
+        Assert.Same(export, maskHelpPanel.Parent);
+        Assert.Same(maskHelpPanel, maskHelpTitle.Parent);
+        Assert.Same(maskHelpPanel, maskDescription.Parent);
+        Assert.True(maskDescription.MaximumSize.Width > 0);
+        Assert.True(maskDescription.PreferredSize.Height >= maskDescription.Font.Height);
+        Assert.Contains("{FILENAME}", maskDescription.Text, StringComparison.Ordinal);
+        Assert.Contains("{ORDER}", maskDescription.Text, StringComparison.Ordinal);
+        Assert.Contains("{PROFILE}", maskDescription.Text, StringComparison.Ordinal);
+        Assert.Contains("{TEXT_4}", maskDescription.Text, StringComparison.Ordinal);
+        Assert.Contains("NA", maskDescription.Text, StringComparison.Ordinal);
+        Assert.All(
+            new[]
+            {
+                screenshotFormat,
+                screenshotNaming,
+                stlNaming,
+                stepNaming
+            },
+            select =>
+            {
+                Assert.False(select.ReadOnly);
+                Assert.True(select.List);
+                Assert.True(select.ListAutoWidth);
+                Assert.True(select.DropDownArrow);
+                Assert.True(select.ClickSwitchDropdown);
+                Assert.False(string.IsNullOrWhiteSpace(select.AccessibleName));
+                Assert.False(string.IsNullOrWhiteSpace(select.AccessibleDescription));
+            });
+        Assert.Contains("PNG", screenshotFormat.AccessibleDescription, StringComparison.Ordinal);
         Assert.Contains("Classic", orientation.AccessibleDescription, StringComparison.Ordinal);
+        Assert.Contains("original size", orientationSize.AccessibleDescription, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("nearest", face.AccessibleDescription, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(10)]
+    [InlineData(18)]
+    public void ViewportHud_MultilineNearestFaceKeepsEveryLineInsideMeasuredHeight(
+        int fontSize)
+    {
+        using var label = new Label
+        {
+            AutoSize = false,
+            AutoEllipsis = false,
+            Font = new Font("Segoe UI", fontSize),
+            Text = "View: Custom | Mode: Translucent Blue | Ovl: On" +
+                   Environment.NewLine +
+                   "Nearest face: Bottom",
+            UseMnemonic = false
+        };
+
+        const int availableWidth = 420;
+        Size measured = MainForm.MeasureViewportHudLabel(label, availableWidth);
+        Size preferred = label.GetPreferredSize(new Size(availableWidth, 0));
+
+        Assert.Equal(availableWidth, measured.Width);
+        Assert.True(measured.Height >= preferred.Height);
+        Assert.True(measured.Height > label.Font.Height);
+        Assert.True(
+            MainForm.MeasureViewportHudUnwrappedWidth(label) >=
+            label.GetPreferredSize(Size.Empty).Width);
+    }
+
+    [Theory]
+    [InlineData(0, 12, 420)]
+    [InlineData(1, 12, 1)]
+    [InlineData(80, 12, 56)]
+    [InlineData(120, 12, 96)]
+    [InlineData(420, 12, 396)]
+    public void ViewportHud_AvailableWidthNeverExtendsPastNarrowHost(
+        int hostWidth,
+        int leftInset,
+        int expected)
+    {
+        Assert.Equal(
+            expected,
+            MainForm.CalculateViewportHudAvailableWidth(hostWidth, leftInset));
     }
 
     [Theory]

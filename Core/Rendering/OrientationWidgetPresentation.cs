@@ -7,7 +7,9 @@ namespace DSTVER.Core.Rendering;
 public enum OrientationWidgetMode
 {
     Classic,
-    PlanarDirectionalArrows
+    DirectionalArrows,
+    [Obsolete("Use DirectionalArrows; the widget now includes all three axes.")]
+    PlanarDirectionalArrows = DirectionalArrows
 }
 
 /// <summary>
@@ -18,9 +20,18 @@ public enum OrientationWidgetMode
 public static class OrientationWidgetPresentation
 {
     public const string ClassicSettingValue = "Classic";
-    public const string PlanarDirectionalArrowsSettingValue = "Directional Arrows";
+    public const string DirectionalArrowsSettingValue = "Directional Arrows";
+    [Obsolete("Use DirectionalArrowsSettingValue; the persisted value is unchanged.")]
+    public const string PlanarDirectionalArrowsSettingValue =
+        DirectionalArrowsSettingValue;
+    public const int MinimumSizeLevel = 1;
+    public const int MaximumSizeLevel = 5;
+    public const int DefaultSizeLevel = 3;
 
     public static OrientationWidgetMode DefaultMode => OrientationWidgetMode.Classic;
+
+    public static int NormalizeSizeLevel(int value) =>
+        Math.Clamp(value, MinimumSizeLevel, MaximumSizeLevel);
 
     public static bool TryParse(string? value, out OrientationWidgetMode mode)
     {
@@ -32,10 +43,10 @@ public static class OrientationWidgetPresentation
         }
 
         if (candidate.Equals(
-                PlanarDirectionalArrowsSettingValue,
+                DirectionalArrowsSettingValue,
                 StringComparison.OrdinalIgnoreCase))
         {
-            mode = OrientationWidgetMode.PlanarDirectionalArrows;
+            mode = OrientationWidgetMode.DirectionalArrows;
             return true;
         }
 
@@ -46,8 +57,8 @@ public static class OrientationWidgetPresentation
     public static string ToSettingValue(OrientationWidgetMode mode) => mode switch
     {
         OrientationWidgetMode.Classic => ClassicSettingValue,
-        OrientationWidgetMode.PlanarDirectionalArrows =>
-            PlanarDirectionalArrowsSettingValue,
+        OrientationWidgetMode.DirectionalArrows =>
+            DirectionalArrowsSettingValue,
         _ => throw new ArgumentOutOfRangeException(
             nameof(mode),
             mode,
@@ -56,12 +67,12 @@ public static class OrientationWidgetPresentation
 
     /// <summary>
     /// Only the Classic cube exposes the established face-picking interaction.
-    /// Planar arrows are a display-only direction reference.
+    /// Directional arrows are a display-only direction reference.
     /// </summary>
     public static bool SupportsFacePicking(OrientationWidgetMode mode) => mode switch
     {
         OrientationWidgetMode.Classic => true,
-        OrientationWidgetMode.PlanarDirectionalArrows => false,
+        OrientationWidgetMode.DirectionalArrows => false,
         _ => throw new ArgumentOutOfRangeException(
             nameof(mode),
             mode,

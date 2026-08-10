@@ -1,6 +1,6 @@
 # Modern CAD UI manual validation checklist
 
-Last updated: 2026-08-05
+Last updated: 2026-08-10
 
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
 density, font size, command-bar compact setting, window state, and screenshot path for each run. A blank result is not a
@@ -14,7 +14,7 @@ System preference, change the Windows app theme while DSTVER is open and confirm
 form updates. Exercise 100%, 150%, and 200% scaling; Comfortable and Compact density; and every
 supported integer font size from 8 through 18 pt. Include the transition **18 pt Comfortable ->
 8 pt Compact -> 18 pt Comfortable** without restarting, which detects stale minimum-size state.
-At minimum, default, and maximized window sizes verify:
+At minimum, default, and maximized states supported by each surface verify:
 
 - primary commands never clip; secondary commands enter **More** in a stable order;
 - None removes command images without hiding actions; Small images target two-thirds of
@@ -35,21 +35,25 @@ At minimum, default, and maximized window sizes verify:
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
-- Settings preview updates immediately, Cancel leaves the owner unchanged, and Save applies all
-  appearance, path, interaction, and workspace choices;
+- Settings remains deliberately fixed-size with no resize grip or maximize action. Every
+  Appearance, Paths, Export, Interaction, and Workspace control remains reachable by scrolling;
+  preview updates immediately, Cancel leaves the owner unchanged, and Save applies all choices;
 - Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
   apply independently of the readable System/Light/Dark application chrome;
-- the **Pre-render all imported parts** tooltip and accessible description explain sequential
-  background work, faster later selection, longer imports, and session-cache use;
+- the information glyph before the **Pre-render all imported parts** explanation remains visible,
+  and its tooltip and accessible description explain sequential background work, faster later
+  selection, longer imports, and session-cache use;
 - viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
   Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
   and geometry/text markings remain visible in every combination; every ribbon button's complete
   icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
   readable;
-- Classic remains the default clickable orientation cube. Directional Arrows displays only
-  +X/-X/+Y/-Y as an opt-in aid, scales cleanly, has no invisible cube hit target, and does not
-  follow Render Mode. The optional nearest-face HUD line remains independent and off by default;
-- native open/save/folder dialogs remain Windows-owned and the native frame still snaps,
+- Classic remains the default clickable orientation cube. Directional Arrows displays
+  +X/-X/+Y/-Y/+Z/-Z as an opt-in aid, has no invisible cube hit target, and does not follow
+  Render Mode. Exercise size levels 1 through 5; level 3 must match the former widget size and
+  all levels must fit cleanly. The optional nearest-face setting remains independent and off by
+  default, and its complete value occupies an unclipped dedicated HUD line;
+- native open/save/folder dialogs remain Windows-owned and the main window frame still snaps,
   minimizes, maximizes, and resizes normally.
 
 Also seed the legacy main-window settings with `3136 x 2254` at a position having only an
@@ -90,6 +94,41 @@ failure. Verify:
   cancel useful background work for another loaded part;
 - **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
   and Clear All cancel and release the corresponding retained work.
+
+## Session removal and viewport context coverage
+
+Load at least three parts, including one with retained processing, and verify:
+
+- **Clear All** opens a themed confirmation before any state changes. Cancel preserves the
+  Project Explorer, Import Queue, selected part, viewport, and retained work;
+- confirming **Clear all** immediately paints an empty Project Explorer, clears the Import Queue
+  and selected viewport data, and releases the owned work without deleting or modifying any NC1
+  source file;
+- removing the final part through either the Project Explorer or viewport immediately paints the
+  explorer empty without requiring a resize;
+- a right-button drag continues to pan and does not open the context menu on release;
+- a stationary right-click opens a themed menu whose enabled **Remove from workspace** action is
+  session-only, whose **Faces** submenu is ordered Top, Bottom, Left, Right, Front, Back, and
+  whose **Reset View** action matches `Ctrl+R`;
+- each face command changes only orientation while preserving target and zoom; **Reset View**
+  restores the fitted home camera.
+
+## Export preference coverage
+
+For each theme and at representative 8 pt/18 pt and 100%/200% combinations, open Settings >
+Export and verify all controls and the token explanation remain reachable. Save, restart, and
+confirm persistence for:
+
+- PNG, JPEG, and BMP as the default screenshot type;
+- every finite screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`,
+  `{TIME}`, and representative NC1 header fields.
+
+Confirm the type and naming controls open as finite dropdown lists and support mouse and keyboard
+selection. Capture screenshots in all three formats and verify the saved pixel dimensions match
+the current viewport. Confirm `{DATE}` and `{TIME}` use `yyyyMMdd` and `HHmmss`, all populated NC1
+header tokens expand from the selected part, blank header values become `NA`, generated names
+remain basenames, and model masks cannot remove the `validated-beta` STL or `faceted-beta` STEP
+suffix and extension.
 
 ## Render-mode, contour, marking, and Help regression spot checks
 
@@ -148,6 +187,7 @@ Open Help with F1 at minimum and default window sizes, then repeat at 8 pt and 1
   remain comfortable to scan, and tables remain reachable without clipping;
 - beginner tasks explain purpose, prerequisites, visible labels, numbered steps, expected result,
   and likely recovery without assuming prior DSTV/CAD knowledge; and
-- searches such as `open nc1`, `rotate model`, `delete part`, `icons too big`, `processing slow`,
-  `cannot export`, and `text backwards` return useful local articles without launching a browser
-  or requiring a network connection.
+- searches such as `open nc1`, `rotate model`, `delete part`, `clear all confirmation`,
+  `jump to face`, `orientation widget size`, `icons too big`, `processing slow`,
+  `screenshot file type`, `header naming mask`, `cannot export`, and `text backwards` return useful
+  local articles without launching a browser or requiring a network connection.

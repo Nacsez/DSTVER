@@ -1,4 +1,5 @@
 using System.Reflection;
+using DSTVER.Core.Export;
 using DSTVER.Infrastructure.Settings;
 
 namespace DSTVER.Tests;
@@ -37,6 +38,10 @@ public sealed class SettingsTests
             PartsPath = @"C:\temp\parts",
             StlPath = @"C:\temp\stl",
             StepPath = @"C:\temp\step",
+            ScreenshotFormat = ScreenshotExportSettings.Jpeg,
+            StlNamingMask = "{FILENAME}_{DATE}",
+            StepNamingMask = "{DATE}_{FILENAME}",
+            ScreenshotNamingMask = "Screenshot_{FILENAME}_{DATE}",
             ReverseScrollWheel = true,
             ProcessAllPartsOnImport = true,
             BackgroundColor = "DarkGray",
@@ -54,6 +59,7 @@ public sealed class SettingsTests
             ViewRenderMode = "Metal",
             ShowOverlayLines = false,
             RenderCubeMode = "Directional Arrows",
+            OrientationWidgetSize = 5,
             ShowFace = true,
             FontSize = 12
         };
@@ -71,6 +77,10 @@ public sealed class SettingsTests
             Assert.Equal(settings.PartsPath, loaded.PartsPath);
             Assert.Equal(settings.StlPath, loaded.StlPath);
             Assert.Equal(settings.StepPath, loaded.StepPath);
+            Assert.Equal(settings.ScreenshotFormat, loaded.ScreenshotFormat);
+            Assert.Equal(settings.StlNamingMask, loaded.StlNamingMask);
+            Assert.Equal(settings.StepNamingMask, loaded.StepNamingMask);
+            Assert.Equal(settings.ScreenshotNamingMask, loaded.ScreenshotNamingMask);
             Assert.Equal(settings.ReverseScrollWheel, loaded.ReverseScrollWheel);
             Assert.Equal(settings.ProcessAllPartsOnImport, loaded.ProcessAllPartsOnImport);
             Assert.Equal(settings.BackgroundColor, loaded.BackgroundColor);
@@ -88,6 +98,7 @@ public sealed class SettingsTests
             Assert.Equal(settings.ViewRenderMode, loaded.ViewRenderMode);
             Assert.Equal(settings.ShowOverlayLines, loaded.ShowOverlayLines);
             Assert.Equal(settings.RenderCubeMode, loaded.RenderCubeMode);
+            Assert.Equal(settings.OrientationWidgetSize, loaded.OrientationWidgetSize);
             Assert.Equal(settings.ShowFace, loaded.ShowFace);
             Assert.Equal(settings.FontSize, loaded.FontSize);
         }

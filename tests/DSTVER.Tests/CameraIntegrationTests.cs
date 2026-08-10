@@ -1,4 +1,5 @@
 using System.Numerics;
+using DSTVER.Core.Rendering;
 using DSTVER.Core.Rendering.Camera;
 
 namespace DSTVER.Tests;
@@ -129,6 +130,47 @@ public sealed class CameraIntegrationTests
         Assert.Equal(expectedSize, viewport.Height);
         Assert.Equal(width - expectedSize - expectedMargin, viewport.X);
         Assert.Equal(expectedMargin, viewport.Y);
+    }
+
+    [Theory]
+    [InlineData(1, 0.6f, 96)]
+    [InlineData(2, 0.8f, 128)]
+    [InlineData(3, 1.0f, 160)]
+    [InlineData(4, 1.2f, 192)]
+    [InlineData(5, 1.4f, 224)]
+    public void OrientationCube_SizeLevelsScaleViewportAndKeepLevelThreeExact(
+        int sizeLevel,
+        float expectedFactor,
+        int expectedSize)
+    {
+        DevicePixelRect viewport = OrientationCubeInteraction.CalculateViewport(
+            1200,
+            800,
+            sizeLevel);
+
+        Assert.Equal(expectedFactor, OrientationCubeInteraction.GetViewportScaleFactor(sizeLevel));
+        Assert.Equal(expectedSize, viewport.Width);
+        Assert.Equal(expectedSize, viewport.Height);
+        Assert.Equal(1200 - expectedSize - 16, viewport.X);
+        Assert.Equal(16, viewport.Y);
+
+        if (sizeLevel == OrientationWidgetPresentation.DefaultSizeLevel)
+        {
+            Assert.Equal(
+                OrientationCubeInteraction.CalculateViewport(1200, 800),
+                viewport);
+        }
+    }
+
+    [Fact]
+    public void OrientationCube_SizeLevelsClampBeforeApplyingScale()
+    {
+        Assert.Equal(
+            0.6f,
+            OrientationCubeInteraction.GetViewportScaleFactor(int.MinValue));
+        Assert.Equal(
+            1.4f,
+            OrientationCubeInteraction.GetViewportScaleFactor(int.MaxValue));
     }
 
     [Fact]

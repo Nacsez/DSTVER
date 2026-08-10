@@ -14,13 +14,13 @@
             href: "getting-started.html",
             title: "Getting Started",
             summary: "Open NC1 files, understand each processing state, navigate the Project Explorer, and manage several loaded parts.",
-            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace project explorer up down clear pre-render prerender footer not processed processing processed processing error reload file reprocess processing slow"
+            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace project explorer up down clear clear all confirmation source stays disk immediate refresh pre-render prerender footer not processed processing processed processing error reload file reprocess processing slow"
         },
         {
             href: "viewer-and-inspector.html",
             title: "Viewer and Inspector",
             summary: "Move around the model and understand the separate surface, contour-overlay, marking, HUD, orientation, and inspector controls.",
-            keywords: "camera mouse right click reset view orbit rotate model turn part pan zoom overlay contour x-ray wireframe hud render mode source header dstv tab orientation widget directional arrows face indicator classic cube hole missing text backwards"
+            keywords: "camera mouse right click context menu remove workspace faces jump snap top bottom left right front back reset view orbit rotate model turn part pan zoom overlay contour x-ray wireframe hud nearest face unclipped render mode source header dstv tab orientation widget size 1 2 3 4 5 directional arrows x y z six axis face indicator classic cube hole missing text backwards"
         },
         {
             href: "parts-list.html",
@@ -37,14 +37,14 @@
         {
             href: "settings-and-workspace.html",
             title: "Settings and Workspace",
-            summary: "Change text size, spacing, theme, viewport background, icons, folders, interaction, pre-rendering, and saved workspace layout.",
-            keywords: "settings system light dark theme accent viewport background black white gray grey blue icon icons size none small large too big font density compact comfortable paths export path folder stl step orientation widget directional arrows face indicator workspace prerender"
+            summary: "Change text size, spacing, theme, viewport background, icons, folders, export defaults, interaction, pre-rendering, and saved workspace layout.",
+            keywords: "settings fixed size scroll system light dark theme accent viewport background black white gray grey blue icon info information icons size none small large too big font density compact comfortable paths export tab path folder stl step stp screenshot png jpeg jpg bmp default file type dropdown filename naming mask header order drawing piece profile length date time beta suffix orientation widget directional arrows x y z face indicator workspace prerender"
         },
         {
             href: "exporting.html",
             title: "Exporting",
             summary: "Choose a screenshot, STL, or faceted STEP; understand geometry checks, format limits, and blocked exports.",
-            keywords: "export cannot export disabled unavailable stl step screenshot save image png jpg bmp manifold faceted brep closed shell preflight report"
+            keywords: "export cannot export disabled unavailable stl step stp screenshot save image png jpeg jpg bmp default file type dropdown viewport dimensions filename naming mask header order drawing piece profile length date time validated beta faceted beta suffix manifold faceted brep closed shell preflight report"
         },
         {
             href: "commands-and-shortcuts.html",

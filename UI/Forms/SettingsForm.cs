@@ -1,6 +1,7 @@
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
+using DSTVER.Core.Export;
 using DSTVER.Core.Rendering;
 
 namespace DSTVER.UI.Forms
@@ -10,10 +11,17 @@ namespace DSTVER.UI.Forms
         private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
         private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
         private static readonly string[] IconDisplayChoices = ["None", "Small", "Large"];
+        private static readonly string[] OrientationWidgetSizeChoices =
+            Enumerable.Range(
+                    OrientationWidgetPresentation.MinimumSizeLevel,
+                    OrientationWidgetPresentation.MaximumSizeLevel -
+                    OrientationWidgetPresentation.MinimumSizeLevel + 1)
+                .Select(value => value.ToString())
+                .ToArray();
         private static readonly string[] OrientationWidgetChoices =
         [
             OrientationWidgetPresentation.ClassicSettingValue,
-            OrientationWidgetPresentation.PlanarDirectionalArrowsSettingValue
+            OrientationWidgetPresentation.DirectionalArrowsSettingValue
         ];
 
         private readonly AppSettings appSettings;
@@ -27,12 +35,15 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Select fontSizeCombo;
         private readonly AntdUI.Select iconDisplayCombo;
         private readonly AntdUI.Select orientationWidgetCombo;
+        private readonly AntdUI.Select orientationWidgetSizeCombo;
         private readonly AntdUI.Checkbox showFaceCheckBox;
         private readonly TableLayoutPanel rootLayout;
         private readonly TableLayoutPanel appearanceLayout;
         private readonly TableLayoutPanel pathsLayout;
+        private readonly TableLayoutPanel exportLayout;
         private readonly AntdUI.TabPage appearanceTab;
         private readonly AntdUI.TabPage pathsTab;
+        private readonly AntdUI.TabPage exportTab;
         private readonly AntdUI.TabPage interactionTab;
         private readonly AntdUI.TabPage workspaceTab;
         private readonly FlowLayoutPanel previewLayout;
@@ -50,6 +61,15 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Input partsPathTextBox;
         private readonly AntdUI.Input stlPathTextBox;
         private readonly AntdUI.Input stepPathTextBox;
+        private readonly AntdUI.Select screenshotFormatCombo;
+        private readonly AntdUI.Select screenshotNamingMaskCombo;
+        private readonly AntdUI.Select stlNamingMaskCombo;
+        private readonly AntdUI.Select stepNamingMaskCombo;
+        private readonly Label screenshotExportHeaderLabel;
+        private readonly Label modelExportHeaderLabel;
+        private readonly TableLayoutPanel exportMaskHelpPanel;
+        private readonly Label exportMaskHelpTitleLabel;
+        private readonly Label exportMaskDescriptionLabel;
         private readonly AntdUI.Checkbox reverseScrollCheckBox;
         private readonly AntdUI.Checkbox showLineNumbersCheckBox;
         private readonly AntdUI.Checkbox showStatusHintsCheckBox;
@@ -78,11 +98,11 @@ namespace DSTVER.UI.Forms
             BrandIconProvider.ApplyWindowIcon(this);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.Sizable;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            SizeGripStyle = SizeGripStyle.Hide;
             MaximizeBox = false;
             MinimizeBox = false;
             ClientSize = new Size(860, 680);
-            MinimumSize = new Size(760, 640);
 
             rootLayout = new TableLayoutPanel
             {
@@ -105,10 +125,12 @@ namespace DSTVER.UI.Forms
             };
             appearanceTab = CreateScrollableTabPage("Appearance");
             pathsTab = CreateScrollableTabPage("Paths");
+            exportTab = CreateScrollableTabPage("Export");
             interactionTab = CreateScrollableTabPage("Interaction");
             workspaceTab = CreateScrollableTabPage("Workspace");
             tabs.Pages.Add(appearanceTab);
             tabs.Pages.Add(pathsTab);
+            tabs.Pages.Add(exportTab);
             tabs.Pages.Add(interactionTab);
             tabs.Pages.Add(workspaceTab);
             rootLayout.Controls.Add(tabs, 0, 0);
@@ -154,7 +176,7 @@ namespace DSTVER.UI.Forms
             AcceptButton = saveButton;
             CancelButton = cancelButton;
 
-            appearanceLayout = CreateFormLayout(rowCount: 10, fillLastRow: false);
+            appearanceLayout = CreateFormLayout(rowCount: 11, fillLastRow: false);
             appearanceLayout.Dock = DockStyle.Top;
             appearanceTab.Controls.Add(appearanceLayout);
             themeModeCombo = CreateSelect(ThemeChoices);
@@ -165,6 +187,7 @@ namespace DSTVER.UI.Forms
             fontSizeCombo = CreateSelect(Enumerable.Range(8, 11).Select(value => value.ToString()).ToArray());
             iconDisplayCombo = CreateSelect(IconDisplayChoices);
             orientationWidgetCombo = CreateSelect(OrientationWidgetChoices);
+            orientationWidgetSizeCombo = CreateSelect(OrientationWidgetSizeChoices);
             showFaceCheckBox = CreateCheckbox("Show nearest face while orbiting");
             showFaceCheckBox.Anchor = AnchorStyles.Left;
             showFaceCheckBox.Margin = new Padding(4);
@@ -174,6 +197,7 @@ namespace DSTVER.UI.Forms
             fontSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             iconDisplayCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             orientationWidgetCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
+            orientationWidgetSizeCombo.SelectedIndexChanged += (_, _) => ApplyPreview();
             showFaceCheckBox.CheckedChanged += (_, _) => ApplyPreview();
             accentColorTextBox.TextChanged += (_, _) => SyncAccentAndPreview(fromPicker: false);
             accentPicker.ValueChanged += (_, _) => SyncAccentAndPreview(fromPicker: true);
@@ -221,17 +245,23 @@ namespace DSTVER.UI.Forms
             AddFormRow(appearanceLayout, 4, "Font size", fontSizeCombo, span: 2);
             AddFormRow(appearanceLayout, 5, "Command icons", iconDisplayCombo, span: 2);
             AddFormRow(appearanceLayout, 6, "Orientation widget", orientationWidgetCombo, span: 2);
-            AddFormRow(appearanceLayout, 7, "Face indicator", showFaceCheckBox, span: 2);
-            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 8);
-            appearanceLayout.Controls.Add(previewPanel, 0, 9);
+            AddFormRow(appearanceLayout, 7, "Widget size (1-5)", orientationWidgetSizeCombo, span: 2);
+            AddFormRow(appearanceLayout, 8, "Face indicator", showFaceCheckBox, span: 2);
+            appearanceLayout.Controls.Add(CreateLabel("Live preview"), 0, 9);
+            appearanceLayout.Controls.Add(previewPanel, 0, 10);
             appearanceLayout.SetColumnSpan(previewPanel, 3);
 
             const string orientationWidgetToolTip =
                 "Classic keeps the current clickable colored cube. Directional Arrows shows " +
-                "display-only model-space X/Y arrows; switch back to Classic to click a face.";
+                "display-only model-space X/Y/Z arrows; switch back to Classic to click a face.";
             settingsToolTip.SetToolTip(orientationWidgetCombo, orientationWidgetToolTip);
             orientationWidgetCombo.AccessibleName = "Orientation widget";
             orientationWidgetCombo.AccessibleDescription = orientationWidgetToolTip;
+            const string orientationWidgetSizeToolTip =
+                "Scales the orientation widget from 1 (smallest) to 5 (largest). Level 3 is the original size.";
+            settingsToolTip.SetToolTip(orientationWidgetSizeCombo, orientationWidgetSizeToolTip);
+            orientationWidgetSizeCombo.AccessibleName = "Orientation widget size";
+            orientationWidgetSizeCombo.AccessibleDescription = orientationWidgetSizeToolTip;
             const string faceIndicatorToolTip =
                 "Adds the nearest Front, Back, Left, Right, Top, or Bottom face to the viewport HUD.";
             settingsToolTip.SetToolTip(showFaceCheckBox, faceIndicatorToolTip);
@@ -257,6 +287,108 @@ namespace DSTVER.UI.Forms
             AddFormRow(pathsLayout, 1, "Parts path", partsPathTextBox, browsePartsButton);
             AddFormRow(pathsLayout, 2, "STL export path", stlPathTextBox, browseStlButton);
             AddFormRow(pathsLayout, 3, "STEP export path", stepPathTextBox, browseStepButton);
+
+            exportLayout = CreateFormLayout(rowCount: 7, fillLastRow: false);
+            exportLayout.Dock = DockStyle.Top;
+            exportLayout.AutoSize = true;
+            exportTab.Controls.Add(exportLayout);
+            screenshotExportHeaderLabel = CreateSectionHeader("Screenshot exports");
+            modelExportHeaderLabel = CreateSectionHeader("Display-model exports");
+            screenshotFormatCombo = CreateSelect(ScreenshotExportSettings.FormatChoices);
+            screenshotNamingMaskCombo = CreateSelect(ExportFileNaming.ScreenshotMaskChoices);
+            stlNamingMaskCombo = CreateSelect(ExportFileNaming.ModelMaskChoices);
+            stepNamingMaskCombo = CreateSelect(ExportFileNaming.ModelMaskChoices);
+            foreach (AntdUI.Select exportSelect in new[]
+                     {
+                         screenshotFormatCombo,
+                         screenshotNamingMaskCombo,
+                         stlNamingMaskCombo,
+                         stepNamingMaskCombo
+                     })
+            {
+                // Use AntdUI's list presentation rather than its editable Select
+                // input. Every field below is a finite, clickable dropdown.
+                exportSelect.ReadOnly = false;
+                exportSelect.List = true;
+                exportSelect.ListAutoWidth = true;
+                exportSelect.DropDownArrow = true;
+                exportSelect.ClickSwitchDropdown = true;
+                exportSelect.MaxCount = 12;
+            }
+            exportMaskHelpPanel = new TableLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1,
+                RowCount = 2,
+                Dock = DockStyle.Top,
+                Margin = new Padding(4, 12, 4, 8),
+                Padding = new Padding(14, 12, 14, 12)
+            };
+            exportMaskHelpPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            exportMaskHelpPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            exportMaskHelpPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            exportMaskHelpTitleLabel = new Label
+            {
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 8),
+                Text = "Naming mask guide"
+            };
+            exportMaskDescriptionLabel = new Label
+            {
+                AutoSize = true,
+                Margin = Padding.Empty,
+                Text =
+                    "Choose a preset above. Tokens are replaced from the selected NC1 file when the Save dialog opens.\n\n" +
+                    "FILE AND TIME\n" +
+                    "{FILENAME} source filename  •  {DATE} yyyyMMdd  •  {TIME} HHmmss\n\n" +
+                    "NC1 IDENTITY\n" +
+                    "{ORDER} order  •  {DRAWING} drawing  •  {PHASE} phase  •  {PIECE} piece  •  {COMMENT} comment\n\n" +
+                    "MATERIAL AND PROFILE\n" +
+                    "{STEEL} quality  •  {QUANTITY} count  •  {PROFILE} profile  •  {PROFILE_CODE} profile code\n\n" +
+                    "DIMENSIONS AND PROPERTIES\n" +
+                    "{LENGTH}  •  {PROFILE_HEIGHT}  •  {FLANGE_WIDTH}  •  {FLANGE_THICKNESS}  •  {WEB_THICKNESS}\n" +
+                    "{RADIUS}  •  {WEIGHT_PER_METER}  •  {PAINT_SURFACE_PER_METER}\n" +
+                    "{WEB_START_CUT}  •  {WEB_END_CUT}  •  {FLANGE_START_CUT}  •  {FLANGE_END_CUT}\n\n" +
+                    "ADDITIONAL HEADER TEXT\n" +
+                    "{START}  •  {TEXT_1}  •  {TEXT_2}  •  {TEXT_3}  •  {TEXT_4}\n\n" +
+                    "Blank header values become NA. Unsafe filename characters are replaced. " +
+                    "DSTVER always adds the required validated-beta STL or faceted-beta STEP/STP suffix and extension."
+            };
+            exportMaskDescriptionLabel.AccessibleName = "Export naming mask information";
+            exportMaskHelpPanel.Controls.Add(exportMaskHelpTitleLabel, 0, 0);
+            exportMaskHelpPanel.Controls.Add(exportMaskDescriptionLabel, 0, 1);
+            exportLayout.Controls.Add(screenshotExportHeaderLabel, 0, 0);
+            exportLayout.SetColumnSpan(screenshotExportHeaderLabel, 3);
+            AddFormRow(exportLayout, 1, "Default file type", screenshotFormatCombo, span: 2);
+            AddFormRow(exportLayout, 2, "Screenshot naming", screenshotNamingMaskCombo, span: 2);
+            exportLayout.Controls.Add(modelExportHeaderLabel, 0, 3);
+            exportLayout.SetColumnSpan(modelExportHeaderLabel, 3);
+            AddFormRow(exportLayout, 4, "STL naming", stlNamingMaskCombo, span: 2);
+            AddFormRow(exportLayout, 5, "STEP / STP naming", stepNamingMaskCombo, span: 2);
+            exportLayout.Controls.Add(exportMaskHelpPanel, 0, 6);
+            exportLayout.SetColumnSpan(exportMaskHelpPanel, 3);
+
+            const string namingMaskToolTip =
+                "Choose a safe filename preset. DSTVER expands file, time, and selected NC1 header tokens when the save dialog opens.";
+            screenshotFormatCombo.AccessibleName = "Default screenshot file type";
+            const string screenshotFormatToolTip =
+                "Sets the PNG, JPEG, or BMP type proposed by the screenshot save dialog.";
+            screenshotFormatCombo.AccessibleDescription = screenshotFormatToolTip;
+            settingsToolTip.SetToolTip(screenshotFormatCombo, screenshotFormatToolTip);
+            screenshotNamingMaskCombo.AccessibleName = "Screenshot naming preset";
+            stlNamingMaskCombo.AccessibleName = "STL naming preset";
+            stepNamingMaskCombo.AccessibleName = "STEP and STP naming preset";
+            foreach (AntdUI.Select namingSelect in new[]
+                     {
+                         screenshotNamingMaskCombo,
+                         stlNamingMaskCombo,
+                         stepNamingMaskCombo
+                     })
+            {
+                settingsToolTip.SetToolTip(namingSelect, namingMaskToolTip);
+                namingSelect.AccessibleDescription = namingMaskToolTip;
+            }
 
             interactionLayout = CreateOptionsLayout();
             interactionTab.Controls.Add(interactionLayout);
@@ -285,9 +417,10 @@ namespace DSTVER.UI.Forms
             {
                 AutoSize = true,
                 Margin = new Padding(24, 0, 0, 12),
-                Text = "Processes each part sequentially in the background without changing your selection. " +
+                Text = "ⓘ  Processes each part sequentially in the background without changing your selection. " +
                        "Progress stays visible in the footer, and completed results remain available while the files are loaded."
             };
+            preRenderDescriptionLabel.AccessibleName = "Information: Pre-render behavior";
             workspaceLayout.Controls.Add(preRenderDescriptionLabel);
             const string preRenderToolTip =
                 "Pre-render every part sequentially in the background without changing your selection. " +
@@ -305,8 +438,15 @@ namespace DSTVER.UI.Forms
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
             Resize += (_, _) =>
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
+            Shown += (_, _) => ConstrainFixedDialogToWorkingArea();
             DpiChanged += (_, _) =>
+            {
                 ApplyPreview();
+                if (IsHandleCreated && !IsDisposed)
+                {
+                    BeginInvoke(new Action(ConstrainFixedDialogToWorkingArea));
+                }
+            };
             FormClosed += (_, _) =>
             {
                 settingsToolTip.Dispose();
@@ -336,11 +476,37 @@ namespace DSTVER.UI.Forms
                 OrientationWidgetChoices,
                 appSettings.RenderCubeMode,
                 fallbackIndex: 0);
+            SelectValue(
+                orientationWidgetSizeCombo,
+                OrientationWidgetSizeChoices,
+                appSettings.OrientationWidgetSize.ToString(),
+                fallbackIndex: OrientationWidgetPresentation.DefaultSizeLevel -
+                    OrientationWidgetPresentation.MinimumSizeLevel);
             showFaceCheckBox.Checked = appSettings.ShowFace;
             importPathTextBox.Text = appSettings.ImportPath;
             partsPathTextBox.Text = appSettings.PartsPath;
             stlPathTextBox.Text = appSettings.StlPath;
             stepPathTextBox.Text = appSettings.StepPath;
+            SelectValue(
+                screenshotFormatCombo,
+                ScreenshotExportSettings.FormatChoices,
+                appSettings.ScreenshotFormat,
+                fallbackIndex: 0);
+            SelectValue(
+                screenshotNamingMaskCombo,
+                ExportFileNaming.ScreenshotMaskChoices,
+                appSettings.ScreenshotNamingMask,
+                fallbackIndex: 0);
+            SelectValue(
+                stlNamingMaskCombo,
+                ExportFileNaming.ModelMaskChoices,
+                appSettings.StlNamingMask,
+                fallbackIndex: 0);
+            SelectValue(
+                stepNamingMaskCombo,
+                ExportFileNaming.ModelMaskChoices,
+                appSettings.StepNamingMask,
+                fallbackIndex: 0);
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
             showStatusHintsCheckBox.Checked = appSettings.ShowStatusHints;
@@ -460,6 +626,13 @@ namespace DSTVER.UI.Forms
                 RenderCubeMode = SelectedText(
                     orientationWidgetCombo,
                     OrientationWidgetPresentation.ClassicSettingValue),
+                OrientationWidgetSize = int.TryParse(
+                    SelectedText(
+                        orientationWidgetSizeCombo,
+                        OrientationWidgetPresentation.DefaultSizeLevel.ToString()),
+                    out int orientationWidgetSize)
+                        ? OrientationWidgetPresentation.NormalizeSizeLevel(orientationWidgetSize)
+                        : OrientationWidgetPresentation.DefaultSizeLevel,
                 ShowFace = showFaceCheckBox.Checked
             };
         }
@@ -483,7 +656,20 @@ namespace DSTVER.UI.Forms
             tabs.FillHover = palette.Hover;
             tabs.ForeColor = palette.TextPrimary;
             tabs.Type = AntdUI.TabType.Line;
-            foreach (AntdUI.Select select in new[] { themeModeCombo, viewportBackgroundCombo, densityCombo, fontSizeCombo, iconDisplayCombo, orientationWidgetCombo }) ApplyInputTheme(select, palette, theme.Compact);
+            foreach (AntdUI.Select select in new[]
+                     {
+                         themeModeCombo,
+                         viewportBackgroundCombo,
+                         densityCombo,
+                         fontSizeCombo,
+                         iconDisplayCombo,
+                         orientationWidgetCombo,
+                         orientationWidgetSizeCombo,
+                         screenshotFormatCombo,
+                         screenshotNamingMaskCombo,
+                         stlNamingMaskCombo,
+                         stepNamingMaskCombo
+                     }) ApplyInputTheme(select, palette, theme.Compact);
             foreach (AntdUI.Input input in new[]
                      {
                          accentColorTextBox,
@@ -493,10 +679,27 @@ namespace DSTVER.UI.Forms
                          stepPathTextBox
                      }) ApplyInputTheme(input, palette, theme.Compact);
             foreach (AntdUI.Checkbox checkbox in new[] { showFaceCheckBox, reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
+            screenshotExportHeaderLabel.ForeColor = palette.TextPrimary;
+            modelExportHeaderLabel.ForeColor = palette.TextPrimary;
+            UiStyler.ApplyCardStyle(exportMaskHelpPanel, palette, theme.Compact);
+            exportMaskHelpTitleLabel.ForeColor = palette.TextPrimary;
+            exportMaskDescriptionLabel.ForeColor = palette.TextMuted;
             ApplyButtonTheme(saveButton, palette, theme.Compact, primary: true);
             ApplyButtonTheme(cancelButton, palette, theme.Compact, primary: false);
 
             using Font layoutFont = theme.CreateFont();
+            screenshotExportHeaderLabel.Font = new Font(
+                layoutFont.FontFamily,
+                layoutFont.SizeInPoints + 1f,
+                FontStyle.Bold);
+            modelExportHeaderLabel.Font = new Font(
+                layoutFont.FontFamily,
+                layoutFont.SizeInPoints + 1f,
+                FontStyle.Bold);
+            exportMaskHelpTitleLabel.Font = new Font(
+                layoutFont.FontFamily,
+                layoutFont.SizeInPoints,
+                FontStyle.Bold);
             int textHeight = TextRenderer.MeasureText(
                 "Ag",
                 layoutFont,
@@ -529,6 +732,15 @@ namespace DSTVER.UI.Forms
                 rowStyle.Height = pathRowHeight;
             }
             pathsLayout.Height = pathRowHeight * pathsLayout.RowCount;
+            exportLayout.ColumnStyles[0].Width = Math.Max(
+                ScaleLogical(180),
+                new[] { "Default file type", "Screenshot naming", "STEP / STP naming" }
+                    .Max(label => TextRenderer.MeasureText(label, layoutFont).Width) + ScaleLogical(32));
+            for (int row = 0; row < exportLayout.RowCount; row++)
+            {
+                exportLayout.RowStyles[row].SizeType = SizeType.Absolute;
+                exportLayout.RowStyles[row].Height = fieldRowHeight;
+            }
             int buttonHeight = controlHeight;
             saveButton.Height = buttonHeight;
             cancelButton.Height = buttonHeight;
@@ -563,6 +775,7 @@ namespace DSTVER.UI.Forms
                      {
                          appearanceTab,
                          pathsTab,
+                         exportTab,
                          interactionTab,
                          workspaceTab
                      })
@@ -588,6 +801,34 @@ namespace DSTVER.UI.Forms
                 preRenderDescriptionLabel.Margin.Horizontal,
                 SystemInformation.VerticalScrollBarWidth);
             preRenderDescriptionLabel.MaximumSize = new Size(workspaceTextWidth, 0);
+
+            int exportTextWidth = CalculateWrappedContentWidth(
+                GetLivePageWidth(exportTab),
+                exportTab.Padding.Horizontal,
+                exportLayout.Padding.Horizontal,
+                exportMaskHelpPanel.Margin.Horizontal,
+                SystemInformation.VerticalScrollBarWidth);
+            int exportHelpTextWidth = Math.Max(
+                ScaleLogical(180),
+                exportTextWidth - exportMaskHelpPanel.Padding.Horizontal);
+            exportMaskHelpPanel.Width = exportTextWidth;
+            exportMaskHelpTitleLabel.MaximumSize = new Size(exportHelpTextWidth, 0);
+            exportMaskDescriptionLabel.MaximumSize = new Size(exportHelpTextWidth, 0);
+            screenshotExportHeaderLabel.MaximumSize = new Size(exportTextWidth, 0);
+            modelExportHeaderLabel.MaximumSize = new Size(exportTextWidth, 0);
+            int exportHelpHeight = exportMaskHelpPanel.Padding.Vertical +
+                exportMaskHelpTitleLabel.GetPreferredSize(
+                    new Size(exportHelpTextWidth, 0)).Height +
+                exportMaskHelpTitleLabel.Margin.Vertical +
+                exportMaskDescriptionLabel.GetPreferredSize(
+                    new Size(exportHelpTextWidth, 0)).Height +
+                exportMaskDescriptionLabel.Margin.Vertical +
+                exportMaskHelpPanel.Margin.Vertical;
+            exportLayout.RowStyles[6].Height = Math.Max(
+                exportLayout.RowStyles[6].Height,
+                exportHelpHeight);
+            exportLayout.Height = (int)Math.Ceiling(
+                exportLayout.RowStyles.Cast<RowStyle>().Sum(style => style.Height));
 
             int appearanceWidth = Math.Max(
                 ScaleLogical(220),
@@ -625,6 +866,7 @@ namespace DSTVER.UI.Forms
             workspaceLayout.PerformLayout();
             appearanceLayout.PerformLayout();
             pathsLayout.PerformLayout();
+            exportLayout.PerformLayout();
         }
 
         private int GetLivePageWidth(AntdUI.TabPage page)
@@ -655,6 +897,34 @@ namespace DSTVER.UI.Forms
                 minimumHeight);
         }
 
+        internal static Rectangle CalculateFixedDialogBounds(
+            Rectangle desiredBounds,
+            Rectangle workingArea,
+            int requestedMargin)
+        {
+            if (workingArea.Width <= 0 || workingArea.Height <= 0)
+            {
+                return desiredBounds;
+            }
+
+            int maximumInset = Math.Max(
+                0,
+                (Math.Min(workingArea.Width, workingArea.Height) - 1) / 2);
+            int inset = Math.Clamp(requestedMargin, 0, maximumInset);
+            Rectangle safeArea = Rectangle.Inflate(workingArea, -inset, -inset);
+            int width = Math.Min(Math.Max(1, desiredBounds.Width), safeArea.Width);
+            int height = Math.Min(Math.Max(1, desiredBounds.Height), safeArea.Height);
+            int x = Math.Clamp(
+                desiredBounds.X,
+                safeArea.Left,
+                safeArea.Right - width);
+            int y = Math.Clamp(
+                desiredBounds.Y,
+                safeArea.Top,
+                safeArea.Bottom - height);
+            return new Rectangle(x, y, width, height);
+        }
+
         internal static int CalculateSettingsFooterHeight(int buttonHeight, Padding padding) =>
             Math.Max(1, buttonHeight) + Math.Max(0, padding.Vertical);
 
@@ -674,6 +944,24 @@ namespace DSTVER.UI.Forms
 
         private int ScaleLogical(int logicalPixels) =>
             ScaleLogicalForDpi(logicalPixels, DeviceDpi);
+
+        private void ConstrainFixedDialogToWorkingArea()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            Rectangle workingArea = Screen.FromControl(this).WorkingArea;
+            Rectangle constrained = CalculateFixedDialogBounds(
+                Bounds,
+                workingArea,
+                ScaleLogical(8));
+            if (Bounds != constrained)
+            {
+                Bounds = constrained;
+            }
+        }
 
         private static int ScaleLogicalForDpi(int logicalPixels, int deviceDpi) =>
             Math.Max(
@@ -706,11 +994,30 @@ namespace DSTVER.UI.Forms
             appSettings.RenderCubeMode = SelectedText(
                 orientationWidgetCombo,
                 OrientationWidgetPresentation.ClassicSettingValue);
+            appSettings.OrientationWidgetSize = int.TryParse(
+                SelectedText(
+                    orientationWidgetSizeCombo,
+                    OrientationWidgetPresentation.DefaultSizeLevel.ToString()),
+                out int orientationWidgetSize)
+                    ? OrientationWidgetPresentation.NormalizeSizeLevel(orientationWidgetSize)
+                    : OrientationWidgetPresentation.DefaultSizeLevel;
             appSettings.ShowFace = showFaceCheckBox.Checked;
             appSettings.ImportPath = importPathTextBox.Text;
             appSettings.PartsPath = partsPathTextBox.Text;
             appSettings.StlPath = stlPathTextBox.Text;
             appSettings.StepPath = stepPathTextBox.Text;
+            appSettings.ScreenshotFormat = SelectedText(
+                screenshotFormatCombo,
+                ScreenshotExportSettings.DefaultFormat);
+            appSettings.ScreenshotNamingMask = SelectedText(
+                screenshotNamingMaskCombo,
+                ExportFileNaming.DefaultScreenshotMask);
+            appSettings.StlNamingMask = SelectedText(
+                stlNamingMaskCombo,
+                ExportFileNaming.DefaultModelMask);
+            appSettings.StepNamingMask = SelectedText(
+                stepNamingMaskCombo,
+                ExportFileNaming.DefaultModelMask);
             appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;
             appSettings.ShowLineNumbers = showLineNumbersCheckBox.Checked;
             appSettings.ShowStatusHints = showStatusHintsCheckBox.Checked;
@@ -798,6 +1105,15 @@ namespace DSTVER.UI.Forms
             AutoSize = true,
             Anchor = AnchorStyles.Left,
             Margin = new Padding(4, 8, 8, 4)
+        };
+
+        private static Label CreateSectionHeader(string text) => new()
+        {
+            Text = text,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(4, 10, 4, 4),
+            AccessibleRole = AccessibleRole.StaticText
         };
 
         private static void AddFormRow(TableLayoutPanel layout, int row, string label, Control input, Control? action = null, int span = 1)

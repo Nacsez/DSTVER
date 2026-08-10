@@ -74,6 +74,7 @@ namespace DSTVER.UI.Forms
             int previousArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
             string previousOrientationWidgetMode = appSettings.RenderCubeMode;
+            int previousOrientationWidgetSize = appSettings.OrientationWidgetSize;
             bool previousShowFace = appSettings.ShowFace;
             using var settingsForm = new SettingsForm(appSettings, appConfigPath);
             if (settingsForm.ShowDialog(this) != DialogResult.OK) return;
@@ -87,11 +88,13 @@ namespace DSTVER.UI.Forms
                     previousOrientationWidgetMode,
                     appSettings.RenderCubeMode,
                     StringComparison.OrdinalIgnoreCase) ||
+                previousOrientationWidgetSize != appSettings.OrientationWidgetSize ||
                 previousShowFace != appSettings.ShowFace)
             {
                 Debug.WriteLine(
                     "[DSTVER-ORIENTATION-WIDGET-SETTINGS] " +
                     $"Mode={appSettings.RenderCubeMode}; " +
+                    $"Size={appSettings.OrientationWidgetSize}; " +
                     $"ShowNearestFace={appSettings.ShowFace}; " +
                     $"FacePicking={OrientationWidgetPresentation.SupportsFacePicking(GetOrientationWidgetMode())}");
             }
@@ -407,29 +410,24 @@ namespace DSTVER.UI.Forms
             int panelPadding = Math.Max(8, appSettings.FontSize - 1);
             int lineGap = Math.Max(4, panelPadding / 2);
             Label[] labels = [hudViewLabel, hudZoomLabel, hudSelectionLabel, hudStatusLabel];
-            int availableWidth = viewportHostPanel.ClientSize.Width > 0
-                ? Math.Max(120, viewportHostPanel.ClientSize.Width - (viewportHudPanel.Left * 2))
-                : 420;
+            for (int index = 0; index < labels.Length; index++)
+            {
+                labels[index].AutoSize = false;
+                labels[index].AutoEllipsis = false;
+                labels[index].UseMnemonic = false;
+            }
+
+            int availableWidth = CalculateViewportHudAvailableWidth(
+                viewportHostPanel.ClientSize.Width,
+                viewportHudPanel.Left);
             int minimumWidth = Math.Min(260, availableWidth);
-            int widestUnwrappedLine = labels.Max(label => TextRenderer.MeasureText(
-                string.IsNullOrEmpty(label.Text) ? " " : label.Text,
-                label.Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width);
+            int widestUnwrappedLine = labels.Max(MeasureViewportHudUnwrappedWidth);
             int targetWidth = Math.Min(
                 availableWidth,
                 Math.Max(minimumWidth, widestUnwrappedLine + (panelPadding * 2)));
             int itemWidth = Math.Max(1, targetWidth - (panelPadding * 2));
             Size[] preferredSizes = labels
-                .Select(label =>
-                {
-                    Size wrapped = TextRenderer.MeasureText(
-                        string.IsNullOrEmpty(label.Text) ? " " : label.Text,
-                        label.Font,
-                        new Size(itemWidth, int.MaxValue),
-                        TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-                    return new Size(itemWidth, Math.Max(wrapped.Height, label.Font.Height));
-                })
+                .Select(label => MeasureViewportHudLabel(label, itemWidth))
                 .ToArray();
 
             VerticalStackLayout layout = UiLayoutMetrics.CalculateVerticalStack(
@@ -441,13 +439,46 @@ namespace DSTVER.UI.Forms
 
             for (int index = 0; index < labels.Length; index++)
             {
-                labels[index].AutoSize = false;
-                labels[index].AutoEllipsis = false;
-                labels[index].UseMnemonic = false;
                 labels[index].Bounds = layout.ItemBounds[index];
             }
 
             viewportHudPanel.Size = layout.ContainerSize;
+        }
+
+        internal static int CalculateViewportHudAvailableWidth(
+            int hostWidth,
+            int leftInset)
+        {
+            if (hostWidth <= 0)
+            {
+                return 420;
+            }
+
+            return Math.Max(1, hostWidth - (Math.Max(0, leftInset) * 2));
+        }
+
+        internal static int MeasureViewportHudUnwrappedWidth(Label label)
+        {
+            ArgumentNullException.ThrowIfNull(label);
+            string text = string.IsNullOrEmpty(label.Text) ? " " : label.Text;
+            int measuredLineWidth = text.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Split('\n')
+                .Max(line => TextRenderer.MeasureText(
+                    string.IsNullOrEmpty(line) ? " " : line,
+                    label.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width);
+            return Math.Max(measuredLineWidth, label.GetPreferredSize(Size.Empty).Width);
+        }
+
+        internal static Size MeasureViewportHudLabel(Label label, int availableWidth)
+        {
+            ArgumentNullException.ThrowIfNull(label);
+            int safeWidth = Math.Max(1, availableWidth);
+            Size preferred = label.GetPreferredSize(new Size(safeWidth, 0));
+            return new Size(
+                safeWidth,
+                Math.Max(label.Font.Height, preferred.Height));
         }
 
         private void exportButtonsFlow_Resize(object sender, EventArgs e) => UpdateExportButtonLayout();
