@@ -32,7 +32,9 @@ and filename preferences remain under **Settings > Export**.
 
 Compact checked **L** and **R** workspace utilities are always placed immediately before Help.
 They show or hide Workspace Parts and the inspector respectively, have descriptive accessible
-names and dynamic tooltips, and are not candidates for the normal command overflow menu. Each
+names and dynamic tooltips, and are not candidates for the normal command overflow menu. The
+reviewed Small/Large artwork uses mirrored panel arrows without redundant visible captions;
+None retains L/R as a compact fallback, and Command Search always uses the descriptive names. Each
 pane retains its last useful expanded width. Visibility and expanded widths are stored in the
 versioned workspace layout, scaled between source and target DPI, and clamped so both the
 viewport and restored pane remain usable. A hidden pane is fully collapsed; the persistent
@@ -43,6 +45,10 @@ Top, Bottom, Left, Right, Front, Back. The ribbon menu and viewport right-click 
 same six hidden commands and the same camera-navigation implementation. A face command changes
 orientation while preserving the current target and zoom. **Reset View** remains the only action
 that restores the fitted home camera.
+
+The session-only context action is labeled **Remove Part** in both Workspace Parts and the
+viewport. It removes the loaded entry and its owned in-memory work without modifying or deleting
+the source file.
 
 Panel visibility and face navigation are presentation operations. They must not change the
 selected part, invalidate or enqueue geometry, discard retained results, alter render or Overlay
@@ -55,11 +61,12 @@ Automated regression tests must lock:
 - absence of the timestamp Import Queue and inspector Export controls while retaining processing
   infrastructure, ribbon exports, and the Settings Export preferences;
 - the two inspector pages and full-height Workspace Parts layout;
-- L/R placement, checked state, descriptive accessibility, responsive square sizing, and
-  exclusion from overflow;
+- L/R placement, checked state, descriptive accessibility, arrow/caption mode behavior,
+  responsive square sizing, stable icon state, and exclusion from overflow;
 - round-trip persistence of collapsed state and expanded widths, including legacy layouts and
   cross-DPI clamping;
-- Faces placement and exact six-item order; and
+- Faces placement and exact six-item order;
+- the exact **Remove Part** label and its session-only, source-preserving behavior; and
 - identical command IDs and camera behavior from the ribbon and context-menu entry points.
 
 Manual viewport checks must exercise all four panel-visibility combinations, drag/hide/restore
@@ -69,7 +76,8 @@ menus, and repeat at supported font, density, DPI, and theme settings while part
 ## Consequences
 
 The viewport receives more usable space and common layout/navigation actions are easier to
-discover without duplicating domain behavior. The short L/R captions are intentionally compact;
-tooltips, accessibility metadata, Help, and Command Search carry their full meaning. Future UI
+discover without duplicating domain behavior. The panel arrows are intentionally compact, L/R
+remain available in None mode, and tooltips, accessibility metadata, Help, and Command Search
+carry their full meaning. Future UI
 work must extend the shared command and workspace-layout contracts instead of introducing a
 second face mapping, a second export surface, or a new visible processing-history pane.

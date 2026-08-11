@@ -149,7 +149,7 @@ public sealed class ProjectExplorerNavigationTests
                     () => delegatedActions++);
             remove.PerformClick();
 
-            Assert.Equal("Remove from workspace", remove.Text);
+            Assert.Equal("Remove Part", remove.Text);
             Assert.Equal("remove-part", ProjectExplorerSessionActions.RemoveCommandId);
             Assert.Equal(1, delegatedActions);
             Assert.True(File.Exists(sourcePath));

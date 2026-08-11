@@ -6,8 +6,8 @@ namespace DSTVER.Tests;
 public sealed class CommandPaletteCommandDisplayTests
 {
     [Theory]
-    [InlineData("L", "Toggle Workspace Parts panel")]
-    [InlineData("R", "Toggle inspector panel")]
+    [InlineData("L", "Toggle left Workspace Parts panel")]
+    [InlineData("R", "Toggle right inspector panel")]
     public void CompactWorkspaceUtilitiesUseDescriptivePaletteLabels(
         string compactText,
         string accessibleName)

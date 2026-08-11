@@ -255,7 +255,7 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("orientation widget")]
     [InlineData("face indicator")]
     [InlineData("export folder")]
-    [InlineData("remove from workspace")]
+    [InlineData("remove part")]
     [InlineData("best fit")]
     [InlineData("open nc1")]
     [InlineData("rotate model")]
@@ -327,6 +327,7 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("completed/total progress", settings, StringComparison.Ordinal);
         Assert.Contains("small information icon", settings, StringComparison.Ordinal);
         Assert.Contains("Resize or snap the window", settings, StringComparison.Ordinal);
+        Assert.Contains("automatically fits smaller displays", settings, StringComparison.Ordinal);
         Assert.Contains("remains resizable", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("fixed-size", settings, StringComparison.Ordinal);
         Assert.Contains("Export Tab", settings, StringComparison.Ordinal);
@@ -352,7 +353,7 @@ public sealed class HelpKnowledgeBaseShellTests
                 StringComparison.Ordinal);
         }
         Assert.Contains("batch never changes your selection", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("Remove from workspace", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Remove Part", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("does not modify files on disk", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("themed confirmation", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("repaints the list empty immediately", gettingStarted, StringComparison.Ordinal);

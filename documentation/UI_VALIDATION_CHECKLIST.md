@@ -30,13 +30,19 @@ At minimum, default, and maximized states supported by each surface verify:
 - Workspace Parts uses the full left-pane height, its empty state remains readable, and file
   drag/drop still works. Confirm no timestamp-only Import Queue surface remains;
 - the compact checked **L** and **R** utilities sit immediately before Help, have complete
-  accessible names/tooltips, remain usable at 8–18 pt and 100/150/200% DPI, and hide/restore
-  Workspace Parts and the inspector without changing selection, processing, or camera state;
+  accessible names/tooltips, and hide/restore Workspace Parts and the inspector without changing
+  selection, processing, or camera state. At 8–18 pt and 100/150/200% DPI, None retains the L/R
+  caption fallback while Small/Large show centered mirrored panel arrows at their documented
+  text-relative size; the arrows remain present through hover, checked, and disabled states;
 - drag each splitter, hide and restore its panel, and confirm the previous width returns. Close
   while either or both panels are hidden, reopen, restore them, and confirm safe clamped widths;
   confirm hidden panes leave no residual edge rail and L/R remain their persistent reveal controls;
 - the inspector contains Header Info and DSTV only. Screenshot, STL, and STEP remain available
   from the command bar, and no redundant inspector Export tab remains;
+- the DSTV tab contains only the responsive source-line table. Its optional line-number column
+  still follows Settings; no Search/filter header or Line Information detail surface remains;
+- right-click editable AntdUI text fields that remain in Settings, Parts List, and Command Search.
+  Undo, Redo, Cut, Copy, Paste, Delete, and Select All must be presented in English;
 - Header, DSTV, Settings, Parts List, Command Search, Help, modal, alert/banner, and
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
   wraps or remains reachable by scrolling rather than being cut off;
@@ -117,7 +123,7 @@ Load at least three parts, including one with retained processing, and verify:
 - removing the final part through either Workspace Parts or the viewport immediately paints the
   list empty without requiring a resize;
 - a right-button drag continues to pan and does not open the context menu on release;
-- a stationary right-click opens a themed menu whose enabled **Remove from workspace** action is
+- a stationary right-click opens a themed menu whose enabled **Remove Part** action is
   session-only, whose **Faces** submenu is ordered Top, Bottom, Left, Right, Front, Back, and
   whose **Reset View** action matches `Ctrl+R`;
 - each face command changes only orientation while preserving target and zoom; **Reset View**

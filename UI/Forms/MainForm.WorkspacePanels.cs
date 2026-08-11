@@ -23,8 +23,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = ToggleLeftWorkspacePaneCommandId,
                 Text = "L",
-                AccessibleName = "Toggle Workspace Parts panel",
-                Description = "Show or hide Workspace Parts. The last expanded width is restored.",
+                AccessibleName = "Toggle left Workspace Parts panel",
+                Description = "Show or hide the left Workspace Parts panel. The last expanded width is restored.",
                 Group = "WorkspaceUtility",
                 Presentation = CommandPresentation.Utility,
                 Execute = ToggleLeftWorkspacePane
@@ -33,8 +33,8 @@ namespace DSTVER.UI.Forms
             {
                 Id = ToggleRightInspectorPaneCommandId,
                 Text = "R",
-                AccessibleName = "Toggle inspector panel",
-                Description = "Show or hide the Header Info and DSTV inspector. The last expanded width is restored.",
+                AccessibleName = "Toggle right inspector panel",
+                Description = "Show or hide the right Header Info and DSTV inspector. The last expanded width is restored.",
                 Group = "WorkspaceUtility",
                 Presentation = CommandPresentation.Utility,
                 Execute = ToggleRightInspectorPane

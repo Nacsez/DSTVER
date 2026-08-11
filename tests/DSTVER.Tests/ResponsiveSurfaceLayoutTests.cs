@@ -10,6 +10,22 @@ namespace DSTVER.Tests;
 
 public sealed class ResponsiveSurfaceLayoutTests
 {
+    [Fact]
+    public void SettingsForm_DefaultClientAreaIsFiftyPercentLargerAndRemainsResponsive()
+    {
+        Assert.Equal(new Size(1290, 1020), SettingsForm.DefaultLogicalClientSize);
+
+        using var form = new SettingsForm(
+            new AppSettings(),
+            Path.Combine(Path.GetTempPath(), $"dstver-settings-default-{Guid.NewGuid():N}.ini"));
+
+        Assert.Equal(SettingsForm.DefaultLogicalClientSize, form.ClientSize);
+        Assert.Equal(AutoScaleMode.Dpi, form.AutoScaleMode);
+        Assert.Equal(FormBorderStyle.Sizable, form.FormBorderStyle);
+        Assert.True(form.MinimumSize.Width <= form.Width);
+        Assert.True(form.MinimumSize.Height <= form.Height);
+    }
+
     [Theory]
     [InlineData(false, 96)]
     [InlineData(true, 96)]

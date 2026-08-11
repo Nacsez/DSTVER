@@ -51,9 +51,10 @@ No installer or publication artifact was produced from this candidate.
 - Classic remains the default clickable orientation cube. Users may opt into six-axis
   Directional Arrows, choose a persisted widget size from 1-5, and independently show the
   nearest-face HUD line.
-- The viewport context menu supplies session-only Remove, six canonical face commands, and Reset
-  View. Right drags pan consistently across the render surface and HUD/overlay controls, and cube
-  clicks promote smoothly to orbit once the DPI-aware movement threshold is crossed.
+- The viewport context menu supplies session-only **Remove Part**, six canonical face commands,
+  and Reset View. Right drags pan consistently across the render surface and HUD/overlay
+  controls, and cube clicks promote smoothly to orbit once the DPI-aware movement threshold is
+  crossed.
 - Workspace Parts now uses the full left-pane height; the timestamp-only Import Queue is gone.
   Checked L/R utilities immediately before Help fully hide or restore Workspace Parts and the
   two-tab Header Info/DSTV inspector, including persisted visibility and last useful expanded

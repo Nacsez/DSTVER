@@ -373,11 +373,11 @@ namespace DSTVER.UI.Forms
                 "toggle-overlays" =>
                     $"Toggle contour and feature highlights without changing the surface mode. Currently {(showOverlayLines ? "on" : "off")}.",
                 ToggleLeftWorkspacePaneCommandId => IsLeftWorkspacePaneCollapsed()
-                    ? "Show the Workspace Parts panel and restore its previous width."
-                    : "Hide the Workspace Parts panel and give its space to the viewport.",
+                    ? "Show the left Workspace Parts panel and restore its previous width."
+                    : "Hide the left Workspace Parts panel and give its space to the viewport.",
                 ToggleRightInspectorPaneCommandId => IsRightInspectorPaneCollapsed()
-                    ? "Show the Header Info and DSTV inspector and restore its previous width."
-                    : "Hide the inspector and give its space to the viewport.",
+                    ? "Show the right Header Info and DSTV inspector and restore its previous width."
+                    : "Hide the right inspector and give its space to the viewport.",
                 _ => command.Text
             };
 
