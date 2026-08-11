@@ -62,8 +62,7 @@
                     <li><a href="#appearance">Appearance</a></li>
                     <li><a href="#paths">Folders</a></li>
                     <li><a href="#export">Export</a></li>
-                    <li><a href="#interaction">Interaction</a></li>
-                    <li><a href="#workspace">Workspace</a></li>
+                    <li><a href="#options">Options</a></li>
                 </ul>
             </div>
 
@@ -152,36 +151,32 @@
             </div>
 
             <h3>Filename Naming Masks</h3>
-            <p>Every export choice is a finite dropdown list. A naming mask is a safe filename pattern. <span class="kbd">{FILENAME}</span> uses the selected NC1 basename, <span class="kbd">{DATE}</span> becomes <span class="kbd">yyyyMMdd</span>, and <span class="kbd">{TIME}</span> becomes <span class="kbd">HHmmss</span>. Masks create a basename only, not a folder path.</p>
+            <p>A naming mask is an editable filename pattern. Choose a useful preset from the arrow, or click in the field and type your own combination of literal text and supported tokens. For example, <span class="kbd">CompanyName_{FILENAME}_{DATE}</span> adds a company prefix while <span class="kbd">{PIECE}_REV-A</span> adds a revision suffix. <span class="kbd">{FILENAME}</span> uses the selected NC1 basename, <span class="kbd">{DATE}</span> becomes <span class="kbd">yyyyMMdd</span>, and <span class="kbd">{TIME}</span> becomes <span class="kbd">HHmmss</span>.</p>
             <ul>
                 <li><strong>Screenshot naming</strong>: representative presets include <span class="kbd">DSTVER_Screenshot_{DATE}_{TIME}</span> (default), <span class="kbd">Screenshot_{FILENAME}_{DATE}</span>, <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>, and <span class="kbd">{DATE}_{FILENAME}_Screenshot</span>. Additional presets use individual NC1 header fields.</li>
                 <li><strong>STL naming</strong>: representative presets include <span class="kbd">{FILENAME}</span> (default), <span class="kbd">{FILENAME}_{DATE}</span>, <span class="kbd">{DATE}_{FILENAME}</span>, and <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>. The dropdown also provides useful header-based combinations.</li>
                 <li><strong>STEP / STP naming</strong>: uses the same complete set of model-name presets as STL. STEP and STP are extensions for the same faceted export route.</li>
             </ul>
-            <p>The in-app <strong>Naming mask guide</strong> groups all NC1 header tokens by identity, material/profile, dimensions/properties, cuts, and additional header text. Examples include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PIECE}</span>, <span class="kbd">{STEEL}</span>, <span class="kbd">{PROFILE}</span>, <span class="kbd">{LENGTH}</span>, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span>. Blank fields become <span class="kbd">NA</span>.</p>
+            <p>The in-app <strong>Naming mask guide</strong> groups all NC1 header tokens by identity, material/profile, dimensions/properties, cuts, and additional header text. Examples include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PIECE}</span>, <span class="kbd">{STEEL}</span>, <span class="kbd">{PROFILE}</span>, <span class="kbd">{LENGTH}</span>, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span>. Blank fields become <span class="kbd">NA</span>. Include at least one token so different exports do not all propose the same name. A mask can be up to 180 characters. Folder separators, line breaks, malformed braces, and unknown tokens are rejected; characters that Windows does not permit in a filename are replaced safely when the name is expanded.</p>
             <div class="kb-callout kb-callout-warning">
                 <strong>Beta disclosure stays in the name</strong>
                 <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask or a manual edit in the Save dialog cannot remove that public-beta disclosure. If the completed disclosed name already exists, DSTVER asks before replacing it.</p>
             </div>
 
-            <h2 id="interaction">Interaction Tab</h2>
+            <h2 id="options">Options Tab</h2>
+            <p>Options collects the useful workspace and input behaviors in one place:</p>
             <ul>
                 <li><strong>Reverse scroll wheel for zoom</strong>: flips the direction of mouse-wheel zoom in the viewport.</li>
                 <li><strong>Show line numbers in DSTV inspector</strong>: shows or hides the line-number column in the DSTV tab.</li>
-                <li><strong>Show status hints in status bar</strong>: controls whether informational hints from splitter moves and tab changes appear in the status bar.</li>
-            </ul>
-
-            <h2 id="workspace">Workspace Tab</h2>
-            <ul>
-                <li><strong>Use compact command-bar layout</strong>: switches the command bar to a smaller, denser layout.</li>
                 <li><strong>Pre-render all imported parts</strong>: the explanatory subtext begins with a small information icon. It processes every part in a multi-file Open Files, drag/drop, or Parts List import in sequence without driving the tree selection. The footer reports completed/total progress, you can continue navigating, and each successful result remains available while the source and options stay loaded. When disabled, only the final imported part is selected and processed automatically.</li>
-                <li><strong>Reset workspace layout on save</strong>: clears saved side-panel visibility, expanded widths, splitter positions, and related layout state so the workspace returns to its defaults.</li>
+                <li><strong>Show legend in viewport</strong>: enabled by default; shows or hides the upper-left card containing View, Mode, Overlay, Distance, Selection, and State. It does not hide the model, contours, markings, orientation widget, or footer.</li>
             </ul>
+            <p>Using the mouse wheel anywhere in Settings scrolls the current tab. Hovering a dropdown does not change its value; open the list or use the keyboard when you intend to choose a different option.</p>
 
             <h2>Workspace Persistence</h2>
             <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
-                <p>Between sessions, DSTVER stores main-window size and position, whether that window was maximized, the visible or hidden state and last expanded width of both L/R side panels, splitter positions, selected inspector tab, compact command-bar state, export defaults, orientation widget size, and Parts List layout preferences such as columns and filters. The Settings window itself remains resizable and keeps every tab scrollable when space is limited.</p>
+                <p>Between sessions, DSTVER stores main-window size and position, whether that window was maximized, the visible or hidden state and last expanded width of both L/R side panels, splitter positions, selected inspector tab, export defaults, orientation widget size, viewport-legend visibility, and Parts List layout preferences such as columns and filters. The Settings window itself remains resizable and keeps every tab scrollable when space is limited.</p>
             </div>
 
             <div class="kb-article">
@@ -201,16 +196,16 @@
             </div>
 
             <div class="kb-article">
-                <h3>Recover From a Bad Layout</h3>
-                <p>If panes feel cramped or a screen configuration has changed, enable <strong>Reset workspace layout on save</strong>, save, and reopen the relevant window.</p>
+                <h3>Recover From a Cramped Layout</h3>
+                <p>Resize the main window or drag a splitter to give a panel more room. The L and R controls restore hidden side panels and remember their last useful widths. When a monitor configuration changes, DSTVER clamps saved window and panel geometry to the available screen automatically.</p>
             </div>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">
                 <li><a href="parts-list.html">Parts List</a> for the direct effect of Parts Path on the library browser.</li>
-                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by interaction settings.</li>
+                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by Options.</li>
                 <li><a href="exporting.html">Exporting</a> for screenshot sizing, naming, and beta geometry limitations.</li>
-                <li><a href="troubleshooting.html">Troubleshooting</a> for layout reset and off-screen window recovery.</li>
+                <li><a href="troubleshooting.html">Troubleshooting</a> for layout and off-screen window recovery.</li>
             </ul>
         </main>
     </div>

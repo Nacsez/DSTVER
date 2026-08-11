@@ -93,8 +93,9 @@ namespace DSTVER.Infrastructure.Settings
         public int InspectorTabIndex { get; set; } = 0;
         public bool LeftPaneCollapsed { get; set; } = false;
         public bool RightPaneCollapsed { get; set; } = false;
-        // Retained in the serialized workspace contract for older builds. Current
-        // builds restore command-bar density from the first-class AppSettings value.
+        // Read-only compatibility slot for layouts written by older builds. Current
+        // builds ignore this value and derive command-bar density only from UiDensity;
+        // newly captured layouts leave the slot at false.
         public bool CompactCommandBar { get; set; } = false;
     }
 }

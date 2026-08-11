@@ -54,8 +54,19 @@ Do not change these behaviors incidentally:
 - The right inspector contains Header Info and a full-height, source-ordered DSTV line table only.
   Do not restore the redundant Export tab, DSTV Search/filter header, or Line Information panel;
   built-in application edit menus remain English until a deliberate localization pass.
-- Settings remain versioned, normalized with diagnostics, and written atomically. Pre-rendering,
-  separate STL/STEP folders, viewport backgrounds, and all appearance choices remain preserved.
+- Settings remain versioned, normalized with diagnostics, and written atomically. Their tabs are
+  Appearance, Paths, Export, and one Options tab. Options retains reverse zoom, DSTV line numbers,
+  pre-rendering, and the default-on viewport legend; do not restore the removed compact-command,
+  status-hint, or reset-layout controls. The Settings wheel scrolls the page and never mutates a
+  hovered dropdown. Separate STL/STEP folders, viewport backgrounds, and all appearance choices
+  remain preserved. Do not re-expose a hidden compact-bar command or make footer hints obey the
+  preserved legacy keys; density and responsive overflow own ribbon layout, and footer hints stay
+  visible. Save an isolated candidate before touching the shared runtime snapshot; failed writes
+  and Cancel must leave the owning workspace unchanged.
+- Export naming controls remain editable dropdowns. Presets are suggestions; custom prefixes,
+  suffixes, separators, and supported tokens must round-trip unchanged apart from surrounding
+  whitespace without a stale selected preset taking precedence. Reject invalid masks visibly
+  before closing Settings.
 - Public-beta STL and faceted STEP outputs are display/visualization exchange models and stay
   behind their topology and operation-disclosure gates. Do not imply fabrication certification.
 - The Windows installer remains self-contained for application/runtime dependencies. A display

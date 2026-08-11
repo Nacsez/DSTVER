@@ -76,12 +76,21 @@ the Windows app theme; an explicit Light or Dark choice remains fixed. Accent in
 are derived automatically. Windows High Contrast uses system colors. The live preview is
 isolated until **Save**, so Cancel leaves the owning workspace unchanged.
 
-Open **Settings → Workspace** to opt into pre-rendering every part in a multi-file import.
+Open **Settings → Options** to opt into pre-rendering every part in a multi-file import or to
+show/hide the default-on viewport legend. Options also contains reverse viewport zoom and DSTV
+line-number preferences. The Settings mouse wheel always scrolls the current page; it does not
+change a dropdown merely because the pointer is over it.
 Pre-rendering processes parts sequentially in the background without changing the user's tree
 selection. A queued selection receives a prompt nominal preview, while each successful detailed
 result is retained for as long as that source/options identity remains loaded. Later selections
 therefore open without another CPU build or a false processing-state transition, at the cost of
 longer batch imports and memory proportional to the processed parts kept in the workspace.
+
+In **Settings → Export**, choose a filename preset or edit the field to add a prefix, suffix,
+separator, and supported tokens—for example `CompanyName_{FILENAME}_{DATE}`. Custom masks retain
+their text across Save/restart, while path separators, malformed or unknown tokens, and masks
+without a dynamic token are rejected before they can become an unsafe or collision-prone
+default.
 
 The native Windows frame remains enabled for snapping, resizing, minimizing, and maximizing.
 On supported Windows 10/11 builds, its non-client title bar follows the effective dark theme.
@@ -167,6 +176,7 @@ Historical audit findings and their original evidence are preserved in the
 - [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - [`Asset provenance and regression gate`](documentation/ASSET_PROVENANCE.md)
+- [`Icon and logo artist handoff`](documentation/ICON_ARTIST_HANDOFF.md)
 
 ## License
 

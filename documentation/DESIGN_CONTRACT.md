@@ -93,7 +93,26 @@ material, contour visibility, or viewport background must not mutate either of t
 Settings use a live isolated preview; **Cancel** leaves the owning workspace unchanged and
 **Save** applies the complete validated snapshot. Persistence is versioned and atomic. Invalid
 or legacy values normalize to a documented fallback with diagnostic evidence rather than
-causing partial settings or startup failure.
+causing partial settings or startup failure. Form values are written from an isolated candidate;
+the shared runtime snapshot changes only after MainForm reloads a successful file, so a failed
+write followed by Cancel cannot leak partial settings into the workspace.
+
+The tabs are **Appearance**, **Paths**, **Export**, and **Options**. Options is the single home
+for reverse viewport zoom, optional DSTV line numbers, multi-part pre-rendering, and the
+default-on viewport legend. Do not restore the removed compact-command-bar, status-hint, or
+reset-layout checkboxes, or split Options back into Interaction and Workspace. The viewport
+legend preference controls only the upper-left View/Mode/Overlay/Distance/Selection/State card;
+it never affects geometry, contour overlays, markings, the orientation widget, or footer.
+Mouse-wheel input anywhere in Settings scrolls the current tab and must not increment, cycle,
+or otherwise change a hovered dropdown value. Separate dropdown popup windows remain part of
+this rule even when they extend beyond the form, and sub-notch precision deltas accumulate to
+normal Windows wheel steps instead of being amplified.
+
+Command-bar density follows the Compact/Comfortable application-density setting and responsive
+overflow only; there is no second hidden compact-bar command. Informational footer messages are
+shown consistently rather than remaining governed by an inaccessible legacy preference. Old
+configuration keys may still be read and preserved for backward compatibility, but they do not
+control these retired behaviors.
 
 The pre-render option is followed by a visible information glyph and explains its tradeoff:
 parts are processed sequentially in the background, later selections are faster, imports can
@@ -265,15 +284,20 @@ where required. Reports retain source identity, units, topology, operation discl
 evidence.
 
 The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
-export preserves the current captured framebuffer dimensions. Export choices are finite,
-keyboard-accessible dropdown lists rather than free-form text inputs.
+export preserves the current captured framebuffer dimensions. File type remains a finite,
+keyboard-accessible dropdown. Screenshot, STL, and shared STEP/STP naming controls are editable
+dropdowns: presets provide safe starting points, and users may add literal prefixes, suffixes,
+and separators around supported tokens. Loading, editing, saving, and reopening must preserve
+custom text rather than a stale selected preset.
 
-Screenshot, STL, and shared STEP/STP filenames use finite, safe presets built from
-`{FILENAME}`, `{DATE}`, `{TIME}`, and all 26 NC1 header fields. Header tokens cover source
-identity, material/profile information, dimensions/properties, cuts, and four additional text
-fields; representative choices include `{ORDER}`, `{PIECE}`, `{PROFILE}`, and `{TEXT_4}`. Date
-and time expand as `yyyyMMdd` and `HHmmss`; a blank header value expands as `NA`;
-and the result is a sanitized basename rather than a path. DSTVER retains ownership of file
+Naming masks use `{FILENAME}`, `{DATE}`, `{TIME}`, and all 26 NC1 header fields. Header tokens
+cover source identity, material/profile information, dimensions/properties, cuts, and four
+additional text fields; representative choices include `{ORDER}`, `{PIECE}`, `{PROFILE}`, and
+`{TEXT_4}`. Date and time expand as `yyyyMMdd` and `HHmmss`; each blank header value expands as `NA`;
+and the result is a sanitized basename rather than a path. A valid mask is nonempty, no
+longer than 180 characters, contains at least one supported token, and contains no directory
+separator, control character, malformed brace expression, or unknown token. Invalid form input
+keeps Settings open and identifies the affected field. DSTVER retains ownership of file
 extensions and the mandatory `validated-beta` STL and `faceted-beta` STEP disclosure suffixes,
 which a naming mask cannot remove.
 
@@ -294,7 +318,7 @@ expectation and ship project/dependency legal notices.
 | Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
 | Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
 | Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
-| Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart, export defaults |
+| Settings | schema, migration, normalization, editable-mask, wheel-routing, and persistence tests | live preview, Cancel, Save, restart, Options/legend, custom export names |
 | Export/package | preflight, serializer, naming, screenshot format, layout, legal, and release tests | screenshot format/dimension checks, consumer and disposable install/start/uninstall checks |
 
 Use [`UI_VALIDATION_CHECKLIST.md`](UI_VALIDATION_CHECKLIST.md) for the complete manual matrix and

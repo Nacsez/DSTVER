@@ -29,6 +29,7 @@ public sealed class DocumentationGuidanceTests
         "documentation/BUILD_VALIDATION.md",
         "documentation/UI_VALIDATION_CHECKLIST.md",
         "documentation/ASSET_PROVENANCE.md",
+        "documentation/ICON_ARTIST_HANDOFF.md",
         "documentation/RELEASE_PACKAGING.md",
         "documentation/references/README.md"
     ];
@@ -49,6 +50,7 @@ public sealed class DocumentationGuidanceTests
         "documentation/BUILD_VALIDATION.md",
         "documentation/UI_VALIDATION_CHECKLIST.md",
         "documentation/ASSET_PROVENANCE.md",
+        "documentation/ICON_ARTIST_HANDOFF.md",
         "documentation/RELEASE_PACKAGING.md",
         "documentation/references/README.md"
     ];
@@ -74,6 +76,36 @@ public sealed class DocumentationGuidanceTests
         string ignoreRules = File.ReadAllText(RepoPath(".gitignore"));
         Assert.Contains("documentation/references/*", ignoreRules, StringComparison.Ordinal);
         Assert.Contains("!documentation/references/README.md", ignoreRules, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void IconArtistHandoff_EnumeratesEveryPinnedPngAndExecutableIconFrame()
+    {
+        string handoff = File.ReadAllText(RepoPath("documentation/ICON_ARTIST_HANDOFF.md"));
+        string iconRoot = RepoPath("Resources/BrandIcons");
+        string[] pngPaths = Directory.GetFiles(iconRoot, "*.png", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(TestPaths.RepoRoot, path).Replace('\\', '/'))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(32, pngPaths.Length);
+        foreach (string pngPath in pngPaths)
+        {
+            Assert.Contains($"`{pngPath}`", handoff, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("`Resources/AppIcon.ico`", handoff, StringComparison.Ordinal);
+        foreach (int size in new[] { 16, 20, 24, 32, 48, 64, 128, 256 })
+        {
+            Assert.Contains($"{size}x{size} px", handoff, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("32-bit RGBA", handoff, StringComparison.Ordinal);
+        Assert.Contains("at least 6 pixels", handoff, StringComparison.Ordinal);
+        Assert.Contains("same non-transparent alpha footprint", handoff, StringComparison.Ordinal);
+        Assert.Contains("no separate wordmark", handoff, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not part of the 33-file drop-in set", handoff, StringComparison.Ordinal);
+        Assert.Contains("ASSET_MANIFEST.sha256", handoff, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -185,6 +217,56 @@ public sealed class DocumentationGuidanceTests
         foreach (string token in forbiddenTokens)
         {
             Assert.DoesNotContain(token, combined, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void CurrentGuidance_ProtectsTheConsolidatedSettingsContract()
+    {
+        string agentGuidance = File.ReadAllText(RepoPath("AGENTS.md"));
+        string designContract = File.ReadAllText(RepoPath("documentation/DESIGN_CONTRACT.md"));
+
+        Assert.Contains("one Options tab", agentGuidance, StringComparison.Ordinal);
+        Assert.Contains(
+            "The tabs are **Appearance**, **Paths**, **Export**, and **Options**.",
+            designContract,
+            StringComparison.Ordinal);
+        Assert.Contains("editable dropdown", agentGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "naming controls are editable",
+            designContract,
+            StringComparison.OrdinalIgnoreCase);
+        foreach (string guidance in new[] { agentGuidance, designContract })
+        {
+            Assert.Contains("viewport legend", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("wheel", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("hovered dropdown", guidance, StringComparison.OrdinalIgnoreCase);
+        }
+
+        string[] currentHelpPaths = Directory.GetFiles(
+            RepoPath("Resources/Help"),
+            "*.*",
+            SearchOption.TopDirectoryOnly)
+            .Where(path => path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+                           path.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        string currentHelpAndGuidance = string.Join(
+            Environment.NewLine,
+            CurrentNormativeGuidancePaths
+                .Select(path => File.ReadAllText(RepoPath(path)))
+                .Concat(currentHelpPaths.Select(File.ReadAllText)));
+        foreach (string removedLabel in new[]
+                 {
+                     "Use compact command-bar layout",
+                     "Compact Bar",
+                     "Show status hints in status bar",
+                     "Reset workspace layout on save"
+                 })
+        {
+            Assert.DoesNotContain(
+                removedLabel,
+                currentHelpAndGuidance,
+                StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -310,7 +310,7 @@ public sealed class ExportFileNamingTests
     }
 
     [Fact]
-    public void NamingMasks_AreFiniteAndNormalizeCaseInsensitively()
+    public void NamingMaskPresets_NormalizeCaseInsensitivelyAndCustomMasksRemainEditable()
     {
         Assert.True(ExportFileNaming.TryNormalizeModelMask(
             "{filename}_{date}",
@@ -326,6 +326,14 @@ public sealed class ExportFileNamingTests
         Assert.False(ExportFileNaming.TryNormalizeScreenshotMask(
             "{FILENAME}_{UNKNOWN}",
             out _));
+        Assert.True(ExportFileNaming.TryNormalizeModelMask(
+            "CompanyName_{FILENAME}_{DATE}",
+            out string customModel));
+        Assert.Equal("CompanyName_{FILENAME}_{DATE}", customModel);
+        Assert.True(ExportFileNaming.TryNormalizeScreenshotMask(
+            " QA-{PIECE}-Screenshot ",
+            out string customScreenshot));
+        Assert.Equal("QA-{PIECE}-Screenshot", customScreenshot);
         Assert.Equal(26, ExportFileNaming.HeaderTokenChoices.Count);
         Assert.All(
             ExportFileNaming.HeaderTokenChoices,
@@ -338,6 +346,34 @@ public sealed class ExportFileNamingTests
                     $"Screenshot_{token}_{ExportFileNaming.DateToken}",
                     ExportFileNaming.ScreenshotMaskChoices);
             });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("folder/{FILENAME}")]
+    [InlineData("folder\\{FILENAME}")]
+    [InlineData("{FILENAME}\r\nInjected=Value")]
+    [InlineData("{NOT_A_SUPPORTED_TOKEN}")]
+    [InlineData("Prefix_{FILENAME")]
+    [InlineData("{PIECE-NUMBER}")]
+    [InlineData("CompanyName")]
+    public void NamingMasks_RejectUnsafeOrUnsupportedCustomValues(string mask)
+    {
+        Assert.False(ExportFileNaming.TryNormalizeModelMask(mask, out _));
+        Assert.False(ExportFileNaming.TryNormalizeScreenshotMask(mask, out _));
+    }
+
+    [Fact]
+    public void NamingMasks_RejectValuesBeyondDocumentedLimit()
+    {
+        string accepted = ExportFileNaming.FileNameToken + new string(
+            'A',
+            ExportFileNaming.MaximumMaskLength - ExportFileNaming.FileNameToken.Length);
+        string rejected = accepted + "A";
+
+        Assert.True(ExportFileNaming.TryNormalizeModelMask(accepted, out _));
+        Assert.False(ExportFileNaming.TryNormalizeModelMask(rejected, out _));
     }
 
     [Theory]

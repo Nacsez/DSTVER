@@ -221,7 +221,21 @@ public sealed class ResponsiveSurfaceTests
         Assert.DoesNotContain("exportButtonsFlow", designer, StringComparison.Ordinal);
         Assert.Contains("labels[index].AutoEllipsis = false", settings, StringComparison.Ordinal);
         Assert.Contains("propertiesTextHeight", settings, StringComparison.Ordinal);
-        Assert.Contains("theme.Compact || appSettings.UseCompactCommandBar", commands, StringComparison.Ordinal);
+        Assert.Contains("bool compactRibbon = theme.Compact;", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("toggle-command-mode", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("ToggleCommandBarMode", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "CompactCommandBar = appSettings.UseCompactCommandBar",
+            settings,
+            StringComparison.Ordinal);
+
+        string status = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Status.cs"));
+        Assert.DoesNotContain("appSettings.ShowStatusHints", status, StringComparison.Ordinal);
+        Assert.Contains("statusBar.Message = message;", status, StringComparison.Ordinal);
         Assert.Contains("commandStrip.MinimumSize = Size.Empty", commands, StringComparison.Ordinal);
     }
 

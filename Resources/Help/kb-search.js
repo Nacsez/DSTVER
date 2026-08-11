@@ -37,8 +37,8 @@
         {
             href: "settings-and-workspace.html",
             title: "Settings and Workspace",
-            summary: "Change text size, spacing, theme, viewport background, icons, folders, export defaults, interaction, pre-rendering, and saved workspace layout.",
-            keywords: "settings fixed size scroll system light dark theme accent viewport background black white gray grey blue icon info information icons size none small large too big font density compact comfortable paths export tab path folder stl step stp screenshot png jpeg jpg bmp default file type dropdown filename naming mask header order drawing piece profile length date time beta suffix orientation widget directional arrows x y z face indicator workspace side panel visibility l r hide reveal width prerender"
+            summary: "Change text size, spacing, theme, viewport background, icons, folders, editable export names, input options, pre-rendering, viewport legend, and saved workspace layout.",
+            keywords: "settings options scroll wheel dropdown custom editable prefix suffix system light dark theme accent viewport background black white gray grey blue legend hud icon info information icons size none small large too big font density compact comfortable paths export tab path folder stl step stp screenshot png jpeg jpg bmp default file type dropdown filename naming mask header order drawing piece profile length date time beta suffix orientation widget directional arrows x y z face indicator workspace side panel visibility l r hide reveal width prerender"
         },
         {
             href: "exporting.html",

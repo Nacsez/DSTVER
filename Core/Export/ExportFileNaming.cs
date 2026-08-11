@@ -6,12 +6,16 @@ using DSTVER.Core.Parsing;
 namespace DSTVER.Core.Export;
 
 /// <summary>
-/// Expands the finite, user-selectable naming masks used by export save dialogs.
-/// Masks produce a basename only; each export route retains ownership of its
-/// required beta disclosure suffix and file extension.
+/// Expands editable naming masks used by export save dialogs. The published
+/// choices are convenient presets, while a valid custom mask may combine
+/// supported tokens with literal prefixes, suffixes, and separators. Masks
+/// produce a basename only; each export route retains ownership of its required
+/// beta disclosure suffix and file extension.
 /// </summary>
 public static class ExportFileNaming
 {
+    public const int MaximumMaskLength = 180;
+
     public const string FileNameToken = "{FILENAME}";
     public const string DateToken = "{DATE}";
     public const string TimeToken = "{TIME}";
@@ -64,6 +68,9 @@ public static class ExportFileNaming
     private static readonly string[] HeaderTokens = HeaderTokenDefinitions
         .Select(definition => definition.Token)
         .ToArray();
+    private static readonly HashSet<string> SupportedTokens = new(
+        [FileNameToken, DateToken, TimeToken, .. HeaderTokens],
+        StringComparer.OrdinalIgnoreCase);
     private static readonly string[] ModelMasks = CreateModelMasks();
     private static readonly string[] ScreenshotMasks = CreateScreenshotMasks();
 
@@ -230,6 +237,34 @@ public static class ExportFileNaming
         out string normalized)
     {
         string candidate = value?.Trim() ?? string.Empty;
+        if (candidate.Length == 0 || candidate.Length > MaximumMaskLength ||
+            candidate.IndexOfAny(['\\', '/']) >= 0 ||
+            candidate.Any(char.IsControl))
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        MatchCollection tokenMatches = TokenPattern.Matches(candidate);
+        if (tokenMatches.Count == 0 ||
+            TokenPattern.Replace(candidate, string.Empty).IndexOfAny(['{', '}']) >= 0)
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        foreach (Match match in tokenMatches)
+        {
+            if (!SupportedTokens.Contains(match.Value))
+            {
+                normalized = string.Empty;
+                return false;
+            }
+        }
+
+        // Preserve canonical casing for a selected preset. Custom masks remain
+        // exactly as typed (apart from surrounding whitespace) so intentional
+        // literal prefixes and suffixes survive a settings round trip.
         foreach (string choice in choices)
         {
             if (candidate.Equals(choice, StringComparison.OrdinalIgnoreCase))
@@ -239,8 +274,8 @@ public static class ExportFileNaming
             }
         }
 
-        normalized = string.Empty;
-        return false;
+        normalized = candidate;
+        return true;
     }
 
     private static string GetSafeSourceBaseName(

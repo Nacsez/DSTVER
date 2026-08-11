@@ -332,7 +332,8 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.DoesNotContain("fixed-size", settings, StringComparison.Ordinal);
         Assert.Contains("Export Tab", settings, StringComparison.Ordinal);
         Assert.Contains("PNG, JPEG, BMP", settings, StringComparison.Ordinal);
-        Assert.Contains("finite dropdown list", settings, StringComparison.Ordinal);
+        Assert.Contains("editable filename pattern", settings, StringComparison.Ordinal);
+        Assert.Contains("CompanyName_{FILENAME}_{DATE}", settings, StringComparison.Ordinal);
         Assert.Contains("{FILENAME}", settings, StringComparison.Ordinal);
         Assert.Contains("{DATE}", settings, StringComparison.Ordinal);
         Assert.Contains("{TIME}", settings, StringComparison.Ordinal);
@@ -340,6 +341,14 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("{PROFILE}", settings, StringComparison.Ordinal);
         Assert.Contains("{TEXT_4}", settings, StringComparison.Ordinal);
         Assert.Contains("Blank fields become", settings, StringComparison.Ordinal);
+        Assert.Contains("Options Tab", settings, StringComparison.Ordinal);
+        Assert.Contains("Show legend in viewport", settings, StringComparison.Ordinal);
+        Assert.Contains("Hovering a dropdown does not change its value", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Interaction Tab", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Workspace Tab", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Use compact command-bar layout", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Show status hints in status bar", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reset workspace layout on save", settings, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
         foreach (string state in new[]

@@ -291,6 +291,31 @@ public sealed class SettingsPersistenceTests
     }
 
     [Fact]
+    public void CustomNamingMasks_RoundTripWithoutBeingReducedToPresets()
+    {
+        using TempDirectory temp = TempDirectory.Create();
+        string path = Path.Combine(temp.Path, "appConfig.ini");
+        var settings = new AppSettings
+        {
+            StlNamingMask = "CompanyName_{FILENAME}_{DATE}",
+            StepNamingMask = "FAB-{ORDER}-{PIECE}-REV_A",
+            ScreenshotNamingMask = "Review_{TEXT_3}_{DATE}"
+        };
+
+        SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(settings, path);
+        SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(path);
+
+        Assert.True(saveResult.Succeeded);
+        Assert.Empty(saveResult.Diagnostics);
+        Assert.Empty(loadResult.Diagnostics);
+        Assert.Equal(settings.StlNamingMask, loadResult.Settings.StlNamingMask);
+        Assert.Equal(settings.StepNamingMask, loadResult.Settings.StepNamingMask);
+        Assert.Equal(
+            settings.ScreenshotNamingMask,
+            loadResult.Settings.ScreenshotNamingMask);
+    }
+
+    [Fact]
     public void Load_MaliciouslyHugeFeatureArcSegments_ClampsToCanonicalMaximumAndReportsWarning()
     {
         using TempDirectory temp = TempDirectory.Create();

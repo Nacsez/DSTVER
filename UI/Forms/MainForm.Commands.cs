@@ -161,14 +161,6 @@ namespace DSTVER.UI.Forms
             });
             AddCommand(new UiCommand
             {
-                Id = "toggle-command-mode",
-                Text = "Compact Bar",
-                Group = "View",
-                ShowInCommandBar = false,
-                Execute = ToggleCommandBarMode
-            });
-            AddCommand(new UiCommand
-            {
                 Id = "command-search",
                 Text = "Command Search",
                 Group = "View",
@@ -232,7 +224,11 @@ namespace DSTVER.UI.Forms
         private void BuildCommandStrip()
         {
             ThemeContext theme = ThemeManager.GetContext(appSettings);
-            bool compactRibbon = theme.Compact || appSettings.UseCompactCommandBar;
+            // Ribbon density follows the single application density setting.
+            // The former independent compact-bar toggle was redundant and could
+            // leave a legacy configuration stuck in a mode no longer exposed by
+            // Settings.
+            bool compactRibbon = theme.Compact;
             ThemeContext ribbonTheme = theme with { Compact = compactRibbon };
             int workspaceTopGap = compactRibbon ? 4 : 6;
             int textHeight = TextRenderer.MeasureText(
@@ -292,14 +288,6 @@ namespace DSTVER.UI.Forms
             FontManager.ApplyGlobalFont(paletteForm, new Font("Segoe UI", appSettings.FontSize));
             if (paletteForm.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(paletteForm.SelectedCommandId)) return;
             ExecuteCommand(paletteForm.SelectedCommandId);
-        }
-
-        private void ToggleCommandBarMode()
-        {
-            appSettings.UseCompactCommandBar = !appSettings.UseCompactCommandBar;
-            BuildCommandStrip();
-            ApplyAppTheme();
-            SetStatus(appSettings.UseCompactCommandBar ? "Compact ribbon enabled." : "Large ribbon enabled.");
         }
 
         private void CycleRenderMode()
