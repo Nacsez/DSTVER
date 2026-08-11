@@ -37,27 +37,65 @@ public sealed class ResponsiveSurfaceLayoutTests
     }
 
     [Theory]
-    [InlineData(1290, 1020, 1366, 728, 12)]
-    [InlineData(1720, 1360, 1920, 1040, 16)]
-    [InlineData(1720, 1360, 1280, 720, 16)]
-    public void FixedSettingsDialog_IsClampedInsideMonitorWorkingArea(
+    [InlineData(760, 640, 1366, 728, 12, 760, 640)]
+    [InlineData(1520, 1280, 1920, 1040, 16, 1520, 1008)]
+    [InlineData(1520, 1280, 1280, 720, 16, 1248, 688)]
+    public void ResizableSettingsMinimum_IsDpiScaledAndKeptInsideWorkingArea(
         int desiredWidth,
         int desiredHeight,
         int workingWidth,
         int workingHeight,
-        int margin)
+        int margin,
+        int expectedWidth,
+        int expectedHeight)
     {
         Rectangle workingArea = new(0, 0, workingWidth, workingHeight);
-        Rectangle safeArea = Rectangle.Inflate(workingArea, -margin, -margin);
 
-        Rectangle result = SettingsForm.CalculateFixedDialogBounds(
-            new Rectangle(-200, 80, desiredWidth, desiredHeight),
+        Size result = SettingsForm.CalculateSettingsMinimumWindowSize(
+            new Size(desiredWidth, desiredHeight),
             workingArea,
             margin);
 
-        Assert.True(safeArea.Contains(result));
-        Assert.True(result.Width <= safeArea.Width);
-        Assert.True(result.Height <= safeArea.Height);
+        Assert.Equal(new Size(expectedWidth, expectedHeight), result);
+    }
+
+    [Fact]
+    public void ResizableSettingsBounds_StayInsideSmallHighDpiWorkingAreas()
+    {
+        var cases = new[]
+        {
+            (
+                Desired: new Rectangle(-200, 80, 1290, 1020),
+                Working: new Rectangle(0, 0, 1366, 728),
+                Margin: 12,
+                Expected: new Rectangle(12, 12, 1290, 704)),
+            (
+                Desired: new Rectangle(300, -400, 1720, 1360),
+                Working: new Rectangle(0, 0, 1920, 1040),
+                Margin: 16,
+                Expected: new Rectangle(184, 16, 1720, 1008)),
+            (
+                Desired: new Rectangle(-200, 80, 1720, 1360),
+                Working: new Rectangle(100, 50, 1280, 720),
+                Margin: 16,
+                Expected: new Rectangle(116, 66, 1248, 688)),
+            (
+                Desired: new Rectangle(-20, -20, 400, 300),
+                Working: new Rectangle(0, 0, 20, 10),
+                Margin: 16,
+                Expected: new Rectangle(4, 4, 12, 2))
+        };
+
+        foreach (var testCase in cases)
+        {
+            Rectangle result = SettingsForm.CalculateSettingsBoundsWithinWorkingArea(
+                testCase.Desired,
+                testCase.Working,
+                testCase.Margin);
+
+            Assert.Equal(testCase.Expected, result);
+            Assert.True(testCase.Working.Contains(result));
+        }
     }
 
     [Fact]
@@ -92,9 +130,11 @@ public sealed class ResponsiveSurfaceLayoutTests
         ];
 
         Assert.True(root.RowStyles[1].Height >= save.Height + footer.Padding.Vertical);
-        Assert.Equal(FormBorderStyle.FixedDialog, form.FormBorderStyle);
-        Assert.Equal(SizeGripStyle.Hide, form.SizeGripStyle);
+        Assert.Equal(FormBorderStyle.Sizable, form.FormBorderStyle);
+        Assert.Equal(SizeGripStyle.Auto, form.SizeGripStyle);
         Assert.False(form.MaximizeBox);
+        Assert.True(form.MinimumSize.Width > save.Width + cancel.Width);
+        Assert.True(form.MinimumSize.Height > root.RowStyles[1].Height);
         Assert.Equal(0, save.Margin.Vertical);
         Assert.Equal(0, cancel.Margin.Vertical);
         Assert.All(pages, page => Assert.True(page.AutoScroll));
@@ -112,6 +152,64 @@ public sealed class ResponsiveSurfaceLayoutTests
             settingsToolTip.GetToolTip(preRenderCheckBox),
             preRenderCheckBox.AccessibleDescription);
         Assert.Contains("Memory use grows", preRenderCheckBox.AccessibleDescription);
+    }
+
+    [Fact]
+    public void ResizableSettings_ConstrainedExportContentRemainsScrollable()
+    {
+        using var form = new SettingsForm(
+            new AppSettings
+            {
+                FontSize = 18,
+                UiDensity = "Comfortable",
+                ThemeMode = "Dark"
+            },
+            Path.Combine(Path.GetTempPath(), $"dstver-settings-scroll-{Guid.NewGuid():N}.ini"));
+        form.Size = form.MinimumSize;
+        form.CreateControl();
+        form.PerformLayout();
+
+        AntdUI.TabPage exportPage = GetField<AntdUI.TabPage>(form, "exportTab");
+        TableLayoutPanel exportLayout = GetField<TableLayoutPanel>(form, "exportLayout");
+        exportPage.PerformLayout();
+        exportLayout.PerformLayout();
+
+        Assert.Equal(FormBorderStyle.Sizable, form.FormBorderStyle);
+        Assert.True(exportPage.AutoScroll);
+        Assert.True(exportLayout.Height > exportPage.ClientSize.Height);
+        Assert.True(
+            exportPage.AutoScrollMinSize.Height >=
+            exportLayout.Height + exportPage.Padding.Vertical);
+    }
+
+    [Fact]
+    public void SettingsForm_EighteenPointComfortableToEightPointCompact_ShrinksMeasuredContent()
+    {
+        using var form = new SettingsForm(
+            new AppSettings
+            {
+                FontSize = 18,
+                UiDensity = "Comfortable",
+                ThemeMode = "Dark"
+            },
+            Path.Combine(Path.GetTempPath(), $"dstver-settings-transition-{Guid.NewGuid():N}.ini"));
+        form.CreateControl();
+        form.PerformLayout();
+
+        AntdUI.Select fontSize = GetField<AntdUI.Select>(form, "fontSizeCombo");
+        AntdUI.Select density = GetField<AntdUI.Select>(form, "densityCombo");
+        AntdUI.Button preview = GetField<AntdUI.Button>(form, "previewButton");
+        TableLayoutPanel export = GetField<TableLayoutPanel>(form, "exportLayout");
+        int comfortablePreviewHeight = preview.Height;
+        float comfortableHelpRowHeight = export.RowStyles[6].Height;
+
+        fontSize.SelectedIndex = 0;
+        density.SelectedIndex = 1;
+        form.PerformLayout();
+
+        Assert.True(preview.Height < comfortablePreviewHeight);
+        Assert.True(export.RowStyles[6].Height < comfortableHelpRowHeight);
+        Assert.Equal(8, (int)Math.Round(form.Font.SizeInPoints));
     }
 
     [Theory]

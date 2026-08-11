@@ -20,6 +20,18 @@ namespace DSTVER.UI.Forms
             return !clickBounds.Contains(currentLocation);
         }
 
+        internal static bool ShouldPan(
+            Point? pressLocation,
+            Point currentLocation,
+            bool dragObserved,
+            Size dragSize) =>
+            !pressLocation.HasValue ||
+            dragObserved ||
+            HasExceededDragThreshold(
+                pressLocation.Value,
+                currentLocation,
+                dragSize);
+
         internal static bool ShouldShowContextMenu(
             Point? pressLocation,
             Point releaseLocation,
@@ -129,7 +141,8 @@ namespace DSTVER.UI.Forms
             if ((e.Button & MouseButtons.Right) != MouseButtons.None &&
                 sender is Control sourceControl)
             {
-                TrackViewportRightPointer(ToViewportPoint(sourceControl, e.Location));
+                ContinueViewportRightPointer(
+                    ToViewportPoint(sourceControl, e.Location));
             }
         }
 
@@ -150,25 +163,30 @@ namespace DSTVER.UI.Forms
         {
             viewportRightPointerPress = location;
             viewportRightPointerDragged = false;
+            lastPointerPosition = location;
         }
 
         private bool TrackViewportRightPointer(Point location)
         {
-            if (!viewportRightPointerPress.HasValue)
+            bool shouldPan = ViewportContextInteraction.ShouldPan(
+                viewportRightPointerPress,
+                location,
+                viewportRightPointerDragged,
+                SystemInformation.DragSize);
+            if (viewportRightPointerPress.HasValue)
             {
-                return true;
+                viewportRightPointerDragged = shouldPan;
             }
 
-            if (!viewportRightPointerDragged)
-            {
-                viewportRightPointerDragged =
-                    ViewportContextInteraction.HasExceededDragThreshold(
-                        viewportRightPointerPress.Value,
-                        location,
-                        SystemInformation.DragSize);
-            }
+            return shouldPan;
+        }
 
-            return viewportRightPointerDragged;
+        private void ContinueViewportRightPointer(Point location)
+        {
+            if (TrackViewportRightPointer(location))
+            {
+                PanViewportFromPointer(location);
+            }
         }
 
         private void CompleteViewportRightPointer(Point location)

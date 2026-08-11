@@ -54,7 +54,7 @@
         <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
-            <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. The window is deliberately fixed-size; scroll within a tab when larger text or display scaling needs more room. Preferences never change a loaded NC1 source file.</p>
+            <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. Resize or snap the window when you want more room; if a tab is constrained, scroll to reach the remaining controls. Preferences never change a loaded NC1 source file.</p>
 
             <div class="kb-page-nav" aria-label="On this page">
                 <strong>On this page</strong>
@@ -154,14 +154,14 @@
             <h3>Filename Naming Masks</h3>
             <p>Every export choice is a finite dropdown list. A naming mask is a safe filename pattern. <span class="kbd">{FILENAME}</span> uses the selected NC1 basename, <span class="kbd">{DATE}</span> becomes <span class="kbd">yyyyMMdd</span>, and <span class="kbd">{TIME}</span> becomes <span class="kbd">HHmmss</span>. Masks create a basename only, not a folder path.</p>
             <ul>
-                <li><strong>Screenshot naming</strong>: choose <span class="kbd">DSTVER_Screenshot_{DATE}_{TIME}</span> (default), <span class="kbd">Screenshot_{FILENAME}_{DATE}</span>, <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>, or <span class="kbd">{DATE}_{FILENAME}_Screenshot</span>.</li>
-                <li><strong>STL naming</strong>: choose <span class="kbd">{FILENAME}</span> (default), <span class="kbd">{FILENAME}_{DATE}</span>, <span class="kbd">{DATE}_{FILENAME}</span>, or <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>.</li>
-                <li><strong>STEP / STP naming</strong>: uses the same four model-name choices as STL. STEP and STP are extensions for the same faceted export route.</li>
+                <li><strong>Screenshot naming</strong>: representative presets include <span class="kbd">DSTVER_Screenshot_{DATE}_{TIME}</span> (default), <span class="kbd">Screenshot_{FILENAME}_{DATE}</span>, <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>, and <span class="kbd">{DATE}_{FILENAME}_Screenshot</span>. Additional presets use individual NC1 header fields.</li>
+                <li><strong>STL naming</strong>: representative presets include <span class="kbd">{FILENAME}</span> (default), <span class="kbd">{FILENAME}_{DATE}</span>, <span class="kbd">{DATE}_{FILENAME}</span>, and <span class="kbd">{FILENAME}_{DATE}_{TIME}</span>. The dropdown also provides useful header-based combinations.</li>
+                <li><strong>STEP / STP naming</strong>: uses the same complete set of model-name presets as STL. STEP and STP are extensions for the same faceted export route.</li>
             </ul>
             <p>The in-app <strong>Naming mask guide</strong> groups all NC1 header tokens by identity, material/profile, dimensions/properties, cuts, and additional header text. Examples include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PIECE}</span>, <span class="kbd">{STEEL}</span>, <span class="kbd">{PROFILE}</span>, <span class="kbd">{LENGTH}</span>, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span>. Blank fields become <span class="kbd">NA</span>.</p>
             <div class="kb-callout kb-callout-warning">
                 <strong>Beta disclosure stays in the name</strong>
-                <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask cannot remove that public-beta disclosure.</p>
+                <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask or a manual edit in the Save dialog cannot remove that public-beta disclosure. If the completed disclosed name already exists, DSTVER asks before replacing it.</p>
             </div>
 
             <h2 id="interaction">Interaction Tab</h2>
@@ -181,7 +181,7 @@
             <h2>Workspace Persistence</h2>
             <div class="kb-article">
                 <h3>What DSTVER Remembers</h3>
-                <p>Between sessions, DSTVER stores main-window size and position, whether that window was maximized, splitter positions, selected inspector tab, compact command-bar state, export defaults, orientation widget size, and Parts List layout preferences such as columns and filters. Settings itself remains fixed-size.</p>
+                <p>Between sessions, DSTVER stores main-window size and position, whether that window was maximized, splitter positions, selected inspector tab, compact command-bar state, export defaults, orientation widget size, and Parts List layout preferences such as columns and filters. The Settings window itself remains resizable and keeps every tab scrollable when space is limited.</p>
             </div>
 
             <div class="kb-article">

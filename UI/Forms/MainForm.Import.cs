@@ -279,9 +279,33 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            string destinationPath = isStep
+                ? ExportFileNaming.NormalizeFacetedStepDestination(saveDialog.FileName)
+                : ExportFileNaming.NormalizeValidatedStlDestination(saveDialog.FileName);
+            bool normalizedDestinationExists = File.Exists(destinationPath);
+            if (ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                    saveDialog.FileName,
+                    destinationPath,
+                    normalizedDestinationExists))
+            {
+                bool replaceConfirmed = ThemedDialog.Confirm(
+                    this,
+                    $"{formatName} Destination Exists",
+                    "DSTVER added the required beta disclosure suffix to the selected name.\n\n" +
+                    "The resulting file already exists:\n" +
+                    $"{destinationPath}\n\n" +
+                    "Replace that existing file?",
+                    "Replace file");
+                if (!replaceConfirmed)
+                {
+                    SetStatus($"{formatName} cancelled; existing destination was preserved.");
+                    return;
+                }
+            }
+
             var request = new PreviewExportRequest(
                 format,
-                saveDialog.FileName,
+                destinationPath,
                 snapshot.Sha256,
                 currentGeometryResult.Fidelity,
                 loadedPart.SemanticCompleteness,
@@ -291,7 +315,7 @@ namespace DSTVER.UI.Forms
             previewExportInProgress = true;
             UseWaitCursor = true;
             RefreshCommandStates();
-            SetStatus($"Writing {formatName}: {saveDialog.FileName}");
+            SetStatus($"Writing {formatName}: {destinationPath}");
             Debug.WriteLine(
                 $"[DSTV-PREVIEW-EXPORT-START] Format={format}; Fidelity={request.Fidelity}; " +
                 $"SourceSHA256={request.SourceSha256}; " +
@@ -324,7 +348,7 @@ namespace DSTVER.UI.Forms
 
                 if (report.Succeeded)
                 {
-                    SetStatus($"{formatName} display model written: {saveDialog.FileName}");
+                    SetStatus($"{formatName} display model written: {destinationPath}");
                     ThemedDialog.Success(
                         this,
                         $"{formatName} Complete",
@@ -343,7 +367,7 @@ namespace DSTVER.UI.Forms
                         $"Triangles: {report.TriangleCount:N0}\n" +
                         $"Output bytes: {report.OutputByteCount:N0}\n" +
                         $"SHA-256: {report.OutputSha256}\n\n" +
-                        saveDialog.FileName);
+                        destinationPath);
                     return;
                 }
 

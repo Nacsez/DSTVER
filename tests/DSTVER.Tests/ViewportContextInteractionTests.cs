@@ -55,6 +55,29 @@ public sealed class ViewportContextInteractionTests
             dragSize: new Size(8, 8)));
     }
 
+    [Theory]
+    [InlineData(true, false, 103, 103, false)]
+    [InlineData(true, false, 104, 100, true)]
+    [InlineData(true, true, 100, 100, true)]
+    [InlineData(false, false, 100, 100, true)]
+    public void RightPointerPanStartsOnlyAfterThresholdOrWithoutContextTracking(
+        bool hasPress,
+        bool dragObserved,
+        int currentX,
+        int currentY,
+        bool expected)
+    {
+        Point? pressLocation = hasPress ? new Point(100, 100) : null;
+
+        Assert.Equal(
+            expected,
+            ViewportContextInteraction.ShouldPan(
+                pressLocation,
+                new Point(currentX, currentY),
+                dragObserved,
+                new Size(8, 8)));
+    }
+
     [Fact]
     public void FaceNavigationTargetsUseTheRequestedOrder()
     {
@@ -115,7 +138,7 @@ public sealed class ViewportContextInteractionTests
             renderingSource,
             StringComparison.Ordinal);
         Assert.Contains(
-            "TrackViewportRightPointer(e.Location)",
+            "ContinueViewportRightPointer(e.Location)",
             renderingSource,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -128,6 +151,14 @@ public sealed class ViewportContextInteractionTests
             StringComparison.Ordinal);
         Assert.Contains(
             "control.MouseMove += viewportOverlay_MouseMove;",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ContinueViewportRightPointer(",
+            contextSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "PanViewportFromPointer(location);",
             contextSource,
             StringComparison.Ordinal);
         Assert.Contains(

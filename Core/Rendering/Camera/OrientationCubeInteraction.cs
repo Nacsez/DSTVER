@@ -7,6 +7,10 @@ public readonly record struct OrientationCubePointerPress(
     CanonicalCameraView Target,
     Vector2 DevicePoint);
 
+public readonly record struct OrientationCubePointerMove(
+    bool PromoteToOrbit,
+    Vector2 OrbitDeviceDelta);
+
 /// <summary>
 /// Shared dynamic viewport layout, orientation-aware picking, and DPI-aware click
 /// completion for the orientation cube. Coordinates use a top-left device origin.
@@ -117,6 +121,39 @@ public static class OrientationCubeInteraction
 
         selectedView = default;
         return false;
+    }
+
+    /// <summary>
+    /// Classifies a pending cube click as either still inside the DPI-aware click
+    /// tolerance or promoted to a normal orbit drag. The orbit delta is measured
+    /// from the most recent pointer sample rather than the original press so the
+    /// camera does not jump when the gesture crosses the click threshold.
+    /// </summary>
+    public static OrientationCubePointerMove EvaluatePointerMove(
+        OrientationCubePointerPress press,
+        Vector2 previousDevicePoint,
+        Vector2 currentDevicePoint,
+        DpiScale dpiScale)
+    {
+        if (!float.IsFinite(previousDevicePoint.X) ||
+            !float.IsFinite(previousDevicePoint.Y))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(previousDevicePoint),
+                "Previous pointer point must be finite.");
+        }
+
+        if (CameraInteractionMath.MovementWithinLogicalThreshold(
+                press.DevicePoint,
+                currentDevicePoint,
+                dpiScale))
+        {
+            return new OrientationCubePointerMove(false, Vector2.Zero);
+        }
+
+        return new OrientationCubePointerMove(
+            true,
+            currentDevicePoint - previousDevicePoint);
     }
 
     private static bool TryIntersectCube(

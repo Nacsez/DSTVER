@@ -182,8 +182,31 @@ namespace DSTVER.UI.Forms
         {
             if (e.Button == MouseButtons.Left)
             {
-                if (orientationCubePress.HasValue)
+                if (orientationCubePress is { } cubePress)
                 {
+                    NumericsVector2 currentPoint = new(e.X, e.Y);
+                    NumericsVector2 previousPoint = new(
+                        lastPointerPosition.X,
+                        lastPointerPosition.Y);
+                    DpiScale dpiScale = DpiScale.FromDpi(
+                        glControl.DeviceDpi,
+                        glControl.DeviceDpi);
+                    OrientationCubePointerMove pointerMove =
+                        OrientationCubeInteraction.EvaluatePointerMove(
+                            cubePress,
+                            previousPoint,
+                            currentPoint,
+                            dpiScale);
+                    lastPointerPosition = e.Location;
+                    if (!pointerMove.PromoteToOrbit)
+                    {
+                        return;
+                    }
+
+                    orientationCubePress = null;
+                    ApplyCameraUpdate(cameraNavigation.Orbit(
+                        cameraState,
+                        pointerMove.OrbitDeviceDelta));
                     return;
                 }
 
@@ -193,18 +216,13 @@ namespace DSTVER.UI.Forms
             }
             else if ((e.Button & (MouseButtons.Right | MouseButtons.Middle)) != MouseButtons.None)
             {
-                if ((e.Button & MouseButtons.Right) != MouseButtons.None &&
-                    !TrackViewportRightPointer(e.Location))
+                if ((e.Button & MouseButtons.Right) != MouseButtons.None)
                 {
+                    ContinueViewportRightPointer(e.Location);
                     return;
                 }
 
-                NumericsVector2 delta = PointerDelta(e.Location);
-                lastPointerPosition = e.Location;
-                ApplyCameraUpdate(cameraNavigation.Pan(
-                    cameraState,
-                    delta,
-                    Math.Max(1, glControl.Height)));
+                PanViewportFromPointer(e.Location);
             }
         }
 
@@ -737,6 +755,16 @@ namespace DSTVER.UI.Forms
 
         private NumericsVector2 PointerDelta(Point current) =>
             new(current.X - lastPointerPosition.X, current.Y - lastPointerPosition.Y);
+
+        private void PanViewportFromPointer(Point current)
+        {
+            NumericsVector2 delta = PointerDelta(current);
+            lastPointerPosition = current;
+            ApplyCameraUpdate(cameraNavigation.Pan(
+                cameraState,
+                delta,
+                Math.Max(1, glControl.Height)));
+        }
 
         private double GetViewportAspectRatio() =>
             Math.Max(1, glControl.Width) / (double)Math.Max(1, glControl.Height);

@@ -326,7 +326,9 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("without driving the tree selection", settings, StringComparison.Ordinal);
         Assert.Contains("completed/total progress", settings, StringComparison.Ordinal);
         Assert.Contains("small information icon", settings, StringComparison.Ordinal);
-        Assert.Contains("fixed-size", settings, StringComparison.Ordinal);
+        Assert.Contains("Resize or snap the window", settings, StringComparison.Ordinal);
+        Assert.Contains("remains resizable", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("fixed-size", settings, StringComparison.Ordinal);
         Assert.Contains("Export Tab", settings, StringComparison.Ordinal);
         Assert.Contains("PNG, JPEG, BMP", settings, StringComparison.Ordinal);
         Assert.Contains("finite dropdown list", settings, StringComparison.Ordinal);
