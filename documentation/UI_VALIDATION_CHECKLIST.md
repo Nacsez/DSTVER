@@ -35,9 +35,10 @@ At minimum, default, and maximized states supported by each surface verify:
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
-- Settings remains deliberately fixed-size with no resize grip or maximize action. Every
-  Appearance, Paths, Export, Interaction, and Workspace control remains reachable by scrolling;
-  preview updates immediately, Cancel leaves the owner unchanged, and Save applies all choices;
+- Settings keeps its sizable native frame and normal resize grip. Exercise edge/corner resizing
+  and Windows snap, then constrain the window and confirm every Appearance, Paths, Export,
+  Interaction, and Workspace control remains reachable by scrolling. Preview updates immediately,
+  Cancel leaves the owner unchanged, and Save applies all choices;
 - Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
   apply independently of the readable System/Light/Dark application chrome;
 - the information glyph before the **Pre-render all imported parts** explanation remains visible,
@@ -116,8 +117,8 @@ Load at least three parts, including one with retained processing, and verify:
 ## Export preference coverage
 
 For each theme and at representative 8 pt/18 pt and 100%/200% combinations, open Settings >
-Export and verify all controls and the token explanation remain reachable. Save, restart, and
-confirm persistence for:
+Export, resize and snap the window, and verify all controls and the token explanation remain
+reachable by scrolling at the minimum practical size. Save, restart, and confirm persistence for:
 
 - PNG, JPEG, and BMP as the default screenshot type;
 - every finite screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`,

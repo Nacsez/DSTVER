@@ -79,9 +79,17 @@ are added under `RELEASE_POLICY.md`.
 
 - Clear All now asks for themed confirmation before changing the session, states that source
   files remain on disk, and immediately repaints the Project Explorer empty after confirmation.
-- Settings is deliberately fixed-size while retaining scrollable, measured content for every
-  supported font, density, and DPI. The nearest-face value now has a dedicated measured HUD line
-  instead of being clipped inside the main view line.
+- Settings retains a normal sizable Windows frame and resize grip while keeping every tab
+  scrollable at constrained sizes for every supported font, density, and DPI. The nearest-face
+  value now has a dedicated measured HUD line instead of being clipped inside the main view line.
+- Final STL, STEP, and STP destinations are normalized after the Save dialog returns, so manual
+  filename edits cannot remove the required `.validated-beta.stl`, `.faceted-beta.step`, or
+  `.faceted-beta.stp` disclosure. If normalization redirects to an existing disclosed file,
+  DSTVER requires a second explicit replacement confirmation before writing.
+- Right-button drags that begin over viewport HUD or overlay controls now pan through the same
+  camera path as drags on the render surface, while stationary presses still open the context
+  menu. A Classic-cube press that crosses the DPI-aware click threshold promotes smoothly to
+  orbit without applying the accumulated press distance as a camera jump.
 - Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
   columns and fails open with opt-in diagnostic evidence if that private compatibility seam
   changes. The DSTV inspector's designer font is converted through DPI-aware device units.

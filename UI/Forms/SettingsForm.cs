@@ -98,11 +98,12 @@ namespace DSTVER.UI.Forms
             BrandIconProvider.ApplyWindowIcon(this);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            SizeGripStyle = SizeGripStyle.Hide;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            SizeGripStyle = SizeGripStyle.Auto;
             MaximizeBox = false;
             MinimizeBox = false;
             ClientSize = new Size(860, 680);
+            MinimumSize = new Size(760, 640);
 
             rootLayout = new TableLayoutPanel
             {
@@ -438,13 +439,13 @@ namespace DSTVER.UI.Forms
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
             Resize += (_, _) =>
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
-            Shown += (_, _) => ConstrainFixedDialogToWorkingArea();
+            Shown += (_, _) => ConstrainSettingsDialogToWorkingArea();
             DpiChanged += (_, _) =>
             {
                 ApplyPreview();
                 if (IsHandleCreated && !IsDisposed)
                 {
-                    BeginInvoke(new Action(ConstrainFixedDialogToWorkingArea));
+                    BeginInvoke(new Action(ConstrainSettingsDialogToWorkingArea));
                 }
             };
             FormClosed += (_, _) =>
@@ -600,8 +601,12 @@ namespace DSTVER.UI.Forms
                 ScaleLogical(150),
                 TextRenderer.MeasureText(previewButton.Text, previewButton.Font).Width +
                 previewIconPixels + previewIconGap + ScaleLogical(28));
+            int previewControlHeight = CalculateSettingsControlHeight(
+                previewTextHeight,
+                theme.Compact,
+                DeviceDpi);
             previewButton.Height = Math.Max(
-                previewButton.Height,
+                previewControlHeight,
                 previewIconPixels + ScaleLogical(theme.Compact ? 12 : 16));
             UpdateResponsiveLayout(theme);
         }
@@ -824,9 +829,7 @@ namespace DSTVER.UI.Forms
                     new Size(exportHelpTextWidth, 0)).Height +
                 exportMaskDescriptionLabel.Margin.Vertical +
                 exportMaskHelpPanel.Margin.Vertical;
-            exportLayout.RowStyles[6].Height = Math.Max(
-                exportLayout.RowStyles[6].Height,
-                exportHelpHeight);
+            exportLayout.RowStyles[6].Height = Math.Max(1, exportHelpHeight);
             exportLayout.Height = (int)Math.Ceiling(
                 exportLayout.RowStyles.Cast<RowStyle>().Sum(style => style.Height));
 
@@ -867,6 +870,12 @@ namespace DSTVER.UI.Forms
             appearanceLayout.PerformLayout();
             pathsLayout.PerformLayout();
             exportLayout.PerformLayout();
+            UpdateScrollableExtent(appearanceTab, appearanceLayout);
+            UpdateScrollableExtent(pathsTab, pathsLayout);
+            UpdateScrollableExtent(exportTab, exportLayout);
+            UpdateScrollableExtent(interactionTab, interactionLayout);
+            UpdateScrollableExtent(workspaceTab, workspaceLayout);
+            UpdateMinimumWindowSize();
         }
 
         private int GetLivePageWidth(AntdUI.TabPage page)
@@ -897,7 +906,29 @@ namespace DSTVER.UI.Forms
                 minimumHeight);
         }
 
-        internal static Rectangle CalculateFixedDialogBounds(
+        internal static Size CalculateSettingsMinimumWindowSize(
+            Size desiredMinimumSize,
+            Rectangle workingArea,
+            int requestedMargin)
+        {
+            if (workingArea.Width <= 0 || workingArea.Height <= 0)
+            {
+                return new Size(
+                    Math.Max(1, desiredMinimumSize.Width),
+                    Math.Max(1, desiredMinimumSize.Height));
+            }
+
+            int maximumInset = Math.Max(
+                0,
+                (Math.Min(workingArea.Width, workingArea.Height) - 1) / 2);
+            int inset = Math.Clamp(requestedMargin, 0, maximumInset);
+            Rectangle safeArea = Rectangle.Inflate(workingArea, -inset, -inset);
+            return new Size(
+                Math.Min(Math.Max(1, desiredMinimumSize.Width), safeArea.Width),
+                Math.Min(Math.Max(1, desiredMinimumSize.Height), safeArea.Height));
+        }
+
+        internal static Rectangle CalculateSettingsBoundsWithinWorkingArea(
             Rectangle desiredBounds,
             Rectangle workingArea,
             int requestedMargin)
@@ -928,6 +959,15 @@ namespace DSTVER.UI.Forms
         internal static int CalculateSettingsFooterHeight(int buttonHeight, Padding padding) =>
             Math.Max(1, buttonHeight) + Math.Max(0, padding.Vertical);
 
+        private static void UpdateScrollableExtent(
+            ScrollableControl page,
+            Control content)
+        {
+            page.AutoScrollMinSize = new Size(
+                0,
+                Math.Max(1, content.Height + page.Padding.Vertical));
+        }
+
         internal static int CalculateWrappedContentWidth(
             int clientWidth,
             int pagePaddingHorizontal,
@@ -945,7 +985,51 @@ namespace DSTVER.UI.Forms
         private int ScaleLogical(int logicalPixels) =>
             ScaleLogicalForDpi(logicalPixels, DeviceDpi);
 
-        private void ConstrainFixedDialogToWorkingArea()
+        private void UpdateMinimumWindowSize(Rectangle? workingAreaOverride = null)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            AntdUI.TabPage[] pages =
+            [
+                appearanceTab,
+                pathsTab,
+                exportTab,
+                interactionTab,
+                workspaceTab
+            ];
+            int tabCaptionWidth = pages.Sum(page =>
+                TextRenderer.MeasureText(
+                    page.Text ?? string.Empty,
+                    tabs.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width +
+                ScaleLogical(28));
+            int footerContentWidth = footerPanel.Padding.Horizontal +
+                                     footerFlow.PreferredSize.Width;
+            var desiredMinimum = new Size(
+                Math.Max(
+                    ScaleLogical(760),
+                    Math.Max(
+                        tabCaptionWidth + tabs.Margin.Horizontal + ScaleLogical(16),
+                        footerContentWidth + ScaleLogical(24))),
+                Math.Max(
+                    ScaleLogical(640),
+                    footerPanel.Height + ScaleLogical(320)));
+            Rectangle workingArea = workingAreaOverride ?? Screen.FromControl(this).WorkingArea;
+            Size minimum = CalculateSettingsMinimumWindowSize(
+                desiredMinimum,
+                workingArea,
+                ScaleLogical(8));
+            if (MinimumSize != minimum)
+            {
+                MinimumSize = minimum;
+            }
+        }
+
+        private void ConstrainSettingsDialogToWorkingArea()
         {
             if (IsDisposed)
             {
@@ -953,10 +1037,12 @@ namespace DSTVER.UI.Forms
             }
 
             Rectangle workingArea = Screen.FromControl(this).WorkingArea;
-            Rectangle constrained = CalculateFixedDialogBounds(
+            int margin = ScaleLogical(8);
+            UpdateMinimumWindowSize(workingArea);
+            Rectangle constrained = CalculateSettingsBoundsWithinWorkingArea(
                 Bounds,
                 workingArea,
-                ScaleLogical(8));
+                margin);
             if (Bounds != constrained)
             {
                 Bounds = constrained;

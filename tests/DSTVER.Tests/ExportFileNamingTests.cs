@@ -139,6 +139,176 @@ public sealed class ExportFileNamingTests
                 timestamp));
     }
 
+    [Theory]
+    [InlineData("beam", "beam.validated-beta.stl")]
+    [InlineData("beam.stl", "beam.validated-beta.stl")]
+    [InlineData("beam.step", "beam.validated-beta.stl")]
+    [InlineData("beam.faceted-beta.step", "beam.validated-beta.stl")]
+    [InlineData("beam.validated-beta.stl", "beam.validated-beta.stl")]
+    [InlineData("beam.validated-beta.validated-beta.stl", "beam.validated-beta.stl")]
+    [InlineData("beam.validated-beta.stl.stl", "beam.validated-beta.stl")]
+    public void ValidatedStlDestination_NormalizesTheFinalUserSelectedName(
+        string requested,
+        string expected)
+    {
+        string normalized = ExportFileNaming.NormalizeValidatedStlDestination(requested);
+
+        Assert.Equal(expected, normalized);
+        Assert.Equal(
+            normalized,
+            ExportFileNaming.NormalizeValidatedStlDestination(normalized));
+    }
+
+    [Theory]
+    [InlineData("beam", "beam.faceted-beta.step")]
+    [InlineData("beam.step", "beam.faceted-beta.step")]
+    [InlineData("beam.stp", "beam.faceted-beta.stp")]
+    [InlineData("beam.validated-beta.stl", "beam.faceted-beta.step")]
+    [InlineData("beam.faceted-beta.step", "beam.faceted-beta.step")]
+    [InlineData("beam.faceted-beta.faceted-beta.stp", "beam.faceted-beta.stp")]
+    [InlineData("beam.faceted-beta.stp.stp", "beam.faceted-beta.stp")]
+    [InlineData("beam.FACETED-BETA.STP", "beam.faceted-beta.stp")]
+    public void FacetedStepDestination_NormalizesDisclosureAndPreservesStepExtensionChoice(
+        string requested,
+        string expected)
+    {
+        string normalized = ExportFileNaming.NormalizeFacetedStepDestination(requested);
+
+        Assert.Equal(expected, normalized);
+        Assert.Equal(
+            normalized,
+            ExportFileNaming.NormalizeFacetedStepDestination(normalized));
+    }
+
+    [Fact]
+    public void DestinationNormalization_PreservesTheSelectedDirectory()
+    {
+        string directory = Path.Combine(
+            Path.GetPathRoot(Environment.SystemDirectory)!,
+            "review exports.with.dots",
+            "nested folder");
+        string requestedStl = Path.Combine(directory, "beam.faceted-beta.step");
+        string requestedStp = Path.Combine(directory, "beam.stp");
+
+        string stl = ExportFileNaming.NormalizeValidatedStlDestination(requestedStl);
+        string stp = ExportFileNaming.NormalizeFacetedStepDestination(requestedStp);
+
+        Assert.Equal(directory, Path.GetDirectoryName(stl));
+        Assert.Equal("beam.validated-beta.stl", Path.GetFileName(stl));
+        Assert.Equal(directory, Path.GetDirectoryName(stp));
+        Assert.Equal("beam.faceted-beta.stp", Path.GetFileName(stp));
+    }
+
+    [Fact]
+    public void NormalizedDestinationOverwrite_RequiresConfirmationOnlyForExistingRedirectedTarget()
+    {
+        string dialogPath = Path.Combine(
+            Path.GetPathRoot(Environment.SystemDirectory)!,
+            "review exports",
+            "beam.stl");
+        string normalizedPath = ExportFileNaming.NormalizeValidatedStlDestination(dialogPath);
+
+        Assert.True(
+            ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                dialogPath,
+                normalizedPath,
+                normalizedDestinationExists: true));
+        Assert.False(
+            ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                dialogPath,
+                normalizedPath,
+                normalizedDestinationExists: false));
+        Assert.False(
+            ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                normalizedPath,
+                normalizedPath,
+                normalizedDestinationExists: true));
+        Assert.False(
+            ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                normalizedPath.ToUpperInvariant(),
+                normalizedPath.ToLowerInvariant(),
+                normalizedDestinationExists: true));
+        Assert.False(
+            ExportFileNaming.RequiresNormalizedDestinationOverwriteConfirmation(
+                Path.Combine(
+                    Path.GetDirectoryName(normalizedPath)!,
+                    ".",
+                    Path.GetFileName(normalizedPath)),
+                normalizedPath,
+                normalizedDestinationExists: true));
+    }
+
+    [Fact]
+    public void PreviewExportRoute_ConfirmsRedirectedExistingTargetBeforeCreatingExportRequest()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        int normalization = source.IndexOf(
+            "string destinationPath = isStep",
+            StringComparison.Ordinal);
+        Assert.True(normalization >= 0, "The export route must normalize the dialog destination.");
+
+        int existenceCheck = source.IndexOf(
+            "File.Exists(destinationPath)",
+            normalization,
+            StringComparison.Ordinal);
+        Assert.True(existenceCheck > normalization, "The normalized target must be checked for existence.");
+
+        int overwriteDecision = source.IndexOf(
+            "RequiresNormalizedDestinationOverwriteConfirmation(",
+            normalization,
+            StringComparison.Ordinal);
+        Assert.True(overwriteDecision > existenceCheck, "The overwrite decision must use the existence check.");
+
+        int confirmation = source.IndexOf(
+            "bool replaceConfirmed = ThemedDialog.Confirm(",
+            overwriteDecision,
+            StringComparison.Ordinal);
+        Assert.True(confirmation > overwriteDecision, "A redirected existing target must receive a themed confirmation.");
+
+        int cancellationGuard = source.IndexOf(
+            "if (!replaceConfirmed)",
+            confirmation,
+            StringComparison.Ordinal);
+        Assert.True(cancellationGuard > confirmation, "The confirmation must have an explicit cancellation guard.");
+
+        int cancellationReturn = source.IndexOf(
+            "return;",
+            cancellationGuard,
+            StringComparison.Ordinal);
+        Assert.True(cancellationReturn > cancellationGuard, "Cancellation must return before export starts.");
+
+        int requestCreation = source.IndexOf(
+            "new PreviewExportRequest(",
+            normalization,
+            StringComparison.Ordinal);
+        Assert.True(requestCreation > cancellationReturn, "The export request must be created only after the cancellation exit.");
+        Assert.Contains(
+            "existing destination was preserved",
+            source[cancellationGuard..requestCreation],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExpandMask_ChecksReservedDeviceNameAfterLongValueIsTruncatedAndTrimmed()
+    {
+        var header = new Headerizer
+        {
+            StPieceIdentification = "CON" + new string(' ', 177) + "X"
+        };
+
+        string result = ExportFileNaming.ExpandMask(
+            "{PIECE}",
+            "beam.nc1",
+            new DateTime(2026, 8, 10),
+            header);
+
+        Assert.Equal("_CON", result);
+    }
+
     [Fact]
     public void NamingMasks_AreFiniteAndNormalizeCaseInsensitively()
     {

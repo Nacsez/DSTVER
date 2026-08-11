@@ -56,11 +56,12 @@ and status rows must preserve their meaning at every supported size. Controls mu
 shrink again after an 18 pt Comfortable to 8 pt Compact transition.
 
 Keyboard focus is visible; logical Tab order, Enter, Escape, shortcuts, High Contrast system
-colors, and screen-reader names/descriptions remain usable. The Settings window is deliberately
-fixed-size: the user does not resize or maximize it, and every tab must keep all content
-reachable by scrolling at every supported font, density, and DPI. Native Windows file/folder
-dialogs and the main application frame retain their normal resize, snap, minimize, and maximize
-behavior.
+colors, and screen-reader names/descriptions remain usable. The Settings window keeps a normal
+native sizable frame and resize grip so edge/corner resizing and Windows snap remain available;
+its maximize and minimize commands may remain disabled. Every Settings tab must also keep all
+content reachable by scrolling when the window is constrained at every supported font, density,
+and DPI. Native Windows file/folder dialogs and the main application frame retain their normal
+resize, snap, minimize, and maximize behavior.
 
 ## Ribbon commands and artwork
 
@@ -273,7 +274,7 @@ expectation and ship project/dependency legal notices.
 | Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
 | Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
-| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including fixed Settings scrolling |
+| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
 | Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
 | Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
 | Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart, export defaults |
