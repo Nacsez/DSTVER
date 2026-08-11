@@ -74,7 +74,8 @@ Only reviewed repository PNG artwork is authoritative. Light/dark variants and t
 hashes/dimensions are protected by the asset regression gate. The icon setting has three
 choices:
 
-- **None**: no command image, with the full action still visible and operable;
+- **None**: no command image, with the full action still visible and operable for normal commands;
+  the two compact pane utilities retain their unambiguous `L`/`R` fallback;
 - **Small**: approximately two-thirds of adjacent rendered text height; and
 - **Large**: approximately one-and-a-half times adjacent rendered text height.
 
@@ -105,7 +106,7 @@ and the screenshot and filename preferences described under Export below.
 
 Workspace Parts selection belongs to the user. Import and background processing never drive it
 to advertise work happening elsewhere. Up/Down navigation preserves normal selection rules.
-**Remove from workspace** removes only the loaded session entry and never modifies or deletes
+**Remove Part** removes only the loaded session entry and never modifies or deletes
 the NC1 source file. **Clear All** first opens a themed confirmation that explains the session
 effects and that source files stay on disk. Cancel performs no mutation. Confirming clears the
 Workspace Parts immediately, releases its owned processing/results, and
@@ -113,11 +114,19 @@ never deletes an NC1 source file.
 
 The former timestamp-only Import Queue is not part of the workspace surface. Workspace Parts
 uses the full left-pane height. Compact checked **L** and **R** utilities immediately before Help
-show or hide Workspace Parts and the right inspector, respectively. Both entry points preserve
+show or hide Workspace Parts and the right inspector, respectively. Small and Large icon modes
+replace the compact captions with mirrored, theme-safe panel arrows; None keeps the caption-only
+L/R fallback. The glyphs remain present across hover, checked, and disabled states, and scale from the
+same rendered-text metric as all command artwork. Both entry points preserve
 the last useful expanded width, persist visibility through the versioned workspace layout, clamp
 invalid or cross-DPI restored dimensions safely, and never unload the selected part or affect
 background processing. The right inspector contains only Header Info and DSTV; screenshot, STL,
 and STEP actions remain first-class command-bar actions rather than a redundant inspector tab.
+The DSTV tab is intentionally a full-height, source-ordered line table with an optional line-number
+column. It has no Search/filter header or separate Line Information panel. During the current
+English-only product phase, the application installs its English AntdUI localization provider
+before any form is created so built-in Undo, Redo, Cut, Copy, Paste, Delete, and Select All menus
+remain in English. Setting the process culture alone is not this contract.
 
 Parts List supports pointer drag to select a contiguous range, including while the table scrolls
 under a stationary pointer. Hit testing uses the live scrolled content coordinate system through
@@ -221,7 +230,7 @@ render material or changes geometry, camera controls, or overlay state.
 ## Viewport context menu
 
 A right-button drag continues to pan the viewport and never opens a menu on release. A
-right-click without a drag opens the themed viewport menu. **Remove from workspace** performs
+right-click without a drag opens the themed viewport menu. **Remove Part** performs
 the same session-only action as the Workspace Parts command. **Faces** contains Top, Bottom,
 Left, Right, Front, and Back and snaps directly to that canonical view while preserving the
 current target and zoom. **Reset View** remains the only action that restores the fitted home

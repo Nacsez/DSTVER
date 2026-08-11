@@ -8,6 +8,8 @@ namespace DSTVER.UI.Forms
 {
     public partial class SettingsForm : Form
     {
+        internal static readonly Size DefaultLogicalClientSize = new(1290, 1020);
+
         private static readonly string[] ThemeChoices = ["System", "Light", "Dark"];
         private static readonly string[] DensityChoices = ["Comfortable", "Compact"];
         private static readonly string[] IconDisplayChoices = ["None", "Small", "Large"];
@@ -102,7 +104,7 @@ namespace DSTVER.UI.Forms
             SizeGripStyle = SizeGripStyle.Auto;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(860, 680);
+            ClientSize = DefaultLogicalClientSize;
             MinimumSize = new Size(760, 640);
 
             rootLayout = new TableLayoutPanel
@@ -439,7 +441,9 @@ namespace DSTVER.UI.Forms
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
             Resize += (_, _) =>
                 UpdateResponsiveLayout(ThemeManager.GetContext(BuildPreviewSettings()));
-            Shown += (_, _) => ConstrainSettingsDialogToWorkingArea();
+            // Clamp the larger default before the first paint so smaller displays do not see
+            // an oversized dialog briefly jump into place.
+            Load += (_, _) => ConstrainSettingsDialogToWorkingArea();
             DpiChanged += (_, _) =>
             {
                 ApplyPreview();

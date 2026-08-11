@@ -6,7 +6,7 @@ namespace DSTVER.UI.Forms
     internal static class ProjectExplorerSessionActions
     {
         internal const string RemoveCommandId = "remove-part";
-        internal const string RemoveFromWorkspaceText = "Remove from workspace";
+        internal const string RemovePartText = "Remove Part";
 
         internal static bool IsPartContextRequest(
             MouseButtons button,
@@ -37,7 +37,7 @@ namespace DSTVER.UI.Forms
         internal static ToolStripMenuItem CreateRemoveMenuItem(Action executeRemove)
         {
             ArgumentNullException.ThrowIfNull(executeRemove);
-            var item = new ToolStripMenuItem(RemoveFromWorkspaceText)
+            var item = new ToolStripMenuItem(RemovePartText)
             {
                 ShortcutKeyDisplayString = "Del",
                 ToolTipText =

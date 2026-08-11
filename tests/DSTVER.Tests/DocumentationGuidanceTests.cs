@@ -177,6 +177,7 @@ public sealed class DocumentationGuidanceTests
             "Use compact ribbon layout",
             "6 Render Modes",
             "six render modes",
+            "Remove from workspace",
             "live phase-gate ledger",
             "local audit integration work"
         ];
@@ -284,6 +285,7 @@ public sealed class DocumentationGuidanceTests
         Assert.Contains("blank header value expands as `NA`", design, StringComparison.Ordinal);
         Assert.Contains("**Faces** contains Top, Bottom", design, StringComparison.Ordinal);
         Assert.Contains("Left, Right, Front, and Back", design, StringComparison.Ordinal);
+        Assert.Contains("**Remove Part**", design, StringComparison.Ordinal);
         Assert.Contains("Cancel performs no mutation", design, StringComparison.Ordinal);
 
         string uiLifecycleSource = string.Join(

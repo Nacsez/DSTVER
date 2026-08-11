@@ -51,6 +51,9 @@ Do not change these behaviors incidentally:
   `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action.
 - The bundled Help system is a searchable, fully offline knowledge base written for a first-time
   user. Workspace Parts removal is session-only and never deletes source files.
+- The right inspector contains Header Info and a full-height, source-ordered DSTV line table only.
+  Do not restore the redundant Export tab, DSTV Search/filter header, or Line Information panel;
+  built-in application edit menus remain English until a deliberate localization pass.
 - Settings remain versioned, normalized with diagnostics, and written atomically. Pre-rendering,
   separate STL/STEP folders, viewport backgrounds, and all appearance choices remain preserved.
 - Public-beta STL and faceted STEP outputs are display/visualization exchange models and stay

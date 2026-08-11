@@ -96,8 +96,8 @@ public sealed class WorkspacePanelRedesignTests
         Assert.Contains("Id = ToggleRightInspectorPaneCommandId", panels, StringComparison.Ordinal);
         Assert.Contains("Text = \"L\"", panels, StringComparison.Ordinal);
         Assert.Contains("Text = \"R\"", panels, StringComparison.Ordinal);
-        Assert.Contains("AccessibleName = \"Toggle Workspace Parts panel\"", panels, StringComparison.Ordinal);
-        Assert.Contains("AccessibleName = \"Toggle inspector panel\"", panels, StringComparison.Ordinal);
+        Assert.Contains("AccessibleName = \"Toggle left Workspace Parts panel\"", panels, StringComparison.Ordinal);
+        Assert.Contains("AccessibleName = \"Toggle right inspector panel\"", panels, StringComparison.Ordinal);
         Assert.Equal(2, panels.Split("Group = \"WorkspaceUtility\"", StringSplitOptions.None).Length - 1);
         Assert.Contains("!IsLeftWorkspacePaneCollapsed()", panels, StringComparison.Ordinal);
         Assert.Contains("!IsRightInspectorPaneCollapsed()", panels, StringComparison.Ordinal);
@@ -113,11 +113,16 @@ public sealed class WorkspacePanelRedesignTests
     }
 
     [Theory]
-    [InlineData(8, "Compact")]
-    [InlineData(18, "Comfortable")]
+    [InlineData(8, "Compact", IconDisplayMode.None)]
+    [InlineData(8, "Compact", IconDisplayMode.Small)]
+    [InlineData(8, "Compact", IconDisplayMode.Large)]
+    [InlineData(18, "Comfortable", IconDisplayMode.None)]
+    [InlineData(18, "Comfortable", IconDisplayMode.Small)]
+    [InlineData(18, "Comfortable", IconDisplayMode.Large)]
     public void CommandBar_PresentsPanelTogglesBesideHelpWithStateAndAccessibility(
         int fontSize,
-        string density)
+        string density,
+        IconDisplayMode iconDisplayMode)
     {
         bool leftVisible = true;
         UiCommand[] commands =
@@ -126,8 +131,8 @@ public sealed class WorkspacePanelRedesignTests
             {
                 Id = "toggle-left-workspace-pane",
                 Text = "L",
-                AccessibleName = "Toggle Workspace Parts panel",
-                Description = "Show or hide Workspace Parts.",
+                AccessibleName = "Toggle left Workspace Parts panel",
+                Description = "Show or hide the left Workspace Parts panel.",
                 Group = "WorkspaceUtility",
                 Execute = () => { }
             },
@@ -135,8 +140,8 @@ public sealed class WorkspacePanelRedesignTests
             {
                 Id = "toggle-right-inspector-pane",
                 Text = "R",
-                AccessibleName = "Toggle inspector panel",
-                Description = "Show or hide the inspector.",
+                AccessibleName = "Toggle right inspector panel",
+                Description = "Show or hide the right inspector panel.",
                 Group = "WorkspaceUtility",
                 Execute = () => { }
             },
@@ -163,7 +168,7 @@ public sealed class WorkspacePanelRedesignTests
             _ => { },
             id => id == "toggle-left-workspace-pane" && leftVisible,
             theme,
-            IconDisplayMode.Large);
+            iconDisplayMode);
 
         Dictionary<string, AntdUI.Button> buttons = GetButtons(bar);
         AntdUI.Button left = buttons["toggle-left-workspace-pane"];
@@ -175,18 +180,62 @@ public sealed class WorkspacePanelRedesignTests
             .ToArray();
 
         Assert.Equal([left, right, buttons["help"]], visibleUtilities);
-        Assert.Equal("Toggle Workspace Parts panel", left.AccessibleName);
-        Assert.Equal("Show or hide Workspace Parts.", left.AccessibleDescription);
+        Assert.Equal("Toggle left Workspace Parts panel", left.AccessibleName);
+        Assert.Equal("Show or hide the left Workspace Parts panel.", left.AccessibleDescription);
+        Assert.Equal("Toggle right inspector panel", right.AccessibleName);
+        Assert.Equal("Show or hide the right inspector panel.", right.AccessibleDescription);
         Assert.True(left.Toggle);
         Assert.False(right.Toggle);
-        Assert.Null(left.Icon);
         Assert.Equal(left.Width, left.Height);
         Assert.True(left.Width > left.Font.Height);
 
+        int textHeight = TextRenderer.MeasureText(
+            "Ag",
+            left.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        int expectedIconSize = IconDisplaySettings.CalculatePixelSize(
+            iconDisplayMode,
+            textHeight);
+        if (iconDisplayMode == IconDisplayMode.None)
+        {
+            Assert.Equal("L", left.Text);
+            Assert.Equal("R", right.Text);
+            Assert.Null(left.Icon);
+            Assert.Null(right.Icon);
+            Assert.Equal(Size.Empty, left.IconSize);
+            Assert.Equal(Size.Empty, right.IconSize);
+        }
+        else
+        {
+            Assert.True(string.IsNullOrEmpty(left.Text));
+            Assert.True(string.IsNullOrEmpty(right.Text));
+            Image leftIcon = Assert.IsAssignableFrom<Image>(left.Icon);
+            Image rightIcon = Assert.IsAssignableFrom<Image>(right.Icon);
+            Assert.NotSame(leftIcon, rightIcon);
+            Assert.Equal(new Size(expectedIconSize, expectedIconSize), left.IconSize);
+            Assert.Equal(left.IconSize, right.IconSize);
+            Assert.Same(leftIcon, left.IconHover);
+            Assert.Same(leftIcon, left.ToggleIcon);
+            Assert.Same(leftIcon, left.ToggleIconHover);
+            Assert.Same(rightIcon, right.IconHover);
+            Assert.Same(rightIcon, right.ToggleIcon);
+            Assert.Same(rightIcon, right.ToggleIconHover);
+            Assert.Equal(0F, left.IconGap);
+            Assert.True(left.Height >= expectedIconSize);
+            int availableHeight = left.ClientSize.Height - left.Padding.Vertical;
+            int topInset = (availableHeight - left.IconSize.Height) / 2;
+            int bottomInset = availableHeight - left.IconSize.Height - topInset;
+            Assert.True(topInset > 0);
+            Assert.InRange(Math.Abs(topInset - bottomInset), 0, 1);
+        }
+
+        Image? initialIcon = left.Icon;
         leftVisible = false;
         bar.RefreshStates();
 
         Assert.False(left.Toggle);
+        Assert.Same(initialIcon, left.Icon);
     }
 
     [Fact]
@@ -274,7 +323,7 @@ public sealed class WorkspacePanelRedesignTests
             Dictionary<string, UiCommand> formCommands =
                 GetField<Dictionary<string, UiCommand>>(form, "commands");
             Assert.StartsWith(
-                "Show the Workspace Parts panel",
+                "Show the left Workspace Parts panel",
                 Assert.IsType<string>(Invoke(
                     form,
                     "GetCommandToolTipText",
@@ -294,7 +343,7 @@ public sealed class WorkspacePanelRedesignTests
                 "IsCommandChecked",
                 MainForm.ToggleLeftWorkspacePaneCommandId)));
             Assert.StartsWith(
-                "Hide the Workspace Parts panel",
+                "Hide the left Workspace Parts panel",
                 Assert.IsType<string>(Invoke(
                     form,
                     "GetCommandToolTipText",

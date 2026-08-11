@@ -104,7 +104,7 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Remove the active part</th>
-                            <td>Right-click without dragging, then choose Remove from workspace</td>
+                            <td>Right-click without dragging, then choose Remove Part</td>
                             <td>Removes only the selected session entry. The NC1 source file remains on disk.</td>
                         </tr>
                         <tr>
@@ -126,7 +126,7 @@
 
             <div class="kb-callout">
                 <strong>Viewport right-click menu</strong>
-                <p>Right-click without dragging to open Remove from workspace, Faces, and Reset View. Remove is session-only, Faces changes orientation while retaining target and zoom, and Reset View restores the fitted home camera. The ribbon Faces dropdown provides the same Top, Bottom, Left, Right, Front, and Back choices without opening the context menu. A right-button drag remains pan.</p>
+                <p>Right-click without dragging to open Remove Part, Faces, and Reset View. Remove Part is session-only and leaves the source file on disk, Faces changes orientation while retaining target and zoom, and Reset View restores the fitted home camera. The ribbon Faces dropdown provides the same Top, Bottom, Left, Right, Front, and Back choices without opening the context menu. A right-button drag remains pan.</p>
             </div>
 
             <h2 id="display-layers">Surface Modes, Overlays, and Markings</h2>
@@ -192,16 +192,15 @@
                 </div>
                 <div class="kb-article">
                     <h3>DSTV</h3>
-                    <p>Shows the source file line by line with search filtering. Selecting a line reveals its line number, character length, token count, and full content.</p>
+                    <p>Shows the selected file's original source in a two-column table: source line number and line content. The table uses the full tab so long files remain straightforward to scan.</p>
                 </div>
             </div>
 
             <h3>DSTV Tab Details</h3>
             <ul>
                 <li>Line numbers can be turned on or off from the Interaction tab in Settings.</li>
-                <li>The responsive search header keeps its query field and line count separate even when the inspector is narrow or the UI font is enlarged.</li>
-                <li>The search box filters visible rows by substring match.</li>
-                <li>The detail panel helps when you need to confirm whether a source row is complete, empty, or unusually formatted.</li>
+                <li>Each row preserves the source order and complete line text; selecting a row does not edit the file.</li>
+                <li>The table scrolls independently and resizes with the inspector, application font, spacing choice, and display scale.</li>
             </ul>
 
             <h2>Reset the Camera or Rebuild the Part</h2>

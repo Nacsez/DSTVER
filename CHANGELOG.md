@@ -14,15 +14,16 @@ are added under `RELEASE_POLICY.md`.
 - A command-bar **Faces** dropdown between Reset View and Render Mode exposes Top, Bottom,
   Left, Right, Front, and Back through the same command route as the viewport right-click menu,
   preserving the current target and zoom.
-- Compact checked **L** and **R** workspace utilities beside Help hide and restore the
-  full-height Workspace Parts pane and Header Info/DSTV inspector. Visibility and useful
+- Compact checked workspace utilities beside Help hide and restore the full-height Workspace
+  Parts pane and Header Info/DSTV inspector. Reviewed mirrored arrows are shown in Small/Large
+  icon modes, with L/R captions retained as the None-mode fallback. Visibility and useful
   expanded widths persist through DPI-aware workspace-layout restores.
 - An opt-in Directional Arrows orientation widget for all six X/Y/Z directions, with the
   established clickable Classic cube retained as the default, a persisted 1-5 size setting
   whose level 3 preserves the former size, and an independent optional nearest-face HUD line.
 - Independent default STL and STEP export folders, Workspace Parts Up/Down navigation and a
-  session-only right-click Remove from workspace action, plus a drag-aware viewport context menu
-  with Remove, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
+  session-only right-click **Remove Part** action, plus a drag-aware viewport context menu with
+  Remove Part, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
 - A Settings Export tab with true dropdowns for persisted PNG/JPEG/BMP screenshot types and
   finite naming presets for screenshots, STL, and shared STEP/STP names. Presets can use source
   filename, date/time, or any NC1 header field; a structured in-app guide explains every token,
@@ -86,11 +87,17 @@ are added under `RELEASE_POLICY.md`.
 - Workspace Parts now uses the complete left-pane height. The timestamp-only Import Queue and
   redundant inspector Export tab were removed without changing background processing, retained
   geometry, footer progress, ribbon export commands, or Settings Export preferences.
+- The DSTV inspector now dedicates its tab to the ordered source-line table; its redundant
+  Search/filter header and Line Information panel were removed. An English AntdUI localization
+  provider is installed before any forms are created, so its built-in edit menus no longer
+  appear in Chinese.
 - Clear All now asks for themed confirmation before changing the session, states that source
   files remain on disk, and immediately repaints Workspace Parts empty after confirmation.
 - Settings retains a normal sizable Windows frame and resize grip while keeping every tab
-  scrollable at constrained sizes for every supported font, density, and DPI. The nearest-face
-  value now has a dedicated measured HUD line instead of being clipped inside the main view line.
+  scrollable at constrained sizes for every supported font, density, and DPI. Its default client
+  area is now 50% larger in both dimensions, while the existing working-area clamp still keeps it
+  usable on smaller displays. The nearest-face value now has a dedicated measured HUD line instead
+  of being clipped inside the main view line.
 - Final STL, STEP, and STP destinations are normalized after the Save dialog returns, so manual
   filename edits cannot remove the required `.validated-beta.stl`, `.faceted-beta.step`, or
   `.faceted-beta.stp` disclosure. If normalization redirects to an existing disclosed file,
@@ -185,7 +192,7 @@ are added under `RELEASE_POLICY.md`.
   preserves the user's camera, while Reset View remains the sole command that restores the home
   orientation and fitted zoom.
 - Command-bar widths are measured from their full captions and overflow as complete buttons.
-  The four-row viewport HUD, DSTV search header, inspector tabs, inline export controls,
+  The four-row viewport HUD, full-height DSTV source table, inspector tabs, inline export controls,
   settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware
   layout metrics with regression coverage. The documented DPI/font/density matrix remains a
   manual publication gate for clipping.

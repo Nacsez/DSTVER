@@ -316,16 +316,20 @@ namespace DSTVER.UI.Controls
                 button,
                 command.Id,
                 context.Palette,
-                IsWorkspaceUtilityCommand(command)
-                    ? IconDisplayMode.None
-                    : iconDisplayMode,
+                iconDisplayMode,
                 textHeight);
+            if (IsWorkspaceUtilityCommand(command))
+            {
+                // The arrow is the compact visible symbol when artwork is enabled. Keep the
+                // L/R command text as a deliberate fallback for None mode and Command Search.
+                button.Text = hasIcon ? string.Empty : command.Text;
+            }
             button.IconPosition = AntdUI.TAlignMini.Top;
             button.TextCenterHasIcon = false;
             button.IconRatio = hasIcon && textHeight > 0
                 ? (float)button.IconSize.Height / textHeight
                 : 0.7f;
-            button.IconGap = hasIcon ? 0.3f : 0f;
+            button.IconGap = hasIcon && !string.IsNullOrEmpty(button.Text) ? 0.3f : 0f;
             return hasIcon;
         }
 
@@ -368,19 +372,26 @@ namespace DSTVER.UI.Controls
             ThemePalette palette = context.Palette;
             bool primary = command.Presentation == CommandPresentation.Primary;
             Size measuredText = TextRenderer.MeasureText(
-                command.Text,
+                button.Text,
                 button.Font,
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             int textHeight = MeasureTextHeight(button.Font);
             if (IsWorkspaceUtilityCommand(command))
             {
+                int utilityIconHeight = hasIcon ? button.IconSize.Height : 0;
+                bool hasVisibleUtilityCaption = !string.IsNullOrEmpty(button.Text);
+                int utilityIconGap = hasIcon && hasVisibleUtilityCaption
+                    ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.2f))
+                    : 0;
+                int utilityTextHeight = hasVisibleUtilityCaption ? textHeight : 0;
+                int contentHeight = utilityTextHeight + utilityIconHeight + utilityIconGap;
                 int baseSide = context.Compact ? 38 : 44;
                 int side = Math.Max(
                     baseSide,
                     Math.Max(
                         measuredText.Width + (context.Compact ? 14 : 18),
-                        textHeight + (context.Compact ? 12 : 16)));
+                        contentHeight + (context.Compact ? 12 : 16)));
                 Size utilitySize = new(side, side);
                 button.MinimumSize = Size.Empty;
                 button.Size = utilitySize;

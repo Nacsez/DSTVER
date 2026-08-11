@@ -21,7 +21,7 @@ public sealed class BrandIconAssetTests
                 StringComparer.OrdinalIgnoreCase);
         string[] pngFiles = Directory.GetFiles(iconRoot, "*.png", SearchOption.AllDirectories);
 
-        Assert.Equal(28, manifest.Count);
+        Assert.Equal(32, manifest.Count);
         Assert.Equal(manifest.Count, pngFiles.Length);
 
         foreach (string pngPath in pngFiles)
@@ -58,7 +58,7 @@ public sealed class BrandIconAssetTests
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(12, iconIds.Length);
+        Assert.Equal(14, iconIds.Length);
         foreach (string iconId in iconIds)
         {
             Bitmap bitmap = Assert.IsType<Bitmap>(BrandIconProvider.GetCommandIcon(iconId, palette));
@@ -66,6 +66,35 @@ public sealed class BrandIconAssetTests
             Assert.False(visibleBounds.IsEmpty);
             Assert.Equal(bitmap.Width, bitmap.Height);
             Assert.Equal(bitmap.Width, Math.Max(visibleBounds.Width, visibleBounds.Height));
+        }
+    }
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void RuntimeProvider_LoadsThemeSafeMirroredPanelArrowPngs(string mode)
+    {
+        ThemePalette palette = ThemeManager.GetContext(new AppSettings { ThemeMode = mode }).Palette;
+        Bitmap left = Assert.IsType<Bitmap>(
+            BrandIconProvider.GetCommandIcon("toggle-left-workspace-pane", palette));
+        Bitmap right = Assert.IsType<Bitmap>(
+            BrandIconProvider.GetCommandIcon("toggle-right-inspector-pane", palette));
+
+        Assert.Equal(left.Size, right.Size);
+        Assert.Equal(left.Width, left.Height);
+        Assert.NotSame(left, right);
+        Assert.Same(
+            left,
+            BrandIconProvider.GetCommandIcon("toggle-left-workspace-pane", palette));
+        Assert.False(FindVisibleBounds(left).IsEmpty);
+        Assert.False(FindVisibleBounds(right).IsEmpty);
+
+        for (int y = 0; y < left.Height; y++)
+        {
+            for (int x = 0; x < left.Width; x++)
+            {
+                Assert.Equal(left.GetPixel(x, y), right.GetPixel(right.Width - 1 - x, y));
+            }
         }
     }
 
