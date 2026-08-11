@@ -15,12 +15,13 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
   `627186d1528b29f0f4884ce14700cd544f0fe6ab` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current fit-and-finish source candidate is commit
-  `327e735dd7840744efa881f67d229ba45de87ca9` on
-  `agent/ui-polish-english-dstv-icons`. It is based on the verified workspace redesign and adds
-  English AntdUI menus, a full-height source-only DSTV tab, consistent Remove Part wording, a
-  roomier responsive Settings default, and reviewed panel-arrow artwork without changing
-  processing, rendering, or export ownership.
+- The current verified Settings/fit-and-finish source candidate is commit
+  `7a1af62a2b2511c5182a43c622a5a4282ff19810` on
+  `agent/ui-polish-english-dstv-icons`. It retains the preceding inspector/localization/panel-icon
+  work and adds editable export naming, the consolidated Options tab, default-on viewport-legend
+  control, safe Settings wheel routing, transactional Settings persistence, retired redundant
+  compact/status behaviors, and the complete icon-artist handoff without changing processing,
+  geometry, rendering, or export ownership.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -29,16 +30,16 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
 
 ## Latest verified source candidate
 
-The fit-and-finish candidate passed the connected canonical Release pipeline with the .NET
-8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **801/801** tests, a
-five-second application startup, and verified process cleanup. Its combined inspector,
-localization, command-bar, panel-icon, responsive Settings, Help, and documentation focus passed
-158/158 before the full gate; independent review found and verified the fix for an initially
-missing AntdUI localization provider, then reported no remaining blocker.
+The Settings/fit-and-finish candidate passed the connected canonical Release pipeline with the
+.NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **829/829**
+tests, a five-second application startup, and verified process cleanup. Its final integrated
+Settings/naming/legend/Help/documentation/asset focus passed **199/199** before the full gate;
+independent runtime and documentation reviews passed 151/151 and 87/87 respectively after their
+findings were corrected, then reported no remaining blocker.
 
 Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
 manual checks are recorded in
-[`validation/2026-08-11-inspector-localization-settings-icons-validation.md`](validation/2026-08-11-inspector-localization-settings-icons-validation.md).
+[`validation/2026-08-11-settings-options-editable-naming-artist-handoff-validation.md`](validation/2026-08-11-settings-options-editable-naming-artist-handoff-validation.md).
 No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
@@ -109,6 +110,10 @@ these changes as a package. Neither package is a publication release candidate u
 - Right-click representative AntdUI text inputs and visually confirm all context-menu commands
   are English. Exercise the source-only DSTV table and the enlarged Settings default on both a
   normal display and a constrained/high-DPI working area.
+- Exercise the four-tab Settings layout, custom naming text/save/restart and invalid-mask
+  corrections, wheel behavior over closed/open dropdowns with a mouse and precision touchpad,
+  default-on viewport-legend persistence/isolation, and a simulated settings-write failure on
+  the target DPI/font/density/theme matrix.
 - Save real PNG, JPEG, and BMP screenshots; verify their encoders, signatures, dimensions,
   persisted defaults, token expansion, suffix enforcement, and replacement-confirmation flow.
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
