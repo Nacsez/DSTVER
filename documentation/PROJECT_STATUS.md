@@ -15,11 +15,12 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
   `627186d1528b29f0f4884ce14700cd544f0fe6ab` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current workspace-redesign source candidate is commit
-  `53b91ed86f4b24d964943842cc14f8cbac272eb6` on
-  `agent/workspace-panel-redesign`. It is based on the reviewed integration and adds the
-  full-height Workspace Parts surface, persistent true-hide L/R panels, and shared ribbon/context
-  face navigation without changing processing, rendering, or export ownership.
+- The current fit-and-finish source candidate is commit
+  `327e735dd7840744efa881f67d229ba45de87ca9` on
+  `agent/ui-polish-english-dstv-icons`. It is based on the verified workspace redesign and adds
+  English AntdUI menus, a full-height source-only DSTV tab, consistent Remove Part wording, a
+  roomier responsive Settings default, and reviewed panel-arrow artwork without changing
+  processing, rendering, or export ownership.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -28,15 +29,16 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
 
 ## Latest verified source candidate
 
-The workspace-redesign candidate passed the connected canonical Release pipeline with the .NET
-8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, 784/784 tests, a
-five-second application startup, and verified process cleanup. Its combined workspace, Faces,
-command-bar, responsive-layout, Settings, Help, and documentation focus passed 188/188 before the
-full gate; an independent final review found no remaining code or documentation blocker.
+The fit-and-finish candidate passed the connected canonical Release pipeline with the .NET
+8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **801/801** tests, a
+five-second application startup, and verified process cleanup. Its combined inspector,
+localization, command-bar, panel-icon, responsive Settings, Help, and documentation focus passed
+158/158 before the full gate; independent review found and verified the fix for an initially
+missing AntdUI localization provider, then reported no remaining blocker.
 
 Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
 manual checks are recorded in
-[`validation/2026-08-11-workspace-panel-face-navigation-validation.md`](validation/2026-08-11-workspace-panel-face-navigation-validation.md).
+[`validation/2026-08-11-inspector-localization-settings-icons-validation.md`](validation/2026-08-11-inspector-localization-settings-icons-validation.md).
 No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
@@ -56,15 +58,21 @@ No installer or publication artifact was produced from this candidate.
   controls, and cube clicks promote smoothly to orbit once the DPI-aware movement threshold is
   crossed.
 - Workspace Parts now uses the full left-pane height; the timestamp-only Import Queue is gone.
-  Checked L/R utilities immediately before Help fully hide or restore Workspace Parts and the
+  Checked pane utilities immediately before Help fully hide or restore Workspace Parts and the
   two-tab Header Info/DSTV inspector, including persisted visibility and last useful expanded
-  widths. The inspector no longer duplicates command-bar export actions.
+  widths. Small/Large use reviewed mirrored arrows; None retains L/R. The inspector no longer
+  duplicates command-bar export actions, and DSTV is a full-height source-ordered table without
+  the former Search or Line Information surfaces.
 - The command-bar Faces dropdown sits between Reset View and Render Mode. It and the viewport
   right-click Faces menu dispatch the same Top, Bottom, Left, Right, Front, and Back commands, so
   target/zoom preservation and camera behavior have one implementation.
 - Settings includes persisted PNG/JPEG/BMP screenshot defaults and finite screenshot/STL/STEP
   naming presets using source, date/time, and NC1 header fields. It retains a normal resizable
-  frame and scrollable tabs across supported font, density, and DPI transitions.
+  frame and scrollable tabs across supported font, density, and DPI transitions; its default
+  client area is 50% larger in both dimensions and clamps to smaller working areas before paint.
+- Application-owned and AntdUI-owned current UI is English. AntdUI's seven text-edit context
+  commands are supplied by the startup localization provider rather than relying on culture
+  selection alone.
 - Validated STL (Beta) and Faceted STEP (Beta) remain display/visualization export routes guarded
   by the documented closed-manifold preflight. Their required beta filename disclosures are
   enforced after Save-dialog edits, and any redirected existing target requires an explicit
@@ -93,8 +101,12 @@ these changes as a package. Neither package is a publication release candidate u
   the target DPI/font/density/theme matrix.
 - Exercise all four L/R visibility combinations, drag/hide/restore both widths, restart while
   each panel is hidden, and confirm selection, retained geometry, background progress, camera,
-  responsive command placement, and ribbon export commands remain unchanged. Compare all six
-  ribbon Faces choices with their viewport right-click equivalents.
+  responsive command placement, and ribbon export commands remain unchanged. Repeat L/R in
+  None/Small/Large and confirm the caption/arrow fallback and centered icon state. Compare all
+  six ribbon Faces choices with their viewport right-click equivalents.
+- Right-click representative AntdUI text inputs and visually confirm all context-menu commands
+  are English. Exercise the source-only DSTV table and the enlarged Settings default on both a
+  normal display and a constrained/high-DPI working area.
 - Save real PNG, JPEG, and BMP screenshots; verify their encoders, signatures, dimensions,
   persisted defaults, token expansion, suffix enforcement, and replacement-confirmation flow.
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
