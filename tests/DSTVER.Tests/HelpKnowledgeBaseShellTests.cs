@@ -355,7 +355,11 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("Remove from workspace", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("does not modify files on disk", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("themed confirmation", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("repaints the explorer empty immediately", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("repaints the list empty immediately", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Workspace Parts", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("<strong>L</strong> button beside Help", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("<strong>R</strong> button", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Import Queue", gettingStarted, StringComparison.Ordinal);
 
         Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
         Assert.Contains("Classic", settings, StringComparison.Ordinal);
@@ -372,6 +376,7 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("+Z", viewer, StringComparison.Ordinal);
         Assert.Contains("dedicated <strong>Nearest face</strong> line", viewer, StringComparison.Ordinal);
         Assert.Contains("A right-button drag remains pan", viewer, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h3>Export</h3>", viewer, StringComparison.Ordinal);
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {

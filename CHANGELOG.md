@@ -11,10 +11,16 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
+- A command-bar **Faces** dropdown between Reset View and Render Mode exposes Top, Bottom,
+  Left, Right, Front, and Back through the same command route as the viewport right-click menu,
+  preserving the current target and zoom.
+- Compact checked **L** and **R** workspace utilities beside Help hide and restore the
+  full-height Workspace Parts pane and Header Info/DSTV inspector. Visibility and useful
+  expanded widths persist through DPI-aware workspace-layout restores.
 - An opt-in Directional Arrows orientation widget for all six X/Y/Z directions, with the
   established clickable Classic cube retained as the default, a persisted 1-5 size setting
   whose level 3 preserves the former size, and an independent optional nearest-face HUD line.
-- Independent default STL and STEP export folders, Project Explorer Up/Down navigation and a
+- Independent default STL and STEP export folders, Workspace Parts Up/Down navigation and a
   session-only right-click Remove from workspace action, plus a drag-aware viewport context menu
   with Remove, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
 - A Settings Export tab with true dropdowns for persisted PNG/JPEG/BMP screenshot types and
@@ -77,8 +83,11 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- Workspace Parts now uses the complete left-pane height. The timestamp-only Import Queue and
+  redundant inspector Export tab were removed without changing background processing, retained
+  geometry, footer progress, ribbon export commands, or Settings Export preferences.
 - Clear All now asks for themed confirmation before changing the session, states that source
-  files remain on disk, and immediately repaints the Project Explorer empty after confirmation.
+  files remain on disk, and immediately repaints Workspace Parts empty after confirmation.
 - Settings retains a normal sizable Windows frame and resize grip while keeping every tab
   scrollable at constrained sizes for every supported font, density, and DPI. The nearest-face
   value now has a dedicated measured HUD line instead of being clipped inside the main view line.

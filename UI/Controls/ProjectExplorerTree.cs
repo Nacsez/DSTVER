@@ -1,7 +1,7 @@
 namespace DSTVER.UI.Controls
 {
     /// <summary>
-    /// Keeps unmodified Up/Down navigation inside Project Explorer even when
+    /// Keeps unmodified Up/Down navigation inside Workspace Parts even when
     /// the containing form previews command keys.
     /// </summary>
     public sealed class ProjectExplorerTree : AntdUI.Tree

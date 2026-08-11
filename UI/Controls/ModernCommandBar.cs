@@ -13,6 +13,8 @@ namespace DSTVER.UI.Controls
         private readonly ContextMenuStrip overflowMenu;
         private readonly ToolTip toolTip;
         private readonly Dictionary<string, AntdUI.Button> buttons = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, UiCommand> availableCommands = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, ContextMenuStrip> dropDownMenus = new(StringComparer.Ordinal);
         private readonly List<UiCommand> renderedCommands = new();
         private Func<UiCommand, string>? tooltipProvider;
         private Action<string>? execute;
@@ -75,6 +77,7 @@ namespace DSTVER.UI.Controls
                 UpdateOverflow();
             };
             HandleCreated += (_, _) => BeginInvoke(UpdateOverflow);
+            Disposed += (_, _) => ClearDropDownMenus();
         }
 
         public void Render(
@@ -85,32 +88,36 @@ namespace DSTVER.UI.Controls
             ThemeContext themeContext,
             IconDisplayMode commandIconDisplay)
         {
+            UiCommand[] commandSnapshot = commands.ToArray();
+            availableCommands.Clear();
+            foreach (UiCommand command in commandSnapshot)
+            {
+                availableCommands[command.Id] = command;
+            }
+
             renderedCommands.Clear();
-            renderedCommands.AddRange(commands.Where(command => command.ShowInCommandBar));
+            renderedCommands.AddRange(commandSnapshot.Where(command => command.ShowInCommandBar));
             tooltipProvider = commandTooltipProvider;
             execute = executeCommand;
             toggleState = checkedState;
             theme = themeContext;
             iconDisplayMode = commandIconDisplay;
 
+            moreButton.Visible = false;
+            overflowMenu.Items.Clear();
             SuspendLayout();
             commandFlow.SuspendLayout();
             utilityFlow.SuspendLayout();
+            DisposeRenderedControls();
             commandFlow.Controls.Clear();
-            while (utilityFlow.Controls.Count > 1)
-            {
-                utilityFlow.Controls.RemoveAt(0);
-            }
             buttons.Clear();
+            ClearDropDownMenus();
 
             string? previousGroup = null;
             foreach (UiCommand command in renderedCommands)
             {
-                if (command.Group == "Help")
+                if (IsUtilityCommand(command))
                 {
-                    AntdUI.Button helpButton = CreateButton(command, themeContext);
-                    utilityFlow.Controls.Add(helpButton);
-                    utilityFlow.Controls.SetChildIndex(helpButton, 0);
                     continue;
                 }
 
@@ -123,6 +130,17 @@ namespace DSTVER.UI.Controls
                 previousGroup = command.Group;
             }
 
+            foreach (UiCommand command in renderedCommands.Where(IsWorkspaceUtilityCommand))
+            {
+                utilityFlow.Controls.Add(CreateButton(command, themeContext));
+            }
+            foreach (UiCommand command in renderedCommands.Where(IsHelpCommand))
+            {
+                utilityFlow.Controls.Add(CreateButton(command, themeContext));
+            }
+
+            BuildDropDownMenus(themeContext);
+
             ApplyTheme(themeContext);
             commandFlow.ResumeLayout();
             utilityFlow.ResumeLayout();
@@ -132,6 +150,22 @@ namespace DSTVER.UI.Controls
             {
                 BeginInvoke(UpdateOverflow);
             }
+        }
+
+        public bool ShowDropDown(string commandId)
+        {
+            if (!buttons.TryGetValue(commandId, out AntdUI.Button? button) ||
+                !button.Visible ||
+                !button.Enabled ||
+                !dropDownMenus.TryGetValue(commandId, out ContextMenuStrip? menu) ||
+                menu.Items.Count == 0)
+            {
+                return false;
+            }
+
+            RefreshDropDownMenu(menu);
+            menu.Show(button, new Point(0, button.Height));
+            return true;
         }
 
         public void RefreshStates()
@@ -152,7 +186,9 @@ namespace DSTVER.UI.Controls
                 }
                 if (tooltipProvider is not null)
                 {
-                    toolTip.SetToolTip(button, tooltipProvider(command));
+                    string tooltip = ResolveTooltip(command);
+                    toolTip.SetToolTip(button, tooltip);
+                    button.AccessibleDescription = tooltip;
                 }
                 button.Invalidate();
             }
@@ -162,7 +198,9 @@ namespace DSTVER.UI.Controls
                 if (item.Tag is string commandId && renderedCommands.FirstOrDefault(command => command.Id == commandId) is UiCommand command)
                 {
                     item.Enabled = command.IsEnabled;
-                    item.ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text;
+                    item.ToolTipText = ResolveTooltip(command);
+                    item.AccessibleName = command.AccessibleName ?? command.Text;
+                    item.AccessibleDescription = item.ToolTipText;
                     if (item is ToolStripMenuItem menuItem)
                     {
                         menuItem.Checked = toggleState?.Invoke(commandId) == true;
@@ -172,6 +210,11 @@ namespace DSTVER.UI.Controls
                         }
                     }
                 }
+            }
+
+            foreach (ContextMenuStrip menu in dropDownMenus.Values)
+            {
+                RefreshDropDownMenu(menu);
             }
         }
 
@@ -206,6 +249,11 @@ namespace DSTVER.UI.Controls
             }, themeContext, hasIcon: false);
             UiStyler.ApplyToolStripTheme(overflowMenu, palette, themeContext.Compact);
             overflowMenu.ShowImageMargin = iconDisplayMode != IconDisplayMode.None;
+            foreach (ContextMenuStrip menu in dropDownMenus.Values)
+            {
+                menu.Font = Font;
+                UiStyler.ApplyToolStripTheme(menu, palette, themeContext.Compact);
+            }
             RefreshStates();
             CenterRibbonContent();
         }
@@ -227,11 +275,15 @@ namespace DSTVER.UI.Controls
                 AutoEllipsis = false,
                 Enabled = command.IsEnabled,
                 Toggle = toggleState?.Invoke(command.Id) == true,
-                Margin = new Padding(3, 0, 3, 0)
+                Margin = new Padding(3, 0, 3, 0),
+                ShowArrow = command.HasDropDown,
+                AccessibleName = command.AccessibleName ?? command.Text
             };
             button.Click += (_, _) => execute?.Invoke(command.Id);
             buttons[command.Id] = button;
-            toolTip.SetToolTip(button, tooltipProvider?.Invoke(command) ?? command.Text);
+            string tooltip = ResolveTooltip(command);
+            toolTip.SetToolTip(button, tooltip);
+            button.AccessibleDescription = tooltip;
             bool hasIcon = ApplyCommandIcon(button, command, context);
             StyleButton(button, command, context, hasIcon);
             return button;
@@ -264,7 +316,9 @@ namespace DSTVER.UI.Controls
                 button,
                 command.Id,
                 context.Palette,
-                iconDisplayMode,
+                IsWorkspaceUtilityCommand(command)
+                    ? IconDisplayMode.None
+                    : iconDisplayMode,
                 textHeight);
             button.IconPosition = AntdUI.TAlignMini.Top;
             button.TextCenterHasIcon = false;
@@ -319,6 +373,30 @@ namespace DSTVER.UI.Controls
                 Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             int textHeight = MeasureTextHeight(button.Font);
+            if (IsWorkspaceUtilityCommand(command))
+            {
+                int baseSide = context.Compact ? 38 : 44;
+                int side = Math.Max(
+                    baseSide,
+                    Math.Max(
+                        measuredText.Width + (context.Compact ? 14 : 18),
+                        textHeight + (context.Compact ? 12 : 16)));
+                Size utilitySize = new(side, side);
+                button.MinimumSize = Size.Empty;
+                button.Size = utilitySize;
+                button.MinimumSize = utilitySize;
+                button.BackColor = palette.Card;
+                button.BackHover = palette.Hover;
+                button.BackActive = palette.Pressed;
+                button.ForeColor = button.Enabled ? palette.TextPrimary : palette.DisabledText;
+                button.ForeHover = palette.TextPrimary;
+                button.ForeActive = palette.TextPrimary;
+                button.DefaultBorderColor = palette.SoftBorder;
+                button.ToggleBack = palette.Selection;
+                button.ToggleFore = palette.TextPrimary;
+                return;
+            }
+
             int iconSlotPixels = IconDisplaySettings.CalculatePixelSize(iconDisplayMode, textHeight);
             int renderedIconWidth = hasIcon ? button.IconSize.Width : 0;
             int iconGap = iconSlotPixels > 0
@@ -425,7 +503,7 @@ namespace DSTVER.UI.Controls
                     pair => pair.Value.Width + pair.Value.Margin.Horizontal,
                     StringComparer.Ordinal);
                 IReadOnlyList<string> overflowedIds = CommandOverflowPlanner.GetOverflowedCommandIds(
-                    renderedCommands,
+                    renderedCommands.Where(command => !IsUtilityCommand(command)),
                     widths,
                     occupied,
                     available,
@@ -457,7 +535,9 @@ namespace DSTVER.UI.Controls
                 Tag = command.Id,
                 Enabled = command.IsEnabled,
                 Checked = toggleState?.Invoke(command.Id) == true,
-                ToolTipText = tooltipProvider?.Invoke(command) ?? command.Text
+                ToolTipText = ResolveTooltip(command),
+                AccessibleName = command.AccessibleName ?? command.Text,
+                AccessibleDescription = ResolveTooltip(command)
             };
             if (theme is not null)
             {
@@ -466,6 +546,122 @@ namespace DSTVER.UI.Controls
             item.Click += (_, _) => execute?.Invoke(command.Id);
             overflowMenu.Items.Add(item);
         }
+
+        private void BuildDropDownMenus(ThemeContext themeContext)
+        {
+            foreach (UiCommand parentCommand in renderedCommands.Where(command => command.HasDropDown))
+            {
+                var menu = new ContextMenuStrip
+                {
+                    ShowImageMargin = false,
+                    Font = Font,
+                    AccessibleName = parentCommand.AccessibleName ?? parentCommand.Text
+                };
+                foreach (string childCommandId in parentCommand.DropDownCommandIds)
+                {
+                    if (!availableCommands.TryGetValue(childCommandId, out UiCommand? childCommand))
+                    {
+                        menu.Dispose();
+                        throw new InvalidOperationException(
+                            $"Dropdown command '{parentCommand.Id}' references unknown command '{childCommandId}'.");
+                    }
+
+                    string tooltip = ResolveTooltip(childCommand);
+                    var item = new ToolStripMenuItem(childCommand.Text)
+                    {
+                        Tag = childCommand.Id,
+                        Enabled = childCommand.IsEnabled,
+                        ToolTipText = tooltip,
+                        AccessibleName = childCommand.AccessibleName ?? childCommand.Text,
+                        AccessibleDescription = tooltip
+                    };
+                    if (childCommand.Shortcut != Keys.None)
+                    {
+                        item.ShortcutKeyDisplayString =
+                            new KeysConverter().ConvertToString(childCommand.Shortcut) ?? string.Empty;
+                    }
+                    item.Click += (_, _) => execute?.Invoke(childCommandId);
+                    menu.Items.Add(item);
+                }
+
+                UiStyler.ApplyToolStripTheme(
+                    menu,
+                    themeContext.Palette,
+                    themeContext.Compact);
+                dropDownMenus[parentCommand.Id] = menu;
+            }
+        }
+
+        private void RefreshDropDownMenu(ContextMenuStrip menu)
+        {
+            foreach (ToolStripItem item in menu.Items)
+            {
+                if (item.Tag is not string commandId ||
+                    !availableCommands.TryGetValue(commandId, out UiCommand? command))
+                {
+                    continue;
+                }
+
+                item.Enabled = command.IsEnabled;
+                string tooltip = ResolveTooltip(command);
+                item.ToolTipText = tooltip;
+                item.AccessibleName = command.AccessibleName ?? command.Text;
+                item.AccessibleDescription = tooltip;
+                if (item is ToolStripMenuItem menuItem)
+                {
+                    menuItem.Checked = toggleState?.Invoke(commandId) == true;
+                }
+            }
+        }
+
+        private void ClearDropDownMenus()
+        {
+            foreach (ContextMenuStrip menu in dropDownMenus.Values)
+            {
+                menu.Dispose();
+            }
+            dropDownMenus.Clear();
+        }
+
+        private void DisposeRenderedControls()
+        {
+            Control[] removedControls = commandFlow.Controls
+                .Cast<Control>()
+                .Concat(utilityFlow.Controls
+                    .Cast<Control>()
+                    .Where(control => !ReferenceEquals(control, moreButton)))
+                .ToArray();
+
+            foreach (Control control in removedControls)
+            {
+                toolTip.SetToolTip(control, string.Empty);
+                control.Dispose();
+            }
+        }
+
+        private string ResolveTooltip(UiCommand command)
+        {
+            string provided = tooltipProvider?.Invoke(command) ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(command.Description) &&
+                (string.IsNullOrWhiteSpace(provided) ||
+                 string.Equals(provided, command.Text, StringComparison.Ordinal)))
+            {
+                return command.Description;
+            }
+
+            return string.IsNullOrWhiteSpace(provided)
+                ? command.Description ?? command.Text
+                : provided;
+        }
+
+        private static bool IsUtilityCommand(UiCommand command) =>
+            IsWorkspaceUtilityCommand(command) || IsHelpCommand(command);
+
+        private static bool IsWorkspaceUtilityCommand(UiCommand command) =>
+            string.Equals(command.Group, "WorkspaceUtility", StringComparison.Ordinal);
+
+        private static bool IsHelpCommand(UiCommand command) =>
+            string.Equals(command.Group, "Help", StringComparison.Ordinal);
 
         private void UpdateSeparatorVisibility()
         {

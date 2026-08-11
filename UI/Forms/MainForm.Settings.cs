@@ -211,11 +211,12 @@ namespace DSTVER.UI.Forms
         private WorkspaceLayoutState CaptureWorkspaceLayout() => new()
         {
             PaneWidthDpi = Math.Max(96, DeviceDpi),
-            LeftPaneWidth = splitWorkspace.SplitterDistance,
-            CenterPaneWidth = splitCenterRight.SplitterDistance,
+            LeftPaneWidth = GetPersistedLeftPaneWidth(),
+            CenterPaneWidth = GetPersistedCenterPaneWidth(),
+            RightPaneWidth = GetPersistedRightPaneWidth(),
             InspectorTabIndex = inspectorTabControl.SelectedIndex,
-            LeftPaneCollapsed = splitWorkspace.Panel1Collapsed,
-            RightPaneCollapsed = splitCenterRight.Panel2Collapsed,
+            LeftPaneCollapsed = IsLeftWorkspacePaneCollapsed(),
+            RightPaneCollapsed = IsRightInspectorPaneCollapsed(),
             CompactCommandBar = appSettings.UseCompactCommandBar
         };
 
@@ -231,35 +232,64 @@ namespace DSTVER.UI.Forms
                 layout.CenterPaneWidth,
                 layout.PaneWidthDpi,
                 currentDpi);
+            int desiredRightWidth = UiLayoutMetrics.ScalePixelsBetweenDpi(
+                layout.RightPaneWidth,
+                layout.PaneWidthDpi,
+                currentDpi);
             int leftMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(180, 96, currentDpi);
             int workspaceMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(500, 96, currentDpi);
             int centerMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(350, 96, currentDpi);
             int inspectorMinimum = UiLayoutMetrics.ScalePixelsBetweenDpi(220, 96, currentDpi);
-            splitWorkspace.Panel1Collapsed = layout.LeftPaneCollapsed;
-            splitCenterRight.Panel2Collapsed = layout.RightPaneCollapsed;
+            int safeLeftWidth = UiLayoutMetrics.ClampSplitterDistance(
+                desiredLeftWidth,
+                splitWorkspace.Width,
+                splitWorkspace.SplitterWidth,
+                leftMinimum,
+                workspaceMinimum);
 
-            if (!splitWorkspace.Panel1Collapsed)
-            {
-                splitWorkspace.SplitterDistance = UiLayoutMetrics.ClampSplitterDistance(
-                    desiredLeftWidth,
-                    splitWorkspace.Width,
-                    splitWorkspace.SplitterWidth,
-                    leftMinimum,
-                    workspaceMinimum);
-            }
+            // Restore from a known expanded state before applying saved
+            // splitter distances so each L/R command can restore the last
+            // useful pane width deterministically.
+            ApplyWorkspacePanelCollapsedState(
+                leftPaneCollapsed: false,
+                rightPaneCollapsed: false);
 
-            if (!splitCenterRight.Panel2Collapsed)
-            {
-                splitCenterRight.SplitterDistance = UiLayoutMetrics.ClampSplitterDistance(
-                    desiredCenterWidth,
-                    splitCenterRight.Width,
-                    splitCenterRight.SplitterWidth,
-                    centerMinimum,
-                    inspectorMinimum);
-            }
+            splitWorkspace.SplitterDistance = safeLeftWidth;
+
+            // The left state changes the width available to the nested
+            // center/right splitter, so apply it before calculating the
+            // inspector distance. Keep the inspector expanded until its
+            // persisted width has also been applied.
+            ApplyWorkspacePanelCollapsedState(
+                layout.LeftPaneCollapsed,
+                rightPaneCollapsed: false);
+
+            // Measure the child width after applying the requested left state
+            // because a fully collapsed pane gives the viewport more space.
+            splitWorkspace.PerformLayout();
+            int targetCenterRightWidth = Math.Max(0, splitCenterRight.Width);
+            int targetCenterWidth = layout.RightPaneWidth > 0
+                ? targetCenterRightWidth - splitCenterRight.SplitterWidth - desiredRightWidth
+                : desiredCenterWidth;
+            int safeCenterWidth = UiLayoutMetrics.ClampSplitterDistance(
+                targetCenterWidth,
+                targetCenterRightWidth,
+                splitCenterRight.SplitterWidth,
+                centerMinimum,
+                inspectorMinimum);
+            RememberWorkspacePanelWidths(
+                safeLeftWidth,
+                targetCenterRightWidth - splitCenterRight.SplitterWidth - safeCenterWidth);
+
+            splitCenterRight.SplitterDistance = safeCenterWidth;
+            ApplyWorkspacePanelCollapsedState(
+                layout.LeftPaneCollapsed,
+                layout.RightPaneCollapsed);
 
             if (layout.InspectorTabIndex >= 0 && inspectorTabControl.Pages.Count > 0)
                 inspectorTabControl.SelectedIndex = Math.Min(layout.InspectorTabIndex, inspectorTabControl.Pages.Count - 1);
+
+            RefreshCommandStates();
         }
 
         private void ApplyAppTheme()
@@ -289,7 +319,6 @@ namespace DSTVER.UI.Forms
             inspectorTabControl.ScrollForeHover = palette.TextPrimary;
             inspectorTabControl.Type = AntdUI.TabType.Line;
             ApplyTreeTheme(projectTreeView, palette, compact);
-            ApplyTreeTheme(importQueueListBox, palette, compact);
             dstvFileReader.ApplyTheme(palette, compact);
             dstvFileReader.SetLineNumbersVisible(appSettings.ShowLineNumbers);
             propertiesGrid.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Regular);
@@ -330,32 +359,18 @@ namespace DSTVER.UI.Forms
             splitCenterRight.ArrowColor = palette.TextMuted;
             splitCenterRight.ArrawColorHover = palette.TextPrimary;
             viewportHostPanel.BackColor = palette.ViewportBackground;
-            exportButtonsFlow.BackColor = palette.Surface;
-            int exportPadding = compact ? 6 : 10;
-            exportButtonsFlow.Padding = new Padding(exportPadding);
             UiStyler.ApplyCardStyle(viewportHudPanel, palette, compact);
-            ApplyInlineActionTheme(exportSTLInlineButton, theme, "export-stl");
-            ApplyInlineActionTheme(exportSTEPInlineButton, theme, "export-step");
-            ApplyInlineActionTheme(captureInlineButton, theme, "screenshot");
-            exportSTLDescriptionLabel.ForeColor = exportSTLInlineButton.Enabled ? palette.TextMuted : palette.DisabledText;
-            exportSTEPDescriptionLabel.ForeColor = exportSTEPInlineButton.Enabled ? palette.TextMuted : palette.DisabledText;
-            captureDescriptionLabel.ForeColor = palette.TextMuted;
-            UpdateExportButtonLayout();
 
             hudViewLabel.ForeColor = palette.TextPrimary;
             hudZoomLabel.ForeColor = palette.TextPrimary;
             hudSelectionLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.ForeColor = palette.TextPrimary;
             hudStatusLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
-            projectLabel.Text = "PROJECT EXPLORER";
-            queueLabel.Text = "IMPORT QUEUE";
+            projectLabel.Text = "WORKSPACE PARTS";
             projectLabel.ForeColor = palette.TextMuted;
-            queueLabel.ForeColor = palette.TextMuted;
             projectLabel.BackColor = Color.Transparent;
-            queueLabel.BackColor = Color.Transparent;
             float sectionLabelSize = Math.Max(8f, font.SizeInPoints - 1f);
             projectLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
-            queueLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
             UpdateViewportHudLayout();
 
             if (glInitialized)
@@ -377,32 +392,6 @@ namespace DSTVER.UI.Forms
             tree.BackHover = palette.Hover;
             tree.Radius = compact ? 4 : 6;
             tree.Gap = compact ? 2 : 4;
-        }
-
-        private void ApplyInlineActionTheme(AntdUI.Button button, ThemeContext theme, string iconId)
-        {
-            ThemePalette palette = theme.Palette;
-            int textHeight = TextRenderer.MeasureText(
-                "Ag",
-                button.Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
-            bool hasIcon = BrandIconProvider.ApplyCommandIcon(
-                button,
-                iconId,
-                palette,
-                appSettings.CommandIconDisplay,
-                textHeight);
-            button.IconPosition = AntdUI.TAlignMini.Left;
-            button.TextCenterHasIcon = true;
-            button.IconGap = hasIcon ? 0.35f : 0f;
-            button.Radius = theme.Compact ? 4 : 6;
-            button.BorderWidth = 1f;
-            button.DefaultBorderColor = palette.Border;
-            button.BackColor = palette.Card;
-            button.BackHover = palette.Hover;
-            button.BackActive = palette.Pressed;
-            button.ForeColor = button.Enabled ? palette.TextPrimary : palette.DisabledText;
         }
 
         private void UpdateViewportHudLayout()
@@ -481,85 +470,7 @@ namespace DSTVER.UI.Forms
                 Math.Max(label.Font.Height, preferred.Height));
         }
 
-        private void exportButtonsFlow_Resize(object sender, EventArgs e) => UpdateExportButtonLayout();
         private void viewportHostPanel_Resize(object sender, EventArgs e) => UpdateViewportHudLayout();
         private void viewportHudLabel_TextChanged(object? sender, EventArgs e) => UpdateViewportHudLayout();
-
-        private void UpdateExportButtonLayout()
-        {
-            var buttons = new[] { exportSTLInlineButton, exportSTEPInlineButton, captureInlineButton };
-            int measuredTextHeight = buttons.Max(button => Math.Max(
-                button.Font.Height,
-                TextRenderer.MeasureText(
-                    button.Text,
-                    button.Font,
-                    Size.Empty,
-                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height));
-            int measuredTextWidth = buttons.Max(button => TextRenderer.MeasureText(
-                button.Text,
-                button.Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width);
-            int targetHeight = UiLayoutMetrics.CalculateTextControlHeight(
-                measuredTextHeight,
-                UiStyler.IsCompact(appSettings) ? 8 : 10,
-                UiStyler.IsCompact(appSettings) ? 44 : 52);
-            int iconPixels = IconDisplaySettings.CalculatePixelSize(
-                appSettings.CommandIconDisplay,
-                measuredTextHeight);
-            int iconGap = iconPixels > 0 ? Math.Max(4, measuredTextHeight / 3) : 0;
-            targetHeight = Math.Max(targetHeight, iconPixels + 20);
-            int contentMinimumWidth = Math.Max(
-                140,
-                measuredTextWidth + iconPixels + iconGap +
-                buttons.Max(button => button.Padding.Horizontal) + 12);
-            int availableWidth = Math.Max(1, exportButtonsFlow.ClientSize.Width -
-                exportButtonsFlow.Padding.Horizontal -
-                SystemInformation.VerticalScrollBarWidth -
-                buttons.Max(button => button.Margin.Horizontal) -
-                4);
-            int targetWidth = UiLayoutMetrics.CalculateScrollableContentWidth(
-                availableWidth,
-                contentMinimumWidth);
-            int verticalGap = Math.Max(8, (int)Math.Ceiling(appSettings.FontSize * 0.7f));
-
-            foreach (AntdUI.Button button in buttons)
-            {
-                button.AutoEllipsis = false;
-                button.MinimumSize = new Size(contentMinimumWidth, targetHeight);
-                button.Margin = new Padding(0, 0, 0, verticalGap);
-                button.Size = new Size(targetWidth, targetHeight);
-            }
-
-            Label[] descriptions =
-                [exportSTLDescriptionLabel, exportSTEPDescriptionLabel, captureDescriptionLabel];
-            int descriptionWidth = Math.Max(
-                1,
-                targetWidth - descriptions.Max(label => label.Margin.Horizontal));
-            foreach (Label description in descriptions)
-            {
-                Size measured = TextRenderer.MeasureText(
-                    string.IsNullOrEmpty(description.Text) ? " " : description.Text,
-                    description.Font,
-                    new Size(descriptionWidth, int.MaxValue),
-                    TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-                description.AutoSize = false;
-                description.AutoEllipsis = false;
-                description.UseMnemonic = false;
-                description.MinimumSize = Size.Empty;
-                description.MaximumSize = Size.Empty;
-                int descriptionHeight = Math.Max(measured.Height, description.Font.Height);
-                description.Size = new Size(descriptionWidth, descriptionHeight);
-                description.MinimumSize = new Size(descriptionWidth, descriptionHeight);
-                description.MaximumSize = new Size(descriptionWidth, descriptionHeight);
-            }
-
-            int contentHeight = exportButtonsFlow.Controls.Cast<Control>()
-                .Sum(control => control.Height + control.Margin.Vertical) +
-                exportButtonsFlow.Padding.Vertical;
-            exportButtonsFlow.AutoScrollMinSize = new Size(
-                targetWidth + exportButtonsFlow.Padding.Horizontal,
-                contentHeight);
-        }
     }
 }

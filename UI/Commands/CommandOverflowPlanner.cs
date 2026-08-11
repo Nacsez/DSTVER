@@ -31,7 +31,9 @@ namespace DSTVER.UI.Commands
         {
             var overflowed = new List<string>();
             foreach (UiCommand command in commands
-                .Where(command => command.Group != "Help" && command.Presentation != CommandPresentation.Primary)
+                .Where(command =>
+                    command.Group is not ("Help" or "WorkspaceUtility") &&
+                    command.Presentation != CommandPresentation.Primary)
                 .OrderByDescending(command => command.OverflowPriority)
                 .ThenBy(command => command.Id, StringComparer.Ordinal))
             {

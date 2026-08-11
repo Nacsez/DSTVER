@@ -88,7 +88,7 @@ namespace DSTVER.UI.Forms
                     ToolTipText =
                         $"Look directly at the {label.ToLowerInvariant()} face without changing the current target or zoom."
                 };
-                faceMenuItem.Click += (_, _) => SnapViewportToFace(view);
+                faceMenuItem.Click += (_, _) => ExecuteFaceNavigationCommand(view);
                 viewportFacesMenuItem.DropDownItems.Add(faceMenuItem);
             }
 

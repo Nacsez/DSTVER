@@ -6,8 +6,23 @@ namespace DSTVER.UI.Forms
 {
     public partial class MainForm : Form
     {
-        private void splitWorkspace_SplitterMoved(object sender, SplitterEventArgs e) => SetStatus($"Workspace left pane width: {splitWorkspace.SplitterDistance}px", true);
-        private void splitCenterRight_SplitterMoved(object sender, SplitterEventArgs e) => SetStatus($"Inspector pane width: {splitCenterRight.Panel2.Width}px", true);
+        private void splitWorkspace_SplitterMoved(object sender, SplitterEventArgs e)
+        {
+            if (!changingWorkspacePanelState && !IsLeftWorkspacePaneCollapsed())
+            {
+                lastExpandedLeftPaneWidth = ClampLeftPaneWidth(splitWorkspace.SplitterDistance);
+            }
+            SetStatus($"Workspace Parts width: {splitWorkspace.SplitterDistance}px", true);
+        }
+
+        private void splitCenterRight_SplitterMoved(object sender, SplitterEventArgs e)
+        {
+            if (!changingWorkspacePanelState && !IsRightInspectorPaneCollapsed())
+            {
+                lastExpandedRightPaneWidth = GetCurrentRightPaneWidth();
+            }
+            SetStatus($"Inspector pane width: {splitCenterRight.Panel2.Width}px", true);
+        }
         private void inspectorTabControl_SelectedIndexChanged(object sender, EventArgs e) => SetStatus($"Inspector: {inspectorTabControl.SelectedTab?.Text}", true);
 
         private void openHelpFormButton_Click(object? sender, EventArgs e)

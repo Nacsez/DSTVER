@@ -50,7 +50,7 @@ Do not change these behaviors incidentally:
   its nominal preview; a completed loaded part reuses its retained result without a false
   `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action.
 - The bundled Help system is a searchable, fully offline knowledge base written for a first-time
-  user. Project Explorer removal is session-only and never deletes source files.
+  user. Workspace Parts removal is session-only and never deletes source files.
 - Settings remain versioned, normalized with diagnostics, and written atomically. Pre-rendering,
   separate STL/STEP folders, viewport backgrounds, and all appearance choices remain preserved.
 - Public-beta STL and faceted STEP outputs are display/visualization exchange models and stay

@@ -186,20 +186,26 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
-    public void InlineExportCaptions_UseSimpleActionNamesAndKeepDetailsInTooltips()
+    public void RibbonExports_RemainWhileRedundantInspectorExportSurfaceIsAbsent()
     {
-        string source = File.ReadAllText(Path.Combine(
+        string commands = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
             "UI",
             "Forms",
             "MainForm.Commands.cs"));
+        string designer = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
 
-        Assert.Contains("exportSTLInlineButton.Text = \"Export STL\";", source, StringComparison.Ordinal);
-        Assert.Contains("exportSTEPInlineButton.Text = \"Export STEP\";", source, StringComparison.Ordinal);
-        Assert.Contains("captureInlineButton.Text = \"Screenshot\";", source, StringComparison.Ordinal);
-        Assert.Contains("\"Export topology-validated STL beta (millimetres assumed).\"", source, StringComparison.Ordinal);
-        Assert.Contains("\"Export a shaded, topology-validated faceted STEP beta solid.\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Experimental Wire STEP", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"export-stl\"", commands, StringComparison.Ordinal);
+        Assert.Contains("Id = \"export-step\"", commands, StringComparison.Ordinal);
+        Assert.Contains("Id = \"screenshot\"", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("exportTabPage", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("exportSTLInlineButton", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("captureInlineButton", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("Experimental Wire STEP", commands, StringComparison.Ordinal);
     }
 
     [Fact]
