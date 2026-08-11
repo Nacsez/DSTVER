@@ -104,6 +104,7 @@ namespace DSTVER.UI.Forms
                 Shortcut = Keys.Control | Keys.R,
                 Execute = () => redrawButton_Click(this, EventArgs.Empty)
             });
+            AddFaceNavigationCommands();
             AddCommand(new UiCommand
             {
                 Id = "cycle-render-mode",
@@ -209,6 +210,7 @@ namespace DSTVER.UI.Forms
                 Execute = () => printScreenButton_Click(this, EventArgs.Empty)
             });
 
+            AddWorkspacePanelCommands();
             AddCommand(new UiCommand
             {
                 Id = "help",
@@ -266,7 +268,7 @@ namespace DSTVER.UI.Forms
                 commandOrder.Select(id => commands[id]),
                 GetCommandToolTipText,
                 ExecuteCommand,
-                commandId => commandId == "toggle-overlays" && showOverlayLines,
+                IsCommandChecked,
                 ribbonTheme,
                 appSettings.CommandIconDisplay);
         }
@@ -281,42 +283,6 @@ namespace DSTVER.UI.Forms
         private void RefreshCommandStates()
         {
             commandStrip.RefreshStates();
-
-            string? exportUnavailableReason = GetPreviewExportUnavailableReason();
-            bool canExportPreview = exportUnavailableReason is null;
-            exportSTLInlineButton.Enabled = canExportPreview;
-            exportSTEPInlineButton.Enabled = canExportPreview;
-            ThemeContext theme = ThemeManager.GetContext(appSettings);
-            ApplyInlineActionTheme(exportSTLInlineButton, theme, "export-stl");
-            ApplyInlineActionTheme(exportSTEPInlineButton, theme, "export-step");
-            ApplyInlineActionTheme(captureInlineButton, theme, "screenshot");
-            exportSTLInlineButton.Text = "Export STL";
-            exportSTEPInlineButton.Text = "Export STEP";
-            captureInlineButton.Text = "Screenshot";
-            exportSTLDescriptionLabel.Text = exportSTLInlineButton.Enabled
-                ? "Topology-validated display mesh · millimetres"
-                : $"Unavailable: {exportUnavailableReason}";
-            exportSTEPDescriptionLabel.Text = exportSTEPInlineButton.Enabled
-                ? "Faceted AP203 solid · polygonal curves"
-                : $"Unavailable: {exportUnavailableReason}";
-
-            string unavailableSuffix = exportUnavailableReason is null
-                ? string.Empty
-                : $" Unavailable: {exportUnavailableReason}.";
-            inlineToolTip.SetToolTip(
-                exportSTLInlineButton,
-                "Export topology-validated STL beta (millimetres assumed)." +
-                unavailableSuffix);
-            inlineToolTip.SetToolTip(
-                exportSTEPInlineButton,
-                "Export a shaded, topology-validated faceted STEP beta solid." +
-                unavailableSuffix);
-            inlineToolTip.SetToolTip(captureInlineButton, "Capture a viewport screenshot.");
-
-            exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
-            exportSTEPInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTEPInlineButton);
-            captureInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(captureInlineButton);
-            UpdateExportButtonLayout();
         }
 
         private void ShowCommandSearch()
@@ -406,6 +372,12 @@ namespace DSTVER.UI.Forms
                     $"Cycle render modes. Current mode: {GetRenderModeDisplayName(renderViewMode)}.",
                 "toggle-overlays" =>
                     $"Toggle contour and feature highlights without changing the surface mode. Currently {(showOverlayLines ? "on" : "off")}.",
+                ToggleLeftWorkspacePaneCommandId => IsLeftWorkspacePaneCollapsed()
+                    ? "Show the Workspace Parts panel and restore its previous width."
+                    : "Hide the Workspace Parts panel and give its space to the viewport.",
+                ToggleRightInspectorPaneCommandId => IsRightInspectorPaneCollapsed()
+                    ? "Show the Header Info and DSTV inspector and restore its previous width."
+                    : "Hide the inspector and give its space to the viewport.",
                 _ => command.Text
             };
 
@@ -434,7 +406,7 @@ namespace DSTVER.UI.Forms
 
         private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
-            "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Project Explorer",
+            "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Workspace Parts",
             "reload-reprocess" when projectTreeView.SelectItem?.Tag is FileNode fileNode &&
                                      sourceReloadRequests.IsActive(fileNode) =>
                 "the selected part's source snapshot is already being refreshed",
@@ -447,7 +419,7 @@ namespace DSTVER.UI.Forms
         {
             if (previewExportInProgress) return "an export is already running";
             if (geometryBuildInProgress) return "geometry is still processing";
-            if (!HasSelectedPart()) return "select a part in Project Explorer";
+            if (!HasSelectedPart()) return "select a part in Workspace Parts";
             if (!hasValidPartData || loadedPart is null) return "the selected part did not parse successfully";
             if (loadedPart.SemanticCompleteness == SemanticCompleteness.Invalid)
                 return "the selected part has invalid semantic data";

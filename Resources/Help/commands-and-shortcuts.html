@@ -94,13 +94,13 @@
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Remove Part</th>
                             <td><span class="kbd">Delete</span></td>
-                            <td>Removes the selected part from the current session only. The same action is available by right-clicking the viewport or Project Explorer.</td>
+                            <td>Removes the selected part from the current session only. The same action is available by right-clicking the viewport or Workspace Parts.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Clear All</th>
                             <td><span class="kbd">Ctrl+Delete</span></td>
-                            <td>Opens a themed confirmation, then clears every loaded part and the Import Queue if confirmed. Source files remain on disk.</td>
+                            <td>Opens a themed confirmation, then clears all Workspace Parts if confirmed. Source files remain on disk.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
@@ -113,6 +113,12 @@
                             <th class="kb-row-heading" scope="row">Reset View</th>
                             <td><span class="kbd">Ctrl+R</span></td>
                             <td>Returns the camera, zoom, and viewport offset to their default review state. It is also available in the viewport right-click menu.</td>
+                        </tr>
+                        <tr>
+                            <td>View</td>
+                            <th class="kb-row-heading" scope="row">Faces</th>
+                            <td>None</td>
+                            <td>Opens the Faces dropdown in the ribbon. Choose Top, Bottom, Left, Right, Front, or Back to change orientation while preserving the current target and zoom. These are the same actions as Viewport Right-Click &gt; Faces.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -181,6 +187,18 @@
                             <td>Saves the current viewport image to PNG, JPEG, or BMP using the default file type and safe naming preset from Settings &gt; Export.</td>
                         </tr>
                         <tr>
+                            <td>Workspace</td>
+                            <th class="kb-row-heading" scope="row">L</th>
+                            <td>None</td>
+                            <td>Shows or hides Workspace Parts. Its checked state means the panel is visible.</td>
+                        </tr>
+                        <tr>
+                            <td>Workspace</td>
+                            <th class="kb-row-heading" scope="row">R</th>
+                            <td>None</td>
+                            <td>Shows or hides the Header Info and DSTV inspector. Its checked state means the panel is visible.</td>
+                        </tr>
+                        <tr>
                             <td>Help</td>
                             <th class="kb-row-heading" scope="row">Help</th>
                             <td><span class="kbd">F1</span></td>
@@ -191,7 +209,7 @@
             </div>
 
             <h2>Viewport Right-Click Actions</h2>
-            <p>A stationary right-click opens a themed menu with <strong>Remove from workspace</strong>, <strong>Faces</strong>, and <strong>Reset View</strong>. Faces contains Top, Bottom, Left, Right, Front, and Back; choosing one changes orientation while preserving target and zoom. A right-button drag remains pan and does not open the menu when released.</p>
+            <p>A stationary right-click opens a themed menu with <strong>Remove from workspace</strong>, <strong>Faces</strong>, and <strong>Reset View</strong>. Faces contains Top, Bottom, Left, Right, Front, and Back; choosing one changes orientation while preserving target and zoom. The Faces dropdown in the ribbon exposes the same six actions. A right-button drag remains pan and does not open the menu when released.</p>
 
             <h2>Why a Command May Be Unavailable</h2>
             <ul>
@@ -199,7 +217,7 @@
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
                 <li>Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
-                <li>Clear All confirms before mutation, immediately empties the Project Explorer after confirmation, and never deletes an NC1 source file.</li>
+                <li>Clear All confirms before mutation, immediately empties Workspace Parts after confirmation, and never deletes an NC1 source file.</li>
                 <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
                 <li>Commands refresh after the selected part or document state changes. A disabled command therefore indicates that its current requirement has not been met.</li>

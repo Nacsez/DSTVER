@@ -34,8 +34,6 @@ namespace DSTVER.UI.Forms
             leftPaneLayout = new TableLayoutPanel();
             projectLabel = new Label();
             projectTreeView = new ProjectExplorerTree();
-            queueLabel = new Label();
-            importQueueListBox = new AntdUI.Tree();
             splitCenterRight = new AntdUI.Splitter();
             viewportHostPanel = new Panel();
             glControl = new OpenTK.GLControl.GLControl();
@@ -49,17 +47,8 @@ namespace DSTVER.UI.Forms
             propertiesGrid = new AntdUI.Table();
             linesTabPage = new AntdUI.TabPage();
             dstvFileReader = new DSTVFileReader();
-            exportTabPage = new AntdUI.TabPage();
-            exportButtonsFlow = new FlowLayoutPanel();
-            exportSTLInlineButton = new AntdUI.Button();
-            exportSTLDescriptionLabel = new Label();
-            exportSTEPInlineButton = new AntdUI.Button();
-            exportSTEPDescriptionLabel = new Label();
-            captureInlineButton = new AntdUI.Button();
-            captureDescriptionLabel = new Label();
             statusBar = new ModernStatusBar();
             importFileDialog = new OpenFileDialog();
-            inlineToolTip = new ToolTip(components);
             mainLayout.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitWorkspace).BeginInit();
             splitWorkspace.Panel1.SuspendLayout();
@@ -75,8 +64,6 @@ namespace DSTVER.UI.Forms
             inspectorTabControl.SuspendLayout();
             headerTabPage.SuspendLayout();
             linesTabPage.SuspendLayout();
-            exportTabPage.SuspendLayout();
-            exportButtonsFlow.SuspendLayout();
             SuspendLayout();
             //
             // commandStrip
@@ -134,17 +121,13 @@ namespace DSTVER.UI.Forms
             leftPaneLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             leftPaneLayout.Controls.Add(projectLabel, 0, 0);
             leftPaneLayout.Controls.Add(projectTreeView, 0, 1);
-            leftPaneLayout.Controls.Add(queueLabel, 0, 2);
-            leftPaneLayout.Controls.Add(importQueueListBox, 0, 3);
             leftPaneLayout.Dock = DockStyle.Fill;
             leftPaneLayout.Location = new Point(0, 0);
             leftPaneLayout.Margin = new Padding(0);
             leftPaneLayout.Name = "leftPaneLayout";
-            leftPaneLayout.RowCount = 4;
+            leftPaneLayout.RowCount = 2;
             leftPaneLayout.RowStyles.Add(new RowStyle());
-            leftPaneLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 65F));
-            leftPaneLayout.RowStyles.Add(new RowStyle());
-            leftPaneLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 35F));
+            leftPaneLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             leftPaneLayout.Size = new Size(260, 853);
             leftPaneLayout.TabIndex = 0;
             // 
@@ -154,9 +137,9 @@ namespace DSTVER.UI.Forms
             projectLabel.Location = new Point(8, 8);
             projectLabel.Margin = new Padding(8, 8, 8, 4);
             projectLabel.Name = "projectLabel";
-            projectLabel.Size = new Size(85, 15);
+            projectLabel.Size = new Size(101, 15);
             projectLabel.TabIndex = 0;
-            projectLabel.Text = "Project Explorer";
+            projectLabel.Text = "Workspace Parts";
             // 
             // projectTreeView
             // 
@@ -166,34 +149,14 @@ namespace DSTVER.UI.Forms
             projectTreeView.Location = new Point(8, 31);
             projectTreeView.Margin = new Padding(8, 4, 8, 8);
             projectTreeView.Name = "projectTreeView";
-            projectTreeView.Size = new Size(244, 531);
+            projectTreeView.Size = new Size(244, 814);
             projectTreeView.TabIndex = 1;
             projectTreeView.SelectChanged += (_, _) => projectTreeView_AfterSelect();
-            // 
-            // queueLabel
-            // 
-            queueLabel.AutoSize = true;
-            queueLabel.Location = new Point(8, 574);
-            queueLabel.Margin = new Padding(8, 4, 8, 4);
-            queueLabel.Name = "queueLabel";
-            queueLabel.Size = new Size(73, 15);
-            queueLabel.TabIndex = 2;
-            queueLabel.Text = "Import Queue";
-            // 
-            // importQueueListBox
-            // 
-            importQueueListBox.Dock = DockStyle.Fill;
-            importQueueListBox.BlockNode = true;
-            importQueueListBox.EmptyText = "Imported files appear here";
-            importQueueListBox.Location = new Point(8, 597);
-            importQueueListBox.Margin = new Padding(8, 4, 8, 8);
-            importQueueListBox.Name = "importQueueListBox";
-            importQueueListBox.Size = new Size(244, 248);
-            importQueueListBox.TabIndex = 3;
             // 
             // splitCenterRight
             // 
             splitCenterRight.Dock = DockStyle.Fill;
+            splitCenterRight.FixedPanel = FixedPanel.Panel2;
             splitCenterRight.Location = new Point(0, 0);
             splitCenterRight.Margin = new Padding(0);
             splitCenterRight.Name = "splitCenterRight";
@@ -305,7 +268,6 @@ namespace DSTVER.UI.Forms
             // 
             inspectorTabControl.Pages.Add(headerTabPage);
             inspectorTabControl.Pages.Add(linesTabPage);
-            inspectorTabControl.Pages.Add(exportTabPage);
             inspectorTabControl.Dock = DockStyle.Fill;
             inspectorTabControl.Location = new Point(0, 0);
             inspectorTabControl.Margin = new Padding(0);
@@ -355,86 +317,6 @@ namespace DSTVER.UI.Forms
             dstvFileReader.Name = "dstvFileReader";
             dstvFileReader.Size = new Size(336, 825);
             dstvFileReader.TabIndex = 0;
-            // 
-            // exportTabPage
-            // 
-            exportTabPage.Controls.Add(exportButtonsFlow);
-            exportTabPage.Location = new Point(4, 24);
-            exportTabPage.Name = "exportTabPage";
-            exportTabPage.Padding = new Padding(8);
-            exportTabPage.Size = new Size(336, 825);
-            exportTabPage.TabIndex = 2;
-            exportTabPage.Text = "Export";
-            // 
-            // exportButtonsFlow
-            // 
-            exportButtonsFlow.Controls.Add(exportSTLInlineButton);
-            exportButtonsFlow.Controls.Add(exportSTLDescriptionLabel);
-            exportButtonsFlow.Controls.Add(exportSTEPInlineButton);
-            exportButtonsFlow.Controls.Add(exportSTEPDescriptionLabel);
-            exportButtonsFlow.Controls.Add(captureInlineButton);
-            exportButtonsFlow.Controls.Add(captureDescriptionLabel);
-            exportButtonsFlow.AutoScroll = true;
-            exportButtonsFlow.Dock = DockStyle.Fill;
-            exportButtonsFlow.FlowDirection = FlowDirection.TopDown;
-            exportButtonsFlow.Location = new Point(8, 8);
-            exportButtonsFlow.Margin = new Padding(0);
-            exportButtonsFlow.Name = "exportButtonsFlow";
-            exportButtonsFlow.Size = new Size(320, 809);
-            exportButtonsFlow.TabIndex = 0;
-            exportButtonsFlow.WrapContents = false;
-            exportButtonsFlow.Resize += exportButtonsFlow_Resize;
-            // 
-            // exportSTLInlineButton
-            // 
-            exportSTLInlineButton.Location = new Point(3, 3);
-            exportSTLInlineButton.Margin = new Padding(3, 3, 3, 12);
-            exportSTLInlineButton.MinimumSize = new Size(140, 48);
-            exportSTLInlineButton.Name = "exportSTLInlineButton";
-            exportSTLInlineButton.Size = new Size(304, 50);
-            exportSTLInlineButton.TabIndex = 0;
-            exportSTLInlineButton.Text = "Export STL";
-            exportSTLInlineButton.Click += exportSTLButton_Click;
-            //
-            // exportSTLDescriptionLabel
-            //
-            exportSTLDescriptionLabel.AutoSize = true;
-            exportSTLDescriptionLabel.Margin = new Padding(4, 0, 4, 14);
-            exportSTLDescriptionLabel.Text = "Topology-validated display mesh · millimetres";
-            // 
-            // exportSTEPInlineButton
-            // 
-            exportSTEPInlineButton.Location = new Point(3, 65);
-            exportSTEPInlineButton.Margin = new Padding(3, 3, 3, 12);
-            exportSTEPInlineButton.MinimumSize = new Size(140, 48);
-            exportSTEPInlineButton.Name = "exportSTEPInlineButton";
-            exportSTEPInlineButton.Size = new Size(304, 50);
-            exportSTEPInlineButton.TabIndex = 1;
-            exportSTEPInlineButton.Text = "Export STEP";
-            exportSTEPInlineButton.Click += exportSTEPButton_Click;
-            //
-            // exportSTEPDescriptionLabel
-            //
-            exportSTEPDescriptionLabel.AutoSize = true;
-            exportSTEPDescriptionLabel.Margin = new Padding(4, 0, 4, 14);
-            exportSTEPDescriptionLabel.Text = "Faceted AP203 solid · polygonal curves";
-            // 
-            // captureInlineButton
-            // 
-            captureInlineButton.Location = new Point(3, 127);
-            captureInlineButton.Margin = new Padding(3, 3, 3, 12);
-            captureInlineButton.MinimumSize = new Size(140, 48);
-            captureInlineButton.Name = "captureInlineButton";
-            captureInlineButton.Size = new Size(304, 50);
-            captureInlineButton.TabIndex = 2;
-            captureInlineButton.Text = "Screenshot";
-            captureInlineButton.Click += printScreenButton_Click;
-            //
-            // captureDescriptionLabel
-            //
-            captureDescriptionLabel.AutoSize = true;
-            captureDescriptionLabel.Margin = new Padding(4, 0, 4, 14);
-            captureDescriptionLabel.Text = "Capture the current viewport";
             //
             // statusBar
             //
@@ -479,8 +361,6 @@ namespace DSTVER.UI.Forms
             inspectorTabControl.ResumeLayout(false);
             headerTabPage.ResumeLayout(false);
             linesTabPage.ResumeLayout(false);
-            exportTabPage.ResumeLayout(false);
-            exportButtonsFlow.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -493,8 +373,6 @@ namespace DSTVER.UI.Forms
         private TableLayoutPanel leftPaneLayout;
         private Label projectLabel;
         private ProjectExplorerTree projectTreeView;
-        private Label queueLabel;
-        private AntdUI.Tree importQueueListBox;
         private AntdUI.Splitter splitCenterRight;
         private Panel viewportHostPanel;
         private OpenTK.GLControl.GLControl glControl;
@@ -508,17 +386,8 @@ namespace DSTVER.UI.Forms
         private AntdUI.Table propertiesGrid;
         private AntdUI.TabPage linesTabPage;
         private DSTVFileReader dstvFileReader;
-        private AntdUI.TabPage exportTabPage;
-        private FlowLayoutPanel exportButtonsFlow;
-        private AntdUI.Button exportSTLInlineButton;
-        private Label exportSTLDescriptionLabel;
-        private AntdUI.Button exportSTEPInlineButton;
-        private Label exportSTEPDescriptionLabel;
-        private AntdUI.Button captureInlineButton;
-        private Label captureDescriptionLabel;
         private ModernStatusBar statusBar;
         private OpenFileDialog importFileDialog;
-        private ToolTip inlineToolTip;
     }
 }
 

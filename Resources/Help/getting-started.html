@@ -54,7 +54,7 @@
         <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Getting Started</div>
 
-            <p class="kb-summary">Opening a file adds it to the current workspace; it does not edit or move the source file. Start with one known part until the Project Explorer, processing states, viewport, and inspector tabs are familiar.</p>
+            <p class="kb-summary">Opening a file adds it to the current workspace; it does not edit or move the source file. Start with one known part until Workspace Parts, processing states, the viewport, and the inspector tabs are familiar.</p>
 
             <div class="kb-page-nav" aria-label="On this page">
                 <strong>On this page</strong>
@@ -100,8 +100,7 @@
             <ol>
                 <li>Select <strong>Open Files</strong> on the command bar, or press <span class="kbd">Ctrl+O</span>.</li>
                 <li>Choose one or more local files and confirm the selection.</li>
-                <li>Each imported file is added to the Project Explorer and becomes selectable for inspection.</li>
-                <li>The Import Queue records when each file was added. It is a history list, not the processing queue.</li>
+                <li>Each imported file is added to Workspace Parts and becomes selectable for inspection.</li>
             </ol>
 
             <div class="kb-callout">
@@ -170,21 +169,21 @@
                 <p><strong>PROCESSED</strong> means a usable display result exists. Diagnostics still explain whether an operation is fully applied, partly represented, shown only as a marking or overlay, or unresolved. Geometry export also performs its own topology check.</p>
             </div>
 
-            <h2 id="manage-session">Project Explorer and Import Queue</h2>
+            <h2 id="manage-session">Manage Workspace Parts and Side Panels</h2>
             <div class="kb-article">
-                <h3>Project Explorer</h3>
-                <p>The Project Explorer is the session list. It does not modify files on disk. Selecting a different node simply changes which part is active in the viewer and inspector. Once the list has focus, use the <span class="kbd">Up</span> and <span class="kbd">Down</span> arrow keys to move between parts. Right-click a part and choose <strong>Remove from workspace</strong> for the same session-only action as the <span class="kbd">Delete</span> shortcut. The viewport right-click menu offers that action for the active part too.</p>
+                <h3>Workspace Parts</h3>
+                <p>Workspace Parts is the session list. It does not modify files on disk. Selecting a different row simply changes which part is active in the viewer and inspector. Once the list has focus, use the <span class="kbd">Up</span> and <span class="kbd">Down</span> arrow keys to move between parts. Right-click a part and choose <strong>Remove from workspace</strong> for the same session-only action as the <span class="kbd">Delete</span> shortcut. The viewport right-click menu offers that action for the active part too.</p>
             </div>
 
             <div class="kb-article">
-                <h3>Import Queue</h3>
-                <p>The Import Queue is a session history panel, not a background processing queue. It shows recent imports with timestamps and keeps the latest entries near the top.</p>
+                <h3>Make More Room for the Viewport</h3>
+                <p>The <strong>L</strong> button beside Help shows or hides Workspace Parts. The <strong>R</strong> button shows or hides the Header Info and DSTV inspector. A checked button means that panel is visible. Hiding a panel does not unload a part or stop background processing, and showing it again restores its last useful width.</p>
             </div>
 
             <h2>Removing Items From the Session</h2>
             <ul>
                 <li><span class="kbd">Delete</span> removes the selected part from the current session only.</li>
-                <li><span class="kbd">Ctrl+Delete</span> opens a themed confirmation before clearing the entire Project Explorer and Import Queue for the session. Cancel leaves the workspace unchanged; confirming repaints the explorer empty immediately.</li>
+                <li><span class="kbd">Ctrl+Delete</span> opens a themed confirmation before clearing all Workspace Parts for the session. Cancel leaves the workspace unchanged; confirming repaints the list empty immediately.</li>
                 <li>Neither command deletes source files from disk.</li>
             </ul>
 

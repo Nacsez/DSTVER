@@ -27,8 +27,17 @@ At minimum, default, and maximized states supported by each surface verify:
 - splitters remain draggable and saved pane widths, collapsed panes, and inspector tab restore;
   save at 100%, reopen at 150% and 200%, and confirm pane proportions remain usable rather
   than replaying the old device-pixel width;
-- project explorer and import queue empty states remain readable and file drag/drop still works;
-- Header, DSTV, Export, Settings, Parts List, Command Search, Help, modal, alert/banner, and
+- Workspace Parts uses the full left-pane height, its empty state remains readable, and file
+  drag/drop still works. Confirm no timestamp-only Import Queue surface remains;
+- the compact checked **L** and **R** utilities sit immediately before Help, have complete
+  accessible names/tooltips, remain usable at 8–18 pt and 100/150/200% DPI, and hide/restore
+  Workspace Parts and the inspector without changing selection, processing, or camera state;
+- drag each splitter, hide and restore its panel, and confirm the previous width returns. Close
+  while either or both panels are hidden, reopen, restore them, and confirm safe clamped widths;
+  confirm hidden panes leave no residual edge rail and L/R remain their persistent reveal controls;
+- the inspector contains Header Info and DSTV only. Screenshot, STL, and STEP remain available
+  from the command bar, and no redundant inspector Export tab remains;
+- Header, DSTV, Settings, Parts List, Command Search, Help, modal, alert/banner, and
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
   wraps or remains reachable by scrolling rather than being cut off;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
@@ -59,9 +68,9 @@ At minimum, default, and maximized states supported by each surface verify:
 
 Also seed the legacy main-window settings with `3136 x 2254` at a position having only an
 80-pixel intersection with a `1920 x 1080` monitor. The restored normal window must fit wholly
-inside the selected monitor's working area. Narrow the inspector until Export needs horizontal
-scrolling, trigger a long unavailable reason, and verify each caption, icon, and wrapped reason
-remains reachable without ellipsis or cropping.
+inside the selected monitor's working area. Narrow the inspector, exercise Header Info and DSTV,
+trigger a long unavailable reason, and verify each caption, icon, and wrapped reason remains
+reachable without ellipsis or cropping.
 
 ## State and accessibility coverage
 
@@ -100,13 +109,13 @@ failure. Verify:
 
 Load at least three parts, including one with retained processing, and verify:
 
-- **Clear All** opens a themed confirmation before any state changes. Cancel preserves the
-  Project Explorer, Import Queue, selected part, viewport, and retained work;
-- confirming **Clear all** immediately paints an empty Project Explorer, clears the Import Queue
-  and selected viewport data, and releases the owned work without deleting or modifying any NC1
+- **Clear All** opens a themed confirmation before any state changes. Cancel preserves
+  Workspace Parts, the selected part, viewport, and retained work;
+- confirming **Clear all** immediately paints an empty Workspace Parts list, clears selected
+  viewport data, and releases the owned work without deleting or modifying any NC1
   source file;
-- removing the final part through either the Project Explorer or viewport immediately paints the
-  explorer empty without requiring a resize;
+- removing the final part through either Workspace Parts or the viewport immediately paints the
+  list empty without requiring a resize;
 - a right-button drag continues to pan and does not open the context menu on release;
 - a stationary right-click opens a themed menu whose enabled **Remove from workspace** action is
   session-only, whose **Faces** submenu is ordered Top, Bottom, Left, Right, Front, Back, and

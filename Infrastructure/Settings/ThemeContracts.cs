@@ -85,6 +85,11 @@ namespace DSTVER.Infrastructure.Settings
         public int PaneWidthDpi { get; set; } = 0;
         public int LeftPaneWidth { get; set; } = 240;
         public int CenterPaneWidth { get; set; } = 760;
+        /// <summary>
+        /// Expanded inspector width. Zero identifies older layouts that only
+        /// stored CenterPaneWidth and is resolved from that legacy measurement.
+        /// </summary>
+        public int RightPaneWidth { get; set; } = 0;
         public int InspectorTabIndex { get; set; } = 0;
         public bool LeftPaneCollapsed { get; set; } = false;
         public bool RightPaneCollapsed { get; set; } = false;

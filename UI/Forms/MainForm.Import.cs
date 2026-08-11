@@ -150,7 +150,7 @@ namespace DSTVER.UI.Forms
                 this,
                 "Clear All Parts?",
                 $"Remove all {loadedPartCount:N0} loaded {partLabel} from this workspace?\n\n" +
-                "This clears the Project Explorer and Import Queue, and cancels retained processing.\n\n" +
+                "This clears Workspace Parts and cancels retained processing.\n\n" +
                 "Your NC1 source files remain on disk. Nothing is deleted.",
                 "Clear all");
             if (!confirmed)
@@ -171,9 +171,6 @@ namespace DSTVER.UI.Forms
                 RemovePartProcessing(fileNode);
             }
             projectTreeView.ClearItemsAndInvalidate();
-            importQueueListBox.USelect();
-            importQueueListBox.Items.Clear();
-            importQueueListBox.Invalidate();
             ClearLoadedData();
             SetStatus("All parts removed.");
             RefreshCommandStates();
@@ -585,9 +582,6 @@ namespace DSTVER.UI.Forms
             {
                 projectTreeView.SelectItem = node;
             }
-
-            importQueueListBox.Items.Insert(0, new AntdUI.TreeItem($"{DateTime.Now:HH:mm:ss}  {fileNode.FileName}"));
-            if (importQueueListBox.Items.Count > 200) importQueueListBox.Items.RemoveAt(importQueueListBox.Items.Count - 1);
 
             if (!IsImportBatchProgressActive)
             {

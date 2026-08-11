@@ -56,10 +56,12 @@ historical evidence rather than a newer specification.
 
 ## Appearance and workspace
 
-DSTVER uses a modern, VS Code-inspired CAD workspace without changing the familiar project
-explorer, OpenGL viewport, and inspector layout. The command bar keeps the primary file and
-view actions large; contextual and output actions move into a stable **More** menu when space
-is constrained. Pane widths, collapsed panes, and the active inspector tab remain persistent.
+DSTVER uses a modern, Visual Studio-inspired CAD workspace with full-height **Workspace Parts**,
+an OpenGL viewport, and a two-tab Header Info/DSTV inspector. Compact checked **L** and **R**
+utilities beside Help hide or restore the side panels without unloading the active part; their
+visibility and useful widths persist. The command bar keeps primary file, view, screenshot, STL,
+and STEP actions available, while lower-priority actions move into a stable **More** menu when
+space is constrained.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
 Comfortable or Compact density, a custom accent, a **Theme**, black, white, gray, or blue
