@@ -705,6 +705,7 @@ namespace DSTVER.Infrastructure.Settings
 
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
+            SetValue(data, "Workspace", "ShowViewportLegend", settings.ShowViewportLegend.ToString());
             SetValue(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout ?? string.Empty);
 
             return normalizationDiagnostics;
@@ -798,6 +799,11 @@ namespace DSTVER.Infrastructure.Settings
             settings.ShowFace = GetBool(data, "Appearance", "ShowFace", settings.ShowFace);
             settings.ShowLineNumbers = GetBool(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers);
             settings.ShowStatusHints = GetBool(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints);
+            settings.ShowViewportLegend = GetBool(
+                data,
+                "Workspace",
+                "ShowViewportLegend",
+                settings.ShowViewportLegend);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
             return settings;
         }

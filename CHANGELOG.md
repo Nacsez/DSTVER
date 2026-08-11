@@ -24,10 +24,10 @@ are added under `RELEASE_POLICY.md`.
 - Independent default STL and STEP export folders, Workspace Parts Up/Down navigation and a
   session-only right-click **Remove Part** action, plus a drag-aware viewport context menu with
   Remove Part, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
-- A Settings Export tab with true dropdowns for persisted PNG/JPEG/BMP screenshot types and
-  finite naming presets for screenshots, STL, and shared STEP/STP names. Presets can use source
-  filename, date/time, or any NC1 header field; a structured in-app guide explains every token,
-  and required beta suffixes remain outside the customizable mask.
+- A Settings Export tab with a true dropdown for persisted PNG/JPEG/BMP screenshot types and
+  editable preset-backed naming masks for screenshots, STL, and shared STEP/STP names. Custom
+  prefixes, suffixes, separators, source/date/time tokens, and any NC1 header field round-trip;
+  invalid masks stay visible for correction, and required beta suffixes remain outside the mask.
 - A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
   revision-safe publication, prompt foreground nominal previews, and completed/total footer
   progress for opt-in pre-render batches.
@@ -83,6 +83,15 @@ are added under `RELEASE_POLICY.md`.
   diagnostics.
 
 ### Changed
+
+- The former Interaction and Workspace Settings tabs are one focused **Options** tab. It retains
+  reverse zoom, DSTV line numbers, background pre-rendering, and a new default-on viewport-legend
+  toggle while removing the vestigial compact-command, status-hint, and reset-layout controls.
+  Scrolling anywhere in Settings now moves the current page without changing hovered dropdowns;
+  precision-wheel input is accumulated correctly, including over an open dropdown. Settings are
+  persisted from an isolated candidate so a failed save cannot leak partial changes into the
+  live workspace. Ribbon density follows the main density choice and footer hints remain
+  consistently visible.
 
 - Workspace Parts now uses the complete left-pane height. The timestamp-only Import Queue and
   redundant inspector Export tab were removed without changing background processing, retained

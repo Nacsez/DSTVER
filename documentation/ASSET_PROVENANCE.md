@@ -47,3 +47,16 @@ result at supported DPI/font settings, regenerate the manifest, and record the r
 changelog. Rebuild the panel-arrow pair with the checked-in script rather than hand-editing its
 PNG outputs. Changing only the renderer or substituting another icon source does not authorize
 overwriting these reviewed assets.
+
+## External artist handoff
+
+The exact 33-file drop-in inventory, Windows ICO frame table, runtime PNG export contract,
+light/dark pairing, visible-content safety edge, accessibility review, editable-source package,
+licensing record, and acceptance checklist are in
+[`ICON_ARTIST_HANDOFF.md`](ICON_ARTIST_HANDOFF.md). Give that sheet to an external artist before
+work begins.
+
+Keep artist masters and alternate concepts outside `Resources/BrandIcons`: the project publishes
+every file under that directory. Replace reviewed exports only after visual approval, then update
+the 32-entry PNG manifest and regression evidence. `AppIcon.ico` is compiled into the application
+and installer but is not part of the PNG manifest.

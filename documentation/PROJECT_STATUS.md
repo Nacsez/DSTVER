@@ -66,10 +66,12 @@ No installer or publication artifact was produced from this candidate.
 - The command-bar Faces dropdown sits between Reset View and Render Mode. It and the viewport
   right-click Faces menu dispatch the same Top, Bottom, Left, Right, Front, and Back commands, so
   target/zoom preservation and camera behavior have one implementation.
-- Settings includes persisted PNG/JPEG/BMP screenshot defaults and finite screenshot/STL/STEP
-  naming presets using source, date/time, and NC1 header fields. It retains a normal resizable
-  frame and scrollable tabs across supported font, density, and DPI transitions; its default
-  client area is 50% larger in both dimensions and clamps to smaller working areas before paint.
+- Settings includes persisted PNG/JPEG/BMP screenshot defaults and editable preset-backed
+  screenshot/STL/STEP naming masks using custom literals, source, date/time, and NC1 header
+  fields. Appearance, Paths, Export, and the consolidated Options tab retain a normal resizable
+  frame and scrollable content across supported font, density, and DPI transitions. Options
+  includes reverse zoom, DSTV line numbers, pre-rendering, and a default-on viewport-legend
+  toggle; wheel input scrolls the page without changing hovered dropdown values.
 - Application-owned and AntdUI-owned current UI is English. AntdUI's seven text-edit context
   commands are supplied by the startup localization provider rather than relying on culture
   selection alone.

@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using DSTVER.Core.Export;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Commands;
 using DSTVER.UI.Controls;
@@ -24,6 +25,242 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.Equal(FormBorderStyle.Sizable, form.FormBorderStyle);
         Assert.True(form.MinimumSize.Width <= form.Width);
         Assert.True(form.MinimumSize.Height <= form.Height);
+    }
+
+    [Fact]
+    public void SettingsForm_InteractionAndWorkspaceAreConsolidatedIntoOptions()
+    {
+        using var form = new SettingsForm(
+            new AppSettings(),
+            Path.Combine(Path.GetTempPath(), $"dstver-settings-options-{Guid.NewGuid():N}.ini"));
+
+        AntdUI.Tabs tabs = GetField<AntdUI.Tabs>(form, "tabs");
+        AntdUI.TabPage options = GetField<AntdUI.TabPage>(form, "optionsTab");
+        FlowLayoutPanel optionsLayout = GetField<FlowLayoutPanel>(form, "optionsLayout");
+        AntdUI.Checkbox legend =
+            GetField<AntdUI.Checkbox>(form, "showViewportLegendCheckBox");
+        ToolTip toolTip = GetField<ToolTip>(form, "settingsToolTip");
+
+        Assert.Equal(4, tabs.Pages.Count);
+        Assert.Equal("Appearance", tabs.Pages[0].Text);
+        Assert.Equal("Paths", tabs.Pages[1].Text);
+        Assert.Equal("Export", tabs.Pages[2].Text);
+        Assert.Same(options, tabs.Pages[3]);
+        Assert.Equal("Options", options.Text);
+        Assert.True(options.AutoScroll);
+        Assert.Same(optionsLayout, legend.Parent);
+        Assert.True(legend.Checked);
+        Assert.Contains("upper-left viewport legend", legend.AccessibleDescription, StringComparison.Ordinal);
+        Assert.Equal(toolTip.GetToolTip(legend), legend.AccessibleDescription);
+
+        string[] visibleText = EnumerateControls(form)
+            .Select(control => control.Text)
+            .Where(text => !string.IsNullOrWhiteSpace(text))
+            .ToArray();
+        Assert.DoesNotContain("Interaction", visibleText);
+        Assert.DoesNotContain("Workspace", visibleText);
+        Assert.DoesNotContain("Use compact command-bar layout", visibleText);
+        Assert.DoesNotContain("Reset workspace layout on save", visibleText);
+        Assert.DoesNotContain("Show status hints in status bar", visibleText);
+        Assert.Contains("Reverse scroll wheel for zoom", visibleText);
+        Assert.Contains("Show line numbers in DSTV inspector", visibleText);
+        Assert.Contains("Show legend in viewport", visibleText);
+        Assert.Contains("Pre-render all imported parts", visibleText);
+    }
+
+    [Fact]
+    public void SettingsForm_EditableNamingTextPersistsWithoutMutatingOwnerSnapshot()
+    {
+        string iniPath = Path.Combine(
+            Path.GetTempPath(),
+            $"dstver-settings-editable-masks-{Guid.NewGuid():N}.ini");
+        var settings = new AppSettings
+        {
+            ScreenshotNamingMask = "Original_{FILENAME}_{DATE}",
+            StlNamingMask = "Original_{PIECE}_{DATE}",
+            StepNamingMask = "Original_{ORDER}_{TIME}",
+            ShowStatusHints = false,
+            UseCompactCommandBar = true,
+            LastWorkspaceLayout = "left=320;right=420"
+        };
+
+        try
+        {
+            using var form = new SettingsForm(settings, iniPath);
+            AntdUI.Select screenshot =
+                GetField<AntdUI.Select>(form, "screenshotNamingMaskCombo");
+            AntdUI.Select stl = GetField<AntdUI.Select>(form, "stlNamingMaskCombo");
+            AntdUI.Select step = GetField<AntdUI.Select>(form, "stepNamingMaskCombo");
+            AntdUI.Checkbox legend =
+                GetField<AntdUI.Checkbox>(form, "showViewportLegendCheckBox");
+            AntdUI.Button save = GetField<AntdUI.Button>(form, "saveButton");
+
+            Assert.Equal(settings.ScreenshotNamingMask, screenshot.Text);
+            Assert.Equal(settings.StlNamingMask, stl.Text);
+            Assert.Equal(settings.StepNamingMask, step.Text);
+            Assert.Equal(-1, screenshot.SelectedIndex);
+            Assert.Equal(-1, stl.SelectedIndex);
+            Assert.Equal(-1, step.SelectedIndex);
+
+            screenshot.SelectedIndex = 0;
+            stl.SelectedIndex = 0;
+            step.SelectedIndex = 0;
+            object? retainedScreenshotSelection = screenshot.SelectedValue;
+            object? retainedStlSelection = stl.SelectedValue;
+            object? retainedStepSelection = step.SelectedValue;
+            const string screenshotMask = "Company_{FILENAME}_{DATE}_Screenshot";
+            const string stlMask = "Company_{PIECE}_{DATE}_STL";
+            const string stepMask = "Company_{ORDER}_{TIME}_STEP";
+            screenshot.Text = $"  {screenshotMask}  ";
+            stl.Text = stlMask;
+            step.Text = stepMask;
+            legend.Checked = false;
+
+            Assert.NotEqual(screenshot.Text, retainedScreenshotSelection?.ToString());
+            Assert.NotEqual(stl.Text, retainedStlSelection?.ToString());
+            Assert.NotEqual(step.Text, retainedStepSelection?.ToString());
+            Assert.Equal(screenshotMask, SettingsForm.EditableSelectText(screenshot));
+
+            MethodInfo saveHandler = typeof(SettingsForm).GetMethod(
+                "SaveButton_Click",
+                BindingFlags.Instance | BindingFlags.NonPublic) ??
+                throw new InvalidOperationException("Missing SettingsForm save handler.");
+            saveHandler.Invoke(form, [save, EventArgs.Empty]);
+
+            Assert.Equal("Original_{FILENAME}_{DATE}", settings.ScreenshotNamingMask);
+            Assert.Equal("Original_{PIECE}_{DATE}", settings.StlNamingMask);
+            Assert.Equal("Original_{ORDER}_{TIME}", settings.StepNamingMask);
+            Assert.True(settings.ShowViewportLegend);
+            Assert.False(settings.ShowStatusHints);
+            Assert.True(settings.UseCompactCommandBar);
+            Assert.Equal("left=320;right=420", settings.LastWorkspaceLayout);
+
+            AppSettings loaded = SettingsManager.LoadSettings(iniPath);
+            Assert.Equal(screenshotMask, loaded.ScreenshotNamingMask);
+            Assert.Equal(stlMask, loaded.StlNamingMask);
+            Assert.Equal(stepMask, loaded.StepNamingMask);
+            Assert.False(loaded.ShowViewportLegend);
+
+            step.Text = "   ";
+            Assert.Empty(SettingsForm.EditableSelectText(step));
+        }
+        finally
+        {
+            if (File.Exists(iniPath))
+            {
+                File.Delete(iniPath);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(200, -120, 1000, 3, 20, 400, 260)]
+    [InlineData(200, 120, 1000, 3, 20, 400, 140)]
+    [InlineData(900, -240, 1000, 3, 20, 400, 1000)]
+    [InlineData(500, -120, 1000, -1, 20, 400, 900)]
+    [InlineData(500, -120, 1000, 0, 20, 400, 500)]
+    public void SettingsMouseWheel_UsesPageScrollRules(
+        int current,
+        int delta,
+        int maximum,
+        int lines,
+        int lineHeight,
+        int viewportHeight,
+        int expected)
+    {
+        Assert.Equal(
+            expected,
+            SettingsForm.CalculateSettingsScrollOffset(
+                current,
+                delta,
+                maximum,
+                lines,
+                lineHeight,
+            viewportHeight));
+    }
+
+    [Fact]
+    public void SettingsMouseWheel_FilterScrollsThePageWithoutChangingSelectValues() =>
+        RunOnStaThread(() =>
+        {
+            var form = new SettingsForm(
+                new AppSettings { FontSize = 18 },
+                Path.Combine(Path.GetTempPath(), $"dstver-settings-wheel-{Guid.NewGuid():N}.ini"));
+            try
+            {
+                form.Size = form.MinimumSize;
+                form.Show();
+                form.Activate();
+
+                AntdUI.Tabs tabs = GetField<AntdUI.Tabs>(form, "tabs");
+                AntdUI.TabPage export = GetField<AntdUI.TabPage>(form, "exportTab");
+                AntdUI.Select format = GetField<AntdUI.Select>(form, "screenshotFormatCombo");
+                IMessageFilter router = GetField<IMessageFilter>(
+                    form,
+                    "settingsMouseWheelRouter");
+                tabs.SelectedTab = export;
+                export.AutoScrollMinSize = new Size(0, export.ClientSize.Height + 2_000);
+                export.AutoScrollPosition = Point.Empty;
+                format.SelectedIndex = 0;
+                format.Focus();
+                Application.DoEvents();
+                int selectedIndex = format.SelectedIndex;
+
+                Assert.All(
+                    EnumerateControls(form).OfType<AntdUI.Select>(),
+                    select => Assert.False(select.WheelModifyEnabled));
+                Assert.True(GetValueField<bool>(form, "wheelRouterRegistered"));
+
+                Message fieldWheel = CreateMouseWheelMessage(
+                    format.Handle,
+                    -120,
+                    format.PointToScreen(new Point(2, 2)));
+                Assert.True(router.PreFilterMessage(ref fieldWheel));
+                int firstOffset = Math.Max(0, -export.AutoScrollPosition.Y);
+                Assert.True(firstOffset > 0);
+                Assert.Equal(selectedIndex, format.SelectedIndex);
+
+                // A real AntdUI popup owns a separate HWND and may extend beyond
+                // the form. An unrecognized HWND while Settings has focus must
+                // still route to the selected page.
+                var outsidePoint = new Point(form.Right + 50, form.Bottom + 50);
+                Message popupWheel = CreateMouseWheelMessage(
+                    IntPtr.Zero,
+                    -120,
+                    outsidePoint);
+                Assert.True(form.ContainsFocus || ReferenceEquals(Form.ActiveForm, form));
+                Assert.True(router.PreFilterMessage(ref popupWheel));
+                Assert.True(Math.Max(0, -export.AutoScrollPosition.Y) > firstOffset);
+                Assert.Equal(selectedIndex, format.SelectedIndex);
+
+                using var unrelated = new Button();
+                Assert.False(form.RouteSettingsMouseWheel(unrelated, -120));
+            }
+            finally
+            {
+                form.Dispose();
+            }
+
+            Assert.False(GetValueField<bool>(form, "wheelRouterRegistered"));
+        });
+
+    [Fact]
+    public void SettingsMouseWheel_PrecisionDeltasAccumulateWithoutOverScrolling()
+    {
+        int remainder = 0;
+        for (int index = 0; index < 9; index++)
+        {
+            Assert.Equal(0, SettingsForm.ConsumeCompleteWheelDelta(12, ref remainder));
+        }
+
+        Assert.Equal(108, remainder);
+        Assert.Equal(120, SettingsForm.ConsumeCompleteWheelDelta(12, ref remainder));
+        Assert.Equal(0, remainder);
+
+        Assert.Equal(0, SettingsForm.ConsumeCompleteWheelDelta(60, ref remainder));
+        Assert.Equal(0, SettingsForm.ConsumeCompleteWheelDelta(-60, ref remainder));
+        Assert.Equal(0, remainder);
+        Assert.Equal(-240, SettingsForm.ConsumeCompleteWheelDelta(-240, ref remainder));
     }
 
     [Theory]
@@ -141,8 +378,7 @@ public sealed class ResponsiveSurfaceLayoutTests
             GetField<AntdUI.TabPage>(form, "appearanceTab"),
             GetField<AntdUI.TabPage>(form, "pathsTab"),
             GetField<AntdUI.TabPage>(form, "exportTab"),
-            GetField<AntdUI.TabPage>(form, "interactionTab"),
-            GetField<AntdUI.TabPage>(form, "workspaceTab")
+            GetField<AntdUI.TabPage>(form, "optionsTab")
         ];
 
         Assert.True(root.RowStyles[1].Height >= save.Height + footer.Padding.Vertical);
@@ -250,6 +486,7 @@ public sealed class ResponsiveSurfaceLayoutTests
         TableLayoutPanel appearance = GetField<TableLayoutPanel>(form, "appearanceLayout");
         TableLayoutPanel paths = GetField<TableLayoutPanel>(form, "pathsLayout");
         TableLayoutPanel export = GetField<TableLayoutPanel>(form, "exportLayout");
+        FlowLayoutPanel options = GetField<FlowLayoutPanel>(form, "optionsLayout");
         AntdUI.Select orientation = GetField<AntdUI.Select>(form, "orientationWidgetCombo");
         AntdUI.Select orientationSize = GetField<AntdUI.Select>(form, "orientationWidgetSizeCombo");
         AntdUI.Checkbox face = GetField<AntdUI.Checkbox>(form, "showFaceCheckBox");
@@ -259,12 +496,21 @@ public sealed class ResponsiveSurfaceLayoutTests
         AntdUI.Select screenshotNaming = GetField<AntdUI.Select>(form, "screenshotNamingMaskCombo");
         AntdUI.Select stlNaming = GetField<AntdUI.Select>(form, "stlNamingMaskCombo");
         AntdUI.Select stepNaming = GetField<AntdUI.Select>(form, "stepNamingMaskCombo");
+        AntdUI.Checkbox reverseScroll =
+            GetField<AntdUI.Checkbox>(form, "reverseScrollCheckBox");
+        AntdUI.Checkbox lineNumbers =
+            GetField<AntdUI.Checkbox>(form, "showLineNumbersCheckBox");
+        AntdUI.Checkbox viewportLegend =
+            GetField<AntdUI.Checkbox>(form, "showViewportLegendCheckBox");
+        AntdUI.Checkbox preRender =
+            GetField<AntdUI.Checkbox>(form, "processAllPartsOnImportCheckBox");
         TableLayoutPanel maskHelpPanel = GetField<TableLayoutPanel>(form, "exportMaskHelpPanel");
         Label maskHelpTitle = GetField<Label>(form, "exportMaskHelpTitleLabel");
         Label maskDescription = GetField<Label>(form, "exportMaskDescriptionLabel");
         AntdUI.TabPage appearancePage = GetField<AntdUI.TabPage>(form, "appearanceTab");
         AntdUI.TabPage pathsPage = GetField<AntdUI.TabPage>(form, "pathsTab");
         AntdUI.TabPage exportPage = GetField<AntdUI.TabPage>(form, "exportTab");
+        AntdUI.TabPage optionsPage = GetField<AntdUI.TabPage>(form, "optionsTab");
 
         Assert.Equal(11, appearance.RowCount);
         Assert.Equal(4, paths.RowCount);
@@ -272,6 +518,7 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.True(appearancePage.AutoScroll);
         Assert.True(pathsPage.AutoScroll);
         Assert.True(exportPage.AutoScroll);
+        Assert.True(optionsPage.AutoScroll);
         Assert.Same(appearance, orientation.Parent);
         Assert.Same(appearance, orientationSize.Parent);
         Assert.Same(appearance, face.Parent);
@@ -281,6 +528,10 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.Same(export, screenshotNaming.Parent);
         Assert.Same(export, stlNaming.Parent);
         Assert.Same(export, stepNaming.Parent);
+        Assert.Same(options, reverseScroll.Parent);
+        Assert.Same(options, lineNumbers.Parent);
+        Assert.Same(options, viewportLegend.Parent);
+        Assert.Same(options, preRender.Parent);
         Assert.True(appearance.RowStyles[6].Height > orientation.Font.Height);
         Assert.True(appearance.RowStyles[7].Height > orientationSize.Font.Height);
         Assert.True(appearance.RowStyles[8].Height > face.Font.Height);
@@ -290,6 +541,7 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.True(export.RowStyles[2].Height > screenshotNaming.Font.Height);
         Assert.True(export.RowStyles[4].Height > stlNaming.Font.Height);
         Assert.True(export.RowStyles[5].Height > stepNaming.Font.Height);
+        Assert.True(options.PreferredSize.Height > viewportLegend.Font.Height);
         Assert.Same(export, maskHelpPanel.Parent);
         Assert.Same(maskHelpPanel, maskHelpTitle.Parent);
         Assert.Same(maskHelpPanel, maskDescription.Parent);
@@ -300,6 +552,14 @@ public sealed class ResponsiveSurfaceLayoutTests
         Assert.Contains("{PROFILE}", maskDescription.Text, StringComparison.Ordinal);
         Assert.Contains("{TEXT_4}", maskDescription.Text, StringComparison.Ordinal);
         Assert.Contains("NA", maskDescription.Text, StringComparison.Ordinal);
+        Assert.True(screenshotFormat.List);
+        Assert.All(
+            new[] { screenshotNaming, stlNaming, stepNaming },
+            select =>
+            {
+                Assert.False(select.List);
+                Assert.True(select.AutoText);
+            });
         Assert.All(
             new[]
             {
@@ -311,7 +571,7 @@ public sealed class ResponsiveSurfaceLayoutTests
             select =>
             {
                 Assert.False(select.ReadOnly);
-                Assert.True(select.List);
+                Assert.False(select.WheelModifyEnabled);
                 Assert.True(select.ListAutoWidth);
                 Assert.True(select.DropDownArrow);
                 Assert.True(select.ClickSwitchDropdown);
@@ -466,6 +726,74 @@ public sealed class ResponsiveSurfaceLayoutTests
             BindingFlags.Instance | BindingFlags.NonPublic) ??
             throw new InvalidOperationException($"Missing field '{name}'.");
         return Assert.IsAssignableFrom<T>(field.GetValue(owner));
+    }
+
+    private static IEnumerable<Control> EnumerateControls(Control root)
+    {
+        foreach (Control child in root.Controls)
+        {
+            yield return child;
+            foreach (Control descendant in EnumerateControls(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static T GetValueField<T>(object owner, string fieldName) where T : struct
+    {
+        FieldInfo field = owner.GetType().GetField(
+            fieldName,
+            BindingFlags.Instance | BindingFlags.NonPublic) ??
+            throw new InvalidOperationException($"Missing field '{fieldName}'.");
+        return Assert.IsType<T>(field.GetValue(owner));
+    }
+
+    private static Message CreateMouseWheelMessage(
+        IntPtr targetHandle,
+        int wheelDelta,
+        Point screenPoint)
+    {
+        const int wmMouseWheel = 0x020A;
+        long packedWheelDelta = (long)(ushort)(short)wheelDelta << 16;
+        int packedPoint = (screenPoint.X & 0xFFFF) |
+            ((screenPoint.Y & 0xFFFF) << 16);
+        return Message.Create(
+            targetHandle,
+            wmMouseWheel,
+            new IntPtr(packedWheelDelta),
+            new IntPtr(packedPoint));
+    }
+
+    private static void RunOnStaThread(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "DSTVER Settings wheel integration test"
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(
+            thread.Join(TimeSpan.FromSeconds(20)),
+            "Settings wheel integration test did not complete within 20 seconds.");
+        if (failure is not null)
+        {
+            throw new AggregateException(
+                "Settings wheel integration test failed.",
+                failure);
+        }
     }
 
     private static int ParseColumnWidth(string? width)

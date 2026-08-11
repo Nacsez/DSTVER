@@ -46,11 +46,9 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.TabPage appearanceTab;
         private readonly AntdUI.TabPage pathsTab;
         private readonly AntdUI.TabPage exportTab;
-        private readonly AntdUI.TabPage interactionTab;
-        private readonly AntdUI.TabPage workspaceTab;
+        private readonly AntdUI.TabPage optionsTab;
         private readonly FlowLayoutPanel previewLayout;
-        private readonly FlowLayoutPanel interactionLayout;
-        private readonly FlowLayoutPanel workspaceLayout;
+        private readonly FlowLayoutPanel optionsLayout;
         private readonly Panel footerPanel;
         private readonly FlowLayoutPanel footerFlow;
         private readonly Panel previewPanel;
@@ -74,20 +72,23 @@ namespace DSTVER.UI.Forms
         private readonly Label exportMaskDescriptionLabel;
         private readonly AntdUI.Checkbox reverseScrollCheckBox;
         private readonly AntdUI.Checkbox showLineNumbersCheckBox;
-        private readonly AntdUI.Checkbox showStatusHintsCheckBox;
-        private readonly AntdUI.Checkbox compactCommandBarCheckBox;
+        private readonly AntdUI.Checkbox showViewportLegendCheckBox;
         private readonly AntdUI.Checkbox processAllPartsOnImportCheckBox;
-        private readonly AntdUI.Checkbox resetLayoutCheckBox;
         private readonly Label shortcutsLabel;
         private readonly Label preRenderDescriptionLabel;
         private readonly ToolTip settingsToolTip;
         private readonly AntdUI.Button saveButton;
         private readonly AntdUI.Button cancelButton;
+        private readonly SettingsMouseWheelRouter settingsMouseWheelRouter;
+        private bool wheelRouterRegistered;
+        private int wheelDeltaRemainder;
+        private AntdUI.TabPage? wheelRemainderPage;
 
         public SettingsForm(AppSettings settings, string iniPath)
         {
             appSettings = settings;
             iniFilePath = iniPath;
+            settingsMouseWheelRouter = new SettingsMouseWheelRouter(this);
             settingsToolTip = new ToolTip
             {
                 AutoPopDelay = 12000,
@@ -129,13 +130,11 @@ namespace DSTVER.UI.Forms
             appearanceTab = CreateScrollableTabPage("Appearance");
             pathsTab = CreateScrollableTabPage("Paths");
             exportTab = CreateScrollableTabPage("Export");
-            interactionTab = CreateScrollableTabPage("Interaction");
-            workspaceTab = CreateScrollableTabPage("Workspace");
+            optionsTab = CreateScrollableTabPage("Options");
             tabs.Pages.Add(appearanceTab);
             tabs.Pages.Add(pathsTab);
             tabs.Pages.Add(exportTab);
-            tabs.Pages.Add(interactionTab);
-            tabs.Pages.Add(workspaceTab);
+            tabs.Pages.Add(optionsTab);
             rootLayout.Controls.Add(tabs, 0, 0);
 
             footerPanel = new Panel
@@ -309,14 +308,26 @@ namespace DSTVER.UI.Forms
                          stepNamingMaskCombo
                      })
             {
-                // Use AntdUI's list presentation rather than its editable Select
-                // input. Every field below is a finite, clickable dropdown.
                 exportSelect.ReadOnly = false;
-                exportSelect.List = true;
                 exportSelect.ListAutoWidth = true;
                 exportSelect.DropDownArrow = true;
                 exportSelect.ClickSwitchDropdown = true;
                 exportSelect.MaxCount = 12;
+            }
+            // AntdUI Select.List is a non-editable dropdown presentation. Naming
+            // masks intentionally use the inherited Input editor instead: users
+            // can type a custom mask, while AutoText still copies a clicked preset
+            // into the editor. The screenshot format remains a finite list.
+            screenshotFormatCombo.List = true;
+            foreach (AntdUI.Select namingSelect in new[]
+                     {
+                         screenshotNamingMaskCombo,
+                         stlNamingMaskCombo,
+                         stepNamingMaskCombo
+                     })
+            {
+                namingSelect.List = false;
+                namingSelect.AutoText = true;
             }
             exportMaskHelpPanel = new TableLayoutPanel
             {
@@ -342,7 +353,7 @@ namespace DSTVER.UI.Forms
                 AutoSize = true,
                 Margin = Padding.Empty,
                 Text =
-                    "Choose a preset above. Tokens are replaced from the selected NC1 file when the Save dialog opens.\n\n" +
+                    "Enter a naming pattern or choose a preset above. Tokens are replaced from the selected NC1 file when the Save dialog opens.\n\n" +
                     "FILE AND TIME\n" +
                     "{FILENAME} source filename  •  {DATE} yyyyMMdd  •  {TIME} HHmmss\n\n" +
                     "NC1 IDENTITY\n" +
@@ -373,15 +384,17 @@ namespace DSTVER.UI.Forms
             exportLayout.SetColumnSpan(exportMaskHelpPanel, 3);
 
             const string namingMaskToolTip =
-                "Choose a safe filename preset. DSTVER expands file, time, and selected NC1 header tokens when the save dialog opens.";
+                "Enter a custom filename pattern or choose a preset. Include at least one token " +
+                "from the guide; folder separators, line breaks, malformed braces, and unknown " +
+                "tokens are rejected.";
             screenshotFormatCombo.AccessibleName = "Default screenshot file type";
             const string screenshotFormatToolTip =
                 "Sets the PNG, JPEG, or BMP type proposed by the screenshot save dialog.";
             screenshotFormatCombo.AccessibleDescription = screenshotFormatToolTip;
             settingsToolTip.SetToolTip(screenshotFormatCombo, screenshotFormatToolTip);
-            screenshotNamingMaskCombo.AccessibleName = "Screenshot naming preset";
-            stlNamingMaskCombo.AccessibleName = "STL naming preset";
-            stepNamingMaskCombo.AccessibleName = "STEP and STP naming preset";
+            screenshotNamingMaskCombo.AccessibleName = "Screenshot naming pattern";
+            stlNamingMaskCombo.AccessibleName = "STL naming pattern";
+            stepNamingMaskCombo.AccessibleName = "STEP and STP naming pattern";
             foreach (AntdUI.Select namingSelect in new[]
                      {
                          screenshotNamingMaskCombo,
@@ -393,29 +406,29 @@ namespace DSTVER.UI.Forms
                 namingSelect.AccessibleDescription = namingMaskToolTip;
             }
 
-            interactionLayout = CreateOptionsLayout();
-            interactionTab.Controls.Add(interactionLayout);
+            optionsLayout = CreateOptionsLayout();
+            optionsTab.Controls.Add(optionsLayout);
             reverseScrollCheckBox = CreateCheckbox("Reverse scroll wheel for zoom");
             showLineNumbersCheckBox = CreateCheckbox("Show line numbers in DSTV inspector");
-            showStatusHintsCheckBox = CreateCheckbox("Show status hints in status bar");
-            interactionLayout.Controls.Add(reverseScrollCheckBox);
-            interactionLayout.Controls.Add(showLineNumbersCheckBox);
-            interactionLayout.Controls.Add(showStatusHintsCheckBox);
+            showViewportLegendCheckBox = CreateCheckbox("Show legend in viewport");
+            optionsLayout.Controls.Add(reverseScrollCheckBox);
+            optionsLayout.Controls.Add(showLineNumbersCheckBox);
+            optionsLayout.Controls.Add(showViewportLegendCheckBox);
+            const string viewportLegendToolTip =
+                "Shows or hides the upper-left viewport legend containing View, Mode, Overlay, " +
+                "Distance, Selection, and State. This does not change the model, contour overlays, " +
+                "markings, orientation widget, or footer status.";
+            settingsToolTip.SetToolTip(showViewportLegendCheckBox, viewportLegendToolTip);
+            showViewportLegendCheckBox.AccessibleDescription = viewportLegendToolTip;
+
             shortcutsLabel = new Label
             {
                 AutoSize = true,
                 Margin = new Padding(0, 14, 0, 0),
                 Text = "Shortcuts: Ctrl+O Open Files  ·  Ctrl+K Command Search  ·  F12 Screenshot"
             };
-            interactionLayout.Controls.Add(shortcutsLabel);
-
-            workspaceLayout = CreateOptionsLayout();
-            workspaceTab.Controls.Add(workspaceLayout);
-            compactCommandBarCheckBox = CreateCheckbox("Use compact command-bar layout");
             processAllPartsOnImportCheckBox = CreateCheckbox("Pre-render all imported parts");
-            resetLayoutCheckBox = CreateCheckbox("Reset workspace layout on save");
-            workspaceLayout.Controls.Add(compactCommandBarCheckBox);
-            workspaceLayout.Controls.Add(processAllPartsOnImportCheckBox);
+            optionsLayout.Controls.Add(processAllPartsOnImportCheckBox);
             preRenderDescriptionLabel = new Label
             {
                 AutoSize = true,
@@ -424,14 +437,14 @@ namespace DSTVER.UI.Forms
                        "Progress stays visible in the footer, and completed results remain available while the files are loaded."
             };
             preRenderDescriptionLabel.AccessibleName = "Information: Pre-render behavior";
-            workspaceLayout.Controls.Add(preRenderDescriptionLabel);
+            optionsLayout.Controls.Add(preRenderDescriptionLabel);
             const string preRenderToolTip =
                 "Pre-render every part sequentially in the background without changing your selection. " +
                 "The footer reports progress, and completed results remain available while the files are loaded. " +
                 "Memory use grows with the number and complexity of retained processed parts.";
             settingsToolTip.SetToolTip(processAllPartsOnImportCheckBox, preRenderToolTip);
             processAllPartsOnImportCheckBox.AccessibleDescription = preRenderToolTip;
-            workspaceLayout.Controls.Add(resetLayoutCheckBox);
+            optionsLayout.Controls.Add(shortcutsLabel);
 
             LoadCurrentSettingsIntoControls();
             ApplyThemeFromSettings();
@@ -457,6 +470,132 @@ namespace DSTVER.UI.Forms
                 settingsToolTip.Dispose();
                 ThemeManager.ConfigureAntdUi(ThemeManager.GetContext(appSettings));
             };
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (!wheelRouterRegistered)
+            {
+                Application.AddMessageFilter(settingsMouseWheelRouter);
+                wheelRouterRegistered = true;
+            }
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            if (wheelRouterRegistered)
+            {
+                Application.RemoveMessageFilter(settingsMouseWheelRouter);
+                wheelRouterRegistered = false;
+            }
+
+            base.OnHandleDestroyed(e);
+        }
+
+        internal bool RouteSettingsMouseWheel(Control? target, int wheelDelta)
+        {
+            if (!IsSettingsControl(target))
+            {
+                return false;
+            }
+
+            ScrollSelectedSettingsPage(wheelDelta);
+            return true;
+        }
+
+        private bool IsSettingsControl(Control? target)
+        {
+            for (Control? current = target; current is not null; current = current.Parent)
+            {
+                if (ReferenceEquals(current, this))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ScrollSelectedSettingsPage(int wheelDelta)
+        {
+            AntdUI.TabPage? page = tabs.SelectedTab;
+            if (page is null || !page.AutoScroll)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(page, wheelRemainderPage))
+            {
+                wheelRemainderPage = page;
+                wheelDeltaRemainder = 0;
+            }
+
+            int completeWheelDelta = ConsumeCompleteWheelDelta(
+                wheelDelta,
+                ref wheelDeltaRemainder);
+            if (completeWheelDelta == 0)
+            {
+                return;
+            }
+
+            page.PerformLayout();
+            int currentOffset = Math.Max(0, -page.AutoScrollPosition.Y);
+            int contentHeight = Math.Max(
+                page.AutoScrollMinSize.Height,
+                page.DisplayRectangle.Height);
+            int maximumOffset = Math.Max(0, contentHeight - page.ClientSize.Height);
+            int nextOffset = CalculateSettingsScrollOffset(
+                currentOffset,
+                completeWheelDelta,
+                maximumOffset,
+                SystemInformation.MouseWheelScrollLines,
+                Math.Max(1, Font.Height),
+                Math.Max(1, page.ClientSize.Height));
+            if (nextOffset == currentOffset)
+            {
+                return;
+            }
+
+            page.AutoScrollPosition = new Point(
+                Math.Max(0, -page.AutoScrollPosition.X),
+                nextOffset);
+        }
+
+        internal static int ConsumeCompleteWheelDelta(int wheelDelta, ref int remainder)
+        {
+            const int wheelDeltaPerNotch = 120;
+            long combined = (long)remainder + wheelDelta;
+            long completeNotches = combined / wheelDeltaPerNotch;
+            remainder = (int)(combined % wheelDeltaPerNotch);
+            return (int)(completeNotches * wheelDeltaPerNotch);
+        }
+
+        internal static int CalculateSettingsScrollOffset(
+            int currentOffset,
+            int wheelDelta,
+            int maximumOffset,
+            int mouseWheelScrollLines,
+            int lineHeight,
+            int viewportHeight)
+        {
+            int maximum = Math.Max(0, maximumOffset);
+            int current = Math.Clamp(currentOffset, 0, maximum);
+            if (wheelDelta == 0 || maximum == 0 || mouseWheelScrollLines == 0)
+            {
+                return current;
+            }
+
+            long notchCount = Math.Max(
+                1L,
+                (Math.Abs((long)wheelDelta) + 119L) / 120L);
+            long distancePerNotch = mouseWheelScrollLines < 0
+                ? Math.Max(1, viewportHeight)
+                : (long)Math.Max(1, mouseWheelScrollLines) * Math.Max(1, lineHeight);
+            long signedDistance = wheelDelta > 0
+                ? -distancePerNotch * notchCount
+                : distancePerNotch * notchCount;
+            return (int)Math.Clamp((long)current + signedDistance, 0L, maximum);
         }
 
         private void LoadCurrentSettingsIntoControls()
@@ -497,27 +636,25 @@ namespace DSTVER.UI.Forms
                 ScreenshotExportSettings.FormatChoices,
                 appSettings.ScreenshotFormat,
                 fallbackIndex: 0);
-            SelectValue(
+            SelectEditableValue(
                 screenshotNamingMaskCombo,
                 ExportFileNaming.ScreenshotMaskChoices,
                 appSettings.ScreenshotNamingMask,
-                fallbackIndex: 0);
-            SelectValue(
+                ExportFileNaming.DefaultScreenshotMask);
+            SelectEditableValue(
                 stlNamingMaskCombo,
                 ExportFileNaming.ModelMaskChoices,
                 appSettings.StlNamingMask,
-                fallbackIndex: 0);
-            SelectValue(
+                ExportFileNaming.DefaultModelMask);
+            SelectEditableValue(
                 stepNamingMaskCombo,
                 ExportFileNaming.ModelMaskChoices,
                 appSettings.StepNamingMask,
-                fallbackIndex: 0);
+                ExportFileNaming.DefaultModelMask);
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
-            showStatusHintsCheckBox.Checked = appSettings.ShowStatusHints;
-            compactCommandBarCheckBox.Checked = appSettings.UseCompactCommandBar;
+            showViewportLegendCheckBox.Checked = appSettings.ShowViewportLegend;
             processAllPartsOnImportCheckBox.Checked = appSettings.ProcessAllPartsOnImport;
-            resetLayoutCheckBox.Checked = false;
         }
 
         private void SyncAccentAndPreview(bool fromPicker)
@@ -642,7 +779,8 @@ namespace DSTVER.UI.Forms
                     out int orientationWidgetSize)
                         ? OrientationWidgetPresentation.NormalizeSizeLevel(orientationWidgetSize)
                         : OrientationWidgetPresentation.DefaultSizeLevel,
-                ShowFace = showFaceCheckBox.Checked
+                ShowFace = showFaceCheckBox.Checked,
+                ShowViewportLegend = showViewportLegendCheckBox.Checked
             };
         }
 
@@ -687,7 +825,17 @@ namespace DSTVER.UI.Forms
                          stlPathTextBox,
                          stepPathTextBox
                      }) ApplyInputTheme(input, palette, theme.Compact);
-            foreach (AntdUI.Checkbox checkbox in new[] { showFaceCheckBox, reverseScrollCheckBox, showLineNumbersCheckBox, showStatusHintsCheckBox, compactCommandBarCheckBox, processAllPartsOnImportCheckBox, resetLayoutCheckBox }) ApplyCheckboxTheme(checkbox, palette);
+            foreach (AntdUI.Checkbox checkbox in new[]
+                     {
+                         showFaceCheckBox,
+                         reverseScrollCheckBox,
+                         showLineNumbersCheckBox,
+                         showViewportLegendCheckBox,
+                         processAllPartsOnImportCheckBox
+                     })
+            {
+                ApplyCheckboxTheme(checkbox, palette);
+            }
             screenshotExportHeaderLabel.ForeColor = palette.TextPrimary;
             modelExportHeaderLabel.ForeColor = palette.TextPrimary;
             UiStyler.ApplyCardStyle(exportMaskHelpPanel, palette, theme.Compact);
@@ -785,31 +933,26 @@ namespace DSTVER.UI.Forms
                          appearanceTab,
                          pathsTab,
                          exportTab,
-                         interactionTab,
-                         workspaceTab
+                         optionsTab
                      })
             {
                 page.Padding = new Padding(pagePadding);
             }
 
-            interactionLayout.Padding = new Padding(ScaleLogical(theme.Compact ? 2 : 4));
-            workspaceLayout.Padding = new Padding(ScaleLogical(theme.Compact ? 2 : 4));
+            optionsLayout.Padding = new Padding(ScaleLogical(theme.Compact ? 2 : 4));
 
-            int interactionTextWidth = CalculateWrappedContentWidth(
-                GetLivePageWidth(interactionTab),
-                interactionTab.Padding.Horizontal,
-                interactionLayout.Padding.Horizontal,
+            int optionsTextWidth = CalculateWrappedContentWidth(
+                GetLivePageWidth(optionsTab),
+                optionsTab.Padding.Horizontal,
+                optionsLayout.Padding.Horizontal,
                 shortcutsLabel.Margin.Horizontal,
                 SystemInformation.VerticalScrollBarWidth);
-            shortcutsLabel.MaximumSize = new Size(interactionTextWidth, 0);
-
-            int workspaceTextWidth = CalculateWrappedContentWidth(
-                GetLivePageWidth(workspaceTab),
-                workspaceTab.Padding.Horizontal,
-                workspaceLayout.Padding.Horizontal,
-                preRenderDescriptionLabel.Margin.Horizontal,
-                SystemInformation.VerticalScrollBarWidth);
-            preRenderDescriptionLabel.MaximumSize = new Size(workspaceTextWidth, 0);
+            shortcutsLabel.MaximumSize = new Size(optionsTextWidth, 0);
+            preRenderDescriptionLabel.MaximumSize = new Size(
+                Math.Max(
+                    ScaleLogical(180),
+                    optionsTextWidth - preRenderDescriptionLabel.Margin.Horizontal),
+                0);
 
             int exportTextWidth = CalculateWrappedContentWidth(
                 GetLivePageWidth(exportTab),
@@ -869,16 +1012,14 @@ namespace DSTVER.UI.Forms
             appearanceLayout.Height = (int)Math.Ceiling(
                 appearanceLayout.RowStyles.Cast<RowStyle>().Sum(style => style.Height));
 
-            interactionLayout.PerformLayout();
-            workspaceLayout.PerformLayout();
+            optionsLayout.PerformLayout();
             appearanceLayout.PerformLayout();
             pathsLayout.PerformLayout();
             exportLayout.PerformLayout();
             UpdateScrollableExtent(appearanceTab, appearanceLayout);
             UpdateScrollableExtent(pathsTab, pathsLayout);
             UpdateScrollableExtent(exportTab, exportLayout);
-            UpdateScrollableExtent(interactionTab, interactionLayout);
-            UpdateScrollableExtent(workspaceTab, workspaceLayout);
+            UpdateScrollableExtent(optionsTab, optionsLayout);
             UpdateMinimumWindowSize();
         }
 
@@ -1001,8 +1142,7 @@ namespace DSTVER.UI.Forms
                 appearanceTab,
                 pathsTab,
                 exportTab,
-                interactionTab,
-                workspaceTab
+                optionsTab
             ];
             int tabCaptionWidth = pages.Sum(page =>
                 TextRenderer.MeasureText(
@@ -1069,59 +1209,111 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            appSettings.ThemeMode = SelectedText(themeModeCombo, "System");
-            appSettings.AccentColor = accent;
-            appSettings.ViewportBackground = SelectedText(
+            if (!TryReadNamingMasks(
+                    out string screenshotNamingMask,
+                    out string stlNamingMask,
+                    out string stepNamingMask))
+            {
+                return;
+            }
+
+            // Save an isolated candidate. The Settings form never mutates the
+            // owner-visible snapshot: a failed write followed by Cancel must
+            // leave the running workspace exactly as it was before opening.
+            AppSettings candidate = appSettings.CreateSnapshot();
+            candidate.ThemeMode = SelectedText(themeModeCombo, "System");
+            candidate.AccentColor = accent;
+            candidate.ViewportBackground = SelectedText(
                 viewportBackgroundCombo,
                 ViewportBackgroundSettings.Default);
-            appSettings.UiDensity = SelectedText(densityCombo, "Comfortable");
-            appSettings.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : appSettings.FontSize;
-            appSettings.CommandIconDisplay = IconDisplaySettings.TryParse(
+            candidate.UiDensity = SelectedText(densityCombo, "Comfortable");
+            candidate.FontSize = int.TryParse(SelectedText(fontSizeCombo, "10"), out int fontSize) ? fontSize : candidate.FontSize;
+            candidate.CommandIconDisplay = IconDisplaySettings.TryParse(
                 SelectedText(iconDisplayCombo, IconDisplaySettings.DefaultMode.ToString()),
                 out IconDisplayMode iconDisplay)
                 ? iconDisplay
                 : IconDisplaySettings.DefaultMode;
-            appSettings.RenderCubeMode = SelectedText(
+            candidate.RenderCubeMode = SelectedText(
                 orientationWidgetCombo,
                 OrientationWidgetPresentation.ClassicSettingValue);
-            appSettings.OrientationWidgetSize = int.TryParse(
+            candidate.OrientationWidgetSize = int.TryParse(
                 SelectedText(
                     orientationWidgetSizeCombo,
                     OrientationWidgetPresentation.DefaultSizeLevel.ToString()),
                 out int orientationWidgetSize)
                     ? OrientationWidgetPresentation.NormalizeSizeLevel(orientationWidgetSize)
                     : OrientationWidgetPresentation.DefaultSizeLevel;
-            appSettings.ShowFace = showFaceCheckBox.Checked;
-            appSettings.ImportPath = importPathTextBox.Text;
-            appSettings.PartsPath = partsPathTextBox.Text;
-            appSettings.StlPath = stlPathTextBox.Text;
-            appSettings.StepPath = stepPathTextBox.Text;
-            appSettings.ScreenshotFormat = SelectedText(
+            candidate.ShowFace = showFaceCheckBox.Checked;
+            candidate.ImportPath = importPathTextBox.Text;
+            candidate.PartsPath = partsPathTextBox.Text;
+            candidate.StlPath = stlPathTextBox.Text;
+            candidate.StepPath = stepPathTextBox.Text;
+            candidate.ScreenshotFormat = SelectedText(
                 screenshotFormatCombo,
                 ScreenshotExportSettings.DefaultFormat);
-            appSettings.ScreenshotNamingMask = SelectedText(
-                screenshotNamingMaskCombo,
-                ExportFileNaming.DefaultScreenshotMask);
-            appSettings.StlNamingMask = SelectedText(
-                stlNamingMaskCombo,
-                ExportFileNaming.DefaultModelMask);
-            appSettings.StepNamingMask = SelectedText(
-                stepNamingMaskCombo,
-                ExportFileNaming.DefaultModelMask);
-            appSettings.ReverseScrollWheel = reverseScrollCheckBox.Checked;
-            appSettings.ShowLineNumbers = showLineNumbersCheckBox.Checked;
-            appSettings.ShowStatusHints = showStatusHintsCheckBox.Checked;
-            appSettings.UseCompactCommandBar = compactCommandBarCheckBox.Checked;
-            appSettings.ProcessAllPartsOnImport = processAllPartsOnImportCheckBox.Checked;
-            if (resetLayoutCheckBox.Checked) appSettings.LastWorkspaceLayout = string.Empty;
+            candidate.ScreenshotNamingMask = screenshotNamingMask;
+            candidate.StlNamingMask = stlNamingMask;
+            candidate.StepNamingMask = stepNamingMask;
+            candidate.ReverseScrollWheel = reverseScrollCheckBox.Checked;
+            candidate.ShowLineNumbers = showLineNumbersCheckBox.Checked;
+            candidate.ShowViewportLegend = showViewportLegendCheckBox.Checked;
+            candidate.ProcessAllPartsOnImport = processAllPartsOnImportCheckBox.Checked;
 
-            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, iniFilePath);
+            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(candidate, iniFilePath);
             if (!saveResult.Succeeded)
             {
                 string message = string.Join(Environment.NewLine, saveResult.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}"));
                 ThemedDialog.Error(this, "Settings Save Failed", $"Settings were not saved. The previous file was preserved.{Environment.NewLine}{Environment.NewLine}{message}");
                 DialogResult = DialogResult.None;
             }
+        }
+
+        private bool TryReadNamingMasks(
+            out string screenshotNamingMask,
+            out string stlNamingMask,
+            out string stepNamingMask)
+        {
+            string screenshotCandidate = EditableSelectText(screenshotNamingMaskCombo);
+            if (!ExportFileNaming.TryNormalizeScreenshotMask(
+                    screenshotCandidate,
+                    out screenshotNamingMask))
+            {
+                stlNamingMask = string.Empty;
+                stepNamingMask = string.Empty;
+                ShowInvalidNamingMask("Screenshot naming", screenshotNamingMaskCombo);
+                return false;
+            }
+
+            string stlCandidate = EditableSelectText(stlNamingMaskCombo);
+            if (!ExportFileNaming.TryNormalizeModelMask(stlCandidate, out stlNamingMask))
+            {
+                stepNamingMask = string.Empty;
+                ShowInvalidNamingMask("STL naming", stlNamingMaskCombo);
+                return false;
+            }
+
+            string stepCandidate = EditableSelectText(stepNamingMaskCombo);
+            if (!ExportFileNaming.TryNormalizeModelMask(stepCandidate, out stepNamingMask))
+            {
+                ShowInvalidNamingMask("STEP / STP naming", stepNamingMaskCombo);
+                return false;
+            }
+
+            return true;
+        }
+
+        private void ShowInvalidNamingMask(string fieldName, AntdUI.Select field)
+        {
+            tabs.SelectedTab = exportTab;
+            field.Focus();
+            field.SelectAll();
+            ThemedDialog.Warning(
+                this,
+                "Invalid Export Naming",
+                $"{fieldName} is not valid. Use at least one token from the guide; " +
+                "folder separators, line breaks, unknown tokens, malformed braces, and masks over " +
+                $"{ExportFileNaming.MaximumMaskLength} characters are not supported.");
+            DialogResult = DialogResult.None;
         }
 
         private static TableLayoutPanel CreateFormLayout(int rowCount, bool fillLastRow = true)
@@ -1160,7 +1352,16 @@ namespace DSTVER.UI.Forms
 
         private static AntdUI.Select CreateSelect(IEnumerable<string> items)
         {
-            var select = new AntdUI.Select { Dock = DockStyle.Fill, Margin = new Padding(4), Radius = 6 };
+            var select = new AntdUI.Select
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(4),
+                Radius = 6,
+                // AntdUI 2.4.3 changes selection in Select.OnMouseWheel when
+                // this is enabled. Settings owns wheel navigation at the page
+                // level, so hovering or focusing a field never mutates it.
+                WheelModifyEnabled = false
+            };
             foreach (string item in items) select.Items.Add(item);
             return select;
         }
@@ -1228,8 +1429,40 @@ namespace DSTVER.UI.Forms
             select.SelectedIndex = selected >= 0 ? selected : Math.Clamp(fallbackIndex, 0, options.Count - 1);
         }
 
+        private static void SelectEditableValue(
+            AntdUI.Select select,
+            IReadOnlyList<string> presets,
+            string? value,
+            string fallback)
+        {
+            string candidate = string.IsNullOrWhiteSpace(value)
+                ? fallback
+                : value.Trim();
+            int selected = -1;
+            for (int index = 0; index < presets.Count; index++)
+            {
+                if (string.Equals(presets[index], candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    selected = index;
+                    break;
+                }
+            }
+
+            if (selected >= 0)
+            {
+                select.SelectedIndex = selected;
+                return;
+            }
+
+            select.SelectedIndex = -1;
+            select.Text = candidate;
+        }
+
         private static string SelectedText(AntdUI.Select select, string fallback) =>
             select.SelectedValue?.ToString() ?? select.Text ?? fallback;
+
+        internal static string EditableSelectText(AntdUI.Select select) =>
+            select.Text?.Trim() ?? string.Empty;
 
         private static void ApplyInputTheme(AntdUI.Input input, ThemePalette palette, bool compact)
         {
@@ -1259,6 +1492,45 @@ namespace DSTVER.UI.Forms
             button.ForeActive = palette.TextPrimary;
             button.BorderWidth = 1f;
             button.DefaultBorderColor = palette.Border;
+        }
+
+        private sealed class SettingsMouseWheelRouter : IMessageFilter
+        {
+            private const int WmMouseWheel = 0x020A;
+            private readonly SettingsForm owner;
+
+            internal SettingsMouseWheelRouter(SettingsForm owner)
+            {
+                this.owner = owner;
+            }
+
+            public bool PreFilterMessage(ref Message message)
+            {
+                if (message.Msg != WmMouseWheel || owner.IsDisposed)
+                {
+                    return false;
+                }
+
+                int wheelDelta = unchecked((short)(message.WParam.ToInt64() >> 16));
+                Control? target = Control.FromHandle(message.HWnd);
+                if (owner.RouteSettingsMouseWheel(target, wheelDelta))
+                {
+                    return true;
+                }
+
+                // AntdUI dropdowns use a separate popup HWND that can extend
+                // outside the form. While Settings owns focus, route that popup
+                // wheel input to the selected page regardless of popup bounds.
+                // Native dialogs take focus away and therefore retain their own
+                // normal wheel behavior.
+                if (owner.Visible &&
+                    (owner.ContainsFocus || ReferenceEquals(Form.ActiveForm, owner)))
+                {
+                    return owner.RouteSettingsMouseWheel(owner, wheelDelta);
+                }
+
+                return false;
+            }
         }
     }
 }

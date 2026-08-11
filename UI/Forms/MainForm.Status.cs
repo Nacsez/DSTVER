@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Rendering.Camera;
 using DSTVER.Core.Status;
@@ -33,7 +34,8 @@ namespace DSTVER.UI.Forms
 
         private void SetStatus(string message, bool hint = false)
         {
-            if (hint && !appSettings.ShowStatusHints) return;
+            Debug.WriteLine(
+                $"[DSTVER-STATUS] Kind={(hint ? "Hint" : "Status")}; Message={message}");
             statusBar.Message = message;
         }
 

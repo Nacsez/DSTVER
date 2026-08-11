@@ -31,6 +31,7 @@ namespace DSTVER.Infrastructure.Settings
         public IconDisplayMode CommandIconDisplay { get; set; } = IconDisplaySettings.DefaultMode;
         public bool ShowLineNumbers { get; set; } = true;
         public bool ShowStatusHints { get; set; } = true;
+        public bool ShowViewportLegend { get; set; } = true;
         public string LastWorkspaceLayout { get; set; } = string.Empty;
         public bool UseCompactCommandBar { get; set; } = false;
         public int FeatureArcSegments { get; set; } = 24;
@@ -43,5 +44,12 @@ namespace DSTVER.Infrastructure.Settings
         public bool ShowFace { get; set; } = false;
 
         public int FontSize { get; set; } = DefaultFontSize;
+
+        /// <summary>
+        /// Creates an isolated settings snapshot. Every property is either a value type or an
+        /// immutable string, so a memberwise copy is sufficient and automatically includes new
+        /// scalar settings added to this property bag.
+        /// </summary>
+        public AppSettings CreateSnapshot() => (AppSettings)MemberwiseClone();
     }
 }

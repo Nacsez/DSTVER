@@ -79,13 +79,16 @@ public sealed class HelpExportContentTests
         Assert.Contains("while preserving the camera", commands, StringComparison.Ordinal);
         Assert.Contains("controls contour and feature highlights only", commands, StringComparison.Ordinal);
         Assert.Contains("independent from all four surface modes", commands, StringComparison.Ordinal);
-        Assert.Contains("default file type and safe naming preset", commands, StringComparison.Ordinal);
+        Assert.Contains("default file type and editable safe naming mask", commands, StringComparison.Ordinal);
         Assert.DoesNotContain("default size and safe naming preset", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compact Bar", commands, StringComparison.Ordinal);
 
         string settings = File.ReadAllText(Path.Combine(HelpDirectory, "settings-and-workspace.html"));
         Assert.Contains("representative presets include", settings, StringComparison.Ordinal);
         Assert.Contains("Additional presets use individual NC1 header fields", settings, StringComparison.Ordinal);
         Assert.Contains("same complete set of model-name presets", settings, StringComparison.Ordinal);
+        Assert.Contains("CompanyName_{FILENAME}_{DATE}", settings, StringComparison.Ordinal);
+        Assert.Contains("click in the field and type your own", settings, StringComparison.Ordinal);
         Assert.Contains("A mask or a manual edit in the Save dialog cannot remove", settings, StringComparison.Ordinal);
         Assert.Contains("asks before replacing it", settings, StringComparison.Ordinal);
 

@@ -216,8 +216,7 @@ namespace DSTVER.UI.Forms
             RightPaneWidth = GetPersistedRightPaneWidth(),
             InspectorTabIndex = inspectorTabControl.SelectedIndex,
             LeftPaneCollapsed = IsLeftWorkspacePaneCollapsed(),
-            RightPaneCollapsed = IsRightInspectorPaneCollapsed(),
-            CompactCommandBar = appSettings.UseCompactCommandBar
+            RightPaneCollapsed = IsRightInspectorPaneCollapsed()
         };
 
         private void ApplyWorkspaceLayout()
@@ -372,6 +371,7 @@ namespace DSTVER.UI.Forms
             float sectionLabelSize = Math.Max(8f, font.SizeInPoints - 1f);
             projectLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
             UpdateViewportHudLayout();
+            ApplyViewportLegendVisibility();
 
             if (glInitialized)
             {
@@ -381,6 +381,20 @@ namespace DSTVER.UI.Forms
             }
 
             RefreshCommandStates();
+        }
+
+        /// <summary>
+        /// Applies the independent viewport-legend preference. This deliberately changes
+        /// only the WinForms HUD card; the OpenGL scene, contour overlay, markings,
+        /// orientation widget, and application footer have separate presentation paths.
+        /// </summary>
+        private void ApplyViewportLegendVisibility()
+        {
+            viewportHudPanel.Visible = appSettings.ShowViewportLegend;
+            Debug.WriteLine(
+                "[DSTVER-VIEWPORT-LEGEND] " +
+                $"Visible={appSettings.ShowViewportLegend}; " +
+                "Scope=HudPanelOnly");
         }
 
         private static void ApplyTreeTheme(AntdUI.Tree tree, ThemePalette palette, bool compact)

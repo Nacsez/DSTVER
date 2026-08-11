@@ -3,7 +3,7 @@
 Last updated: 2026-08-10
 
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
-density, font size, command-bar compact setting, window state, and screenshot path for each run. A blank result is not a
+density, font size, window state, and screenshot path for each run. A blank result is not a
 pass. Do not treat this checklist as completed until evidence has been captured from the built
 application.
 
@@ -51,14 +51,23 @@ At minimum, default, and maximized states supported by each surface verify:
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
 - Settings keeps its sizable native frame and normal resize grip. Exercise edge/corner resizing
-  and Windows snap, then constrain the window and confirm every Appearance, Paths, Export,
-  Interaction, and Workspace control remains reachable by scrolling. Preview updates immediately,
-  Cancel leaves the owner unchanged, and Save applies all choices;
+  and Windows snap, then constrain the window and confirm every Appearance, Paths, Export, and
+  Options control remains reachable by scrolling. Wheel over the tab background, a checkbox,
+  each editable naming field, and each finite selector; only the current page may scroll and no
+  hovered selector value may change. Open a dropdown near the lower form edge and repeat over
+  the portion extending outside the client area; precision touchpad input must accumulate
+  smoothly rather than jumping one full notch per partial packet. Preview updates immediately,
+  Cancel leaves the owner unchanged, and Save applies all choices. Simulate a failed settings
+  write and confirm it leaves the live workspace and previous settings file unchanged;
 - Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
   apply independently of the readable System/Light/Dark application chrome;
 - the information glyph before the **Pre-render all imported parts** explanation remains visible,
   and its tooltip and accessible description explain sequential background work, faster later
   selection, longer imports, and session-cache use;
+- Options contains reverse viewport zoom, optional DSTV line numbers, pre-rendering, and
+  **Show legend in viewport** only. The former compact-command, status-hint, and reset-layout
+  controls remain absent. Turn the legend off/on and confirm only the upper-left viewport card
+  changes; geometry, contour overlays, markings, orientation widget, and footer remain visible;
 - viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
   Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
   and geometry/text markings remain visible in every combination; every ribbon button's complete
@@ -136,15 +145,19 @@ Export, resize and snap the window, and verify all controls and the token explan
 reachable by scrolling at the minimum practical size. Save, restart, and confirm persistence for:
 
 - PNG, JPEG, and BMP as the default screenshot type;
-- every finite screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`,
-  `{TIME}`, and representative NC1 header fields.
+- every screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`, `{TIME}`,
+  and representative NC1 header fields, plus custom masks such as
+  `CompanyName_{FILENAME}_{DATE}` and `{PIECE}_REV-A`.
 
-Confirm the type and naming controls open as finite dropdown lists and support mouse and keyboard
-selection. Capture screenshots in all three formats and verify the saved pixel dimensions match
-the current viewport. Confirm `{DATE}` and `{TIME}` use `yyyyMMdd` and `HHmmss`, all populated NC1
-header tokens expand from the selected part, blank header values become `NA`, generated names
-remain basenames, and model masks cannot remove the `validated-beta` STL or `faceted-beta` STEP
-suffix and extension.
+Confirm the file-type control opens as a finite dropdown, while all three naming controls offer
+presets and accept keyboard-edited prefix/suffix text. After selecting a preset, edit it, save,
+restart, and verify the exact custom mask survives rather than the old selected preset. Invalid
+empty, literal-only, over-180-character, path, malformed-brace, and unknown-token values must
+keep Settings open with field-specific guidance. Capture screenshots in all three formats and
+verify the saved pixel dimensions match the current viewport. Confirm `{DATE}` and `{TIME}` use
+`yyyyMMdd` and `HHmmss`, all populated NC1 header tokens expand from the selected part, blank
+header values become `NA`, generated names remain basenames, and model masks cannot remove the
+`validated-beta` STL or `faceted-beta` STEP suffix and extension.
 
 ## Render-mode, contour, marking, and Help regression spot checks
 
