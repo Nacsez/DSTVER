@@ -15,6 +15,11 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
   `65d483b8f1d655852e8eff20b6dd6852ddfe2af8` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
+- The current workspace-redesign source candidate is commit
+  `3bceff50a8cf61e67bdda2cb86d0d9e240de40d8` on
+  `agent/workspace-panel-redesign`. It is based on the reviewed integration and adds the
+  full-height Workspace Parts surface, persistent true-hide L/R panels, and shared ribbon/context
+  face navigation without changing processing, rendering, or export ownership.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -23,14 +28,15 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
 
 ## Latest verified source candidate
 
-The reviewed integration passed the connected canonical Release pipeline with the .NET 8.0.422
-SDK, locked restore, NuGet vulnerability audit, zero-warning build, 763/763 tests, a five-second
-application startup, and verified process cleanup. The combined export, Help, viewport, camera,
-orientation-widget, responsive-layout, and Settings focus passed 220/220 before the full gate.
+The workspace-redesign candidate passed the connected canonical Release pipeline with the .NET
+8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, 784/784 tests, a
+five-second application startup, and verified process cleanup. Its combined workspace, Faces,
+command-bar, responsive-layout, Settings, Help, and documentation focus passed 188/188 before the
+full gate; an independent final review found no remaining code or documentation blocker.
 
 Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
 manual checks are recorded in
-[`validation/2026-08-11-viewport-export-integration-validation.md`](validation/2026-08-11-viewport-export-integration-validation.md).
+[`validation/2026-08-11-workspace-panel-face-navigation-validation.md`](validation/2026-08-11-workspace-panel-face-navigation-validation.md).
 No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
@@ -48,6 +54,13 @@ No installer or publication artifact was produced from this candidate.
 - The viewport context menu supplies session-only Remove, six canonical face commands, and Reset
   View. Right drags pan consistently across the render surface and HUD/overlay controls, and cube
   clicks promote smoothly to orbit once the DPI-aware movement threshold is crossed.
+- Workspace Parts now uses the full left-pane height; the timestamp-only Import Queue is gone.
+  Checked L/R utilities immediately before Help fully hide or restore Workspace Parts and the
+  two-tab Header Info/DSTV inspector, including persisted visibility and last useful expanded
+  widths. The inspector no longer duplicates command-bar export actions.
+- The command-bar Faces dropdown sits between Reset View and Render Mode. It and the viewport
+  right-click Faces menu dispatch the same Top, Bottom, Left, Right, Front, and Back commands, so
+  target/zoom preservation and camera behavior have one implementation.
 - Settings includes persisted PNG/JPEG/BMP screenshot defaults and finite screenshot/STL/STEP
   naming presets using source, date/time, and NC1 header fields. It retains a normal resizable
   frame and scrollable tabs across supported font, density, and DPI transitions.
@@ -77,6 +90,10 @@ these changes as a package. Neither package is a publication release candidate u
 - Exercise the new orientation-widget sizes, nearest-face HUD, viewport context menu, overlay
   right-drag, cube click/orbit threshold, Settings resize/snap, and 18 pt to 8 pt transition on
   the target DPI/font/density/theme matrix.
+- Exercise all four L/R visibility combinations, drag/hide/restore both widths, restart while
+  each panel is hidden, and confirm selection, retained geometry, background progress, camera,
+  responsive command placement, and ribbon export commands remain unchanged. Compare all six
+  ribbon Faces choices with their viewport right-click equivalents.
 - Save real PNG, JPEG, and BMP screenshots; verify their encoders, signatures, dimensions,
   persisted defaults, token expansion, suffix enforcement, and replacement-confirmation flow.
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
