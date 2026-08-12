@@ -16,7 +16,7 @@ still passes before integration.
 
 ## Current source baseline
 
-- GitHub `origin/main` was fetched and fast-forwarded to
+- Before this consolidation is published, the fetched `origin/main` baseline is
   `8c522a80f288f5052f0044a2fd92e86c7fc68314` on 2026-08-11. That history includes the
   non-plate through-hole recovery through merge commit
   `3792d29c3b4f52c31983ffa55fe6f63f43e20963`.
@@ -24,15 +24,12 @@ still passes before integration.
   `65d483b8f1d655852e8eff20b6dd6852ddfe2af8` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current verified Workspace Parts selection/display-issue source candidate is commit
-  `41c8f8e47205508058454e5eb6c5058143706907` on
+- The current verified beta.7 source candidate is commit
+  `e55688fb028b68c39d165493a49af6a041090548` on
   `agent/ui-polish-english-dstv-icons`. It retains every preceding rendering, geometry, inspector,
-  Settings, Help, and panel-control fix while adding compact evidence-backed row status,
-  display-independent Ctrl/Shift action groups, shared ribbon/context batch commands, responsive
-  issue/modal presentation, a measured Faces caret, active-ledger removal, immutable
-  provenance/cancellation hardening for single and group preview exports, full native mouse-up
-  group preservation, and a quiet final-presentation issue projection that leaves technical
-  export evidence intact.
+  Settings, Help, panel-control, Workspace Parts selection, issue-projection, export, and
+  cancellation fix. It also establishes the explicit stabilization baseline and synchronizes all
+  live packaging entry points to `0.1.0-beta.7`.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -41,17 +38,18 @@ still passes before integration.
 
 ## Latest verified source candidate
 
-The Workspace Parts selection/display-issue candidate passed the connected canonical Release
+The beta.7 stabilization candidate passed the connected canonical Release
 pipeline with the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build,
-**901/901** tests, a five-second application startup, and verified process cleanup. Its final
-selection/display-projection/overlay-ledger/export/Help/documentation focus passed **146/146**
-before the full gate. An independent review and re-review found and then confirmed the correction
-of broad non-visual warnings, overlay-versus-solid accounting, and lifecycle wording seams.
+**902/902** tests, a five-second application startup, and verified process cleanup. The final
+guidance and release-configuration focus passed **12/12**; the preceding Workspace Parts focus
+passed **146/146** before its full gate. Independent review found no blocking issue in the
+stabilization/version patch.
 
-Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
-manual checks are recorded in
+Exact source identity, commands, run directories, summary hashes, package hashes, and open manual
+checks are recorded in
+[`validation/2026-08-11-beta7-stabilization-installer-validation.md`](validation/2026-08-11-beta7-stabilization-installer-validation.md).
+The detailed Workspace Parts review remains in
 [`validation/2026-08-11-workspace-selection-display-issue-refinement-validation.md`](validation/2026-08-11-workspace-selection-display-issue-refinement-validation.md).
-No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
 
@@ -112,16 +110,16 @@ No installer or publication artifact was produced from this candidate.
 
 ## Latest verified installer
 
-The most recently verified installer remains the beta.6 development/test package built from the
-earlier beta.6 source state. It passed a clean warning-as-error Release build, 665/665 local tests,
-source and published startup smokes, payload/legal/hash validation, and a disposable Inno
-install/start/uninstall smoke. Its exact evidence is in
-[`validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md`](validation/2026-08-05-beta6-remote-reconciliation-installer-validation.md).
+The latest verified installer is the self-contained/offline beta.7 development/test package built
+from clean commit `e55688fb028b68c39d165493a49af6a041090548`. The complete Release gate passed
+**902/902** tests; the package pipeline passed **819/819** redistributable tests, published-layout,
+legal, icon, Help, and hash validation, published startup, and disposable Inno
+install/start/uninstall cleanup. The installer is 52,310,226 bytes with SHA-256
+`9a6793b455efffe1b8d775a37e36ff1bcc49e01451d084991c43dcdf98d13e2d`.
 
-That package remains useful for the current testing program, but it does not contain the
-2026-08-11 source integration. A new installer must be built and smoke-tested before distributing
-these changes as a package. Neither package is a publication release candidate under
-[`../RELEASE_POLICY.md`](../RELEASE_POLICY.md).
+Its exact evidence is in
+[`validation/2026-08-11-beta7-stabilization-installer-validation.md`](validation/2026-08-11-beta7-stabilization-installer-validation.md).
+It is not a signed publication release candidate under [`../RELEASE_POLICY.md`](../RELEASE_POLICY.md).
 
 ## Open gates
 
@@ -154,8 +152,8 @@ these changes as a package. Neither package is a publication release candidate u
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
   OpenGL drivers. The automated mesh/overlay tests remain authoritative for code-level geometry,
   but no framebuffer golden-image harness exists.
-- Build and run the self-contained installer pipeline for the exact source chosen for the next
-  test package; repeat payload, legal, hash, install/start/uninstall, and offline-machine checks.
+- Install beta.7 on a separate offline target computer and repeat launch, OpenGL-driver behavior,
+  file-association, upgrade/repair, and uninstall checks outside the build machine.
 - Continue independent STL/STEP consumer checks after any geometry, topology, serializer, or
   exchange-metadata change.
 - Repeat connected dependency auditing and all publication-policy gates against the exact source
