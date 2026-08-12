@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Rendering.Camera;
 using DSTVER.Core.Status;
 
@@ -80,9 +81,32 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            if (currentCanonicalResult is not null)
+            currentDocumentStatus = EvaluateRetainedDocumentStatus(
+                snapshot,
+                loadedPart,
+                currentGeometryResult,
+                currentCanonicalResult);
+            documentProcessingStateOverride = null;
+            ApplyDocumentStatusPresentation();
+        }
+
+        /// <summary>
+        /// Evaluates document status from one retained, immutable processing result.
+        /// The displayed-part and action-group export routes share this evaluator so
+        /// selecting additional rows cannot weaken the preview-export safety gate.
+        /// </summary>
+        private DocumentStatusResult EvaluateRetainedDocumentStatus(
+            SourceSnapshot snapshot,
+            DstvPartModel part,
+            GeometryBuildResult? geometry,
+            CanonicalSolidBuildResult? canonicalResult)
+        {
+            ArgumentNullException.ThrowIfNull(snapshot);
+            ArgumentNullException.ThrowIfNull(part);
+
+            if (canonicalResult is not null)
             {
-                PartLifecycleStatus canonicalLifecycle = currentCanonicalResult.LifecycleStatus;
+                PartLifecycleStatus canonicalLifecycle = canonicalResult.LifecycleStatus;
                 ExportEligibility consumerEligibility = canonicalLifecycle.ExportEligibility.IsEligible
                     ? ExportEligibility.Blocked(
                         new ExportBlockReason(
@@ -92,49 +116,45 @@ namespace DSTVER.UI.Forms
                             "DSTV-STL-FEATURE-DIMENSIONS-PENDING",
                             "Independent per-feature STL dimension validation is not implemented."))
                     : canonicalLifecycle.ExportEligibility;
-                bool isCanonicalDisplay = currentCanonicalResult.IsExactValidated &&
-                                          currentGeometryResult?.Fidelity == GeometryFidelity.ExactValidated;
+                bool isCanonicalDisplay = canonicalResult.IsExactValidated &&
+                                          geometry?.Fidelity == GeometryFidelity.ExactValidated;
                 GeometryFidelity presentedFidelity = isCanonicalDisplay
                     ? canonicalLifecycle.GeometryFidelity
-                    : currentGeometryResult?.Fidelity ?? canonicalLifecycle.GeometryFidelity;
+                    : geometry?.Fidelity ?? canonicalLifecycle.GeometryFidelity;
                 var lifecycle = new PartLifecycleStatus(
                     canonicalLifecycle.SourceSha256,
                     canonicalLifecycle.SemanticCompleteness,
                     presentedFidelity,
                     consumerEligibility);
-                DocumentValidationEvidence validation = !isCanonicalDisplay || currentCanonicalResult.Validation is null
+                DocumentValidationEvidence validation = !isCanonicalDisplay || canonicalResult.Validation is null
                     ? DocumentValidationEvidence.NotPerformed()
-                    : DocumentValidationEvidence.FromTopologyReport(currentCanonicalResult.Validation);
-                currentDocumentStatus = documentStatusEvaluator.Evaluate(
+                    : DocumentValidationEvidence.FromTopologyReport(canonicalResult.Validation);
+                return documentStatusEvaluator.Evaluate(
                     snapshot,
                     lifecycle,
-                    currentCanonicalResult.OperationAccounting,
+                    canonicalResult.OperationAccounting,
                     validation);
             }
-            else
-            {
-                GeometryFidelity fidelity = currentGeometryResult?.Fidelity ?? GeometryFidelity.ApproximatePreview;
-                var lifecycle = new PartLifecycleStatus(
-                    snapshot.Sha256,
-                    loadedPart.SemanticCompleteness,
-                    fidelity,
-                    ExportEligibility.Blocked(new ExportBlockReason(
-                        "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
-                        "A validated canonical export snapshot is not connected to this document.")));
 
-                IEnumerable<OperationAccountingRecord> accounting =
-                    currentGeometryResult is { OperationAccounting.IsEmpty: false }
-                        ? currentGeometryResult.OperationAccounting
-                        : loadedPart.OperationAccounting;
+            GeometryFidelity fidelity = geometry?.Fidelity ?? GeometryFidelity.ApproximatePreview;
+            var fallbackLifecycle = new PartLifecycleStatus(
+                snapshot.Sha256,
+                part.SemanticCompleteness,
+                fidelity,
+                ExportEligibility.Blocked(new ExportBlockReason(
+                    "DSTV-EXPORT-CANONICAL-SNAPSHOT-MISSING",
+                    "A validated canonical export snapshot is not connected to this document.")));
 
-                currentDocumentStatus = documentStatusEvaluator.Evaluate(
-                    snapshot,
-                    lifecycle,
-                    accounting,
-                    DocumentValidationEvidence.NotPerformed());
-            }
-            documentProcessingStateOverride = null;
-            ApplyDocumentStatusPresentation();
+            IEnumerable<OperationAccountingRecord> accounting =
+                geometry is { OperationAccounting.IsEmpty: false }
+                    ? geometry.OperationAccounting
+                    : part.OperationAccounting;
+
+            return documentStatusEvaluator.Evaluate(
+                snapshot,
+                fallbackLifecycle,
+                accounting,
+                DocumentValidationEvidence.NotPerformed());
         }
 
         private void ApplyDocumentStatusPresentation()
@@ -160,11 +180,6 @@ namespace DSTVER.UI.Forms
             };
             statusBar.SetLifecycle(badge, presentationBadge, lifecycleDescription);
             hudStatusLabel.Text = $"State: {badge}";
-
-            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode && selectedNode.Tag is FileNode fileNode)
-            {
-                selectedNode.Text = $"{fileNode.FileName} [{badge}]";
-            }
 
             UpdateHud();
             RefreshCommandStates();

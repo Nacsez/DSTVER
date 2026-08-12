@@ -357,9 +357,22 @@ namespace DSTVER.UI.Forms
                     snapshot.Identity,
                     out completedPayload);
             }
+            IEnumerable<Diagnostic>? retainedFailureDiagnostics = null;
+            if (snapshot.State == KeyedBackgroundWorkState.Failed &&
+                geometryPreviews.TryGetValue(snapshot.Key, out GeometryProcessingPreview? failedPreview))
+            {
+                retainedFailureDiagnostics = failedPreview.ParseResult.Diagnostics
+                    .Concat(failedPreview.Part.Diagnostics)
+                    .Concat(failedPreview.Part.OperationAccounting
+                        .Select(record => record.Diagnostic)
+                        .OfType<Diagnostic>());
+            }
             SetPartNodeState(
                 snapshot.Key,
-                ResolvePartProcessingDisplayState(snapshot.State, completedPayload));
+                ResolvePartProcessingDisplayState(snapshot.State, completedPayload),
+                completedPayload,
+                snapshot.Exception,
+                retainedFailureDiagnostics);
             bool selected = projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
                             ReferenceEquals(selectedFile, snapshot.Key) &&
                             string.Equals(
@@ -433,7 +446,6 @@ namespace DSTVER.UI.Forms
             currentParseResult = preview.ParseResult;
             loadedPart = preview.Part;
             headerizer = preview.Part.Header;
-            hasValidPartData = true;
             requestedGeometryHeaderSignature = preview.HeaderSignature;
             pendingGeometryPreview = new GeometryPreviewUpload(
                 geometryRequestVersion,
@@ -467,7 +479,6 @@ namespace DSTVER.UI.Forms
             currentParseResult = payload.ParseResult;
             loadedPart = payload.Part;
             headerizer = payload.Part.Header;
-            hasValidPartData = true;
             currentGeometryResult = payload.Presentation.Geometry;
             currentCanonicalResult = payload.Presentation.CanonicalResult;
             currentDocumentStatus = null;
@@ -809,12 +820,6 @@ namespace DSTVER.UI.Forms
             {
                 SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
             }
-            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode &&
-                selectedNode.Tag is FileNode fileNode)
-            {
-                selectedNode.Text = $"{fileNode.FileName} [PROCESSING ERROR]";
-            }
-
             WriteGeometryDiagnostic(
                 $"[DSTV-GEOMETRY-BACKGROUND-FAILED] Request={requestVersion}; {exception}");
             RefreshCommandStates();
@@ -888,6 +893,7 @@ namespace DSTVER.UI.Forms
                     payload.CacheKey,
                     payload.Presentation);
             }
+            ForgetWorkspacePartStatus(fileNode);
         }
 
         private void RemoveGeometryPreviewWork(FileNode fileNode, bool cancel)
@@ -927,7 +933,10 @@ namespace DSTVER.UI.Forms
 
         private void SetPartNodeState(
             FileNode fileNode,
-            KeyedBackgroundWorkState state)
+            KeyedBackgroundWorkState state,
+            GeometryWorkPayload? payload = null,
+            Exception? exception = null,
+            IEnumerable<Diagnostic>? retainedDiagnostics = null)
         {
             AntdUI.TreeItem? node = projectTreeView.Items
                 .Cast<AntdUI.TreeItem>()
@@ -937,14 +946,13 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            string label = state switch
-            {
-                KeyedBackgroundWorkState.Queued or KeyedBackgroundWorkState.Running => "PROCESSING",
-                KeyedBackgroundWorkState.Succeeded => "PROCESSED",
-                KeyedBackgroundWorkState.Failed => "PROCESSING ERROR",
-                _ => "NOT PROCESSED"
-            };
-            node.Text = $"{fileNode.FileName} [{label}]";
+            WorkspacePartStatus status = ResolveWorkspacePartStatus(
+                fileNode,
+                state,
+                payload,
+                exception,
+                retainedDiagnostics);
+            SetWorkspacePartStatus(node, fileNode, status);
         }
 
         private static int CalculatePartHeaderSignature(

@@ -29,14 +29,15 @@ At minimum, default, and maximized states supported by each surface verify:
   than replaying the old device-pixel width;
 - Workspace Parts uses the full left-pane height, its empty state remains readable, and file
   drag/drop still works. Confirm no timestamp-only Import Queue surface remains;
-- the compact checked **L** and **R** utilities sit immediately before Help, have complete
+- the compact checked pane-arrow utilities sit immediately before Help, have complete
   accessible names/tooltips, and hide/restore Workspace Parts and the inspector without changing
-  selection, processing, or camera state. At 8–18 pt and 100/150/200% DPI, None retains the L/R
-  caption fallback while Small/Large show centered mirrored panel arrows at their documented
-  text-relative size; the arrows remain present through hover, checked, and disabled states;
+  selection, processing, or camera state. At 8–18 pt and 100/150/200% DPI, centered mirrored
+  arrows remain visible in None/Small/Large; None uses the Small text-relative arrow size and
+  never falls back to L/R captions. The arrows remain present through hover, checked, and
+  disabled states;
 - drag each splitter, hide and restore its panel, and confirm the previous width returns. Close
   while either or both panels are hidden, reopen, restore them, and confirm safe clamped widths;
-  confirm hidden panes leave no residual edge rail and L/R remain their persistent reveal controls;
+  confirm hidden panes leave no residual edge rail and the arrows remain their reveal controls;
 - the inspector contains Header Info and DSTV only. Screenshot, STL, and STEP remain available
   from the command bar, and no redundant inspector Export tab remains;
 - the DSTV tab contains only the responsive source-line table. Its optional line-number column
@@ -45,7 +46,9 @@ At minimum, default, and maximized states supported by each surface verify:
   Undo, Redo, Cut, Copy, Paste, Delete, and Select All must be presented in English;
 - Header, DSTV, Settings, Parts List, Command Search, Help, modal, alert/banner, and
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
-  wraps or remains reachable by scrolling rather than being cut off;
+  wraps or remains reachable by scrolling rather than being cut off. Trigger Clear All, a long
+  export confirmation, and View Blockers; every footer button must contain its full caption at
+  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
@@ -73,6 +76,8 @@ At minimum, default, and maximized states supported by each surface verify:
   and geometry/text markings remain visible in every combination; every ribbon button's complete
   icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
   readable;
+- Faces shows a small measured downward caret in None, Small, and Large modes; it never overlaps
+  the caption or uses the former right-pointing arrow at any supported font/density/DPI;
 - Classic remains the default clickable orientation cube. Directional Arrows displays
   +X/-X/+Y/-Y/+Z/-Z as an opt-in aid, has no invisible cube hit target, and does not follow
   Render Mode. Exercise size levels 1 through 5; level 3 must match the former widget size and
@@ -117,8 +122,12 @@ failure. Verify:
   source/options identity;
 - rapid A/B/C navigation cannot publish an old result into the current viewport and does not
   cancel useful background work for another loaded part;
-- **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
-  and Clear All cancel and release the corresponding retained work.
+- **Reprocess** replaces only the Workspace Parts action group's retained identities/results,
+  while Remove Part and Clear All cancel and release only the corresponding retained work;
+- during an active multi-part pre-render, remove one queued/processing part. The footer total
+  immediately excludes it, unrelated parts continue, and its late cancellation never increments
+  the failure count. Then remove every remaining tracked part through group **Remove Part** and
+  confirm progress hides without a delayed failure summary or footer resurrection.
 
 ## Session removal and viewport context coverage
 
@@ -137,6 +146,32 @@ Load at least three parts, including one with retained processing, and verify:
   whose **Reset View** action matches `Ctrl+R`;
 - each face command changes only orientation while preserving target and zoom; **Reset View**
   restores the fitted home camera.
+
+## Workspace Parts status, group selection, and batch actions
+
+Load at least five parts including one not processed, one processing, two processed, and one
+with a retained blocking diagnostic. Verify:
+
+- rows contain filenames without appended bracketed state labels; the grey outlined square,
+  yellow circle, green square, and orange warning triangle remain crisp and distinguishable in
+  every theme, including High Contrast. Hover and screen-reader text name the same state;
+- right-click the blocked row and open **View Blockers**. Confirm the resizable dialog identifies
+  the file, stable code, stage, source line/context when available, effect, and next step, and
+  that Close never clips. View Blockers is absent for unblocked rows and action groups;
+- click A normally and note the viewport/inspector. Ctrl-click C and E, Shift-click a range, and
+  Ctrl-drag across several rows. The action group changes, but A remains displayed until a normal
+  unmodified click selects another single row;
+- right-click inside the group and confirm it remains intact. Right-click outside it and confirm
+  that one row becomes both the action target and displayed part;
+- focus Workspace Parts and open the same menu with both the keyboard Menu key and Shift+F10;
+  confirm neither gesture changes the displayed part or action group;
+- invoke Remove Part and Reprocess from both ribbon and context menu. Every action target is
+  handled once, unrelated rows remain loaded, source files remain unchanged, and background work
+  never drives selection;
+- select two processed/exportable parts plus one blocked or unprocessed part, then run STL and
+  STEP. One folder is requested, the displayed part never changes, eligible outputs receive
+  non-colliding mandatory beta suffixes, existing files remain untouched, and the warning summary
+  accurately separates completed, skipped, preflight-blocked, and failed items.
 
 ## Export preference coverage
 

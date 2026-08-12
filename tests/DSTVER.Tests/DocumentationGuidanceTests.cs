@@ -271,6 +271,90 @@ public sealed class DocumentationGuidanceTests
     }
 
     [Fact]
+    public void CurrentGuidance_ProtectsWorkspacePartsStatusAndActionSelection()
+    {
+        string agentGuidance = File.ReadAllText(RepoPath("AGENTS.md"));
+        string designContract = File.ReadAllText(RepoPath("documentation/DESIGN_CONTRACT.md"));
+        string teamGuide = File.ReadAllText(RepoPath("documentation/TEAM_DEVELOPMENT_GUIDE.md"));
+        string gettingStarted = File.ReadAllText(RepoPath("Resources/Help/getting-started.html"));
+        string commands = File.ReadAllText(RepoPath("Resources/Help/commands-and-shortcuts.html"));
+        string exporting = File.ReadAllText(RepoPath("Resources/Help/exporting.html"));
+
+        foreach (string guidance in new[] { agentGuidance, designContract, teamGuide })
+        {
+            Assert.Contains("Ctrl-click", guidance, StringComparison.Ordinal);
+            Assert.Contains("Shift-click", guidance, StringComparison.Ordinal);
+            Assert.Contains("Ctrl-drag", guidance, StringComparison.Ordinal);
+            Assert.Contains("View Blockers", guidance, StringComparison.Ordinal);
+        }
+
+        foreach (string symbol in new[]
+                 {
+                     "Grey outlined square",
+                     "Yellow circle",
+                     "Green square",
+                     "Orange warning triangle"
+                 })
+        {
+            Assert.Contains(symbol, gettingStarted, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains("small downward caret", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("one folder", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not change", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("action group", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("action group", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Menu key", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Shift+F10", commands, StringComparison.Ordinal);
+
+        string[] currentHelpPaths = Directory.GetFiles(
+            RepoPath("Resources/Help"),
+            "*.*",
+            SearchOption.TopDirectoryOnly)
+            .Where(path => path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+                           path.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        string currentHelpAndGuidance = string.Join(
+            Environment.NewLine,
+            CurrentNormativeGuidancePaths
+                .Select(path => File.ReadAllText(RepoPath(path)))
+                .Concat(currentHelpPaths.Select(File.ReadAllText)));
+        foreach (string appendedLabel in new[]
+                 {
+                     "[NOT PROCESSED]",
+                     "[PROCESSING]",
+                     "[PROCESSED]",
+                     "[PROCESSING ERROR]",
+                     "[CACHED]"
+                 })
+        {
+            Assert.DoesNotContain(
+                appendedLabel,
+                currentHelpAndGuidance,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.DoesNotContain(
+            "None retains L/R",
+            currentHelpAndGuidance,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "None uses the L caption",
+            currentHelpAndGuidance,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "None uses the R caption",
+            currentHelpAndGuidance,
+            StringComparison.OrdinalIgnoreCase);
+
+        string artistHandoff = File.ReadAllText(RepoPath("documentation/ICON_ARTIST_HANDOFF.md"));
+        Assert.Contains("Faces downward caret", artistHandoff, StringComparison.Ordinal);
+        Assert.Contains("code-native scalable SVG", artistHandoff, StringComparison.Ordinal);
+        Assert.Contains("special case", artistHandoff, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("None, Small, and Large modes all show only the arrow", artistHandoff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CurrentGuidance_IsStrictUtf8WithoutCommonMojibakeMarkers()
     {
         var strictUtf8 = new UTF8Encoding(
@@ -384,7 +468,7 @@ public sealed class DocumentationGuidanceTests
         ];
         foreach (string state in processingStates)
         {
-            Assert.Contains($"\"{state}\"", uiLifecycleSource, StringComparison.Ordinal);
+            Assert.Contains(state, uiLifecycleSource, StringComparison.Ordinal);
             Assert.Contains($"`{state}`", design, StringComparison.Ordinal);
         }
 

@@ -27,6 +27,7 @@ namespace DSTVER.UI.Forms
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             mainFormClosing = true;
+            CancelActivePreviewExport("main form closing");
             importWorkspaceGeneration.Invalidate();
             sourceReloadRequests.InvalidateAll();
             partBatchProgress.Reset();
@@ -404,6 +405,10 @@ namespace DSTVER.UI.Forms
             tree.ForeActive = palette.TextPrimary;
             tree.BackActive = palette.Selection;
             tree.BackHover = palette.Hover;
+            if (tree is ProjectExplorerTree projectExplorer)
+            {
+                projectExplorer.GroupSelectionBackColor = palette.Hover;
+            }
             tree.Radius = compact ? 4 : 6;
             tree.Gap = compact ? 2 : 4;
         }

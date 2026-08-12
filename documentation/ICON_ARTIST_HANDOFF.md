@@ -11,6 +11,12 @@ The complete drop-in set is **33 repository files**: one multi-resolution Window
 runtime command PNGs, and four review-preview PNGs. Editable source files and licensing records
 are additional handoff deliverables, but they are not runtime assets.
 
+Two small UI symbol families are intentionally **not artist assets**. The Faces downward caret is
+a measured text glyph, and the grey/yellow/green/orange Workspace Parts lifecycle symbols are
+code-native scalable SVG strings with accessible text. They must not be added to the 33-file
+delivery, baked into a command PNG, or replaced with fixed-size raster artwork. Redesigning
+either family is a separate UI/accessibility change with its own font/DPI/theme validation.
+
 There is currently **no separate wordmark, splash-screen image, About-page logo, installer
 wizard banner/sidebar, website mark, or favicon consumed by this repository**. `DSTVER` text in
 the application and installer is rendered as text, not loaded from an image. Brand explorations
@@ -115,13 +121,13 @@ Both paths in every row are mandatory. Filenames are the lookup keys used by the
 | Open Files - select one or more NC1 files | `Resources/BrandIcons/light/open-file.png` | `Resources/BrandIcons/dark/open-file.png` |
 | Parts List - browse/import from the parts table | `Resources/BrandIcons/light/parts-list.png` | `Resources/BrandIcons/dark/parts-list.png` |
 | Settings - configure application preferences | `Resources/BrandIcons/light/settings.png` | `Resources/BrandIcons/dark/settings.png` |
-| Remove Part - remove the selected session entry, never delete its source file | `Resources/BrandIcons/light/remove-part.png` | `Resources/BrandIcons/dark/remove-part.png` |
+| Remove Part - remove the targeted session entries, never delete their source files | `Resources/BrandIcons/light/remove-part.png` | `Resources/BrandIcons/dark/remove-part.png` |
 | Clear All - clear all loaded session entries, never delete source files | `Resources/BrandIcons/light/clear-all.png` | `Resources/BrandIcons/dark/clear-all.png` |
 | Reset View - restore the home camera; currently also serves Reprocess | `Resources/BrandIcons/light/reset-view.png` | `Resources/BrandIcons/dark/reset-view.png` |
 | Render Mode - choose surface presentation; currently also serves Faces | `Resources/BrandIcons/light/cycle-render-mode.png` | `Resources/BrandIcons/dark/cycle-render-mode.png` |
 | Overlays - toggle contour inspection, not surface material | `Resources/BrandIcons/light/toggle-overlays.png` | `Resources/BrandIcons/dark/toggle-overlays.png` |
-| Export STL - write the validated-beta STL display model | `Resources/BrandIcons/light/export-stl.png` | `Resources/BrandIcons/dark/export-stl.png` |
-| Export STEP - write the faceted-beta STEP display model | `Resources/BrandIcons/light/export-step.png` | `Resources/BrandIcons/dark/export-step.png` |
+| Export STL - write one or more eligible retained display models as validated-beta STL | `Resources/BrandIcons/light/export-stl.png` | `Resources/BrandIcons/dark/export-stl.png` |
+| Export STEP - write one or more eligible retained display models as faceted-beta STEP | `Resources/BrandIcons/light/export-step.png` | `Resources/BrandIcons/dark/export-step.png` |
 | Screenshot - capture the viewport | `Resources/BrandIcons/light/screenshot.png` | `Resources/BrandIcons/dark/screenshot.png` |
 | Help - open the offline knowledge base | `Resources/BrandIcons/light/help.png` | `Resources/BrandIcons/dark/help.png` |
 | Toggle left Workspace Parts pane - fixed left-pointing panel arrow | `Resources/BrandIcons/light/toggle-left-workspace-pane.png` | `Resources/BrandIcons/dark/toggle-left-workspace-pane.png` |
@@ -136,10 +142,10 @@ A file named `reload-reprocess.png` or `view-faces.png` is **not** a drop-in rep
 not be loaded. Dedicated art for either action is welcome as an optional concept, but adopting it
 requires a separate code, manifest, Help/contract, and regression-test change.
 
-The two pane utilities are a special case: Small and Large modes show only the arrow, while None
-shows the `L`/`R` caption fallback. Their symbols must therefore be understandable without an
-adjacent visible caption. Within each theme, the right icon must be an exact pixel-for-pixel
-horizontal mirror of the left icon.
+The two pane utilities are a special case: None, Small, and Large modes all show only the arrow.
+None deliberately uses the Small text-relative arrow size instead of an `L`/`R` caption fallback.
+Their symbols must therefore be understandable without an adjacent visible caption. Within each
+theme, the right icon must be an exact pixel-for-pixel horizontal mirror of the left icon.
 
 ## Visual and accessibility acceptance
 
@@ -205,7 +211,7 @@ Run the focused automated gate after replacing assets and updating the manifest:
 dotnet test .\tests\DSTVER.Tests\DSTVER.Tests.csproj `
   -c Release `
   --no-restore `
-  --filter "FullyQualifiedName~BrandIconAssetTests|FullyQualifiedName~ModernCommandBarTests|FullyQualifiedName~WorkspacePanelRedesignTests|FullyQualifiedName~DocumentationGuidanceTests"
+  --filter "FullyQualifiedName~BrandIconAssetTests|FullyQualifiedName~ModernCommandBarTests|FullyQualifiedName~WorkspacePanelRedesignTests|FullyQualifiedName~WorkspacePartStatusTests|FullyQualifiedName~CommandBarDropDownAffordanceTests|FullyQualifiedName~ThemedDialogLayoutTests|FullyQualifiedName~DocumentationGuidanceTests"
 ```
 
 Then run the repository's bounded validation before handoff:

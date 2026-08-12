@@ -61,7 +61,8 @@ No installer or publication artifact was produced from this candidate.
 - Workspace Parts now uses the full left-pane height; the timestamp-only Import Queue is gone.
   Checked pane utilities immediately before Help fully hide or restore Workspace Parts and the
   two-tab Header Info/DSTV inspector, including persisted visibility and last useful expanded
-  widths. Small/Large use reviewed mirrored arrows; None retains L/R. The inspector no longer
+  widths. Reviewed mirrored arrows remain visible in None/Small/Large, with None using the Small
+  text-relative size instead of an L/R caption fallback. The inspector no longer
   duplicates command-bar export actions, and DSTV is a full-height source-ordered table without
   the former Search or Line Information surfaces.
 - The command-bar Faces dropdown sits between Reset View and Render Mode. It and the viewport
@@ -102,10 +103,10 @@ these changes as a package. Neither package is a publication release candidate u
 - Exercise the new orientation-widget sizes, nearest-face HUD, viewport context menu, overlay
   right-drag, cube click/orbit threshold, Settings resize/snap, and 18 pt to 8 pt transition on
   the target DPI/font/density/theme matrix.
-- Exercise all four L/R visibility combinations, drag/hide/restore both widths, restart while
+- Exercise all four side-panel visibility combinations, drag/hide/restore both widths, restart while
   each panel is hidden, and confirm selection, retained geometry, background progress, camera,
-  responsive command placement, and ribbon export commands remain unchanged. Repeat L/R in
-  None/Small/Large and confirm the caption/arrow fallback and centered icon state. Compare all
+  responsive command placement, and ribbon export commands remain unchanged. Repeat the pane
+  arrows in None/Small/Large and confirm persistent, centered artwork. Compare all
   six ribbon Faces choices with their viewport right-click equivalents.
 - Right-click representative AntdUI text inputs and visually confirm all context-menu commands
   are English. Exercise the source-only DSTV table and the enlarged Settings default on both a

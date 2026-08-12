@@ -272,6 +272,10 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("screenshot file type")]
     [InlineData("header naming mask")]
     [InlineData("filename mask")]
+    [InlineData("view blockers")]
+    [InlineData("group select")]
+    [InlineData("warning triangle")]
+    [InlineData("batch export")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
@@ -367,8 +371,17 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("themed confirmation", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("repaints the list empty immediately", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Workspace Parts", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("<strong>L</strong> button beside Help", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("<strong>R</strong> button", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Grey outlined square", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Yellow circle", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Green square", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Orange warning triangle", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Ctrl-click", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Shift-click", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Ctrl-drag", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("left-pointing pane arrow beside Help", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("right-pointing pane arrow", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("remain visible even when normal command icons are set to None", gettingStarted, StringComparison.Ordinal);
         Assert.DoesNotContain("Import Queue", gettingStarted, StringComparison.Ordinal);
 
         Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
@@ -394,6 +407,37 @@ public sealed class HelpKnowledgeBaseShellTests
                 "approx",
                 File.ReadAllText(path),
                 StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void WorkspacePartsHelp_SeparatesDisplaySelectionFromBatchActionsAndBlockers()
+    {
+        string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
+        string commands = File.ReadAllText(Path.Combine(HelpDirectory, "commands-and-shortcuts.html"));
+        string exporting = File.ReadAllText(Path.Combine(HelpDirectory, "exporting.html"));
+
+        Assert.Contains("ordinary click changes the one part shown", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("action group", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Right-click inside the current action group", commands, StringComparison.Ordinal);
+        Assert.Contains("Menu key", commands, StringComparison.Ordinal);
+        Assert.Contains("Shift+F10", commands, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", commands, StringComparison.Ordinal);
+        Assert.Contains("only for one targeted row", commands, StringComparison.Ordinal);
+        Assert.Contains("at least one target has retained eligible geometry", commands, StringComparison.Ordinal);
+        Assert.Contains("one folder", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("skipped, blocked, or failed target", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("displayed part does not change", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("arrow remains visible in None, Small, and Large", commands, StringComparison.Ordinal);
+
+        foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
+        {
+            string content = File.ReadAllText(path);
+            Assert.DoesNotMatch(
+                new Regex(
+                    @"\[(?:NOT PROCESSED|PROCESSING|PROCESSED|PROCESSING ERROR|CACHED)\]",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase),
+                content);
         }
     }
 }

@@ -58,12 +58,21 @@ historical evidence rather than a newer specification.
 
 DSTVER uses a modern, Visual Studio-inspired CAD workspace with full-height **Workspace Parts**,
 an OpenGL viewport, and a two-tab Header Info/DSTV inspector. Compact checked panel-arrow
-utilities beside Help hide or restore the side panels without unloading the active part; L/R
-remain available when command icons are disabled, and visibility/useful widths persist. The DSTV
+utilities beside Help hide or restore the side panels without unloading the active part. Those
+two arrows remain visible even when normal command icons are disabled, and visibility/useful
+widths persist. The DSTV
 tab is a full-height ordered source-line table. The command bar keeps primary file, view,
 screenshot, STL, and STEP actions available, while lower-priority actions move into a stable
 **More** menu when space is constrained. The **Remove Part** action in the Workspace Parts and
 viewport context menus removes only the loaded session entry; it never deletes the NC1 source file.
+
+Workspace Parts keeps filenames clean and uses a grey outlined square, yellow circle, green
+square, or orange warning triangle for not processed, processing, processed, or blocked states.
+Hover names the state; a single blocked part exposes source-linked details through **View
+Blockers**. Ctrl-click toggles action targets, Shift-click selects a contiguous range, and
+Ctrl-drag adds targets without changing the part shown in the viewport. Remove, Reprocess, STL,
+and STEP commands operate on that action group; batch exports choose one folder and retain the
+displayed part while each eligible mesh is preflighted and written separately.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
 Comfortable or Compact density, a custom accent, a **Theme**, black, white, gray, or blue

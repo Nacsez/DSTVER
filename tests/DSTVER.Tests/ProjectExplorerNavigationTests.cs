@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Export;
 using DSTVER.UI.Controls;
 using DSTVER.UI.Forms;
 
@@ -70,6 +71,44 @@ public sealed class ProjectExplorerNavigationTests
         processKey.Invoke(tree, modifiedArguments);
         Assert.Same(last, tree.SelectItem);
 
+        host.Hide();
+    });
+
+    [Fact]
+    public void FocusedTreeRaisesKeyboardContextRequestForMenuKeyAndShiftF10() =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(360, 260),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        var part = new AntdUI.TreeItem("Part");
+        tree.Items.Add(part);
+        host.Controls.Add(tree);
+        host.Show();
+        tree.SelectItem = part;
+        tree.Focus();
+        Application.DoEvents();
+
+        int requestCount = 0;
+        tree.KeyboardContextMenuRequested += (_, _) => requestCount++;
+        MethodInfo processKey = Assert.IsAssignableFrom<MethodInfo>(typeof(ProjectExplorerTree).GetMethod(
+            "ProcessCmdKey",
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
+
+        bool appsHandled = Assert.IsType<bool>(processKey.Invoke(
+            tree,
+            [new Message(), Keys.Apps]));
+        bool shiftF10Handled = Assert.IsType<bool>(processKey.Invoke(
+            tree,
+            [new Message(), Keys.Shift | Keys.F10]));
+
+        Assert.True(appsHandled);
+        Assert.True(shiftF10Handled);
+        Assert.Equal(2, requestCount);
         host.Hide();
     });
 
@@ -162,6 +201,116 @@ public sealed class ProjectExplorerNavigationTests
     });
 
     [Fact]
+    public void ModifierSelectionBuildsAnOrderedActionGroupWithoutChangingDisplayItem() =>
+        RunOnStaThread(() =>
+    {
+        using var tree = new ProjectExplorerTree();
+        AntdUI.TreeItem[] items = Enumerable.Range(0, 6)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem item in items)
+        {
+            tree.Items.Add(item);
+        }
+
+        tree.SelectItem = items[1];
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.ApplyModifierSelection(items[4], Keys.Shift, fromDrag: false);
+
+        Assert.Same(items[1], tree.SelectItem);
+        Assert.Equal(items[1..5], tree.ActionSelection);
+        Assert.False(tree.IsDisplaySelectionOnly);
+
+        tree.ApplyModifierSelection(items[0], Keys.Control, fromDrag: false);
+        Assert.Equal(items[0..5], tree.ActionSelection);
+        Assert.Same(items[1], tree.SelectItem);
+
+        tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: false);
+        Assert.Equal(
+            new[] { items[0], items[1], items[3], items[4] },
+            tree.ActionSelection);
+        Assert.Same(items[1], tree.SelectItem);
+
+        // A Ctrl drag only adds rows. Revisiting a row must not toggle it back out.
+        tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: true);
+        tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: true);
+        Assert.Equal(items[0..5], tree.ActionSelection);
+        Assert.Same(items[1], tree.SelectItem);
+    });
+
+    [Fact]
+    public void ContextTargetPreservesExistingGroupOrCollapsesPredictablyToClickedPart() =>
+        RunOnStaThread(() =>
+    {
+        using var tree = new ProjectExplorerTree();
+        AntdUI.TreeItem[] items = Enumerable.Range(0, 5)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem item in items)
+        {
+            tree.Items.Add(item);
+        }
+
+        tree.SelectItem = items[0];
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: false);
+        AntdUI.TreeItem? requested = null;
+        tree.DisplayItemRequested += (_, e) => requested = e.Item;
+
+        Assert.False(tree.SetContextTarget(items[2]));
+        Assert.Equal(new[] { items[0], items[2] }, tree.ActionSelection);
+        Assert.Same(items[0], tree.SelectItem);
+        Assert.Null(requested);
+
+        Assert.True(tree.SetContextTarget(items[4]));
+        Assert.Equal(new[] { items[4] }, tree.ActionSelection);
+        Assert.Same(items[4], tree.SelectItem);
+        Assert.Same(items[4], requested);
+        Assert.True(tree.IsDisplaySelectionOnly);
+    });
+
+    [Fact]
+    public void EmptyActionSetFallsBackToDisplayedPartAsASingleTarget() =>
+        RunOnStaThread(() =>
+    {
+        using var tree = new ProjectExplorerTree();
+        var displayed = new AntdUI.TreeItem("Displayed part");
+        tree.Items.Add(displayed);
+        tree.SelectItem = displayed;
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+
+        tree.ApplyModifierSelection(displayed, Keys.Control, fromDrag: false);
+
+        Assert.Empty(tree.ActionSelection);
+        Assert.Same(displayed, tree.SelectItem);
+        Assert.True(tree.IsDisplaySelectionOnly);
+    });
+
+    [Fact]
+    public void RemovingActionRowsPrunesTheGroupAndKeepsTheDisplayedPartStable() =>
+        RunOnStaThread(() =>
+    {
+        using var tree = new ProjectExplorerTree();
+        AntdUI.TreeItem[] items = Enumerable.Range(0, 4)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem item in items)
+        {
+            tree.Items.Add(item);
+        }
+
+        tree.SelectItem = items[0];
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: false);
+        tree.Items.Remove(items[2]);
+        tree.PruneActionSelection();
+
+        Assert.Equal(new[] { items[0] }, tree.ActionSelection);
+        Assert.Same(items[0], tree.SelectItem);
+        Assert.True(tree.IsDisplaySelectionOnly);
+    });
+
+    [Fact]
     public void ExistingRemovePartCommandMutatesOnlySessionState()
     {
         string source = File.ReadAllText(Path.Combine(
@@ -175,13 +324,173 @@ public sealed class ProjectExplorerNavigationTests
             RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         Assert.True(command.Success);
+        Assert.Contains("GetProjectPartActionItems().ToArray()", command.Value, StringComparison.Ordinal);
+        Assert.Contains("AbandonRemovedPartBatchWork(removedFiles);", command.Value, StringComparison.Ordinal);
+        Assert.Contains("foreach (FileNode removedFile", command.Value, StringComparison.Ordinal);
         Assert.Contains("RemovePartProcessing(removedFile);", command.Value, StringComparison.Ordinal);
-        Assert.Contains("if (projectTreeView.Items.Count == 1)", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.ClearItemsAndInvalidate();", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.Items.Remove(selectedNode);", command.Value, StringComparison.Ordinal);
+        Assert.Contains("projectTreeView.ResetActionSelectionToDisplayedItem();", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Delete", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Move", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("Directory.Delete", command.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WorkspaceContextMenuAndRibbonCommandsShareBatchSelectionRoutes()
+    {
+        string interactions = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "ProjectExplorerInteractions.cs"));
+        string commands = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Commands.cs"));
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+
+        foreach (string label in new[]
+                 {
+                     "Remove Part",
+                     "Reprocess",
+                     "Export STL",
+                     "Export STEP",
+                     "View Blockers"
+                 })
+        {
+            Assert.Contains(label, interactions, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("CanExecute = CanReloadAndReprocessSelected", commands, StringComparison.Ordinal);
+        Assert.Contains("CanExecute = CanPreviewExportSelection", commands, StringComparison.Ordinal);
+        Assert.Contains("GetProjectPartActionItems()", import, StringComparison.Ordinal);
+        Assert.Contains("ReloadAndReprocessPartAsync", import, StringComparison.Ordinal);
+        Assert.Contains("ExecuteBatchPreviewExportRouteAsync", import, StringComparison.Ordinal);
+        Assert.Contains("partProcessingQueue.TryGetCurrentSucceeded", import, StringComparison.Ordinal);
+        Assert.Contains("FolderBrowserDialog", import, StringComparison.Ordinal);
+
+        Match batchExport = Regex.Match(
+            import,
+            "private async Task ExecuteBatchPreviewExportRouteAsync.*?(?=private static IEnumerable<OperationAccountingRecord>)",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(batchExport.Success);
+        Assert.DoesNotContain(
+            "projectTreeView.SelectItem =",
+            batchExport.Value,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PreviewExportsRetainAndRevalidateSourceProvenanceAndCancelOnShutdown()
+    {
+        string import = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Import.cs"));
+        string commands = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Commands.cs"));
+        string status = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Status.cs"));
+        string settings = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Settings.cs"));
+        string designer = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
+        string interactions = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "ProjectExplorerInteractions.cs"));
+
+        Assert.Contains("SourceSnapshot SourceSnapshot", import, StringComparison.Ordinal);
+        Assert.Contains("TryCreatePreviewExportCandidate", import, StringComparison.Ordinal);
+        Assert.Contains("sourceReloadRequests.IsActive(fileNode)", import, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(sourceSnapshot, payloadSnapshot)", import, StringComparison.Ordinal);
+        Assert.Contains("EvaluateRetainedDocumentStatus", import, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(retainedPayload, candidate.Payload)", import, StringComparison.Ordinal);
+        Assert.Contains("candidate.SourceSnapshot.Sha256", import, StringComparison.Ordinal);
+        Assert.DoesNotContain("fileNode.SourceSnapshot!.Sha256", import, StringComparison.Ordinal);
+        Assert.Contains("cancellationToken));", import, StringComparison.Ordinal);
+        Assert.Contains(
+            "(index + 1) / (double)Math.Max(1, candidates.Count)",
+            import,
+            StringComparison.Ordinal);
+
+        Assert.Contains("CanExecute = CanRemoveSelectedParts", commands, StringComparison.Ordinal);
+        Assert.Contains("CanExecute = CanClearAllParts", commands, StringComparison.Ordinal);
+        Assert.Contains("!previewExportInProgress", commands, StringComparison.Ordinal);
+        Assert.Contains(
+            "removeProjectPartMenuItem.Enabled = CanRemoveSelectedParts()",
+            interactions,
+            StringComparison.Ordinal);
+        Assert.Contains("RejectWorkspaceMutationDuringPreviewExport(\"Remove Part\")", import, StringComparison.Ordinal);
+        Assert.Contains("RejectWorkspaceMutationDuringPreviewExport(\"Clear All\")", import, StringComparison.Ordinal);
+        Assert.Contains("RejectWorkspaceMutationDuringPreviewExport(\"Reprocess\")", import, StringComparison.Ordinal);
+
+        Assert.Contains("private DocumentStatusResult EvaluateRetainedDocumentStatus", status, StringComparison.Ordinal);
+        Assert.Contains("CancelActivePreviewExport(\"main form closing\")", settings, StringComparison.Ordinal);
+        Assert.Contains("CancelActivePreviewExport(\"main form disposing\")", designer, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(PreviewExportFormat.StlValidatedBeta, "Part.validated-beta.stl")]
+    [InlineData(PreviewExportFormat.StepFacetedBeta, "Part.faceted-beta.step")]
+    public void BatchExportReservesNonCollidingDisclosureSuffixedDestinations(
+        PreviewExportFormat format,
+        string generatedName)
+    {
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            $"dstver-batch-export-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, generatedName), "existing");
+            MethodInfo reserve = Assert.IsAssignableFrom<MethodInfo>(typeof(MainForm).GetMethod(
+                "ReserveBatchExportDestination",
+                BindingFlags.Static | BindingFlags.NonPublic));
+            var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            string first = Assert.IsType<string>(reserve.Invoke(
+                null,
+                [directory, generatedName, format, reserved]));
+            string second = Assert.IsType<string>(reserve.Invoke(
+                null,
+                [directory, generatedName, format, reserved]));
+
+            Assert.NotEqual(first, second);
+            Assert.False(File.Exists(first));
+            Assert.EndsWith(
+                format == PreviewExportFormat.StepFacetedBeta
+                    ? ".faceted-beta.step"
+                    : ".validated-beta.stl",
+                first,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("_2", first, StringComparison.Ordinal);
+            Assert.Contains("_3", second, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -208,6 +517,8 @@ public sealed class ProjectExplorerNavigationTests
         Assert.True(firstMutationIndex > confirmationIndex);
         Assert.Contains("if (!confirmed)", command.Value, StringComparison.Ordinal);
         Assert.Contains("remain on disk. Nothing is deleted", command.Value, StringComparison.Ordinal);
+        Assert.Contains("partBatchProgress.Reset();", command.Value, StringComparison.Ordinal);
+        Assert.Contains("statusBar.HideProgress();", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.ClearItemsAndInvalidate();", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Delete", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Move", command.Value, StringComparison.Ordinal);

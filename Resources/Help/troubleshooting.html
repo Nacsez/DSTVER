@@ -95,23 +95,23 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Validated STL (Beta) or Faceted STEP (Beta) is disabled.</th>
-                            <td>No selected document has finished processing into a nonempty display mesh, or the row is in PROCESSING ERROR. Stable diagnostics can separately identify unsupported operations, invalid source data, or a later mesh preflight failure. Preflight is the check performed before an export destination is replaced.</td>
-                            <td>Select a usable processed part. Read the stable diagnostics if processing cannot produce a topology-checkable display model.</td>
+                            <td>For a normal displayed-single export, that part has no retained exportable mesh. For an action group, none of the targets has an eligible retained payload. Stable diagnostics can separately identify unsupported operations, invalid source data, or a later mesh preflight failure.</td>
+                            <td>Select one usable processed part, or build an action group containing at least one eligible part. Group export chooses one folder, independently preflights each eligible candidate, and reports every skipped or blocked row without changing the displayed part.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says NOT PROCESSED or PROCESSING.</th>
+                            <th class="kb-row-heading" scope="row">A row has a grey outline or yellow processing circle.</th>
                             <td>Only the final imported row is processed automatically unless Pre-render all imported parts is enabled. PROCESSING means a selected or queued imported row is still building.</td>
                             <td>Select the row to see its prompt nominal preview, or enable Pre-render all imported parts for future batches. The footer shows batch progress and navigation remains available. Use Reprocess if the source changed on disk.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says PROCESSED.</th>
+                            <th class="kb-row-heading" scope="row">A row has a green processed square.</th>
                             <td>Processing completed with usable display geometry. This status does not replace the source-operation, measurement, or export diagnostics.</td>
                             <td>Continue visual inspection and review source-linked feature disclosures before sharing or exporting the model.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says PROCESSING ERROR.</th>
-                            <td>The source could not be parsed or processing could not produce usable geometry.</td>
-                            <td>Read the status message and stable diagnostics for the exact failure before retrying or correcting the source.</td>
+                            <th class="kb-row-heading" scope="row">A row has an orange warning triangle.</th>
+                            <td>DSTVER could not fully interpret the source or reliably construct the detailed result. Nominal or partial geometry may remain visible, but it must not be relied on as evidence that the blocker was resolved.</td>
+                            <td>Target only that row, right-click it, and choose <strong>View Blockers</strong>. Read its stable code, source context, effect, and next step before retrying or correcting the source.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">The model orientation feels wrong while zooming.</th>
@@ -121,7 +121,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">A window reopens off the expected screen layout.</th>
                             <td>Saved monitor geometry no longer matches the current display configuration.</td>
-                            <td>Resize the window or affected pane. Use L or R beside Help to restore a hidden side panel; DSTVER clamps restored geometry to an available screen.</td>
+                            <td>Resize the window or affected pane. Use the left- or right-pointing pane arrow beside Help to restore a hidden side panel; DSTVER clamps restored geometry to an available screen.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Rendered geometry appears incomplete or unexpected.</th>

@@ -11,6 +11,7 @@ namespace DSTVER.UI.Forms
             if (disposing)
             {
                 mainFormClosing = true;
+                CancelActivePreviewExport("main form disposing");
                 importWorkspaceGeneration.Invalidate();
                 sourceReloadRequests.InvalidateAll();
                 partBatchProgress.Reset();

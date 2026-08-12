@@ -29,8 +29,10 @@ not the original 64x64 file boundary, tracks the requested text-relative size. S
 remain unchanged. `reload-reprocess` uses the reviewed `reset-view` refresh artwork as an explicit
 fallback until a dedicated project-owned PNG pair is approved. Normal, hover, disabled, and
 toggled button states retain the same command image; state is communicated through styling.
-For the compact panel utilities, Small/Large use the arrow as the visible symbol while None uses
-the L/R caption fallback. Both presentations retain the full accessible command name and tooltip.
+The compact panel utilities are the deliberate exception to the global None setting: their
+mirrored arrows remain the visible symbols in None/Small/Large, with None using the Small
+text-relative size. They never fall back to visible L/R captions, and retain the full accessible
+command name and tooltip in every mode.
 
 ## Change process
 
