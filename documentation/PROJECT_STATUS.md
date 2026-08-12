@@ -16,20 +16,23 @@ still passes before integration.
 
 ## Current source baseline
 
-- Before this consolidation is published, the fetched `origin/main` baseline is
-  `8c522a80f288f5052f0044a2fd92e86c7fc68314` on 2026-08-11. That history includes the
-  non-plate through-hole recovery through merge commit
-  `3792d29c3b4f52c31983ffa55fe6f63f43e20963`.
+- The beta.7 consolidation was merged to `main` through PR
+  [#15](https://github.com/Nacsez/DSTVER/pull/15) as merge commit
+  `3d7a60c8fae64ff69ac5099de267405e8ab418d0` on 2026-08-11. Its reviewed head
+  `94c3efffe6da6f1d100b27a18484134aaa57eb95` is the merge commit's second parent, and their trees
+  are identical. No history was squashed, rebased, or force-pushed.
 - The conservatively reviewed local integration is commit
   `65d483b8f1d655852e8eff20b6dd6852ddfe2af8` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current verified beta.7 source candidate is commit
+- The beta.7 installer source is clean commit
   `e55688fb028b68c39d165493a49af6a041090548` on
   `agent/ui-polish-english-dstv-icons`. It retains every preceding rendering, geometry, inspector,
   Settings, Help, panel-control, Workspace Parts selection, issue-projection, export, and
   cancellation fix. It also establishes the explicit stabilization baseline and synchronizes all
-  live packaging entry points to `0.1.0-beta.7`.
+  live packaging entry points to `0.1.0-beta.7`. Its later commits record validation evidence and
+  correct only an environment-dependent test assertion; they do not change the application or
+  installer payload.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -44,6 +47,12 @@ pipeline with the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, z
 guidance and release-configuration focus passed **12/12**; the preceding Workspace Parts focus
 passed **146/146** before its full gate. Independent review found no blocking issue in the
 stabilization/version patch.
+
+PR #15 GitHub CI run `31559455078` passed locked restore, warning-as-error Debug and Release
+builds, and **819/819** redistributable tests against reviewed head `94c3efff`. The first CI run
+correctly exposed a test that assumed every display could show the full preferred Settings size;
+the test now preserves the exact `1290 x 1020` logical default while accepting Windows working-area
+clamping and enforcing the responsive minimum.
 
 Exact source identity, commands, run directories, summary hashes, package hashes, and open manual
 checks are recorded in
