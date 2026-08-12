@@ -94,6 +94,15 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- The active contributor direction now treats stale branches, old screenshots, and dated audits as
+  historical evidence rather than a current UI specification. Protected surfaces are refined
+  incrementally against the checked-in design contract and regression suite instead of being
+  replaced wholesale.
+- Workspace Parts action groups now survive native mouse-up, focus, and command-dispatch
+  transitions, so Ctrl/Shift selections remain available to ribbon and context-menu operations.
+  User-facing orange warnings are limited to failures that prevent usable display geometry or
+  source features genuinely absent from the final presentation; detailed diagnostic and export
+  accounting remains available without nagging normal visual-reference workflows.
 - Workspace Parts removal now abandons every selected part's active pre-render ledger entries
   before cancelling its keyed work. Partial removal immediately corrects the footer denominator,
   removing the final tracked part hides progress, and late cancellation cannot become a false

@@ -22,6 +22,20 @@ Dated audits are not the current product specification. Do not restore an old la
 or visual treatment merely because it appears in historical evidence. If the current contract
 and implementation disagree, stop, document the discrepancy, and resolve it explicitly.
 
+## Stabilization notice
+
+Recent regressions came from treating stale branches, older screenshots and audits, and broad UI
+replacements as current direction. Until the maintainer explicitly approves a new redesign, the
+checked-in design contract, current implementation, and passing regression tests are the baseline.
+
+Do not replace MainForm, Settings, Workspace Parts, Parts List, Help, or related UI wholesale.
+Review older or remote work for specific improvements and port only those improvements
+incrementally. Current work is stabilization and fit-and-finish: reproduce the defect, make the
+smallest coherent correction, preserve unrelated behavior and appearance, add focused regression
+coverage, run the applicable UI and full validation gates, and record the evidence. If a requested
+change conflicts with the baseline, document and resolve that decision instead of inferring a
+redesign.
+
 For DSTV/NC1 semantics, follow
 [`documentation/DSTV_SOURCE_POLICY.md`](documentation/DSTV_SOURCE_POLICY.md). The checked-in
 standard PDF is normative; its text extraction is only a search aid.
