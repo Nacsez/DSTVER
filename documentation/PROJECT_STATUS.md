@@ -15,13 +15,13 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
   `65d483b8f1d655852e8eff20b6dd6852ddfe2af8` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current verified Settings/fit-and-finish source candidate is commit
-  `1feb6b423ae40e7921b2bfd8e232967c33d6fb9a` on
-  `agent/ui-polish-english-dstv-icons`. It retains the preceding inspector/localization/panel-icon
-  work and adds editable export naming, the consolidated Options tab, default-on viewport-legend
-  control, safe Settings wheel routing, transactional Settings persistence, retired redundant
-  compact/status behaviors, and the complete icon-artist handoff without changing processing,
-  geometry, rendering, or export ownership.
+- The current verified Workspace Parts/fit-and-finish source candidate is commit
+  `1f0cf341542f0ec0d5609dfa0e76373e8ca4d17d` on
+  `agent/ui-polish-english-dstv-icons`. It retains every preceding rendering, geometry, inspector,
+  Settings, Help, and panel-control fix while adding compact evidence-backed row status,
+  display-independent Ctrl/Shift action groups, shared ribbon/context batch commands, responsive
+  blocker/modal presentation, a measured Faces caret, active-ledger removal, and immutable
+  provenance/cancellation hardening for single and group preview exports.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -30,16 +30,16 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
 
 ## Latest verified source candidate
 
-The Settings/fit-and-finish candidate passed the connected canonical Release pipeline with the
-.NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **829/829**
+The Workspace Parts/fit-and-finish candidate passed the connected canonical Release pipeline with
+the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **888/888**
 tests, a five-second application startup, and verified process cleanup. Its final integrated
-Settings/naming/legend/Help/documentation/asset focus passed **199/199** before the full gate;
-independent runtime and documentation reviews passed 151/151 and 87/87 respectively after their
-findings were corrected, then reported no remaining blocker.
+selection/status/ledger/export/modal/Help/documentation focus passed **166/166** before the full
+gate; the focused export and selection re-review passed 22/22 after its provenance, cancellation,
+and command-state findings were corrected.
 
 Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
 manual checks are recorded in
-[`validation/2026-08-11-settings-options-editable-naming-artist-handoff-validation.md`](validation/2026-08-11-settings-options-editable-naming-artist-handoff-validation.md).
+[`validation/2026-08-11-workspace-parts-action-status-validation.md`](validation/2026-08-11-workspace-parts-action-status-validation.md).
 No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
@@ -67,7 +67,16 @@ No installer or publication artifact was produced from this candidate.
   the former Search or Line Information surfaces.
 - The command-bar Faces dropdown sits between Reset View and Render Mode. It and the viewport
   right-click Faces menu dispatch the same Top, Bottom, Left, Right, Front, and Back commands, so
-  target/zoom preservation and camera behavior have one implementation.
+  target/zoom preservation and camera behavior have one implementation. Its measured small
+  downward caret cannot overlap the caption at supported font/density/icon settings.
+- Workspace Parts filenames no longer carry bracketed lifecycle labels. Text-relative vector
+  glyphs distinguish not processed, processing, processed, and blocked states; one blocked part
+  can open a source-linked View Blockers explanation with effect and remediation.
+- The displayed part is independent from the Ctrl/Shift/Ctrl-drag action group. Remove,
+  Reprocess, STL, and STEP share that group across ribbon and context menu without cycling the
+  viewport; right-click, Menu, and Shift+F10 expose the same commands. Removal corrects active
+  pre-render ledgers, and batch exports revalidate exact retained source/payload provenance before
+  each atomic write.
 - Settings includes persisted PNG/JPEG/BMP screenshot defaults and editable preset-backed
   screenshot/STL/STEP naming masks using custom literals, source, date/time, and NC1 header
   fields. Appearance, Paths, Export, and the consolidated Options tab retain a normal resizable
@@ -115,6 +124,15 @@ these changes as a package. Neither package is a publication release candidate u
   corrections, wheel behavior over closed/open dropdowns with a mouse and precision touchpad,
   default-on viewport-legend persistence/isolation, and a simulated settings-write failure on
   the target DPI/font/density/theme matrix.
+- Exercise every Workspace Parts glyph and a real source-linked blocker; verify Ctrl/Shift/
+  Ctrl-drag groups while scrolling, right-click inside/outside the group, Menu/Shift+F10 access,
+  and single/group Remove, Reprocess, STL, and STEP without viewport selection changes. During
+  pre-rendering remove some and then all tracked rows and confirm footer totals never count or
+  resurrect intentionally cancelled work.
+- At the supported font/density/DPI/theme matrix, confirm the measured Faces caret never overlaps,
+  persistent pane arrows remain centered in None/Small/Large, and Clear All, export, and View
+  Blockers buttons never clip. Batch-export mixed eligible/blocked parts and verify per-item
+  summaries, non-colliding disclosure names, cancellation, and stale-source rejection.
 - Save real PNG, JPEG, and BMP screenshots; verify their encoders, signatures, dimensions,
   persisted defaults, token expansion, suffix enforcement, and replacement-confirmation flow.
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
