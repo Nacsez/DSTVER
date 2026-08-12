@@ -93,6 +93,23 @@ Evidence-file SHA-256 values:
 | Installer-smoke `summary.json` | `a92d169752cb5a1d88153519a9cc8ab958a5113db726a28d6595c5cc160668b6` |
 | `release-manifest.json` | `b5e5c652c3dab36c599df511bfa721f1bbb0e552b5fd2fb4f378c5432809ce2d` |
 
+## Remote publication and CI
+
+The reviewed consolidation was published through PR
+[#15](https://github.com/Nacsez/DSTVER/pull/15), not by replacing remote history. GitHub CI first
+identified an environment-dependent Settings test: Windows correctly clamped the preferred
+`1290 x 1020` client area on the smaller hosted-runner display, while the test incorrectly required
+that preferred size to fit every working area. Commit
+`94c3efffe6da6f1d100b27a18484134aaa57eb95` corrected the test only. It retains the exact preferred
+logical size assertion, permits the platform's working-area clamp, and enforces the calculated
+responsive minimum so an accidentally tiny dialog still fails.
+
+Replacement GitHub CI run `31559455078` passed locked restore, zero-warning Debug and Release
+builds, and **819/819** redistributable tests. PR #15 was then merged normally as
+`3d7a60c8fae64ff69ac5099de267405e8ab418d0`. The reviewed head is that merge commit's second
+parent and has an identical tree; no squash, rebase, or force-push hid the development history.
+The test-only correction does not alter the beta.7 executable or the installer hashes above.
+
 ## Remaining hands-on checks
 
 Automated validation does not replace the documented DPI/font/density/theme matrix, real OpenGL
