@@ -126,6 +126,7 @@
 
             <h2 id="processing-states">Understand the Processing States</h2>
             <p>Processing is the step that turns parsed source data into usable display geometry. It runs in the background so you can select another part, inspect a completed part, or use other controls while work continues.</p>
+            <p>The HUD and footer use document-lifecycle states, including <strong>PROCESSING ERROR</strong> when detailed processing fails. Workspace Parts uses a separate orange <strong>DISPLAY ISSUE</strong> warning when the final viewport presentation is unusable or knowingly misses or duplicates a visible source feature. A part can finish processing yet still show that focused visual warning; routine technical diagnostics do not trigger it.</p>
 
             <div class="kb-table-wrap">
                 <table class="kb-table">
@@ -159,9 +160,9 @@
                         </tr>
                         <tr>
                             <td>Orange warning triangle</td>
-                            <th class="kb-row-heading" scope="row"><strong>PROCESSING ERROR</strong></th>
-                            <td>DSTVER retained a blocker because it could not fully interpret the source or reliably construct the detailed result. A nominal or partial preview may remain visible, but it does not resolve the blocker.</td>
-                            <td>Right-click the one part and choose <strong>View Blockers</strong> before changing the source or trying again.</td>
+                            <th class="kb-row-heading" scope="row"><strong>DISPLAY ISSUE</strong></th>
+                            <td>There is no usable display geometry, or DSTVER knows that a source feature is absent from or duplicated in the final presentation. This is a visual-reference issue; routine reader, processing, and export disclosures do not make a normally displayed part orange.</td>
+                            <td>Right-click the one part and choose <strong>View Blockers</strong> to see the affected source context and the next useful step.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -178,7 +179,7 @@
             <div class="kb-article">
                 <h3>Workspace Parts</h3>
                 <p>Workspace Parts is the session list. It does not modify files on disk. An ordinary click changes the one part shown by the viewer and inspector. Ctrl-click toggles individual action targets, Shift-click selects a contiguous range, and Ctrl-drag adds several rows without changing the displayed part. Once the list has focus, unmodified <span class="kbd">Up</span> and <span class="kbd">Down</span> move the single displayed part. Right-click inside an action group to keep it, or outside the group to target and display that one part.</p>
-                <p>The Workspace Parts context menu provides <strong>Remove Part</strong>, <strong>Reprocess</strong>, <strong>Export STL</strong>, and <strong>Export STEP</strong> for the action group. Open it with a right-click, the keyboard Menu key, or <span class="kbd">Shift+F10</span>. <strong>View Blockers</strong> appears only when one blocked part is targeted. The viewport right-click menu continues to provide its active-part and camera actions.</p>
+                <p>The Workspace Parts context menu provides <strong>Remove Part</strong>, <strong>Reprocess</strong>, <strong>Export STL</strong>, and <strong>Export STEP</strong> for the action group. Open it with a right-click, the keyboard Menu key, or <span class="kbd">Shift+F10</span>. <strong>View Blockers</strong> appears only when one targeted part has a genuine display issue: no usable display geometry, or a source feature known to be absent or duplicated in the final presentation. The viewport right-click menu continues to provide its active-part and camera actions.</p>
             </div>
 
             <div class="kb-article">

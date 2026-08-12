@@ -52,7 +52,7 @@ namespace DSTVER.UI.Forms
             WorkspacePartVisualState.NotProcessed => "Not processed",
             WorkspacePartVisualState.Processing => "Processing",
             WorkspacePartVisualState.Processed => "Processed",
-            WorkspacePartVisualState.BlockingIssue => "Processing error",
+            WorkspacePartVisualState.BlockingIssue => "Display issue",
             _ => "Unknown"
         };
 
@@ -65,8 +65,9 @@ namespace DSTVER.UI.Forms
                     return StateText;
                 }
 
-                string noun = Blockers.Length == 1 ? "blocker" : "blockers";
-                return $"{StateText}: {Blockers.Length} {noun}. Right-click this part and choose View Blockers.";
+                string noun = Blockers.Length == 1 ? "issue" : "issues";
+                return $"{StateText}: {Blockers.Length} display {noun}. " +
+                       "Right-click this part and choose View Blockers for details.";
             }
         }
     }
@@ -77,6 +78,16 @@ namespace DSTVER.UI.Forms
     /// </summary>
     internal static class WorkspacePartStatusFactory
     {
+        // These document-level failures prevent a coherent source/display boundary.
+        // Broad header and stray-row diagnostics deliberately stay out of this list when
+        // usable geometry exists: metadata/trailer defects do not prove a visual omission.
+        private static readonly HashSet<string> DocumentVisualIssueCodes = new(
+            StringComparer.Ordinal)
+        {
+            "DSTV-SOURCE-DECODING-ERROR",
+            "DSTV-HEADER-INCOMPLETE",
+        };
+
         internal static WorkspacePartStatus FromCompleted(
             SourceSnapshot snapshot,
             DstvParseResult parseResult,
@@ -88,42 +99,56 @@ namespace DSTVER.UI.Forms
             ArgumentNullException.ThrowIfNull(parseResult);
             ArgumentNullException.ThrowIfNull(geometry);
 
-            OperationAccountingRecord[] operationAccounting =
-                parseResult.Part.OperationAccounting
-                    .Concat(geometry.OperationAccounting)
-                    .Concat(canonicalResult?.OperationAccounting ?? [])
-                    .ToArray();
-            IEnumerable<Diagnostic> operationDiagnostics = operationAccounting
-                    .Select(record => record.Diagnostic)
-                    .OfType<Diagnostic>();
-
-            return FromDiagnostics(
+            // Geometry is the model actually bound to the viewport. Parser accounting is
+            // an intentionally conservative precursor, while a non-presented canonical
+            // result describes a separate export/certification path. Merging those ledgers
+            // makes one successfully displayed feature look blocked several times over.
+            // Project only the final display ledger into the Workspace Parts warning icon.
+            WorkspacePartStatus status = FromDiagnostics(
                 snapshot,
                 parseResult.Diagnostics
                     .Concat(parseResult.Part.Diagnostics)
-                    .Concat(geometry.Diagnostics)
-                    .Concat(canonicalResult?.Diagnostics ?? [])
-                    .Concat(operationDiagnostics),
+                    .Concat(geometry.Diagnostics),
                 hasUsableGeometry,
-                operationAccounting);
+                geometry.OperationAccounting,
+                geometry.DisplayedOverlaySourceLines);
+
+            int retainedBlockingDiagnostics = parseResult.Diagnostics
+                .Concat(parseResult.Part.Diagnostics)
+                .Concat(geometry.Diagnostics)
+                .Concat(canonicalResult?.Diagnostics ?? [])
+                .Count(diagnostic => diagnostic.IsBlocking);
+            int retainedAccountingFindings = parseResult.Part.OperationAccounting
+                .Concat(geometry.OperationAccounting)
+                .Concat(canonicalResult?.OperationAccounting ?? [])
+                .Count(record => record.Status != OperationAccountingStatus.Applied);
+            Debug.WriteLine(
+                "[DSTVER-PART-DISPLAY-ISSUE-PROJECTION] " +
+                $"File={snapshot.CanonicalPath}; " +
+                $"RetainedBlockingDiagnostics={retainedBlockingDiagnostics}; " +
+                $"RetainedAccountingFindings={retainedAccountingFindings}; " +
+                $"VisibleDisplayIssues={status.Blockers.Length}");
+            return status;
         }
 
         internal static WorkspacePartStatus FromDiagnostics(
             SourceSnapshot snapshot,
             IEnumerable<Diagnostic> diagnostics,
             bool hasUsableGeometry,
-            IEnumerable<OperationAccountingRecord>? operationAccounting = null)
+            IEnumerable<OperationAccountingRecord>? operationAccounting = null,
+            IReadOnlySet<int>? displayedOverlaySourceLines = null)
         {
             ArgumentNullException.ThrowIfNull(snapshot);
             ArgumentNullException.ThrowIfNull(diagnostics);
-            ImmutableArray<WorkspacePartIssue> blockers = BuildIssues(
-                snapshot,
-                diagnostics);
+            ImmutableArray<WorkspacePartIssue> blockers = hasUsableGeometry
+                ? ImmutableArray<WorkspacePartIssue>.Empty
+                : BuildDocumentVisualIssues(snapshot, diagnostics);
             if (operationAccounting is not null)
             {
-                blockers = blockers.AddRange(BuildAccountingIssues(
+                blockers = blockers.AddRange(BuildDisplayAccountingIssues(
                     snapshot,
-                    operationAccounting));
+                    operationAccounting,
+                    displayedOverlaySourceLines));
             }
 
             if (!hasUsableGeometry && blockers.IsEmpty)
@@ -164,7 +189,7 @@ namespace DSTVER.UI.Forms
                 : $"Source snapshot: {snapshot.Sha256}";
             ImmutableArray<WorkspacePartIssue> retainedIssues =
                 snapshot is not null && retainedDiagnostics is not null
-                    ? BuildIssues(snapshot, retainedDiagnostics)
+                    ? BuildDocumentVisualIssues(snapshot, retainedDiagnostics)
                     : ImmutableArray<WorkspacePartIssue>.Empty;
             var failureIssue = new WorkspacePartIssue(
                 "DSTVER-PROCESSING-FAILED",
@@ -194,13 +219,14 @@ namespace DSTVER.UI.Forms
             _ => WorkspacePartStatus.NotProcessed
         };
 
-        private static ImmutableArray<WorkspacePartIssue> BuildIssues(
+        private static ImmutableArray<WorkspacePartIssue> BuildDocumentVisualIssues(
             SourceSnapshot snapshot,
             IEnumerable<Diagnostic> diagnostics)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var result = ImmutableArray.CreateBuilder<WorkspacePartIssue>();
-            foreach (Diagnostic diagnostic in diagnostics.Where(item => item.IsBlocking))
+            foreach (Diagnostic diagnostic in diagnostics.Where(item =>
+                         item.IsBlocking && DocumentVisualIssueCodes.Contains(item.Code)))
             {
                 string identity = string.Join(
                     "|",
@@ -217,10 +243,12 @@ namespace DSTVER.UI.Forms
 
                 result.Add(new WorkspacePartIssue(
                     diagnostic.Code,
-                    diagnostic.Stage.ToString(),
+                    "Source interpretation",
                     diagnostic.Message,
-                    diagnostic.Consequence,
-                    diagnostic.Remediation,
+                    "DSTVER could not reliably interpret this source information, so part " +
+                    "of the visual model may be missing or misplaced.",
+                    "Review the indicated source row and reprocess the part. If the display " +
+                    "still looks incomplete, share the diagnostic log with the developer.",
                     diagnostic.SourceSpan,
                     ResolveSourceText(snapshot, diagnostic),
                     diagnostic.FeatureId));
@@ -229,56 +257,87 @@ namespace DSTVER.UI.Forms
             return result.ToImmutable();
         }
 
-        private static ImmutableArray<WorkspacePartIssue> BuildAccountingIssues(
+        private static ImmutableArray<WorkspacePartIssue> BuildDisplayAccountingIssues(
             SourceSnapshot snapshot,
-            IEnumerable<OperationAccountingRecord> operationAccounting)
+            IEnumerable<OperationAccountingRecord> operationAccounting,
+            IReadOnlySet<int>? displayedOverlaySourceLines)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var result = ImmutableArray.CreateBuilder<WorkspacePartIssue>();
-            foreach (OperationAccountingRecord record in operationAccounting.Where(record =>
-                         (record.Status is OperationAccountingStatus.Unaccounted or
-                             OperationAccountingStatus.DuplicateApplication) &&
-                         record.Diagnostic?.IsBlocking != true))
+            IEnumerable<IGrouping<(OperationAccountingStatus Status, string Code, string Kind),
+                OperationAccountingRecord>> groups = operationAccounting
+                .Where(record => IsUserVisibleDisplayOperation(record.SemanticKind) &&
+                    !IsRepresentedByDisplayedOverlay(record, displayedOverlaySourceLines) &&
+                    record.Status is
+                        OperationAccountingStatus.Blocked or
+                        OperationAccountingStatus.Unaccounted or
+                        OperationAccountingStatus.DuplicateApplication)
+                .GroupBy(record => (
+                    Status: record.Status,
+                    Code: record.Diagnostic?.Code ?? DiagnosticCodeFor(record.Status),
+                    Kind: record.SemanticKind),
+                    EqualityComparer<(
+                        OperationAccountingStatus Status,
+                        string Code,
+                        string Kind)>.Default)
+                .OrderBy(group => group.Min(record => record.SourceSpans[0].StartLine))
+                .ThenBy(group => group.Key.Code, StringComparer.Ordinal);
+
+            foreach (IGrouping<(OperationAccountingStatus Status, string Code, string Kind),
+                         OperationAccountingRecord> group in groups)
             {
-                SourceSpan sourceSpan = record.SourceSpans[0];
-                string code;
+                OperationAccountingRecord[] records = group.ToArray();
+                SourceSpan[] spans = records
+                    .SelectMany(record => record.SourceSpans)
+                    .OrderBy(span => span.StartLine)
+                    .ThenBy(span => span.StartColumn)
+                    .ToArray();
+                SourceSpan first = spans[0];
+                SourceSpan last = spans
+                    .OrderBy(span => span.EndLine)
+                    .ThenBy(span => span.EndColumn)
+                    .Last();
+                var sourceSpan = new SourceSpan(
+                    first.StartLine,
+                    first.StartColumn,
+                    last.EndLine,
+                    last.EndColumn);
+                string code = group.Key.Code;
                 string message;
                 string consequence;
                 string remediation;
-                if (record.Status == OperationAccountingStatus.DuplicateApplication)
+                string featureNoun = records.Length == 1
+                    ? $"{group.Key.Kind} feature"
+                    : $"{records.Length:N0} {group.Key.Kind} source rows";
+                if (group.Key.Status == OperationAccountingStatus.DuplicateApplication)
                 {
-                    code = DocumentStatusDiagnosticCodes.OperationDuplicate;
-                    message = $"The {record.SemanticKind} source operation was applied more than once.";
+                    message = $"DSTVER found more than one display result for the {featureNoun}.";
                     consequence =
-                        "The detailed model may contain duplicated material removal or geometry and cannot be treated as reliable.";
+                        "The visual model may contain duplicated geometry for the affected source feature.";
                     remediation =
-                        "Review the source operation and processing log, then reprocess. If it repeats, report the feature code and source line to the developer.";
+                        "Reprocess the part. If duplicated geometry remains visible, share the source line and diagnostic log with the developer.";
+                }
+                else if (group.Key.Status == OperationAccountingStatus.Unaccounted)
+                {
+                    message =
+                        $"DSTVER could not confirm a display result for the {featureNoun}.";
+                    consequence =
+                        "The visual model may be missing the affected source feature.";
+                    remediation =
+                        "Reprocess the part. If the feature remains missing, share the source line and diagnostic log with the developer.";
                 }
                 else
                 {
-                    code = DocumentStatusDiagnosticCodes.OperationUnaccounted;
-                    message =
-                        $"The {record.SemanticKind} source operation has no applied geometry or explanatory diagnostic.";
-                    consequence =
-                        "The detailed model may be missing this source operation and cannot be treated as complete.";
+                    message = $"DSTVER could not add the {featureNoun} to the displayed model.";
+                    consequence = group.Key.Kind is "SI" or "KO" or "PU"
+                        ? "The displayed model omits the affected marking."
+                        : "The processed solid omits the affected source feature. A reference outline may still be visible when overlays are enabled.";
                     remediation =
-                        "Review the source operation and processing log, then reprocess. If it remains unaccounted, report the feature code and source line to the developer.";
-                }
-
-                string identity = string.Join(
-                    "|",
-                    code,
-                    record.SourceFeatureId,
-                    sourceSpan.StartLine,
-                    sourceSpan.StartColumn);
-                if (!seen.Add(identity))
-                {
-                    continue;
+                        "Review the indicated source row and reprocess the part. If the feature remains missing, share the diagnostic log with the developer.";
                 }
 
                 result.Add(new WorkspacePartIssue(
                     code,
-                    "Operation accounting",
+                    "Visual model",
                     message,
                     consequence,
                     remediation,
@@ -286,13 +345,48 @@ namespace DSTVER.UI.Forms
                     ResolveSourceText(
                         snapshot,
                         sourceSpan,
-                        record.Diagnostic?.RawValue,
+                        records.Length == 1 ? records[0].Diagnostic?.RawValue : null,
                         code),
-                    record.SourceFeatureId));
+                    records.Length == 1
+                        ? records[0].SourceFeatureId
+                        : $"{group.Key.Kind} ({records.Length:N0} source rows)"));
             }
 
             return result.ToImmutable();
         }
+
+        private static bool IsRepresentedByDisplayedOverlay(
+            OperationAccountingRecord record,
+            IReadOnlySet<int>? displayedOverlaySourceLines)
+        {
+            if (displayedOverlaySourceLines is null || displayedOverlaySourceLines.Count == 0)
+            {
+                return false;
+            }
+
+            return record.SemanticKind is "SI" or "KO" or "PU" &&
+                   record.SourceSpans.Any(span => displayedOverlaySourceLines.Any(line =>
+                       line >= span.StartLine && line <= span.EndLine));
+        }
+
+        private static bool IsUserVisibleDisplayOperation(string semanticKind)
+        {
+            // E1..E9 rows define coordinate frames for plane-scoped content; they are
+            // not themselves visible features. A failed dependent S/K/P operation is
+            // still reported through its own final display-accounting record.
+            return semanticKind.Length != 2 ||
+                   char.ToUpperInvariant(semanticKind[0]) != 'E' ||
+                   !char.IsDigit(semanticKind[1]);
+        }
+
+        private static string DiagnosticCodeFor(OperationAccountingStatus status) => status switch
+        {
+            OperationAccountingStatus.Unaccounted =>
+                DocumentStatusDiagnosticCodes.OperationUnaccounted,
+            OperationAccountingStatus.DuplicateApplication =>
+                DocumentStatusDiagnosticCodes.OperationDuplicate,
+            _ => DocumentStatusDiagnosticCodes.OperationBlocked
+        };
 
         private static string? ResolveSourceText(
             SourceSnapshot snapshot,

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DSTVER.Core.Domain;
@@ -236,6 +237,133 @@ public sealed class ProjectExplorerNavigationTests
         tree.ApplyModifierSelection(items[2], Keys.Control, fromDrag: true);
         Assert.Equal(items[0..5], tree.ActionSelection);
         Assert.Same(items[1], tree.SelectItem);
+    });
+
+    [Theory]
+    [InlineData(Keys.Control, VirtualKeyControl, MouseKeyControl, false)]
+    [InlineData(Keys.Shift, VirtualKeyShift, MouseKeyShift, true)]
+    public void NativeModifierClickKeepsActionGroupThroughMouseUpContextAndCommandFocus(
+        Keys modifier,
+        byte virtualKey,
+        int mouseKey,
+        bool selectsRange) =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(420, 320),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var command = new Button { Dock = DockStyle.Bottom, Text = "Command" };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        AntdUI.TreeItem[] items = Enumerable.Range(0, 5)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem item in items)
+        {
+            tree.Items.Add(item);
+        }
+
+        host.Controls.Add(tree);
+        host.Controls.Add(command);
+        host.Show();
+        tree.SelectChanged += (_, _) =>
+        {
+            if (!tree.SuppressDisplaySelectionChange)
+            {
+                tree.SynchronizeSingleSelectionFromDisplayChange();
+            }
+        };
+        tree.NodeMouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                tree.SetContextTarget(e.Item);
+            }
+        };
+        tree.SelectItem = items[0];
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        Application.DoEvents();
+
+        Point target = FindTreeItemPoint(tree, items[2]);
+        byte[] originalKeyboardState = new byte[256];
+        Assert.True(GetKeyboardState(originalKeyboardState));
+        byte[] controlKeyboardState = originalKeyboardState.ToArray();
+        controlKeyboardState[virtualKey] |= 0x80;
+        Assert.True(SetKeyboardState(controlKeyboardState));
+        try
+        {
+            Assert.True((Control.ModifierKeys & modifier) != Keys.None);
+            SendMouseMessage(
+                tree,
+                WindowMessageLeftButtonDown,
+                MouseKeyLeftButton | mouseKey,
+                target);
+            Assert.Equal(
+                selectsRange ? items[0..3] : new[] { items[0], items[2] },
+                tree.ActionSelection);
+            SendMouseMessage(
+                tree,
+                WindowMessageLeftButtonUp,
+                mouseKey,
+                target);
+            Application.DoEvents();
+        }
+        finally
+        {
+            SetKeyboardState(originalKeyboardState);
+        }
+
+        AntdUI.TreeItem[] expected = selectsRange
+            ? items[0..3]
+            : new[] { items[0], items[2] };
+        Assert.Equal(expected, tree.ActionSelection);
+        Assert.Same(items[0], tree.SelectItem);
+
+        // A right-click inside the group is how the user normally reaches its
+        // context commands. Its native mouse-up selection must not collapse it.
+        SendMouseMessage(
+            tree,
+            WindowMessageRightButtonDown,
+            MouseKeyRightButton,
+            target);
+        SendMouseMessage(
+            tree,
+            WindowMessageRightButtonUp,
+            0,
+            target);
+        Application.DoEvents();
+        Assert.Equal(expected, tree.ActionSelection);
+        Assert.Same(items[0], tree.SelectItem);
+
+        IReadOnlyList<AntdUI.TreeItem>? commandTargets = null;
+        command.Click += (_, _) => commandTargets = tree.ActionSelection.ToArray();
+        command.Focus();
+        command.PerformClick();
+        Application.DoEvents();
+
+        Assert.Equal(expected, commandTargets);
+        Assert.Equal(expected, tree.ActionSelection);
+        Assert.Same(items[0], tree.SelectItem);
+
+        // Outside the group, the same context gesture deliberately retargets both
+        // the action and display selections to that one row.
+        Point outsideTarget = FindTreeItemPoint(tree, items[4]);
+        SendMouseMessage(
+            tree,
+            WindowMessageRightButtonDown,
+            MouseKeyRightButton,
+            outsideTarget);
+        SendMouseMessage(
+            tree,
+            WindowMessageRightButtonUp,
+            0,
+            outsideTarget);
+        Application.DoEvents();
+        Assert.Equal(new[] { items[4] }, tree.ActionSelection);
+        Assert.Same(items[4], tree.SelectItem);
+        host.Hide();
     });
 
     [Fact]
@@ -556,4 +684,61 @@ public sealed class ProjectExplorerNavigationTests
                 failure);
         }
     }
+
+    private static Point FindTreeItemPoint(
+        ProjectExplorerTree tree,
+        AntdUI.TreeItem target)
+    {
+        AntdUI.TreeItem? hovered = null;
+        tree.NodeMouseMove += (_, e) => hovered = e.Item;
+        int x = Math.Min(40, Math.Max(1, tree.ClientSize.Width - 1));
+        for (int y = 1; y < tree.ClientSize.Height; y += 2)
+        {
+            var point = new Point(x, y);
+            SendMouseMessage(tree, WindowMessageMouseMove, 0, point);
+            if (ReferenceEquals(hovered, target))
+            {
+                return point;
+            }
+        }
+
+        throw new InvalidOperationException($"Could not locate tree item '{target.Text}'.");
+    }
+
+    private static void SendMouseMessage(
+        Control control,
+        int message,
+        int mouseKeys,
+        Point point)
+    {
+        int coordinates = (point.Y << 16) | (point.X & 0xFFFF);
+        SendMessage(control.Handle, message, (nint)mouseKeys, (nint)coordinates);
+    }
+
+    private const byte VirtualKeyControl = 0x11;
+    private const byte VirtualKeyShift = 0x10;
+    private const int WindowMessageMouseMove = 0x0200;
+    private const int WindowMessageLeftButtonDown = 0x0201;
+    private const int WindowMessageLeftButtonUp = 0x0202;
+    private const int WindowMessageRightButtonDown = 0x0204;
+    private const int WindowMessageRightButtonUp = 0x0205;
+    private const int MouseKeyLeftButton = 0x0001;
+    private const int MouseKeyRightButton = 0x0002;
+    private const int MouseKeyShift = 0x0004;
+    private const int MouseKeyControl = 0x0008;
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessage(
+        nint window,
+        int message,
+        nint wParam,
+        nint lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetKeyboardState([Out] byte[] keyboardState);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetKeyboardState(byte[] keyboardState);
 }

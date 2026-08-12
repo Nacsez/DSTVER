@@ -27,8 +27,8 @@ namespace DSTVER.UI.Forms
             projectTreeView.AccessibleDescription =
                 (string.IsNullOrEmpty(existingDescription) ? string.Empty : existingDescription + " ") +
                 "Status icons are: grey outline for not processed, " +
-                "yellow circle for processing, green square for processed, and orange warning triangle for a blocker. " +
-                "Hover a part for its state; right-click a part with a blocker to view details.";
+                "yellow circle for processing, green square for processed, and orange warning triangle for a display issue. " +
+                "Hover a part for its state; right-click a part with a display issue to view details.";
         }
 
         private AntdUI.TreeItem CreateWorkspacePartNode(FileNode fileNode)
@@ -108,11 +108,11 @@ namespace DSTVER.UI.Forms
             {
                 Debug.WriteLine(
                     "[DSTVER-PART-BLOCKERS-NONE] " +
-                    $"File={fileNode.FileName}; The retained status has no blockers.");
+                    $"File={fileNode.FileName}; The retained status has no user-visible display issues.");
                 ThemedDialog.Info(
                     this,
-                    "No Processing Blockers",
-                    $"{fileNode.FileName} has no retained processing blockers.");
+                    "No Display Issues",
+                    $"{fileNode.FileName} has no retained issues that affect its displayed model.");
                 return;
             }
 

@@ -1,6 +1,6 @@
 # Modern CAD UI manual validation checklist
 
-Last updated: 2026-08-10
+Last updated: 2026-08-11
 
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
 density, font size, window state, and screenshot path for each run. A blank result is not a
@@ -149,15 +149,23 @@ Load at least three parts, including one with retained processing, and verify:
 
 ## Workspace Parts status, group selection, and batch actions
 
-Load at least five parts including one not processed, one processing, two processed, and one
-with a retained blocking diagnostic. Verify:
+Load at least six parts including one not processed, one processing, two processed, one that
+fails without usable display geometry, and one with a source feature known not to appear in the
+final displayed presentation. Include successful preview-applied/canonical processing evidence
+and an export/certification gate diagnostic on otherwise usable processed parts. Verify:
 
 - rows contain filenames without appended bracketed state labels; the grey outlined square,
   yellow circle, green square, and orange warning triangle remain crisp and distinguishable in
-  every theme, including High Contrast. Hover and screen-reader text name the same state;
-- right-click the blocked row and open **View Blockers**. Confirm the resizable dialog identifies
+  every theme, including High Contrast. Orange appears only for the no-usable-geometry failure or
+  the source feature absent from final presentation. Successful preview-applied/canonical
+  processing evidence and export/certification gate diagnostics leave otherwise usable parts
+  green. Hover and screen-reader text name the same state;
+- load a part with visible SI/KO/PU markings and confirm it remains green when those markings are
+  present. Inspect its export disclosure and confirm the overlays are still reported as excluded,
+  not as solid-mesh operations;
+- right-click an orange row and open **View Blockers**. Confirm the resizable dialog identifies
   the file, stable code, stage, source line/context when available, effect, and next step, and
-  that Close never clips. View Blockers is absent for unblocked rows and action groups;
+  that Close never clips. View Blockers is absent for normal processed rows and action groups;
 - click A normally and note the viewport/inspector. Ctrl-click C and E, Shift-click a range, and
   Ctrl-drag across several rows. The action group changes, but A remains displayed until a normal
   unmodified click selects another single row;

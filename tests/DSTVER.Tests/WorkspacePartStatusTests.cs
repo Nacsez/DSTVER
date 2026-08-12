@@ -1,8 +1,12 @@
+using System.Collections.Immutable;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Geometry;
+using DSTVER.Core.Geometry.Canonical;
+using DSTVER.Core.Parsing;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Forms;
 
@@ -49,15 +53,15 @@ public sealed class WorkspacePartStatusTests
     }
 
     [Fact]
-    public void BlockingDiagnostics_ReplaceProcessedStateAndRetainSourceExplanation()
+    public void BroadSourceDiagnostics_DoNotReplaceUsableDisplayState()
     {
         SourceSnapshot snapshot = SourceSnapshot.FromBytes(
             "blocked-part.nc1",
             Encoding.UTF8.GetBytes("ST\r\nBAD FEATURE\r\nEN"));
         var blocker = new Diagnostic(
-            "DSTV-TEST-BLOCKER",
+            "DSTV-SOURCE-ROW-OUTSIDE-BLOCK",
             DiagnosticSeverity.BlockingError,
-            DiagnosticStage.SemanticNormalization,
+            DiagnosticStage.Parsing,
             "The feature cannot be interpreted.",
             "The feature is not represented in the processed model.",
             "Correct the source feature and reprocess the part.",
@@ -69,12 +73,298 @@ public sealed class WorkspacePartStatusTests
             [blocker, blocker],
             hasUsableGeometry: true);
 
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.False(status.HasBlockers);
+    }
+
+    [Theory]
+    [InlineData("DSTV-HEADER-MALFORMED-NUMERIC", 17, "BAD WEIGHT")]
+    [InlineData("DSTV-SOURCE-ROW-OUTSIDE-BLOCK", 28, "VENDOR TRAILER")]
+    public void NonVisualMetadataAndTrailerDiagnostics_KeepUsablePartsGreen(
+        string code,
+        int sourceLine,
+        string sourceText)
+    {
+        string[] lines = Enumerable.Range(1, Math.Max(28, sourceLine))
+            .Select(line => line == sourceLine ? sourceText : $"ROW {line}")
+            .ToArray();
+        SourceSnapshot snapshot = SourceSnapshot.FromBytes(
+            "metadata-warning.nc1",
+            Encoding.UTF8.GetBytes(string.Join("\r\n", lines)));
+        var diagnostic = new Diagnostic(
+            code,
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Parsing,
+            "Technical source disclosure.",
+            "Export review is required.",
+            "Review the source.",
+            SourceSpan.AtLine(sourceLine));
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromDiagnostics(
+            snapshot,
+            [diagnostic],
+            hasUsableGeometry: true);
+
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.False(status.HasBlockers);
+    }
+
+    [Fact]
+    public void CertificationDisclosuresAndPreviewAppliedFeatures_DoNotBecomeDisplayIssues()
+    {
+        SourceSnapshot snapshot = SourceSnapshot.FromBytes(
+            "displayed-part.nc1",
+            Encoding.UTF8.GetBytes("ST\r\nVISIBLE FEATURE\r\nEN"));
+        var previewDisclosure = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-APPLIED-APPROXIMATELY",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The feature is visible but has not passed manufacturing certification.",
+            "Certified export is blocked.",
+            "Validate the manufacturing interpretation.",
+            new SourceSpan(2, 1, 2, 8),
+            "SI-L2");
+        var canonicalDisclosure = new Diagnostic(
+            "DSTV-CANONICAL-PROFILE-UNSUPPORTED",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "No canonical engine is available.",
+            "Certified export is blocked.",
+            "Add a canonical engine.");
+        OperationAccountingRecord displayed = OperationAccountingRecord.PreviewApplied(
+            "SI-L2",
+            [new SourceSpan(2, 1, 2, 8)],
+            "SI",
+            ["marking-overlay:SI-L2"],
+            previewDisclosure);
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromDiagnostics(
+            snapshot,
+            [previewDisclosure, canonicalDisclosure],
+            hasUsableGeometry: true,
+            [displayed]);
+
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.False(status.HasBlockers);
+    }
+
+    [Fact]
+    public void DisplayedMarkingCoverage_StaysGreenWithoutChangingExportAccounting()
+    {
+        SourceSnapshot snapshot = SourceSnapshot.FromBytes(
+            "visible-marking.nc1",
+            Encoding.UTF8.GetBytes("ST\r\nSI VISIBLE\r\nEN"));
+        var exportDisclosure = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The marking is not part of the solid mesh.",
+            "Solid export excludes viewport overlays.",
+            "Review the visual model and export disclosure.",
+            SourceSpan.AtLine(2),
+            "SI-L2");
+        OperationAccountingRecord exportAccounting = OperationAccountingRecord.Blocked(
+            "SI-L2",
+            [SourceSpan.AtLine(2)],
+            "SI",
+            exportDisclosure);
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromDiagnostics(
+            snapshot,
+            [exportDisclosure],
+            hasUsableGeometry: true,
+            [exportAccounting],
+            new HashSet<int> { 2 });
+
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.False(status.HasBlockers);
+        Assert.Equal(OperationAccountingStatus.Blocked, exportAccounting.Status);
+        Assert.Empty(exportAccounting.GeometryResultIds);
+    }
+
+    [Fact]
+    public void RepeatedOmittedOperations_CollapseIntoOneNeutralDisplayIssue()
+    {
+        SourceSnapshot snapshot = SourceSnapshot.FromBytes(
+            "omitted-contour.nc1",
+            Encoding.UTF8.GetBytes("ST\r\nPOINT ONE\r\nPOINT TWO\r\nPOINT THREE\r\nEN"));
+        var manufacturingDisclosure = new Diagnostic(
+            "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
+            DiagnosticSeverity.BlockingError,
+            DiagnosticStage.Geometry,
+            "The operation was not accepted for a certified manufacturing model.",
+            "Exact certified export is blocked.",
+            "Implement the normative manufacturing mapping.",
+            new SourceSpan(2, 1, 2, 5));
+        OperationAccountingRecord[] accounting = Enumerable.Range(2, 3)
+            .Select(line => OperationAccountingRecord.Blocked(
+                $"IK-L{line}",
+                [new SourceSpan(line, 1, line, 5)],
+                "IK",
+                manufacturingDisclosure))
+            .ToArray();
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromDiagnostics(
+            snapshot,
+            [manufacturingDisclosure],
+            hasUsableGeometry: true,
+            accounting);
+
         WorkspacePartIssue issue = Assert.Single(status.Blockers);
         Assert.Equal(WorkspacePartVisualState.BlockingIssue, status.State);
-        Assert.Equal("DSTV-TEST-BLOCKER", issue.Code);
-        Assert.Equal("BAD FEATURE", issue.SourceText);
-        Assert.Equal("Line 2, column 1", issue.LocationText);
-        Assert.Contains("View Blockers", status.ToolTipText, StringComparison.Ordinal);
+        Assert.Contains("3 IK source rows", issue.Message, StringComparison.Ordinal);
+        Assert.Equal("Lines 2-4", issue.LocationText);
+        Assert.Equal("IK (3 source rows)", issue.FeatureId);
+        string userFacingText = string.Join(
+            " ",
+            issue.Message,
+            issue.Consequence,
+            issue.Remediation);
+        Assert.DoesNotContain("certif", userFacingText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("manufactur", userFacingText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("approx", userFacingText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    [Trait("FixtureSource", "Local")]
+    public void CompletedFixture_UsesDisplayedLedgerInsteadOfParserAndCanonicalPrecursors()
+    {
+        SourceSnapshot snapshot = SourceSnapshot.Load(
+            TestPaths.Sample("0008-SE0008__DNA__I_S12X31-8__L943p7.nc1"));
+        DstvParseResult parseResult = DstvPartParser.Parse(snapshot);
+        Assert.NotEmpty(parseResult.Part.OperationAccounting);
+
+        OperationAccountingRecord[] displayedAccounting = parseResult.Part.OperationAccounting
+            .Select(record =>
+            {
+                var disclosure = new Diagnostic(
+                    "DSTV-PREVIEW-OPERATION-APPLIED-APPROXIMATELY",
+                    DiagnosticSeverity.BlockingError,
+                    DiagnosticStage.Geometry,
+                    "The source feature is present in the visual model.",
+                    "Manufacturing certification was not evaluated.",
+                    "Use the retained operation disclosure for engineering review.",
+                    record.SourceSpans[0],
+                    record.SourceFeatureId);
+                return OperationAccountingRecord.PreviewApplied(
+                    record.SourceFeatureId,
+                    record.SourceSpans,
+                    record.SemanticKind,
+                    [$"display:{record.SourceFeatureId}"],
+                    disclosure);
+            })
+            .ToArray();
+        var geometry = new GeometryBuildResult
+        {
+            Fidelity = GeometryFidelity.ApproximatePreview,
+            Diagnostics = displayedAccounting
+                .Select(record => record.Diagnostic!)
+                .ToImmutableArray(),
+            OperationAccounting = displayedAccounting.ToImmutableArray()
+        };
+        CanonicalSolidBuildResult canonical = new ManagedBCanonicalSolidEngine().Build(parseResult);
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromCompleted(
+            snapshot,
+            parseResult,
+            geometry,
+            canonical,
+            hasUsableGeometry: true);
+
+        Assert.True(
+            parseResult.Diagnostics.Count(diagnostic => diagnostic.IsBlocking) > 0,
+            "The regression requires conservative parser disclosures to be present.");
+        Assert.True(
+            canonical.Diagnostics.Count(diagnostic => diagnostic.IsBlocking) > 0,
+            "The regression requires canonical fallback disclosures to be present.");
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.Empty(status.Blockers);
+    }
+
+    [Theory]
+    [Trait("FixtureSource", "Local")]
+    [InlineData("0008-SE0004__DNA__U_MCP-200__L322p25.nc1", "AK")]
+    [InlineData("0008-SE0008__DNA__I_S12X31-8__L943p7.nc1", "AK,IK")]
+    public void ReferenceFixtures_CollapseOnlyActuallyOmittedDisplayFeatures(
+        string fixtureName,
+        string expectedOmittedKindsCsv)
+    {
+        SourceSnapshot snapshot = SourceSnapshot.Load(TestPaths.Sample(fixtureName));
+        DstvParseResult parseResult = DstvPartParser.Parse(snapshot);
+        GeometryBuildResult geometry = DstvGeometryBuilder.Build(
+            parseResult.Part,
+            new GeometryBuildOptions
+            {
+                ArcSegments = 24,
+                LegacyPreviewOperationMode =
+                    LegacyPreviewOperationMode.ValidatedSolidPreview
+            });
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromCompleted(
+            snapshot,
+            parseResult,
+            geometry,
+            canonicalResult: null,
+            hasUsableGeometry: geometry.SolidMesh.Vertices.Count > 0);
+
+        OperationAccountingRecord[] omitted = geometry.OperationAccounting
+            .Where(record => record.Status is not (
+                OperationAccountingStatus.Applied or
+                OperationAccountingStatus.PreviewApplied))
+            .ToArray();
+        string[] expectedOmittedKinds = expectedOmittedKindsCsv.Split(',');
+        Assert.NotEmpty(omitted);
+        string[] exportOmittedKinds = omitted
+            .Select(operation => operation.SemanticKind)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(kind => kind, StringComparer.Ordinal)
+            .ToArray();
+        Assert.All(expectedOmittedKinds, kind => Assert.Contains(kind, exportOmittedKinds));
+        Assert.Contains("SI", exportOmittedKinds);
+        Assert.NotEmpty(geometry.DisplayedOverlaySourceLines);
+        Assert.All(
+            omitted.Where(operation => operation.SemanticKind == "SI"),
+            operation => Assert.Contains(
+                operation.SourceSpans,
+                span => geometry.DisplayedOverlaySourceLines.Any(line =>
+                    line >= span.StartLine && line <= span.EndLine)));
+        Assert.Equal(expectedOmittedKinds.Length, status.Blockers.Length);
+        Assert.Equal(WorkspacePartVisualState.BlockingIssue, status.State);
+        Assert.All(status.Blockers, issue =>
+        {
+            Assert.Contains(
+                expectedOmittedKinds,
+                kind => issue.Message.Contains(kind, StringComparison.Ordinal));
+            Assert.DoesNotContain("certif", issue.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("approx", issue.Message, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    [Fact]
+    [Trait("FixtureSource", "Local")]
+    public void FullyRepresentedPlateFixture_RemainsProcessedWithoutDisplayWarnings()
+    {
+        SourceSnapshot snapshot = SourceSnapshot.Load(
+            TestPaths.Sample("0008-PL0001__DNA__B_196-451x12-7-PL__L282p824.nc1"));
+        DstvParseResult parseResult = DstvPartParser.Parse(snapshot);
+        GeometryBuildResult geometry = DstvGeometryBuilder.Build(
+            parseResult.Part,
+            new GeometryBuildOptions
+            {
+                ArcSegments = 24,
+                LegacyPreviewOperationMode =
+                    LegacyPreviewOperationMode.ValidatedSolidPreview
+            });
+
+        WorkspacePartStatus status = WorkspacePartStatusFactory.FromCompleted(
+            snapshot,
+            parseResult,
+            geometry,
+            canonicalResult: null,
+            hasUsableGeometry: geometry.SolidMesh.Vertices.Count > 0);
+
+        Assert.Same(WorkspacePartStatus.Processed, status);
+        Assert.Empty(status.Blockers);
     }
 
     [Fact]
@@ -157,7 +447,7 @@ public sealed class WorkspacePartStatusTests
             new InvalidDataException("Boolean operation failed."),
             [
                 new Diagnostic(
-                    "DSTV-RETAINED-PARSE-BLOCKER",
+                    "DSTV-SOURCE-ROW-OUTSIDE-BLOCK",
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Parsing,
                     "A source row could not be interpreted.",
@@ -174,9 +464,9 @@ public sealed class WorkspacePartStatusTests
             failed.Blockers,
             issue => issue.Code == "DSTVER-PROCESSING-FAILED" &&
                      issue.Message == "Boolean operation failed.");
-        Assert.Contains(
+        Assert.DoesNotContain(
             failed.Blockers,
-            issue => issue.Code == "DSTV-RETAINED-PARSE-BLOCKER");
+            issue => issue.Code == "DSTV-SOURCE-ROW-OUTSIDE-BLOCK");
         Assert.Equal(
             "DSTVER-PROCESSING-NO-USABLE-GEOMETRY",
             Assert.Single(empty.Blockers).Code);
@@ -233,8 +523,8 @@ public sealed class WorkspacePartStatusTests
     }
 
     [Theory]
-    [InlineData(1, "1 processing blocker requires attention.")]
-    [InlineData(2, "2 processing blockers require attention.")]
+    [InlineData(1, "1 display issue requires attention.")]
+    [InlineData(2, "2 display issues require attention.")]
     public void BlockerSummary_UsesClearSingularAndPluralGrammar(
         int blockerCount,
         string expected) =>

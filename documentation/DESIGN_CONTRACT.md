@@ -30,6 +30,12 @@ The normal UI and installed Help use exactly four processing states:
 | `PROCESSED` | Processing completed and produced a usable review model. |
 | `PROCESSING ERROR` | Processing did not produce a usable detailed result; diagnostics explain why. |
 
+Those are document-lifecycle states used by the HUD/footer. Workspace Parts also has a distinct
+`DISPLAY ISSUE` glyph override. A hard processing failure is both a `PROCESSING ERROR` and a
+display issue; a processed part with a known final-presentation omission remains `PROCESSED` in
+the document lifecycle but receives the orange Workspace warning. Do not present these as two
+competing fourth lifecycle states.
+
 Do not append “approximate” to a part or processing state and do not use it as a normal badge.
 Fidelity, unapplied operations, topology blockers, and export limitations belong in precise
 diagnostics and export reports. Stable internal diagnostic codes and serialized beta-exchange
@@ -42,9 +48,24 @@ Explorer status.
 Workspace Parts keeps the filename uncluttered and represents the lifecycle with a scalable
 shape as well as color: a grey outlined square means not processed, a yellow circle means
 processing, and a green square means processed. An orange warning triangle replaces the normal
-state glyph when retained blocking evidence says DSTVER could not fully interpret or construct
-the part. Hover and accessibility text name every state. **View Blockers** exposes the stable
-code, source location/context when available, effect, and suggested next step for one part.
+state glyph only for a display issue: processing produced no usable display geometry, or a source
+feature is known not to be represented in the final displayed presentation. It is not a general
+diagnostic, canonical-state, export-eligibility, or certification indicator. Hover and
+accessibility text name every state. **View Blockers** exposes the stable code, source
+location/context when available, effect, and suggested next step for one affected part.
+
+Processing that successfully produces a usable presentation remains `PROCESSED`, including when
+internal accounting records preview-applied or canonical details. Export preflight, operation
+disclosure, and certification-related diagnostics remain internal evidence and export gates; they
+must not make the ordinary Workspace Parts row orange. The application and its exchange outputs
+are visual-reference tools, not direct manufacturing instructions; keep the technical contracts
+precise without turning normal user-facing language into approximate, perfect, or certification
+claims.
+
+Viewport-only SI/KO/PU markings are presentation evidence, not solid-mesh evidence. Track the
+source rows covered by those overlays separately from `GeometryBuildResult.OperationAccounting`.
+The row can remain green when the marking is visible, while STL/STEP disclosure must continue to
+report that overlays are excluded and must never call them `preview-solid` results.
 
 ## Responsive application layout
 

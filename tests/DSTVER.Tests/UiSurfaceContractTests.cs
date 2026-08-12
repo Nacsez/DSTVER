@@ -649,7 +649,7 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("SetWorkspacePartStatus(node, fileNode, status)", processing, StringComparison.Ordinal);
         Assert.Contains("item.Text = fileNode.FileName", partStatus, StringComparison.Ordinal);
         Assert.Contains("WorkspacePartVisualState.BlockingIssue", partStatus, StringComparison.Ordinal);
-        Assert.Contains("BlockingIssue => \"Processing error\"", partStatus, StringComparison.Ordinal);
+        Assert.Contains("BlockingIssue => \"Display issue\"", partStatus, StringComparison.Ordinal);
         Assert.Contains("item.IconSvg = GetSvg(status.State)", partStatus, StringComparison.Ordinal);
         Assert.Contains("item.Name = $\"{fileNode.FileName}; {status.StateText}\"", partStatus, StringComparison.Ordinal);
         Assert.Contains("choose View Blockers", partStatus, StringComparison.Ordinal);
