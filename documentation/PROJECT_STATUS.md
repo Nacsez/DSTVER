@@ -15,13 +15,15 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
   `627186d1528b29f0f4884ce14700cd544f0fe6ab` on
   `agent/review-remote-20260811`. It retains the remote viewport/export additions while repairing
   the interaction and disclosure regressions found during review.
-- The current verified Workspace Parts/fit-and-finish source candidate is commit
-  `33c13ad7271e76eb516165ee7115fe8e15bdc88d` on
+- The current verified Workspace Parts selection/display-issue source candidate is commit
+  `c788ec44b8cafbd331112db2d7633d9d793c8075` on
   `agent/ui-polish-english-dstv-icons`. It retains every preceding rendering, geometry, inspector,
   Settings, Help, and panel-control fix while adding compact evidence-backed row status,
   display-independent Ctrl/Shift action groups, shared ribbon/context batch commands, responsive
-  blocker/modal presentation, a measured Faces caret, active-ledger removal, and immutable
-  provenance/cancellation hardening for single and group preview exports.
+  issue/modal presentation, a measured Faces caret, active-ledger removal, immutable
+  provenance/cancellation hardening for single and group preview exports, full native mouse-up
+  group preservation, and a quiet final-presentation issue projection that leaves technical
+  export evidence intact.
 - The active product and interaction requirements are in
   [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md); the current architecture is in
   [`FOUNDATION.md`](FOUNDATION.md) and the accepted [ADRs](architecture/README.md).
@@ -30,16 +32,16 @@ evidence for individual runs, while `audits/2026-07-09/` is historical planning 
 
 ## Latest verified source candidate
 
-The Workspace Parts/fit-and-finish candidate passed the connected canonical Release pipeline with
-the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build, **888/888**
-tests, a five-second application startup, and verified process cleanup. Its final integrated
-selection/status/ledger/export/modal/Help/documentation focus passed **166/166** before the full
-gate; the focused export and selection re-review passed 22/22 after its provenance, cancellation,
-and command-state findings were corrected.
+The Workspace Parts selection/display-issue candidate passed the connected canonical Release
+pipeline with the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build,
+**901/901** tests, a five-second application startup, and verified process cleanup. Its final
+selection/display-projection/overlay-ledger/export/Help/documentation focus passed **146/146**
+before the full gate. An independent review and re-review found and then confirmed the correction
+of broad non-visual warnings, overlay-versus-solid accounting, and lifecycle wording seams.
 
 Exact commits, review findings, commands, run directories, summary hashes, CI evidence, and open
 manual checks are recorded in
-[`validation/2026-08-11-workspace-parts-action-status-validation.md`](validation/2026-08-11-workspace-parts-action-status-validation.md).
+[`validation/2026-08-11-workspace-selection-display-issue-refinement-validation.md`](validation/2026-08-11-workspace-selection-display-issue-refinement-validation.md).
 No installer or publication artifact was produced from this candidate.
 
 ## Integrated capability
