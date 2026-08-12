@@ -210,6 +210,35 @@ public sealed class CameraIntegrationTests
     }
 
     [Fact]
+    public void OrientationCube_DragPromotesAfterThresholdUsingLatestPointerDelta()
+    {
+        var press = new OrientationCubePointerPress(
+            CanonicalCameraView.Front,
+            new Vector2(100f, 100f));
+        DpiScale twoHundredPercent = DpiScale.FromDpi(192f, 192f);
+
+        OrientationCubePointerMove clickCandidate =
+            OrientationCubeInteraction.EvaluatePointerMove(
+                press,
+                previousDevicePoint: new Vector2(104f, 100f),
+                currentDevicePoint: new Vector2(108f, 100f),
+                dpiScale: twoHundredPercent);
+
+        Assert.False(clickCandidate.PromoteToOrbit);
+        Assert.Equal(Vector2.Zero, clickCandidate.OrbitDeviceDelta);
+
+        OrientationCubePointerMove promoted =
+            OrientationCubeInteraction.EvaluatePointerMove(
+                press,
+                previousDevicePoint: new Vector2(108f, 100f),
+                currentDevicePoint: new Vector2(109f, 100f),
+                dpiScale: twoHundredPercent);
+
+        Assert.True(promoted.PromoteToOrbit);
+        Assert.Equal(new Vector2(1f, 0f), promoted.OrbitDeviceDelta);
+    }
+
+    [Fact]
     public void OrientationCube_HitOutsideActualViewportReturnsNoTarget()
     {
         DevicePixelRect viewport = OrientationCubeInteraction.CalculateViewport(1200, 800);

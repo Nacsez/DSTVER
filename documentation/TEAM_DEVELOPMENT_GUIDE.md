@@ -1,6 +1,6 @@
 # Team development guide
 
-Last updated: 2026-08-05
+Last updated: 2026-08-11
 
 This is the clone-local workflow for maintainers, contributors, and coding agents. It replaces
 older machine-specific workflow notes that lived above the repository and could not be followed
@@ -34,7 +34,8 @@ sequence and the expected/actual result before changing code.
 | Geometry/topology | `Core/Geometry/DstvGeometryBuilder.cs`, `Core/Geometry/Topology/` | profile/feature, topology, fixture regressions |
 | Presentation | `Core/Rendering/ViewportPresentationContract.cs`, `RenderMesh.cs` | viewport, rendering, orientation tests |
 | Background work | `UI/Forms/MainForm.GeometryProcessing.cs`, `Core/Execution/` | queue/cache/processing integration tests |
-| Main UI/state | `UI/Forms/MainForm.*.cs`, `Infrastructure/Settings/UiLayoutMetrics.cs` | UI contract, layout, command, persistence tests |
+| Main UI/state | `UI/Forms/MainForm.*.cs`, `UI/Controls/ProjectExplorerTree.cs`, `Infrastructure/Settings/UiLayoutMetrics.cs` | UI contract, layout, command, persistence tests |
+| Workspace Parts status/actions | `UI/Forms/MainForm.PartStatus.cs`, `WorkspacePartStatus.cs`, `PartBlockersDialog.cs`, `ProjectExplorerInteractions.cs` | `WorkspacePartStatusTests`, `ProjectExplorerNavigationTests`, `CommandBarDropDownAffordanceTests`, `ThemedDialogLayoutTests` |
 | Parts List | `UI/Forms/PartsListForm.cs`, `PartsListViewLogic.cs` | view-logic and live AntdUI integration tests |
 | Help | `UI/Forms/HelpForm.cs`, `Resources/Help/` | Help shell/content/link/search tests |
 | Export | `Core/Export/` | eligibility, preflight, read-back, consumer evidence |
@@ -64,6 +65,30 @@ For a UI change, test live transitions, not only startup defaults. A form that f
 still retain stale minimum sizes after 18 pt -> 8 pt. A button that has an icon at rest can still
 lose it when toggled. A processed model can still flicker if a selection path publishes a
 transient state. Encode those effect chains in tests when practical.
+
+Workspace Parts has two related but independent concepts. An unmodified single selection owns
+the displayed viewport/inspector part; Ctrl-click, Shift-click, and Ctrl-drag build an action
+group for Remove Part, Reprocess, STL, and STEP without changing that display selection. Do not
+drive `SelectItem` while iterating a batch. Right-click inside the group preserves it; right-click
+outside collapses to and displays that one target. The keyboard Menu key and Shift+F10 must open
+that same context menu for the current group without mutating selection. A batch export may proceed when any target is
+eligible, then must independently preflight and report the skipped or blocked remainder. Rows
+keep the filename free of appended status text and use scalable vector state glyphs with matching
+tooltip/accessibility text. Replace the state glyph with the orange warning triangle only when
+processing has no usable display geometry or when a source feature is genuinely absent from the
+final displayed presentation. Do not use it for successful preview-applied/canonical evidence or
+for export/certification gates; retain those as logs, reports, and technical gate results.
+**View Blockers** is visible only for exactly one affected target and must expose the code, source context,
+effect, and next step. Keep user-facing language focused on visual reference rather than direct
+manufacturing, approximation, perfection, or certification claims.
+SI/KO/PU markings rendered as viewport overlays use `DisplayedOverlaySourceLines` for that UI
+projection. Do not convert them to applied/preview-applied solid operations: export excludes
+overlays, and `OperationAccounting` must preserve that technical truth.
+
+Dropdown affordances and modal footer captions are measured layout content. In particular,
+Faces owns a small downward caret in its measured caption; do not restore an unreserved control
+arrow. Confirmation and details buttons must derive their minimum width and height from the
+current font, density, and DPI instead of fixed caption assumptions.
 
 ## 4. Diagnose with evidence
 

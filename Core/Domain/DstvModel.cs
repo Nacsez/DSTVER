@@ -219,6 +219,13 @@ namespace DSTVER.Core.Domain
         public ImmutableArray<Diagnostic> Diagnostics { get; init; } = ImmutableArray<Diagnostic>.Empty;
         public ImmutableArray<OperationAccountingRecord> OperationAccounting { get; init; } =
             ImmutableArray<OperationAccountingRecord>.Empty;
+        /// <summary>
+        /// Source rows visibly represented by viewport-only markings. These rows are
+        /// intentionally separate from <see cref="OperationAccounting"/> because
+        /// marking overlays are not part of the exported solid mesh.
+        /// </summary>
+        public ImmutableHashSet<int> DisplayedOverlaySourceLines { get; init; } =
+            ImmutableHashSet<int>.Empty;
         public List<Polyline3> ContourOverlays { get; init; } = new();
         public List<Polyline3> MarkingOverlays { get; init; } = new();
         public List<DstvParseWarning> BuildWarnings { get; init; } = new();

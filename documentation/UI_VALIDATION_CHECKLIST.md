@@ -1,9 +1,9 @@
 # Modern CAD UI manual validation checklist
 
-Last updated: 2026-08-10
+Last updated: 2026-08-11
 
 Record the commit, Windows build, display scale, effective theme, selected preference, UI
-density, font size, command-bar compact setting, window state, and screenshot path for each run. A blank result is not a
+density, font size, window state, and screenshot path for each run. A blank result is not a
 pass. Do not treat this checklist as completed until evidence has been captured from the built
 application.
 
@@ -27,27 +27,57 @@ At minimum, default, and maximized states supported by each surface verify:
 - splitters remain draggable and saved pane widths, collapsed panes, and inspector tab restore;
   save at 100%, reopen at 150% and 200%, and confirm pane proportions remain usable rather
   than replaying the old device-pixel width;
-- project explorer and import queue empty states remain readable and file drag/drop still works;
-- Header, DSTV, Export, Settings, Parts List, Command Search, Help, modal, alert/banner, and
+- Workspace Parts uses the full left-pane height, its empty state remains readable, and file
+  drag/drop still works. Confirm no timestamp-only Import Queue surface remains;
+- the compact checked pane-arrow utilities sit immediately before Help, have complete
+  accessible names/tooltips, and hide/restore Workspace Parts and the inspector without changing
+  selection, processing, or camera state. At 8–18 pt and 100/150/200% DPI, centered mirrored
+  arrows remain visible in None/Small/Large; None uses the Small text-relative arrow size and
+  never falls back to L/R captions. The arrows remain present through hover, checked, and
+  disabled states;
+- drag each splitter, hide and restore its panel, and confirm the previous width returns. Close
+  while either or both panels are hidden, reopen, restore them, and confirm safe clamped widths;
+  confirm hidden panes leave no residual edge rail and the arrows remain their reveal controls;
+- the inspector contains Header Info and DSTV only. Screenshot, STL, and STEP remain available
+  from the command bar, and no redundant inspector Export tab remains;
+- the DSTV tab contains only the responsive source-line table. Its optional line-number column
+  still follows Settings; no Search/filter header or Line Information detail surface remains;
+- right-click editable AntdUI text fields that remain in Settings, Parts List, and Command Search.
+  Undo, Redo, Cut, Copy, Paste, Delete, and Select All must be presented in English;
+- Header, DSTV, Settings, Parts List, Command Search, Help, modal, alert/banner, and
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
-  wraps or remains reachable by scrolling rather than being cut off;
+  wraps or remains reachable by scrolling rather than being cut off. Trigger Clear All, a long
+  export confirmation, and View Blockers; every footer button must contain its full caption at
+  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
-- Settings remains deliberately fixed-size with no resize grip or maximize action. Every
-  Appearance, Paths, Export, Interaction, and Workspace control remains reachable by scrolling;
-  preview updates immediately, Cancel leaves the owner unchanged, and Save applies all choices;
+- Settings keeps its sizable native frame and normal resize grip. Exercise edge/corner resizing
+  and Windows snap, then constrain the window and confirm every Appearance, Paths, Export, and
+  Options control remains reachable by scrolling. Wheel over the tab background, a checkbox,
+  each editable naming field, and each finite selector; only the current page may scroll and no
+  hovered selector value may change. Open a dropdown near the lower form edge and repeat over
+  the portion extending outside the client area; precision touchpad input must accumulate
+  smoothly rather than jumping one full notch per partial packet. Preview updates immediately,
+  Cancel leaves the owner unchanged, and Save applies all choices. Simulate a failed settings
+  write and confirm it leaves the live workspace and previous settings file unchanged;
 - Theme, black, white, light/dark gray, and light/dark blue viewport backgrounds preview and
   apply independently of the readable System/Light/Dark application chrome;
 - the information glyph before the **Pre-render all imported parts** explanation remains visible,
   and its tooltip and accessible description explain sequential background work, faster later
   selection, longer imports, and session-cache use;
+- Options contains reverse viewport zoom, optional DSTV line numbers, pre-rendering, and
+  **Show legend in viewport** only. The former compact-command, status-hint, and reset-layout
+  controls remain absent. Turn the legend off/on and confirm only the upper-left viewport card
+  changes; geometry, contour overlays, markings, orientation widget, and footer remain visible;
 - viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
   Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
   and geometry/text markings remain visible in every combination; every ribbon button's complete
   icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
   readable;
+- Faces shows a small measured downward caret in None, Small, and Large modes; it never overlaps
+  the caption or uses the former right-pointing arrow at any supported font/density/DPI;
 - Classic remains the default clickable orientation cube. Directional Arrows displays
   +X/-X/+Y/-Y/+Z/-Z as an opt-in aid, has no invisible cube hit target, and does not follow
   Render Mode. Exercise size levels 1 through 5; level 3 must match the former widget size and
@@ -58,9 +88,9 @@ At minimum, default, and maximized states supported by each surface verify:
 
 Also seed the legacy main-window settings with `3136 x 2254` at a position having only an
 80-pixel intersection with a `1920 x 1080` monitor. The restored normal window must fit wholly
-inside the selected monitor's working area. Narrow the inspector until Export needs horizontal
-scrolling, trigger a long unavailable reason, and verify each caption, icon, and wrapped reason
-remains reachable without ellipsis or cropping.
+inside the selected monitor's working area. Narrow the inspector, exercise Header Info and DSTV,
+trigger a long unavailable reason, and verify each caption, icon, and wrapped reason remains
+reachable without ellipsis or cropping.
 
 ## State and accessibility coverage
 
@@ -92,43 +122,85 @@ failure. Verify:
   source/options identity;
 - rapid A/B/C navigation cannot publish an old result into the current viewport and does not
   cancel useful background work for another loaded part;
-- **Reprocess** replaces only the selected part's retained identity/result, while Remove Part
-  and Clear All cancel and release the corresponding retained work.
+- **Reprocess** replaces only the Workspace Parts action group's retained identities/results,
+  while Remove Part and Clear All cancel and release only the corresponding retained work;
+- during an active multi-part pre-render, remove one queued/processing part. The footer total
+  immediately excludes it, unrelated parts continue, and its late cancellation never increments
+  the failure count. Then remove every remaining tracked part through group **Remove Part** and
+  confirm progress hides without a delayed failure summary or footer resurrection.
 
 ## Session removal and viewport context coverage
 
 Load at least three parts, including one with retained processing, and verify:
 
-- **Clear All** opens a themed confirmation before any state changes. Cancel preserves the
-  Project Explorer, Import Queue, selected part, viewport, and retained work;
-- confirming **Clear all** immediately paints an empty Project Explorer, clears the Import Queue
-  and selected viewport data, and releases the owned work without deleting or modifying any NC1
+- **Clear All** opens a themed confirmation before any state changes. Cancel preserves
+  Workspace Parts, the selected part, viewport, and retained work;
+- confirming **Clear all** immediately paints an empty Workspace Parts list, clears selected
+  viewport data, and releases the owned work without deleting or modifying any NC1
   source file;
-- removing the final part through either the Project Explorer or viewport immediately paints the
-  explorer empty without requiring a resize;
+- removing the final part through either Workspace Parts or the viewport immediately paints the
+  list empty without requiring a resize;
 - a right-button drag continues to pan and does not open the context menu on release;
-- a stationary right-click opens a themed menu whose enabled **Remove from workspace** action is
+- a stationary right-click opens a themed menu whose enabled **Remove Part** action is
   session-only, whose **Faces** submenu is ordered Top, Bottom, Left, Right, Front, Back, and
   whose **Reset View** action matches `Ctrl+R`;
 - each face command changes only orientation while preserving target and zoom; **Reset View**
   restores the fitted home camera.
 
+## Workspace Parts status, group selection, and batch actions
+
+Load at least six parts including one not processed, one processing, two processed, one that
+fails without usable display geometry, and one with a source feature known not to appear in the
+final displayed presentation. Include successful preview-applied/canonical processing evidence
+and an export/certification gate diagnostic on otherwise usable processed parts. Verify:
+
+- rows contain filenames without appended bracketed state labels; the grey outlined square,
+  yellow circle, green square, and orange warning triangle remain crisp and distinguishable in
+  every theme, including High Contrast. Orange appears only for the no-usable-geometry failure or
+  the source feature absent from final presentation. Successful preview-applied/canonical
+  processing evidence and export/certification gate diagnostics leave otherwise usable parts
+  green. Hover and screen-reader text name the same state;
+- load a part with visible SI/KO/PU markings and confirm it remains green when those markings are
+  present. Inspect its export disclosure and confirm the overlays are still reported as excluded,
+  not as solid-mesh operations;
+- right-click an orange row and open **View Blockers**. Confirm the resizable dialog identifies
+  the file, stable code, stage, source line/context when available, effect, and next step, and
+  that Close never clips. View Blockers is absent for normal processed rows and action groups;
+- click A normally and note the viewport/inspector. Ctrl-click C and E, Shift-click a range, and
+  Ctrl-drag across several rows. The action group changes, but A remains displayed until a normal
+  unmodified click selects another single row;
+- right-click inside the group and confirm it remains intact. Right-click outside it and confirm
+  that one row becomes both the action target and displayed part;
+- focus Workspace Parts and open the same menu with both the keyboard Menu key and Shift+F10;
+  confirm neither gesture changes the displayed part or action group;
+- invoke Remove Part and Reprocess from both ribbon and context menu. Every action target is
+  handled once, unrelated rows remain loaded, source files remain unchanged, and background work
+  never drives selection;
+- select two processed/exportable parts plus one blocked or unprocessed part, then run STL and
+  STEP. One folder is requested, the displayed part never changes, eligible outputs receive
+  non-colliding mandatory beta suffixes, existing files remain untouched, and the warning summary
+  accurately separates completed, skipped, preflight-blocked, and failed items.
+
 ## Export preference coverage
 
 For each theme and at representative 8 pt/18 pt and 100%/200% combinations, open Settings >
-Export and verify all controls and the token explanation remain reachable. Save, restart, and
-confirm persistence for:
+Export, resize and snap the window, and verify all controls and the token explanation remain
+reachable by scrolling at the minimum practical size. Save, restart, and confirm persistence for:
 
 - PNG, JPEG, and BMP as the default screenshot type;
-- every finite screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`,
-  `{TIME}`, and representative NC1 header fields.
+- every screenshot, STL, and shared STEP/STP naming preset using `{FILENAME}`, `{DATE}`, `{TIME}`,
+  and representative NC1 header fields, plus custom masks such as
+  `CompanyName_{FILENAME}_{DATE}` and `{PIECE}_REV-A`.
 
-Confirm the type and naming controls open as finite dropdown lists and support mouse and keyboard
-selection. Capture screenshots in all three formats and verify the saved pixel dimensions match
-the current viewport. Confirm `{DATE}` and `{TIME}` use `yyyyMMdd` and `HHmmss`, all populated NC1
-header tokens expand from the selected part, blank header values become `NA`, generated names
-remain basenames, and model masks cannot remove the `validated-beta` STL or `faceted-beta` STEP
-suffix and extension.
+Confirm the file-type control opens as a finite dropdown, while all three naming controls offer
+presets and accept keyboard-edited prefix/suffix text. After selecting a preset, edit it, save,
+restart, and verify the exact custom mask survives rather than the old selected preset. Invalid
+empty, literal-only, over-180-character, path, malformed-brace, and unknown-token values must
+keep Settings open with field-specific guidance. Capture screenshots in all three formats and
+verify the saved pixel dimensions match the current viewport. Confirm `{DATE}` and `{TIME}` use
+`yyyyMMdd` and `HHmmss`, all populated NC1 header tokens expand from the selected part, blank
+header values become `NA`, generated names remain basenames, and model masks cannot remove the
+`validated-beta` STL or `faceted-beta` STEP suffix and extension.
 
 ## Render-mode, contour, marking, and Help regression spot checks
 

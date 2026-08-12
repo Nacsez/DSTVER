@@ -186,20 +186,26 @@ public sealed class UiSurfaceContractTests
     }
 
     [Fact]
-    public void InlineExportCaptions_UseSimpleActionNamesAndKeepDetailsInTooltips()
+    public void RibbonExports_RemainWhileRedundantInspectorExportSurfaceIsAbsent()
     {
-        string source = File.ReadAllText(Path.Combine(
+        string commands = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
             "UI",
             "Forms",
             "MainForm.Commands.cs"));
+        string designer = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Designer.cs"));
 
-        Assert.Contains("exportSTLInlineButton.Text = \"Export STL\";", source, StringComparison.Ordinal);
-        Assert.Contains("exportSTEPInlineButton.Text = \"Export STEP\";", source, StringComparison.Ordinal);
-        Assert.Contains("captureInlineButton.Text = \"Screenshot\";", source, StringComparison.Ordinal);
-        Assert.Contains("\"Export topology-validated STL beta (millimetres assumed).\"", source, StringComparison.Ordinal);
-        Assert.Contains("\"Export a shaded, topology-validated faceted STEP beta solid.\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Experimental Wire STEP", source, StringComparison.Ordinal);
+        Assert.Contains("Id = \"export-stl\"", commands, StringComparison.Ordinal);
+        Assert.Contains("Id = \"export-step\"", commands, StringComparison.Ordinal);
+        Assert.Contains("Id = \"screenshot\"", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("exportTabPage", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("exportSTLInlineButton", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("captureInlineButton", designer, StringComparison.Ordinal);
+        Assert.DoesNotContain("Experimental Wire STEP", commands, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -397,6 +403,21 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("sourceReloadRequests.InvalidateAll();", settings, StringComparison.Ordinal);
         Assert.Contains("CanExecute = CanReloadAndReprocessSelected", commands, StringComparison.Ordinal);
         Assert.Contains("sourceReloadRequests.IsActive(fileNode)", commands, StringComparison.Ordinal);
+
+        Match batchHandler = Regex.Match(
+            import,
+            "private async void ReloadAndReprocessSelected(?<body>.*?)" +
+            "private async Task<bool> ReloadAndReprocessPartAsync",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        Assert.True(batchHandler.Success);
+        Assert.Contains("try", batchHandler.Value, StringComparison.Ordinal);
+        Assert.Contains("catch (Exception ex)", batchHandler.Value, StringComparison.Ordinal);
+        Assert.Contains(
+            "[DSTV-SOURCE-RELOAD-BATCH-ITEM-FAILED]",
+            batchHandler.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("if (mainFormClosing)", batchHandler.Value, StringComparison.Ordinal);
+        Assert.Contains("if (!batch)", batchHandler.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -449,6 +470,8 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("GroupBy(ticket => new KeyedBatchWorkId<FileNode>", import, StringComparison.Ordinal);
         Assert.Contains("TrackImportBatchTicketAsync", import, StringComparison.Ordinal);
         Assert.Contains("partBatchProgress.TryComplete", import, StringComparison.Ordinal);
+        Assert.Contains("partBatchProgress.AbandonKeys", import, StringComparison.Ordinal);
+        Assert.Contains("if (progress.Total == 0)", import, StringComparison.Ordinal);
         Assert.DoesNotContain("++importBatchVersion", import, StringComparison.Ordinal);
         Assert.True(
             import.Split("ResolvePartProcessingDisplayState(", StringSplitOptions.None).Length > 1);
@@ -598,17 +621,43 @@ public sealed class UiSurfaceContractTests
             "UI",
             "Forms",
             "MainForm.GeometryProcessing.cs"));
+        string partStatus = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "WorkspacePartStatus.cs"));
+        string statusPresentation = string.Join(
+            Environment.NewLine,
+            import,
+            processing,
+            status,
+            partStatus,
+            File.ReadAllText(Path.Combine(
+                TestPaths.RepoRoot,
+                "UI",
+                "Forms",
+                "MainForm.PartStatus.cs")));
 
         Assert.Contains("ProcessingStateText", status, StringComparison.Ordinal);
         Assert.DoesNotContain("ProcessedBadgeText", status, StringComparison.Ordinal);
         Assert.DoesNotContain("PROCESSED ·", status, StringComparison.Ordinal);
         Assert.DoesNotContain("DisplayApproximationStatement", import, StringComparison.Ordinal);
         Assert.Contains("DisplayModelReviewStatement", import, StringComparison.Ordinal);
-        Assert.Contains("[NOT PROCESSED]", import, StringComparison.Ordinal);
+        Assert.Contains("CreateWorkspacePartNode(fileNode)", import, StringComparison.Ordinal);
         Assert.Contains("\"PROCESSING\"", processing, StringComparison.Ordinal);
         Assert.Contains("\"PROCESSING ERROR\"", processing, StringComparison.Ordinal);
-        Assert.Contains("node.Text = $\"{fileNode.FileName} [{label}]\"", processing, StringComparison.Ordinal);
-        Assert.DoesNotContain("[CACHED]", processing, StringComparison.Ordinal);
+        Assert.Contains("SetWorkspacePartStatus(node, fileNode, status)", processing, StringComparison.Ordinal);
+        Assert.Contains("item.Text = fileNode.FileName", partStatus, StringComparison.Ordinal);
+        Assert.Contains("WorkspacePartVisualState.BlockingIssue", partStatus, StringComparison.Ordinal);
+        Assert.Contains("BlockingIssue => \"Display issue\"", partStatus, StringComparison.Ordinal);
+        Assert.Contains("item.IconSvg = GetSvg(status.State)", partStatus, StringComparison.Ordinal);
+        Assert.Contains("item.Name = $\"{fileNode.FileName}; {status.StateText}\"", partStatus, StringComparison.Ordinal);
+        Assert.Contains("choose View Blockers", partStatus, StringComparison.Ordinal);
+        Assert.DoesNotMatch(
+            new Regex(
+                @"\[(?:NOT PROCESSED|PROCESSING|PROCESSED|PROCESSING ERROR|CACHED)\]",
+                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase),
+            statusPresentation);
         Assert.Contains("documentProcessingStateOverride", status, StringComparison.Ordinal);
         Assert.Contains(
             "currentGeometryResult is null && documentProcessingStateOverride is not null",

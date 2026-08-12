@@ -82,8 +82,8 @@ namespace DSTVER.UI.Forms
         private readonly DocumentStatusEvaluator documentStatusEvaluator = new();
         private readonly PreviewExportService previewExportService = new();
         private readonly CanonicalEngineRegistry canonicalEngineRegistry = CanonicalEngineRegistry.BetaDefault;
-        private bool hasValidPartData;
         private bool previewExportInProgress;
+        private CancellationTokenSource? previewExportCancellation;
         private ViewportRenderMode renderViewMode = ViewportRenderMode.TranslucentBlue;
         private bool showOverlayLines = true;
 
@@ -118,6 +118,7 @@ namespace DSTVER.UI.Forms
             headerizer = new Headerizer();
             InitializeCommands();
             InitializeProjectExplorerInteractions();
+            InitializeWorkspacePartStatusPresentation();
             InitializeViewportContextMenu();
             BuildCommandStrip();
             NativeWindowTheme.TrackSystemTheme(this, () => appSettings, ApplyAppTheme);

@@ -1,6 +1,6 @@
 # Product and UI design contract
 
-Last updated: 2026-08-10
+Last updated: 2026-08-11
 
 This document is the current non-regression contract for DSTVER's public-beta experience. It
 turns design intent into reviewable behavior so a future contributor can improve one area
@@ -30,6 +30,12 @@ The normal UI and installed Help use exactly four processing states:
 | `PROCESSED` | Processing completed and produced a usable review model. |
 | `PROCESSING ERROR` | Processing did not produce a usable detailed result; diagnostics explain why. |
 
+Those are document-lifecycle states used by the HUD/footer. Workspace Parts also has a distinct
+`DISPLAY ISSUE` glyph override. A hard processing failure is both a `PROCESSING ERROR` and a
+display issue; a processed part with a known final-presentation omission remains `PROCESSED` in
+the document lifecycle but receives the orange Workspace warning. Do not present these as two
+competing fourth lifecycle states.
+
 Do not append “approximate” to a part or processing state and do not use it as a normal badge.
 Fidelity, unapplied operations, topology blockers, and export limitations belong in precise
 diagnostics and export reports. Stable internal diagnostic codes and serialized beta-exchange
@@ -38,6 +44,28 @@ markers may retain compatibility terminology; they are not user-facing lifecycle
 Status is never conveyed by color alone. Text, symbols, tooltips, and accessible descriptions
 must agree. A selected document and its visible geometry must not disagree with the Project
 Explorer status.
+
+Workspace Parts keeps the filename uncluttered and represents the lifecycle with a scalable
+shape as well as color: a grey outlined square means not processed, a yellow circle means
+processing, and a green square means processed. An orange warning triangle replaces the normal
+state glyph only for a display issue: processing produced no usable display geometry, or a source
+feature is known not to be represented in the final displayed presentation. It is not a general
+diagnostic, canonical-state, export-eligibility, or certification indicator. Hover and
+accessibility text name every state. **View Blockers** exposes the stable code, source
+location/context when available, effect, and suggested next step for one affected part.
+
+Processing that successfully produces a usable presentation remains `PROCESSED`, including when
+internal accounting records preview-applied or canonical details. Export preflight, operation
+disclosure, and certification-related diagnostics remain internal evidence and export gates; they
+must not make the ordinary Workspace Parts row orange. The application and its exchange outputs
+are visual-reference tools, not direct manufacturing instructions; keep the technical contracts
+precise without turning normal user-facing language into approximate, perfect, or certification
+claims.
+
+Viewport-only SI/KO/PU markings are presentation evidence, not solid-mesh evidence. Track the
+source rows covered by those overlays separately from `GeometryBuildResult.OperationAccounting`.
+The row can remain green when the marking is visible, while STL/STEP disclosure must continue to
+report that overlays are excluded and must never call them `preview-solid` results.
 
 ## Responsive application layout
 
@@ -56,11 +84,12 @@ and status rows must preserve their meaning at every supported size. Controls mu
 shrink again after an 18 pt Comfortable to 8 pt Compact transition.
 
 Keyboard focus is visible; logical Tab order, Enter, Escape, shortcuts, High Contrast system
-colors, and screen-reader names/descriptions remain usable. The Settings window is deliberately
-fixed-size: the user does not resize or maximize it, and every tab must keep all content
-reachable by scrolling at every supported font, density, and DPI. Native Windows file/folder
-dialogs and the main application frame retain their normal resize, snap, minimize, and maximize
-behavior.
+colors, and screen-reader names/descriptions remain usable. The Settings window keeps a normal
+native sizable frame and resize grip so edge/corner resizing and Windows snap remain available;
+its maximize and minimize commands may remain disabled. Every Settings tab must also keep all
+content reachable by scrolling when the window is constrained at every supported font, density,
+and DPI. Native Windows file/folder dialogs and the main application frame retain their normal
+resize, snap, minimize, and maximize behavior.
 
 ## Ribbon commands and artwork
 
@@ -73,7 +102,8 @@ Only reviewed repository PNG artwork is authoritative. Light/dark variants and t
 hashes/dimensions are protected by the asset regression gate. The icon setting has three
 choices:
 
-- **None**: no command image, with the full action still visible and operable;
+- **None**: no command image, with the full action still visible and operable for normal commands;
+  the two compact pane utilities are the deliberate exception and keep their mirrored arrows;
 - **Small**: approximately two-thirds of adjacent rendered text height; and
 - **Large**: approximately one-and-a-half times adjacent rendered text height.
 
@@ -81,6 +111,10 @@ Transparent padding may be normalized at render time without rewriting the sourc
 must not disappear because its command is toggled, hovered, focused, or disabled. Do not revive
 the superseded Simplified/Full icon system or substitute unreviewed remote artwork. See
 [`ASSET_PROVENANCE.md`](ASSET_PROVENANCE.md).
+
+Dropdown affordances are included in measured command content. In particular, **Faces** uses a
+small downward caret and never AntdUI's unreserved right arrow, which can overlap the caption at
+large fonts or when command icons are hidden.
 
 ## Appearance and settings
 
@@ -91,7 +125,26 @@ material, contour visibility, or viewport background must not mutate either of t
 Settings use a live isolated preview; **Cancel** leaves the owning workspace unchanged and
 **Save** applies the complete validated snapshot. Persistence is versioned and atomic. Invalid
 or legacy values normalize to a documented fallback with diagnostic evidence rather than
-causing partial settings or startup failure.
+causing partial settings or startup failure. Form values are written from an isolated candidate;
+the shared runtime snapshot changes only after MainForm reloads a successful file, so a failed
+write followed by Cancel cannot leak partial settings into the workspace.
+
+The tabs are **Appearance**, **Paths**, **Export**, and **Options**. Options is the single home
+for reverse viewport zoom, optional DSTV line numbers, multi-part pre-rendering, and the
+default-on viewport legend. Do not restore the removed compact-command-bar, status-hint, or
+reset-layout checkboxes, or split Options back into Interaction and Workspace. The viewport
+legend preference controls only the upper-left View/Mode/Overlay/Distance/Selection/State card;
+it never affects geometry, contour overlays, markings, the orientation widget, or footer.
+Mouse-wheel input anywhere in Settings scrolls the current tab and must not increment, cycle,
+or otherwise change a hovered dropdown value. Separate dropdown popup windows remain part of
+this rule even when they extend beyond the form, and sub-notch precision deltas accumulate to
+normal Windows wheel steps instead of being amplified.
+
+Command-bar density follows the Compact/Comfortable application-density setting and responsive
+overflow only; there is no second hidden compact-bar command. Informational footer messages are
+shown consistently rather than remaining governed by an inaccessible legacy preference. Old
+configuration keys may still be read and preserved for backward compatibility, but they do not
+control these retired behaviors.
 
 The pre-render option is followed by a visible information glyph and explains its tradeoff:
 parts are processed sequentially in the background, later selections are faster, imports can
@@ -100,15 +153,43 @@ default STL and STEP export folders, workspace pane state, icon size, density, f
 viewport background, orientation widget choice and size, the optional nearest-face indicator,
 and the screenshot and filename preferences described under Export below.
 
-## Project Explorer, Parts List, and file safety
+## Workspace Parts, side panels, Parts List, and file safety
 
-Project Explorer selection belongs to the user. Import and background processing never drive it
-to advertise work happening elsewhere. Up/Down navigation preserves normal selection rules.
-**Remove from workspace** removes only the loaded session entry and never modifies or deletes
-the NC1 source file. **Clear All** first opens a themed confirmation that explains the session
-effects and that source files stay on disk. Cancel performs no mutation. Confirming clears the
-Project Explorer and Import Queue immediately, releases their owned processing/results, and
-never deletes an NC1 source file.
+Workspace Parts selection belongs to the user. Import and background processing never drive it
+to advertise work happening elsewhere. The displayed part and the action group are deliberately
+separate. An unmodified click or Up/Down navigation selects one part and changes the viewport and
+inspector. Ctrl-click toggles individual action targets, Shift-click selects a contiguous range
+from the anchor, and Ctrl-drag adds several targets without changing the displayed part. A
+right-click inside a group preserves it; a right-click outside the group predictably targets and
+displays that one part. The keyboard Menu key and Shift+F10 open the same action menu for the
+current group without changing either selection owner.
+
+**Remove Part**, **Reprocess**, **Export STL**, and **Export STEP** operate on the current action
+group from either the ribbon or Workspace Parts context menu. Removing entries remains
+session-only and never modifies or deletes NC1 source files. Batch reprocessing recaptures and
+queues each selected source without cycling the viewport. Batch export reads retained processed
+payloads directly, asks for one folder, independently preflights each mesh, writes atomically,
+chooses non-colliding disclosure-suffixed names, and reports completed, skipped, blocked, and
+failed counts. **View Blockers** appears only for one targeted part that actually has blockers.
+**Clear All** first opens a themed confirmation that explains the session effects and that source
+files stay on disk. Cancel performs no mutation. Confirming clears Workspace Parts immediately,
+releases its owned processing/results, and never deletes an NC1 source file.
+
+The former timestamp-only Import Queue is not part of the workspace surface. Workspace Parts
+uses the full left-pane height. Compact checked left- and right-pointing pane-arrow utilities
+immediately before Help show or hide Workspace Parts and the right inspector, respectively.
+Their mirrored, theme-safe arrows remain visible in None, Small, and Large modes; None uses the
+Small text-relative arrow size instead of falling back to an L/R caption. The glyphs remain
+present across hover, checked, and disabled states. Both entry points preserve
+the last useful expanded width, persist visibility through the versioned workspace layout, clamp
+invalid or cross-DPI restored dimensions safely, and never unload the selected part or affect
+background processing. The right inspector contains only Header Info and DSTV; screenshot, STL,
+and STEP actions remain first-class command-bar actions rather than a redundant inspector tab.
+The DSTV tab is intentionally a full-height, source-ordered line table with an optional line-number
+column. It has no Search/filter header or separate Line Information panel. During the current
+English-only product phase, the application installs its English AntdUI localization provider
+before any form is created so built-in Undo, Redo, Cut, Copy, Paste, Delete, and Select All menus
+remain in English. Setting the process culture alone is not this contract.
 
 Parts List supports pointer drag to select a contiguous range, including while the table scrolls
 under a stationary pointer. Hit testing uses the live scrolled content coordinate system through
@@ -132,8 +213,12 @@ result. Tree selection does not own or cancel that work. Required behavior:
 3. Selecting a completed loaded part binds its retained detailed result directly. It must not
    flicker through `PROCESSING` or launch another CPU build.
 4. Rapid A/B/C navigation cannot publish an old generation into the current viewport.
-5. **Reprocess** deliberately replaces only the selected identity/result and preserves camera
-   state. Remove, Clear All, identity changes, and shutdown cancel/release only their owned work.
+5. **Reprocess** deliberately replaces each targeted identity/result and preserves the displayed
+   camera and selection. Remove, Clear All, identity changes, and shutdown cancel/release only
+   their owned work. Remove Part also abandons every active batch-ledger revision owned by each
+   removed key before cancellation: partial removal immediately shrinks the footer denominator
+   while unrelated work continues, final removal hides progress, and late cancellation cannot be
+   counted as a failure or recreate stale progress.
 6. Cache eviction cannot revoke the authoritative result retained by a still-loaded part.
 
 Detailed reasoning is in
@@ -212,8 +297,8 @@ render material or changes geometry, camera controls, or overlay state.
 ## Viewport context menu
 
 A right-button drag continues to pan the viewport and never opens a menu on release. A
-right-click without a drag opens the themed viewport menu. **Remove from workspace** performs
-the same session-only action as the Project Explorer command. **Faces** contains Top, Bottom,
+right-click without a drag opens the themed viewport menu. **Remove Part** performs
+the same session-only action as the Workspace Parts command. **Faces** contains Top, Bottom,
 Left, Right, Front, and Back and snaps directly to that canonical view while preserving the
 current target and zoom. **Reset View** remains the only action that restores the fitted home
 camera.
@@ -246,16 +331,26 @@ operations. A destination is replaced atomically only after successful serializa
 where required. Reports retain source identity, units, topology, operation disclosure, and hash
 evidence.
 
-The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
-export preserves the current captured framebuffer dimensions. Export choices are finite,
-keyboard-accessible dropdown lists rather than free-form text inputs.
+A normal single displayed selection uses the Windows Save dialog. A detached or multi-part
+Workspace Parts action group uses one Windows folder dialog and one output per retained eligible
+part. It never changes the displayed part. Existing files are preserved by allocating a
+non-colliding name, and a partial result is reported as a warning rather than blanket success.
 
-Screenshot, STL, and shared STEP/STP filenames use finite, safe presets built from
-`{FILENAME}`, `{DATE}`, `{TIME}`, and all 26 NC1 header fields. Header tokens cover source
-identity, material/profile information, dimensions/properties, cuts, and four additional text
-fields; representative choices include `{ORDER}`, `{PIECE}`, `{PROFILE}`, and `{TEXT_4}`. Date
-and time expand as `yyyyMMdd` and `HHmmss`; a blank header value expands as `NA`;
-and the result is a sanitized basename rather than a path. DSTVER retains ownership of file
+The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
+export preserves the current captured framebuffer dimensions. File type remains a finite,
+keyboard-accessible dropdown. Screenshot, STL, and shared STEP/STP naming controls are editable
+dropdowns: presets provide safe starting points, and users may add literal prefixes, suffixes,
+and separators around supported tokens. Loading, editing, saving, and reopening must preserve
+custom text rather than a stale selected preset.
+
+Naming masks use `{FILENAME}`, `{DATE}`, `{TIME}`, and all 26 NC1 header fields. Header tokens
+cover source identity, material/profile information, dimensions/properties, cuts, and four
+additional text fields; representative choices include `{ORDER}`, `{PIECE}`, `{PROFILE}`, and
+`{TEXT_4}`. Date and time expand as `yyyyMMdd` and `HHmmss`; each blank header value expands as `NA`;
+and the result is a sanitized basename rather than a path. A valid mask is nonempty, no
+longer than 180 characters, contains at least one supported token, and contains no directory
+separator, control character, malformed brace expression, or unknown token. Invalid form input
+keeps Settings open and identifies the affected field. DSTVER retains ownership of file
 extensions and the mandatory `validated-beta` STL and `faceted-beta` STEP disclosure suffixes,
 which a naming mask cannot remove.
 
@@ -273,10 +368,11 @@ expectation and ship project/dependency legal notices.
 | Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
 | Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
-| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including fixed Settings scrolling |
-| Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
+| Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
+| Parts List/Workspace Parts selection | view-logic and AntdUI integration tests | folder-table drag while scrolling; Ctrl/Shift/Ctrl-drag action groups stay independent from the viewport |
+| Workspace status/blockers | status factory, SVG, dialog, context, and source-contract tests | hover every glyph; open a real source-linked blocker at small/large font and DPI |
 | Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
-| Settings | schema, migration, normalization, and persistence tests | live preview, Cancel, Save, restart, export defaults |
+| Settings | schema, migration, normalization, editable-mask, wheel-routing, and persistence tests | live preview, Cancel, Save, restart, Options/legend, custom export names |
 | Export/package | preflight, serializer, naming, screenshot format, layout, legal, and release tests | screenshot format/dimension checks, consumer and disposable install/start/uninstall checks |
 
 Use [`UI_VALIDATION_CHECKLIST.md`](UI_VALIDATION_CHECKLIST.md) for the complete manual matrix and

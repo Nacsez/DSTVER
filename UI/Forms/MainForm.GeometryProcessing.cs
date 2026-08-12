@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Immutable;
 using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Execution;
@@ -15,7 +16,7 @@ namespace DSTVER.UI.Forms
         // Increment this whenever the CPU geometry contract changes. The source digest,
         // render tessellation, operation mode, and canonical engine version complete the
         // key so a session cache hit cannot revive stale topology.
-        private const string GeometryCacheSchemaVersion = "dstver-display-geometry-v3";
+        private const string GeometryCacheSchemaVersion = "dstver-display-geometry-v4";
 
         private KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>? QueueGeometryProcessing(
             bool forceRebuild = false)
@@ -357,9 +358,22 @@ namespace DSTVER.UI.Forms
                     snapshot.Identity,
                     out completedPayload);
             }
+            IEnumerable<Diagnostic>? retainedFailureDiagnostics = null;
+            if (snapshot.State == KeyedBackgroundWorkState.Failed &&
+                geometryPreviews.TryGetValue(snapshot.Key, out GeometryProcessingPreview? failedPreview))
+            {
+                retainedFailureDiagnostics = failedPreview.ParseResult.Diagnostics
+                    .Concat(failedPreview.Part.Diagnostics)
+                    .Concat(failedPreview.Part.OperationAccounting
+                        .Select(record => record.Diagnostic)
+                        .OfType<Diagnostic>());
+            }
             SetPartNodeState(
                 snapshot.Key,
-                ResolvePartProcessingDisplayState(snapshot.State, completedPayload));
+                ResolvePartProcessingDisplayState(snapshot.State, completedPayload),
+                completedPayload,
+                snapshot.Exception,
+                retainedFailureDiagnostics);
             bool selected = projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
                             ReferenceEquals(selectedFile, snapshot.Key) &&
                             string.Equals(
@@ -433,7 +447,6 @@ namespace DSTVER.UI.Forms
             currentParseResult = preview.ParseResult;
             loadedPart = preview.Part;
             headerizer = preview.Part.Header;
-            hasValidPartData = true;
             requestedGeometryHeaderSignature = preview.HeaderSignature;
             pendingGeometryPreview = new GeometryPreviewUpload(
                 geometryRequestVersion,
@@ -467,7 +480,6 @@ namespace DSTVER.UI.Forms
             currentParseResult = payload.ParseResult;
             loadedPart = payload.Part;
             headerizer = payload.Part.Header;
-            hasValidPartData = true;
             currentGeometryResult = payload.Presentation.Geometry;
             currentCanonicalResult = payload.Presentation.CanonicalResult;
             currentDocumentStatus = null;
@@ -549,6 +561,7 @@ namespace DSTVER.UI.Forms
                             Fidelity = canonicalResult.Fidelity,
                             Diagnostics = canonicalResult.Diagnostics,
                             OperationAccounting = canonicalResult.OperationAccounting,
+                            DisplayedOverlaySourceLines = ImmutableHashSet<int>.Empty,
                             ContourOverlays = presentation.SemanticEdgeOverlays.ToList()
                         };
                         PreparedRenderMeshBuffers renderBuffers =
@@ -693,7 +706,7 @@ namespace DSTVER.UI.Forms
                 preserveCameraOnNextGeometryBuild = false;
                 HideGeometryProgressUnlessBatchActive();
 
-                int additionalWarnings = presentation.IsCanonicalPresentation
+                int internalBlockingDiagnosticCount = presentation.IsCanonicalPresentation
                     ? presentation.CanonicalResult?.Diagnostics.Count(diagnostic => diagnostic.IsBlocking) ?? 0
                     : Math.Max(
                         0,
@@ -705,10 +718,10 @@ namespace DSTVER.UI.Forms
                     : $"{presentation.Duration.TotalMilliseconds:N0} ms background build";
                 if (!IsImportBatchProgressActive)
                 {
-                    SetStatus(
-                        additionalWarnings > 0
-                            ? $"Geometry ready via {timing}; {additionalWarnings} blocking diagnostic(s)."
-                            : $"Geometry ready via {timing}.");
+                    // Certification/export diagnostics remain available in the detailed
+                    // log, but a successfully displayed part should not nag the user with
+                    // internal gate counts in the everyday processing footer.
+                    SetStatus($"Geometry ready via {timing}.");
                 }
                 if (!string.IsNullOrWhiteSpace(presentation.CanonicalFallbackNotice))
                 {
@@ -721,6 +734,7 @@ namespace DSTVER.UI.Forms
                     $"Request={finalUpload.RequestVersion}; FromCache={finalUpload.FromCache}; " +
                     $"DurationMs={presentation.Duration.TotalMilliseconds:F1}; " +
                     $"GlUploadMs={uploadStopwatch.Elapsed.TotalMilliseconds:F1}; " +
+                    $"InternalBlockingDiagnostics={internalBlockingDiagnosticCount}; " +
                     $"Vertices={geometry.SolidMesh.Vertices.Count}; " +
                     $"Triangles={geometry.SolidMesh.Triangles.Count / 3}; " +
                     $"ContourOverlays={geometry.ContourOverlays.Count}; " +
@@ -809,12 +823,6 @@ namespace DSTVER.UI.Forms
             {
                 SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
             }
-            if (projectTreeView.SelectItem is AntdUI.TreeItem selectedNode &&
-                selectedNode.Tag is FileNode fileNode)
-            {
-                selectedNode.Text = $"{fileNode.FileName} [PROCESSING ERROR]";
-            }
-
             WriteGeometryDiagnostic(
                 $"[DSTV-GEOMETRY-BACKGROUND-FAILED] Request={requestVersion}; {exception}");
             RefreshCommandStates();
@@ -888,6 +896,7 @@ namespace DSTVER.UI.Forms
                     payload.CacheKey,
                     payload.Presentation);
             }
+            ForgetWorkspacePartStatus(fileNode);
         }
 
         private void RemoveGeometryPreviewWork(FileNode fileNode, bool cancel)
@@ -927,7 +936,10 @@ namespace DSTVER.UI.Forms
 
         private void SetPartNodeState(
             FileNode fileNode,
-            KeyedBackgroundWorkState state)
+            KeyedBackgroundWorkState state,
+            GeometryWorkPayload? payload = null,
+            Exception? exception = null,
+            IEnumerable<Diagnostic>? retainedDiagnostics = null)
         {
             AntdUI.TreeItem? node = projectTreeView.Items
                 .Cast<AntdUI.TreeItem>()
@@ -937,14 +949,13 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            string label = state switch
-            {
-                KeyedBackgroundWorkState.Queued or KeyedBackgroundWorkState.Running => "PROCESSING",
-                KeyedBackgroundWorkState.Succeeded => "PROCESSED",
-                KeyedBackgroundWorkState.Failed => "PROCESSING ERROR",
-                _ => "NOT PROCESSED"
-            };
-            node.Text = $"{fileNode.FileName} [{label}]";
+            WorkspacePartStatus status = ResolveWorkspacePartStatus(
+                fileNode,
+                state,
+                payload,
+                exception,
+                retainedDiagnostics);
+            SetWorkspacePartStatus(node, fileNode, status);
         }
 
         private static int CalculatePartHeaderSignature(
@@ -1055,6 +1066,7 @@ namespace DSTVER.UI.Forms
                 MeshWeight(result.ProfileBoundarySourceMesh) +
                 PolylineWeight(result.ContourOverlays) +
                 PolylineWeight(result.MarkingOverlays) +
+                (long)result.DisplayedOverlaySourceLines.Count * 16L +
                 (long)result.BuildWarnings.Count * 256L +
                 (long)result.OperationAccounting.Length * 320L +
                 (long)result.Diagnostics.Length * 256L +

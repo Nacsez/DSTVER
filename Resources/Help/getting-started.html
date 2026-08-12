@@ -54,7 +54,7 @@
         <main id="main-content" class="kb-content" tabindex="-1">
             <div class="kb-breadcrumbs">Knowledge Base / Getting Started</div>
 
-            <p class="kb-summary">Opening a file adds it to the current workspace; it does not edit or move the source file. Start with one known part until the Project Explorer, processing states, viewport, and inspector tabs are familiar.</p>
+            <p class="kb-summary">Opening a file adds it to the current workspace; it does not edit or move the source file. Start with one known part until Workspace Parts, processing states, the viewport, and the inspector tabs are familiar.</p>
 
             <div class="kb-page-nav" aria-label="On this page">
                 <strong>On this page</strong>
@@ -100,8 +100,7 @@
             <ol>
                 <li>Select <strong>Open Files</strong> on the command bar, or press <span class="kbd">Ctrl+O</span>.</li>
                 <li>Choose one or more local files and confirm the selection.</li>
-                <li>Each imported file is added to the Project Explorer and becomes selectable for inspection.</li>
-                <li>The Import Queue records when each file was added. It is a history list, not the processing queue.</li>
+                <li>Each imported file is added to Workspace Parts and becomes selectable for inspection.</li>
             </ol>
 
             <div class="kb-callout">
@@ -113,7 +112,7 @@
             <div class="kb-article-list">
                 <div class="kb-article">
                     <h3>Source Lines Are Loaded</h3>
-                    <p>The DSTV tab receives the file content line by line so you can search and inspect the source data.</p>
+                    <p>The DSTV tab receives the file content in source order and displays each original line beside its optional line number.</p>
                 </div>
                 <div class="kb-article">
                     <h3>The File Is Interpreted</h3>
@@ -127,12 +126,14 @@
 
             <h2 id="processing-states">Understand the Processing States</h2>
             <p>Processing is the step that turns parsed source data into usable display geometry. It runs in the background so you can select another part, inspect a completed part, or use other controls while work continues.</p>
+            <p>The HUD and footer use document-lifecycle states, including <strong>PROCESSING ERROR</strong> when detailed processing fails. Workspace Parts uses a separate orange <strong>DISPLAY ISSUE</strong> warning when the final viewport presentation is unusable or knowingly misses or duplicates a visible source feature. A part can finish processing yet still show that focused visual warning; routine technical diagnostics do not trigger it.</p>
 
             <div class="kb-table-wrap">
                 <table class="kb-table">
-                    <caption>The four states shown beside a loaded part</caption>
+                    <caption>The four status symbols shown beside a loaded part</caption>
                     <thead>
                         <tr>
+                            <th scope="col">Symbol</th>
                             <th scope="col">State</th>
                             <th scope="col">Meaning</th>
                             <th scope="col">What You Can Do</th>
@@ -140,51 +141,56 @@
                     </thead>
                     <tbody>
                         <tr>
+                            <td>Grey outlined square</td>
                             <th class="kb-row-heading" scope="row"><strong>NOT PROCESSED</strong></th>
                             <td>The file is loaded, but detailed geometry has not been requested yet.</td>
                             <td>Select the row to start processing and view its nominal shape.</td>
                         </tr>
                         <tr>
+                            <td>Yellow circle</td>
                             <th class="kb-row-heading" scope="row"><strong>PROCESSING</strong></th>
                             <td>Detailed geometry is being built in the background.</td>
                             <td>Continue using the workspace. The footer shows progress; the row changes when work finishes.</td>
                         </tr>
                         <tr>
+                            <td>Green square</td>
                             <th class="kb-row-heading" scope="row"><strong>PROCESSED</strong></th>
                             <td>Usable display geometry is ready and retained for the loaded source and options.</td>
                             <td>Inspect the model and diagnostics. Export eligibility is checked separately.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row"><strong>PROCESSING ERROR</strong></th>
-                            <td>The source could not be parsed or usable geometry could not be built.</td>
-                            <td>Read the status and source-linked diagnostic before changing the source or trying again.</td>
+                            <td>Orange warning triangle</td>
+                            <th class="kb-row-heading" scope="row"><strong>DISPLAY ISSUE</strong></th>
+                            <td>There is no usable display geometry, or DSTVER knows that a source feature is absent from or duplicated in the final presentation. This is a visual-reference issue; routine reader, processing, and export disclosures do not make a normally displayed part orange.</td>
+                            <td>Right-click the one part and choose <strong>View Blockers</strong> to see the affected source context and the next useful step.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <p>By default, the final part in a multi-file import is processed automatically; other new rows remain <strong>NOT PROCESSED</strong> until selected. Enable <strong>Pre-render all imported parts</strong> in Settings &gt; Workspace to process every imported part in sequence. The batch never changes your selection after import, and the footer reports completed/total progress. Selecting queued work shows its nominal preview. Returning to a <strong>PROCESSED</strong> part reuses its retained result without showing a false processing transition.</p>
+            <p>By default, the final part in a multi-file import is processed automatically; other new rows keep the grey <strong>NOT PROCESSED</strong> outline until selected. Enable <strong>Pre-render all imported parts</strong> in Settings &gt; Options to process every imported part in sequence. The batch never changes your selection after import, and the footer reports completed/total progress. Selecting queued work shows its nominal preview. Returning to a green <strong>PROCESSED</strong> part reuses its retained result without showing a false processing transition.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Processing and export answer different questions</strong>
                 <p><strong>PROCESSED</strong> means a usable display result exists. Diagnostics still explain whether an operation is fully applied, partly represented, shown only as a marking or overlay, or unresolved. Geometry export also performs its own topology check.</p>
             </div>
 
-            <h2 id="manage-session">Project Explorer and Import Queue</h2>
+            <h2 id="manage-session">Manage Workspace Parts and Side Panels</h2>
             <div class="kb-article">
-                <h3>Project Explorer</h3>
-                <p>The Project Explorer is the session list. It does not modify files on disk. Selecting a different node simply changes which part is active in the viewer and inspector. Once the list has focus, use the <span class="kbd">Up</span> and <span class="kbd">Down</span> arrow keys to move between parts. Right-click a part and choose <strong>Remove from workspace</strong> for the same session-only action as the <span class="kbd">Delete</span> shortcut. The viewport right-click menu offers that action for the active part too.</p>
+                <h3>Workspace Parts</h3>
+                <p>Workspace Parts is the session list. It does not modify files on disk. An ordinary click changes the one part shown by the viewer and inspector. Ctrl-click toggles individual action targets, Shift-click selects a contiguous range, and Ctrl-drag adds several rows without changing the displayed part. Once the list has focus, unmodified <span class="kbd">Up</span> and <span class="kbd">Down</span> move the single displayed part. Right-click inside an action group to keep it, or outside the group to target and display that one part.</p>
+                <p>The Workspace Parts context menu provides <strong>Remove Part</strong>, <strong>Reprocess</strong>, <strong>Export STL</strong>, and <strong>Export STEP</strong> for the action group. Open it with a right-click, the keyboard Menu key, or <span class="kbd">Shift+F10</span>. <strong>View Blockers</strong> appears only when one targeted part has a genuine display issue: no usable display geometry, or a source feature known to be absent or duplicated in the final presentation. The viewport right-click menu continues to provide its active-part and camera actions.</p>
             </div>
 
             <div class="kb-article">
-                <h3>Import Queue</h3>
-                <p>The Import Queue is a session history panel, not a background processing queue. It shows recent imports with timestamps and keeps the latest entries near the top.</p>
+                <h3>Make More Room for the Viewport</h3>
+                <p>The left-pointing pane arrow beside Help shows or hides Workspace Parts. The right-pointing pane arrow shows or hides the Header Info and DSTV inspector. These two arrows remain visible even when normal command icons are set to None. A checked button means that panel is visible. Hiding a panel does not unload a part or stop background processing, and showing it again restores its last useful width.</p>
             </div>
 
             <h2>Removing Items From the Session</h2>
             <ul>
-                <li><span class="kbd">Delete</span> removes the selected part from the current session only.</li>
-                <li><span class="kbd">Ctrl+Delete</span> opens a themed confirmation before clearing the entire Project Explorer and Import Queue for the session. Cancel leaves the workspace unchanged; confirming repaints the explorer empty immediately.</li>
+                <li><span class="kbd">Delete</span> removes the Workspace Parts action group from the current session only.</li>
+                <li><span class="kbd">Ctrl+Delete</span> opens a themed confirmation before clearing all Workspace Parts for the session. Cancel leaves the workspace unchanged; confirming repaints the list empty immediately.</li>
                 <li>Neither command deletes source files from disk.</li>
             </ul>
 
@@ -194,7 +200,7 @@
             </div>
 
             <h2>If the Source File Changes</h2>
-            <p>Select the part and use <strong>Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. DSTVER rereads that file and rebuilds the result while preserving the camera. Reprocessing unchanged bytes produces the same shape and does not add support for an unresolved operation.</p>
+            <p>Target one or more parts and use <strong>Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. DSTVER rereads each file and queues its rebuild without changing the displayed part or camera. Reprocessing unchanged bytes produces the same shape and does not add support for an unresolved operation.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

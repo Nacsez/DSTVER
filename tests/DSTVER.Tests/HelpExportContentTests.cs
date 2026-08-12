@@ -67,7 +67,7 @@ public sealed class HelpExportContentTests
         Assert.Contains("faceted-beta", exporting, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
-        Assert.Contains("PROCESSING ERROR", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("DISPLAY ISSUE", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("PROCESSED", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Display and visualization exports", gettingStarted, StringComparison.Ordinal);
 
@@ -79,10 +79,27 @@ public sealed class HelpExportContentTests
         Assert.Contains("while preserving the camera", commands, StringComparison.Ordinal);
         Assert.Contains("controls contour and feature highlights only", commands, StringComparison.Ordinal);
         Assert.Contains("independent from all four surface modes", commands, StringComparison.Ordinal);
+        Assert.Contains("default file type and editable safe naming mask", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("default size and safe naming preset", commands, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compact Bar", commands, StringComparison.Ordinal);
+
+        string settings = File.ReadAllText(Path.Combine(HelpDirectory, "settings-and-workspace.html"));
+        Assert.Contains("representative presets include", settings, StringComparison.Ordinal);
+        Assert.Contains("Additional presets use individual NC1 header fields", settings, StringComparison.Ordinal);
+        Assert.Contains("same complete set of model-name presets", settings, StringComparison.Ordinal);
+        Assert.Contains("CompanyName_{FILENAME}_{DATE}", settings, StringComparison.Ordinal);
+        Assert.Contains("click in the field and type your own", settings, StringComparison.Ordinal);
+        Assert.Contains("A mask or a manual edit in the Save dialog cannot remove", settings, StringComparison.Ordinal);
+        Assert.Contains("asks before replacing it", settings, StringComparison.Ordinal);
+
+        Assert.Contains("including after a manual Save-dialog edit", exporting, StringComparison.Ordinal);
+        Assert.Contains("after expanding the mask or applying a manual Save-dialog edit", exporting, StringComparison.Ordinal);
+        Assert.Contains("asks before replacing it", exporting, StringComparison.Ordinal);
 
         string troubleshooting = File.ReadAllText(Path.Combine(HelpDirectory, "troubleshooting.html"));
-        Assert.Contains("A project row says PROCESSED", troubleshooting, StringComparison.Ordinal);
-        Assert.Contains("A project row says PROCESSING ERROR", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("A row has a green processed square", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("A row has an orange warning triangle", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", troubleshooting, StringComparison.Ordinal);
         Assert.Contains("Processing completed with usable display geometry", troubleshooting, StringComparison.Ordinal);
 
         string support = File.ReadAllText(Path.Combine(HelpDirectory, "dstv-content-support.html"));
@@ -97,7 +114,8 @@ public sealed class HelpExportContentTests
         Assert.Contains("Light Grey", viewer, StringComparison.Ordinal);
         Assert.Contains("Colored Faces", viewer, StringComparison.Ordinal);
         Assert.Contains("Metal Material", viewer, StringComparison.Ordinal);
-        Assert.Contains("without discarding the current review angle and zoom", viewer, StringComparison.Ordinal);
+        Assert.Contains("without discarding the current displayed document", viewer, StringComparison.Ordinal);
+        Assert.Contains("review angle, or zoom", viewer, StringComparison.Ordinal);
     }
 
     [Fact]

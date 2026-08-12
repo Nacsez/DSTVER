@@ -255,7 +255,7 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("orientation widget")]
     [InlineData("face indicator")]
     [InlineData("export folder")]
-    [InlineData("remove from workspace")]
+    [InlineData("remove part")]
     [InlineData("best fit")]
     [InlineData("open nc1")]
     [InlineData("rotate model")]
@@ -272,6 +272,10 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("screenshot file type")]
     [InlineData("header naming mask")]
     [InlineData("filename mask")]
+    [InlineData("view blockers")]
+    [InlineData("group select")]
+    [InlineData("warning triangle")]
+    [InlineData("batch export")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
@@ -326,10 +330,14 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("without driving the tree selection", settings, StringComparison.Ordinal);
         Assert.Contains("completed/total progress", settings, StringComparison.Ordinal);
         Assert.Contains("small information icon", settings, StringComparison.Ordinal);
-        Assert.Contains("fixed-size", settings, StringComparison.Ordinal);
+        Assert.Contains("Resize or snap the window", settings, StringComparison.Ordinal);
+        Assert.Contains("automatically fits smaller displays", settings, StringComparison.Ordinal);
+        Assert.Contains("remains resizable", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("fixed-size", settings, StringComparison.Ordinal);
         Assert.Contains("Export Tab", settings, StringComparison.Ordinal);
         Assert.Contains("PNG, JPEG, BMP", settings, StringComparison.Ordinal);
-        Assert.Contains("finite dropdown list", settings, StringComparison.Ordinal);
+        Assert.Contains("editable filename pattern", settings, StringComparison.Ordinal);
+        Assert.Contains("CompanyName_{FILENAME}_{DATE}", settings, StringComparison.Ordinal);
         Assert.Contains("{FILENAME}", settings, StringComparison.Ordinal);
         Assert.Contains("{DATE}", settings, StringComparison.Ordinal);
         Assert.Contains("{TIME}", settings, StringComparison.Ordinal);
@@ -337,11 +345,19 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("{PROFILE}", settings, StringComparison.Ordinal);
         Assert.Contains("{TEXT_4}", settings, StringComparison.Ordinal);
         Assert.Contains("Blank fields become", settings, StringComparison.Ordinal);
+        Assert.Contains("Options Tab", settings, StringComparison.Ordinal);
+        Assert.Contains("Show legend in viewport", settings, StringComparison.Ordinal);
+        Assert.Contains("Hovering a dropdown does not change its value", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Interaction Tab", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Workspace Tab", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Use compact command-bar layout", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Show status hints in status bar", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reset workspace layout on save", settings, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
         foreach (string state in new[]
                  {
-                     "NOT PROCESSED", "PROCESSING", "PROCESSED", "PROCESSING ERROR"
+                     "NOT PROCESSED", "PROCESSING", "PROCESSED", "DISPLAY ISSUE"
                  })
         {
             Assert.Contains(
@@ -350,10 +366,28 @@ public sealed class HelpKnowledgeBaseShellTests
                 StringComparison.Ordinal);
         }
         Assert.Contains("batch never changes your selection", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("Remove from workspace", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Remove Part", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("does not modify files on disk", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("themed confirmation", gettingStarted, StringComparison.Ordinal);
-        Assert.Contains("repaints the explorer empty immediately", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("repaints the list empty immediately", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Workspace Parts", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Grey outlined square", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Yellow circle", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Green square", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Orange warning triangle", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Ctrl-click", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Shift-click", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Ctrl-drag", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("no usable display geometry", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("absent from or duplicated in the final presentation", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("do not make a normally displayed part orange", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("document-lifecycle states", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("separate orange", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("left-pointing pane arrow beside Help", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("right-pointing pane arrow", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("remain visible even when normal command icons are set to None", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Import Queue", gettingStarted, StringComparison.Ordinal);
 
         Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
         Assert.Contains("Classic", settings, StringComparison.Ordinal);
@@ -370,6 +404,7 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("+Z", viewer, StringComparison.Ordinal);
         Assert.Contains("dedicated <strong>Nearest face</strong> line", viewer, StringComparison.Ordinal);
         Assert.Contains("A right-button drag remains pan", viewer, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h3>Export</h3>", viewer, StringComparison.Ordinal);
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {
@@ -377,6 +412,40 @@ public sealed class HelpKnowledgeBaseShellTests
                 "approx",
                 File.ReadAllText(path),
                 StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void WorkspacePartsHelp_SeparatesDisplaySelectionFromBatchActionsAndBlockers()
+    {
+        string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
+        string commands = File.ReadAllText(Path.Combine(HelpDirectory, "commands-and-shortcuts.html"));
+        string exporting = File.ReadAllText(Path.Combine(HelpDirectory, "exporting.html"));
+
+        Assert.Contains("ordinary click changes the one part shown", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("action group", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Right-click inside the current action group", commands, StringComparison.Ordinal);
+        Assert.Contains("Menu key", commands, StringComparison.Ordinal);
+        Assert.Contains("Shift+F10", commands, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", commands, StringComparison.Ordinal);
+        Assert.Contains("only for one targeted row", commands, StringComparison.Ordinal);
+        Assert.Contains("genuine display issue", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no usable display geometry", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("absent or duplicated in the final presentation", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("at least one target has retained eligible geometry", commands, StringComparison.Ordinal);
+        Assert.Contains("one folder", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("skipped, blocked, or failed target", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("displayed part does not change", exporting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("arrow remains visible in None, Small, and Large", commands, StringComparison.Ordinal);
+
+        foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
+        {
+            string content = File.ReadAllText(path);
+            Assert.DoesNotMatch(
+                new Regex(
+                    @"\[(?:NOT PROCESSED|PROCESSING|PROCESSED|PROCESSING ERROR|CACHED)\]",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase),
+                content);
         }
     }
 }

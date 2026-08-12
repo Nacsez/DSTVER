@@ -22,6 +22,20 @@ Dated audits are not the current product specification. Do not restore an old la
 or visual treatment merely because it appears in historical evidence. If the current contract
 and implementation disagree, stop, document the discrepancy, and resolve it explicitly.
 
+## Stabilization notice
+
+Recent regressions came from treating stale branches, older screenshots and audits, and broad UI
+replacements as current direction. Until the maintainer explicitly approves a new redesign, the
+checked-in design contract, current implementation, and passing regression tests are the baseline.
+
+Do not replace MainForm, Settings, Workspace Parts, Parts List, Help, or related UI wholesale.
+Review older or remote work for specific improvements and port only those improvements
+incrementally. Current work is stabilization and fit-and-finish: reproduce the defect, make the
+smallest coherent correction, preserve unrelated behavior and appearance, add focused regression
+coverage, run the applicable UI and full validation gates, and record the evidence. If a requested
+change conflicts with the baseline, document and resolve that decision instead of inferring a
+redesign.
+
 For DSTV/NC1 semantics, follow
 [`documentation/DSTV_SOURCE_POLICY.md`](documentation/DSTV_SOURCE_POLICY.md). The checked-in
 standard PDF is normative; its text extraction is only a search aid.
@@ -40,19 +54,53 @@ Do not change these behaviors incidentally:
   nearest-face HUD line are independent opt-in display aids.
 - Command artwork uses the reviewed light/dark PNG assets. Icon choices are None, Small, and
   Large; sizing stays relative to rendered text, icons remain present across toggle/disabled
-  states, and the complete icon/text block stays vertically centered.
+  states, and the complete icon/text block stays vertically centered. Dropdown affordances use
+  a measured small downward caret; do not restore AntdUI's overlapping right-arrow treatment.
+  The two pane-arrow utilities are the deliberate exception to None: they always show their
+  mirrored arrow symbols and never fall back to visible L/R captions.
 - Every supported 8–18 pt font, Compact/Comfortable density, and 100/150/200% DPI combination
   must remain usable. Text must wrap, scroll, resize, or move into overflow; it must not be cut
   off.
-- Parts List pointer range selection remains scroll-aware until mouse-up. Ctrl/Shift, keyboard,
-  sorting, filtering, Best Fit, and saved column layout continue to work.
+- The folder-browser Parts List keeps its scroll-aware table gestures, sorting, filtering, Best
+  Fit, and saved layout. In main-window Workspace Parts, an unmodified single selection alone
+  changes the displayed part. Ctrl-click toggles individual action targets, Shift-click selects
+  an anchored contiguous range, and Ctrl-drag adds several targets without changing the
+  viewport/inspector.
+  Remove Part, Reprocess, STL, and STEP use that action group; View Blockers is single-part only.
+- Workspace Parts rows show scalable shape-and-color lifecycle glyphs instead of appended status
+  labels: grey outline = not processed, yellow circle = processing, and green square = processed.
+  An orange warning triangle is reserved for a display issue only: processing failed with no
+  usable display geometry, or a source feature is known not to appear in the final displayed
+  presentation. Hover/accessibility text names the state. A warning must open a source-linked
+  explanation with consequence and remediation. Successful preview-applied/canonical processing
+  evidence and export/certification diagnostics remain in logs and export gates; they do not make
+  a normally displayed part orange.
+  Viewport-only SI/KO/PU marking coverage is tracked separately from solid/export operation
+  accounting. Never mark an overlay as `Applied` or `PreviewApplied` solid geometry merely to
+  keep its Workspace Parts row green; exports exclude overlays and must continue to say so.
 - Multi-part processing does not take over selection or the UI thread. A queued selection shows
   its nominal preview; a completed loaded part reuses its retained result without a false
-  `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action.
+  `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action. Removing
+  parts must abandon their active batch-ledger revisions before cancellation so the footer never
+  counts an intentional removal as a failure or resurrects progress for an unloaded part.
 - The bundled Help system is a searchable, fully offline knowledge base written for a first-time
-  user. Project Explorer removal is session-only and never deletes source files.
-- Settings remain versioned, normalized with diagnostics, and written atomically. Pre-rendering,
-  separate STL/STEP folders, viewport backgrounds, and all appearance choices remain preserved.
+  user. Workspace Parts removal is session-only and never deletes source files.
+- The right inspector contains Header Info and a full-height, source-ordered DSTV line table only.
+  Do not restore the redundant Export tab, DSTV Search/filter header, or Line Information panel;
+  built-in application edit menus remain English until a deliberate localization pass.
+- Settings remain versioned, normalized with diagnostics, and written atomically. Their tabs are
+  Appearance, Paths, Export, and one Options tab. Options retains reverse zoom, DSTV line numbers,
+  pre-rendering, and the default-on viewport legend; do not restore the removed compact-command,
+  status-hint, or reset-layout controls. The Settings wheel scrolls the page and never mutates a
+  hovered dropdown. Separate STL/STEP folders, viewport backgrounds, and all appearance choices
+  remain preserved. Do not re-expose a hidden compact-bar command or make footer hints obey the
+  preserved legacy keys; density and responsive overflow own ribbon layout, and footer hints stay
+  visible. Save an isolated candidate before touching the shared runtime snapshot; failed writes
+  and Cancel must leave the owning workspace unchanged.
+- Export naming controls remain editable dropdowns. Presets are suggestions; custom prefixes,
+  suffixes, separators, and supported tokens must round-trip unchanged apart from surrounding
+  whitespace without a stale selected preset taking precedence. Reject invalid masks visibly
+  before closing Settings.
 - Public-beta STL and faceted STEP outputs are display/visualization exchange models and stay
   behind their topology and operation-disclosure gates. Do not imply fabrication certification.
 - The Windows installer remains self-contained for application/runtime dependencies. A display
@@ -83,8 +131,10 @@ During implementation:
 - Preserve logging that explains source identity, cache decisions, processing generations,
   normalization, export gates, and failures. High-volume tracing must be opt-in, bounded, and
   written outside tracked source directories.
-- Fail closed for unresolved manufacturing semantics and export eligibility. A warning or
-  blocker must explain what happened and point to source context when available.
+- Fail closed for unresolved manufacturing semantics and export eligibility. Keep those technical
+  diagnostics and export gates intact, but do not promote them to a Workspace Parts warning unless
+  they meet the display-issue rule above. Any user-visible warning must explain what happened and
+  point to source context when available.
 - Update user Help, design/architecture guidance, tests, and release notes in the same change
   when their behavior changes.
 

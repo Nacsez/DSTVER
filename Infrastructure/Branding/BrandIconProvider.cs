@@ -13,7 +13,10 @@ namespace DSTVER.Infrastructure.Branding
             {
                 // Reprocessing refreshes the selected document and therefore uses the reviewed
                 // reset/refresh artwork until a dedicated project-owned PNG pair is approved.
-                ["reload-reprocess"] = "reset-view"
+                ["reload-reprocess"] = "reset-view",
+                // Face navigation uses the reviewed cube artwork. Its dropdown supplies the
+                // directional meaning, so a second near-duplicate asset is not introduced.
+                ["view-faces"] = "cycle-render-mode"
             };
         private static readonly object CommandIconCacheLock = new();
         private static Icon? appIcon;

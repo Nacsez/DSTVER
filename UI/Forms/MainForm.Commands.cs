@@ -69,7 +69,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 300,
                 Shortcut = Keys.Delete,
-                CanExecute = HasSelectedPart,
+                CanExecute = CanRemoveSelectedParts,
                 Execute = () => clearPartButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -80,7 +80,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 320,
                 Shortcut = Keys.Control | Keys.Delete,
-                CanExecute = () => projectTreeView.Items.Count > 0,
+                CanExecute = CanClearAllParts,
                 Execute = () => clearAllPartsButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -104,6 +104,7 @@ namespace DSTVER.UI.Forms
                 Shortcut = Keys.Control | Keys.R,
                 Execute = () => redrawButton_Click(this, EventArgs.Empty)
             });
+            AddFaceNavigationCommands();
             AddCommand(new UiCommand
             {
                 Id = "cycle-render-mode",
@@ -160,14 +161,6 @@ namespace DSTVER.UI.Forms
             });
             AddCommand(new UiCommand
             {
-                Id = "toggle-command-mode",
-                Text = "Compact Bar",
-                Group = "View",
-                ShowInCommandBar = false,
-                Execute = ToggleCommandBarMode
-            });
-            AddCommand(new UiCommand
-            {
                 Id = "command-search",
                 Text = "Command Search",
                 Group = "View",
@@ -184,7 +177,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Output,
                 OverflowPriority = 220,
                 Shortcut = Keys.Control | Keys.Shift | Keys.S,
-                CanExecute = CanPreviewExportCurrentPart,
+                CanExecute = CanPreviewExportSelection,
                 Execute = () => exportSTLButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -195,7 +188,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Output,
                 OverflowPriority = 230,
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
-                CanExecute = CanPreviewExportCurrentPart,
+                CanExecute = CanPreviewExportSelection,
                 Execute = () => exportSTEPButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -209,6 +202,7 @@ namespace DSTVER.UI.Forms
                 Execute = () => printScreenButton_Click(this, EventArgs.Empty)
             });
 
+            AddWorkspacePanelCommands();
             AddCommand(new UiCommand
             {
                 Id = "help",
@@ -230,7 +224,11 @@ namespace DSTVER.UI.Forms
         private void BuildCommandStrip()
         {
             ThemeContext theme = ThemeManager.GetContext(appSettings);
-            bool compactRibbon = theme.Compact || appSettings.UseCompactCommandBar;
+            // Ribbon density follows the single application density setting.
+            // The former independent compact-bar toggle was redundant and could
+            // leave a legacy configuration stuck in a mode no longer exposed by
+            // Settings.
+            bool compactRibbon = theme.Compact;
             ThemeContext ribbonTheme = theme with { Compact = compactRibbon };
             int workspaceTopGap = compactRibbon ? 4 : 6;
             int textHeight = TextRenderer.MeasureText(
@@ -266,7 +264,7 @@ namespace DSTVER.UI.Forms
                 commandOrder.Select(id => commands[id]),
                 GetCommandToolTipText,
                 ExecuteCommand,
-                commandId => commandId == "toggle-overlays" && showOverlayLines,
+                IsCommandChecked,
                 ribbonTheme,
                 appSettings.CommandIconDisplay);
         }
@@ -281,42 +279,6 @@ namespace DSTVER.UI.Forms
         private void RefreshCommandStates()
         {
             commandStrip.RefreshStates();
-
-            string? exportUnavailableReason = GetPreviewExportUnavailableReason();
-            bool canExportPreview = exportUnavailableReason is null;
-            exportSTLInlineButton.Enabled = canExportPreview;
-            exportSTEPInlineButton.Enabled = canExportPreview;
-            ThemeContext theme = ThemeManager.GetContext(appSettings);
-            ApplyInlineActionTheme(exportSTLInlineButton, theme, "export-stl");
-            ApplyInlineActionTheme(exportSTEPInlineButton, theme, "export-step");
-            ApplyInlineActionTheme(captureInlineButton, theme, "screenshot");
-            exportSTLInlineButton.Text = "Export STL";
-            exportSTEPInlineButton.Text = "Export STEP";
-            captureInlineButton.Text = "Screenshot";
-            exportSTLDescriptionLabel.Text = exportSTLInlineButton.Enabled
-                ? "Topology-validated display mesh · millimetres"
-                : $"Unavailable: {exportUnavailableReason}";
-            exportSTEPDescriptionLabel.Text = exportSTEPInlineButton.Enabled
-                ? "Faceted AP203 solid · polygonal curves"
-                : $"Unavailable: {exportUnavailableReason}";
-
-            string unavailableSuffix = exportUnavailableReason is null
-                ? string.Empty
-                : $" Unavailable: {exportUnavailableReason}.";
-            inlineToolTip.SetToolTip(
-                exportSTLInlineButton,
-                "Export topology-validated STL beta (millimetres assumed)." +
-                unavailableSuffix);
-            inlineToolTip.SetToolTip(
-                exportSTEPInlineButton,
-                "Export a shaded, topology-validated faceted STEP beta solid." +
-                unavailableSuffix);
-            inlineToolTip.SetToolTip(captureInlineButton, "Capture a viewport screenshot.");
-
-            exportSTLInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTLInlineButton);
-            exportSTEPInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(exportSTEPInlineButton);
-            captureInlineButton.AccessibleDescription = inlineToolTip.GetToolTip(captureInlineButton);
-            UpdateExportButtonLayout();
         }
 
         private void ShowCommandSearch()
@@ -326,14 +288,6 @@ namespace DSTVER.UI.Forms
             FontManager.ApplyGlobalFont(paletteForm, new Font("Segoe UI", appSettings.FontSize));
             if (paletteForm.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(paletteForm.SelectedCommandId)) return;
             ExecuteCommand(paletteForm.SelectedCommandId);
-        }
-
-        private void ToggleCommandBarMode()
-        {
-            appSettings.UseCompactCommandBar = !appSettings.UseCompactCommandBar;
-            BuildCommandStrip();
-            ApplyAppTheme();
-            SetStatus(appSettings.UseCompactCommandBar ? "Compact ribbon enabled." : "Large ribbon enabled.");
         }
 
         private void CycleRenderMode()
@@ -406,6 +360,12 @@ namespace DSTVER.UI.Forms
                     $"Cycle render modes. Current mode: {GetRenderModeDisplayName(renderViewMode)}.",
                 "toggle-overlays" =>
                     $"Toggle contour and feature highlights without changing the surface mode. Currently {(showOverlayLines ? "on" : "off")}.",
+                ToggleLeftWorkspacePaneCommandId => IsLeftWorkspacePaneCollapsed()
+                    ? "Show the left Workspace Parts panel and restore its previous width."
+                    : "Hide the left Workspace Parts panel and give its space to the viewport.",
+                ToggleRightInspectorPaneCommandId => IsRightInspectorPaneCollapsed()
+                    ? "Show the right Header Info and DSTV inspector and restore its previous width."
+                    : "Hide the right inspector and give its space to the viewport.",
                 _ => command.Text
             };
 
@@ -426,47 +386,84 @@ namespace DSTVER.UI.Forms
                 : $"{description} ({shortcut})";
         }
 
-        private bool HasSelectedPart() => projectTreeView.SelectItem?.Tag is FileNode;
-        private bool CanReloadAndReprocessSelected() =>
-            projectTreeView.SelectItem?.Tag is FileNode fileNode &&
-            !sourceReloadRequests.IsActive(fileNode);
+        private bool HasSelectedPart() => GetProjectPartActionItems().Count > 0;
+
+        private bool CanRemoveSelectedParts() =>
+            !previewExportInProgress && HasSelectedPart();
+
+        private bool CanClearAllParts() =>
+            !previewExportInProgress && projectTreeView.Items.Count > 0;
+
+        private bool CanReloadAndReprocessSelected()
+        {
+            FileNode[] selected = GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .ToArray();
+            return !previewExportInProgress &&
+                   selected.Length > 0 &&
+                   selected.Any(fileNode => !sourceReloadRequests.IsActive(fileNode));
+        }
+
+        private bool CanPreviewExportSelection()
+        {
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                return CanPreviewExportCurrentPart();
+            }
+
+            return !previewExportInProgress &&
+                   GetProjectPartActionItems()
+                       .Select(item => item.Tag)
+                       .OfType<FileNode>()
+                       .Any(fileNode => TryCreatePreviewExportCandidate(
+                           fileNode,
+                           out _,
+                           out _));
+        }
+
         private bool CanPreviewExportCurrentPart() => GetPreviewExportUnavailableReason() is null;
 
         private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
-            "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Project Explorer",
-            "reload-reprocess" when projectTreeView.SelectItem?.Tag is FileNode fileNode &&
-                                     sourceReloadRequests.IsActive(fileNode) =>
-                "the selected part's source snapshot is already being refreshed",
+            "remove-part" or "clear-all" or "reload-reprocess" when previewExportInProgress =>
+                "a preview export is using immutable workspace geometry",
+            "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Workspace Parts",
+            "reload-reprocess" when !CanReloadAndReprocessSelected() =>
+                "all selected parts are already being refreshed",
             "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
-            "export-stl" or "export-step" => GetPreviewExportUnavailableReason(),
+            "export-stl" or "export-step" => GetPreviewExportSelectionUnavailableReason(),
             _ => null
         };
+
+        private string? GetPreviewExportSelectionUnavailableReason()
+        {
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                return GetPreviewExportUnavailableReason();
+            }
+
+            if (previewExportInProgress)
+            {
+                return "an export is already running";
+            }
+
+            return GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .Any(fileNode => TryCreatePreviewExportCandidate(fileNode, out _, out _))
+                    ? null
+                    : "none of the selected parts has retained exportable geometry";
+        }
 
         private string? GetPreviewExportUnavailableReason()
         {
             if (previewExportInProgress) return "an export is already running";
-            if (geometryBuildInProgress) return "geometry is still processing";
-            if (!HasSelectedPart()) return "select a part in Project Explorer";
-            if (!hasValidPartData || loadedPart is null) return "the selected part did not parse successfully";
-            if (loadedPart.SemanticCompleteness == SemanticCompleteness.Invalid)
-                return "the selected part has invalid semantic data";
-            if (currentDocumentStatus?.Badge is not
-                (DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated))
-                return currentDocumentStatus?.Badge switch
-                {
-                    DocumentStatusBadge.Unsupported => "the selected part uses unsupported geometry",
-                    DocumentStatusBadge.Invalid => "the selected part failed validation",
-                    _ => "processed geometry is not ready"
-                };
-            if (currentGeometryResult is null) return "processed geometry is not ready";
-            if (currentGeometryResult.Fidelity is GeometryFidelity.Unsupported or GeometryFidelity.Failed)
-                return "the selected part has no exportable solid geometry";
-            if (currentGeometryResult.SolidMesh.Vertices.Count == 0 ||
-                (currentGeometryResult.SolidMesh.Triangles.Count == 0 &&
-                 currentGeometryResult.SolidMesh.Indices.Count == 0))
-                return "the processed solid mesh is empty";
-            return null;
+            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode)
+                return "select a part in Workspace Parts";
+            return TryCreatePreviewExportCandidate(fileNode, out _, out string unavailableReason)
+                ? null
+                : unavailableReason;
         }
 
     }

@@ -399,8 +399,16 @@ namespace DSTVER.Core.Geometry
                                 options)
                             : [];
                 options.CancellationToken.ThrowIfCancellationRequested();
+                var legacyDisplayedOverlaySourceLines = new HashSet<int>();
                 List<Polyline3> legacyMarkingOverlays = hasRenderableStock
-                    ? BuildMarkingOverlays(part, part.Header, legacyMesh, HoleCoordinateMode.LegacyProfile, options, warnings)
+                    ? BuildMarkingOverlays(
+                        part,
+                        part.Header,
+                        legacyMesh,
+                        HoleCoordinateMode.LegacyProfile,
+                        options,
+                        warnings,
+                        legacyDisplayedOverlaySourceLines)
                     : [];
                 AppendTriangleFacesToMesh(legacyMesh, legacyHoleWallTriangles);
 
@@ -417,6 +425,7 @@ namespace DSTVER.Core.Geometry
                         : GeometryFidelity.Unsupported,
                     Diagnostics = previewDiagnostics,
                     OperationAccounting = previewAccounting,
+                    DisplayedOverlaySourceLines = legacyDisplayedOverlaySourceLines.ToImmutableHashSet(),
                     BuildWarnings = warnings,
                     ContourOverlays = legacyContourOverlays,
                     MarkingOverlays = legacyMarkingOverlays
@@ -485,7 +494,15 @@ namespace DSTVER.Core.Geometry
                     HoleCoordinateMode.BProfile,
                     options,
                     topologyIntegratedHoles);
-                List<Polyline3> markingOverlays = BuildMarkingOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options, warnings);
+                var plateDisplayedOverlaySourceLines = new HashSet<int>();
+                List<Polyline3> markingOverlays = BuildMarkingOverlays(
+                    part,
+                    part.Header,
+                    mesh,
+                    HoleCoordinateMode.BProfile,
+                    options,
+                    warnings,
+                    plateDisplayedOverlaySourceLines);
                 AppendTriangleFacesToMesh(mesh, bProfileHoleWallTriangles);
 
                 var result = new GeometryBuildResult
@@ -510,6 +527,7 @@ namespace DSTVER.Core.Geometry
                     Fidelity = result.Fidelity,
                     Diagnostics = previewDiagnostics,
                     OperationAccounting = previewAccounting,
+                    DisplayedOverlaySourceLines = plateDisplayedOverlaySourceLines.ToImmutableHashSet(),
                     ContourOverlays = result.ContourOverlays,
                     MarkingOverlays = result.MarkingOverlays,
                     BuildWarnings = result.BuildWarnings
@@ -537,6 +555,15 @@ namespace DSTVER.Core.Geometry
                 bProfileBoundarySourceMesh = CloneMesh(mesh);
             }
 
+            var displayedOverlaySourceLines = new HashSet<int>();
+            List<Polyline3> fallbackMarkingOverlays = BuildMarkingOverlays(
+                part,
+                part.Header,
+                mesh,
+                HoleCoordinateMode.BProfile,
+                options,
+                warnings,
+                displayedOverlaySourceLines);
             (ImmutableArray<Diagnostic> fallbackDiagnostics,
                 ImmutableArray<OperationAccountingRecord> fallbackAccounting) =
                 CreatePreviewOperationEvidence(part);
@@ -547,9 +574,10 @@ namespace DSTVER.Core.Geometry
                 Fidelity = GeometryFidelity.ApproximatePreview,
                 Diagnostics = fallbackDiagnostics,
                 OperationAccounting = fallbackAccounting,
+                DisplayedOverlaySourceLines = displayedOverlaySourceLines.ToImmutableHashSet(),
                 BuildWarnings = warnings,
                 ContourOverlays = BuildContourOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options),
-                MarkingOverlays = BuildMarkingOverlays(part, part.Header, mesh, HoleCoordinateMode.BProfile, options, warnings)
+                MarkingOverlays = fallbackMarkingOverlays
             };
 
             if (overlayDebug)
@@ -4173,7 +4201,8 @@ namespace DSTVER.Core.Geometry
             Mesh mesh,
             HoleCoordinateMode coordinateMode,
             GeometryBuildOptions options,
-            List<DstvParseWarning> warnings)
+            List<DstvParseWarning> warnings,
+            ISet<int>? displayedOverlaySourceLines = null)
         {
             var overlays = new List<Polyline3>();
             if (part.Markings.Count == 0 && part.ContourMarkings.Count == 0)
@@ -4187,7 +4216,14 @@ namespace DSTVER.Core.Geometry
                 return overlays;
             }
 
-            AppendTextMarkingOverlays(overlays, part.Markings, header, coordinateMode, triangles, warnings);
+            AppendTextMarkingOverlays(
+                overlays,
+                part.Markings,
+                header,
+                coordinateMode,
+                triangles,
+                warnings,
+                displayedOverlaySourceLines);
             AppendContourMarkingOverlays(
                 overlays,
                 part.ContourMarkings,
@@ -4196,7 +4232,8 @@ namespace DSTVER.Core.Geometry
                 coordinateMode,
                 triangles,
                 options,
-                warnings);
+                warnings,
+                displayedOverlaySourceLines);
             return overlays;
         }
 
@@ -4206,13 +4243,15 @@ namespace DSTVER.Core.Geometry
             Headerizer header,
             HoleCoordinateMode coordinateMode,
             IReadOnlyList<TriangleFace> triangles,
-            List<DstvParseWarning> warnings)
+            List<DstvParseWarning> warnings,
+            ISet<int>? displayedOverlaySourceLines)
         {
             float capHeight = ManufacturingStrokeFont.CapHeight;
             var textSegments = new List<StrokeSegment2>();
 
             foreach (DstvMarkingOperation marking in markings)
             {
+                int overlayCountBefore = overlays.Count;
                 Vector3 center;
                 Vector3 axisX;
                 Vector3 axisY;
@@ -4349,6 +4388,11 @@ namespace DSTVER.Core.Geometry
                         Points = new List<Vector3> { a, b }
                     });
                 }
+
+                if (overlays.Count > overlayCountBefore && marking.LineNumber > 0)
+                {
+                    displayedOverlaySourceLines?.Add(marking.LineNumber);
+                }
             }
         }
 
@@ -4360,10 +4404,12 @@ namespace DSTVER.Core.Geometry
             HoleCoordinateMode coordinateMode,
             IReadOnlyList<TriangleFace> triangles,
             GeometryBuildOptions options,
-            List<DstvParseWarning> warnings)
+            List<DstvParseWarning> warnings,
+            ISet<int>? displayedOverlaySourceLines)
         {
             foreach (DstvContourBlock block in contourMarkings)
             {
+                int overlayCountBefore = overlays.Count;
                 List<Vector2> ring = ExpandContour(block, options.ArcSegments, warnings);
                 if (ring.Count < 2)
                 {
@@ -4461,6 +4507,19 @@ namespace DSTVER.Core.Geometry
                         DisplayLayer = PolylineDisplayLayer.GeometryMarking,
                         Points = points
                     });
+                }
+
+                if (overlays.Count > overlayCountBefore)
+                {
+                    if (block.StartLine > 0)
+                    {
+                        displayedOverlaySourceLines?.Add(block.StartLine);
+                    }
+
+                    foreach (DstvContourPoint point in block.Points.Where(point => point.LineNumber > 0))
+                    {
+                        displayedOverlaySourceLines?.Add(point.LineNumber);
+                    }
                 }
             }
         }

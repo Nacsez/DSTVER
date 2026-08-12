@@ -7,6 +7,8 @@
 <!-- Name affected subsystems and the DESIGN_CONTRACT/ADR behaviors that must not regress. -->
 
 - [ ] I reviewed `AGENTS.md` and `documentation/DESIGN_CONTRACT.md`.
+- [ ] I treated stale branches, dated audits, and older screenshots as evidence rather than current direction.
+- [ ] UI changes are incremental; no protected surface was replaced wholesale without an explicit contract decision.
 - [ ] I kept unrelated work and generated/private artifacts out of this change.
 - [ ] Any DSTV/NC1 interpretation follows `documentation/DSTV_SOURCE_POLICY.md`.
 

@@ -21,7 +21,10 @@ namespace DSTVER.UI.Forms
 
         public CommandPaletteForm(IEnumerable<UiCommand> availableCommands, AppSettings settings)
         {
-            commands = availableCommands.OrderBy(command => command.Group).ThenBy(command => command.Text).ToList();
+            commands = availableCommands
+                .OrderBy(GetDisplayGroup, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(GetDisplayText, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
             appSettings = settings;
             Text = "Command Search";
             BrandIconProvider.ApplyWindowIcon(this);
@@ -156,14 +159,14 @@ namespace DSTVER.UI.Forms
 
             int groupTextWidth = commands.Count == 0
                 ? 0
-                : commands.Max(command => MeasureSingleLine(command.Group, resultsList.Font).Width);
+                : commands.Max(command => MeasureSingleLine(GetDisplayGroup(command), resultsList.Font).Width);
             int shortcutTextWidth = commands
                 .Select(GetShortcut)
                 .Append("Ctrl+Shift+O")
                 .Max(shortcut => MeasureSingleLine(shortcut, resultsList.Font).Width);
             int commandTextWidth = commands.Count == 0
                 ? 0
-                : commands.Max(command => MeasureSingleLine(command.Text, resultsList.Font).Width);
+                : commands.Max(command => MeasureSingleLine(GetDisplayText(command), resultsList.Font).Width);
             int groupWidth = CalculateCommandColumnWidth(
                 groupTextWidth,
                 ScaleLogical(24),
@@ -258,9 +261,12 @@ namespace DSTVER.UI.Forms
             string query = searchBox.Text.Trim();
             filteredCommands = commands
                 .Where(command => string.IsNullOrEmpty(query) ||
+                    GetDisplayText(command).Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     command.Text.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    GetDisplayGroup(command).Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     command.Group.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     command.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    (command.Description?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     GetShortcut(command).Contains(query, StringComparison.OrdinalIgnoreCase))
                 .Select(command => new CommandDisplay(command))
                 .ToList();
@@ -281,12 +287,28 @@ namespace DSTVER.UI.Forms
             ? string.Empty
             : new KeysConverter().ConvertToString(command.Shortcut) ?? string.Empty;
 
+        internal static string GetDisplayText(UiCommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            return string.IsNullOrWhiteSpace(command.AccessibleName)
+                ? command.Text
+                : command.AccessibleName;
+        }
+
+        internal static string GetDisplayGroup(UiCommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            return string.Equals(command.Group, "WorkspaceUtility", StringComparison.Ordinal)
+                ? "Workspace"
+                : command.Group;
+        }
+
         private sealed class CommandDisplay
         {
             public CommandDisplay(UiCommand command) { Command = command; }
             public UiCommand Command { get; }
-            public string Group => Command.Group;
-            public string CommandText => Command.Text;
+            public string Group => GetDisplayGroup(Command);
+            public string CommandText => GetDisplayText(Command);
             public string Shortcut => GetShortcut(Command);
         }
     }
