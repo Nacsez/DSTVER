@@ -39,19 +39,23 @@ separately counts completed, skipped, preflight-blocked, and failed work.
 
 Each Workspace Parts row shows only its filename plus a scalable lifecycle glyph. The states
 are differentiated by both shape and color: grey outlined square, yellow circle, green square,
-and orange warning triangle. The triangle replaces the ordinary lifecycle symbol when retained
-parser, semantic, operation-accounting, geometry, canonical, or failure evidence contains a
-true blocker. Hover/accessibility text names the state. **View Blockers** is present only for
-one targeted blocked part and displays stable code, stage, source context, consequence, and
-remediation in a resizable, scrollable dialog.
+and orange warning triangle. The triangle replaces the ordinary lifecycle symbol only when the
+final displayed presentation has no usable geometry or the display projection says a visible
+source feature was omitted or duplicated. Solid/export operation accounting remains authoritative
+for the mesh. Viewport-only SI/KO/PU coverage is kept in a separate source-line set so a visible
+marking does not become a false `preview-solid` export result. Parser, canonical, certification,
+and export findings remain retained evidence and export gates; they do not make an otherwise usable
+display orange. Hover/accessibility text names the state. **View Blockers** is present only for one
+targeted affected part and displays stable code, stage, source context, effect, and next step in
+a resizable, scrollable dialog.
 
 ## Validation contract
 
-Automated tests lock modifier/range/toggle behavior, stable display selection, right-click
+Automated tests lock native mouse-up modifier/range/toggle behavior, stable display selection, right-click
 targeting, removal safety, shared context/ribbon routes, retained-payload batch export, unique
 disclosure-suffixed destinations, SVG shape contracts, blocker deduplication/source context,
-dialog/button sizing, and the absence of appended row labels. Manual review must cover real
-Ctrl/Shift/Ctrl-drag input, one blocked diagnostic, and a batch containing two exportable parts
+dialog/button sizing, final-presentation issue projection, and the absence of appended row labels.
+Manual review must cover real Ctrl/Shift/Ctrl-drag input, one genuine display omission, and a batch containing two exportable parts
 plus one blocked or unprocessed part at supported font, density, DPI, and theme combinations.
 
 ## Consequences

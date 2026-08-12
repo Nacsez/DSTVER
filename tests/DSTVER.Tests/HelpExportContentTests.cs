@@ -67,7 +67,7 @@ public sealed class HelpExportContentTests
         Assert.Contains("faceted-beta", exporting, StringComparison.Ordinal);
 
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
-        Assert.Contains("PROCESSING ERROR", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("DISPLAY ISSUE", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("PROCESSED", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Display and visualization exports", gettingStarted, StringComparison.Ordinal);
 

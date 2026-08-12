@@ -54,9 +54,16 @@ Do not change these behaviors incidentally:
   viewport/inspector.
   Remove Part, Reprocess, STL, and STEP use that action group; View Blockers is single-part only.
 - Workspace Parts rows show scalable shape-and-color lifecycle glyphs instead of appended status
-  labels: grey outline = not processed, yellow circle = processing, green square = processed, and
-  orange warning triangle = retained blocking issue. Hover/accessibility text names the state.
-  A warning must open a source-linked explanation with consequence and remediation.
+  labels: grey outline = not processed, yellow circle = processing, and green square = processed.
+  An orange warning triangle is reserved for a display issue only: processing failed with no
+  usable display geometry, or a source feature is known not to appear in the final displayed
+  presentation. Hover/accessibility text names the state. A warning must open a source-linked
+  explanation with consequence and remediation. Successful preview-applied/canonical processing
+  evidence and export/certification diagnostics remain in logs and export gates; they do not make
+  a normally displayed part orange.
+  Viewport-only SI/KO/PU marking coverage is tracked separately from solid/export operation
+  accounting. Never mark an overlay as `Applied` or `PreviewApplied` solid geometry merely to
+  keep its Workspace Parts row green; exports exclude overlays and must continue to say so.
 - Multi-part processing does not take over selection or the UI thread. A queued selection shows
   its nominal preview; a completed loaded part reuses its retained result without a false
   `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action. Removing
@@ -110,8 +117,10 @@ During implementation:
 - Preserve logging that explains source identity, cache decisions, processing generations,
   normalization, export gates, and failures. High-volume tracing must be opt-in, bounded, and
   written outside tracked source directories.
-- Fail closed for unresolved manufacturing semantics and export eligibility. A warning or
-  blocker must explain what happened and point to source context when available.
+- Fail closed for unresolved manufacturing semantics and export eligibility. Keep those technical
+  diagnostics and export gates intact, but do not promote them to a Workspace Parts warning unless
+  they meet the display-issue rule above. Any user-visible warning must explain what happened and
+  point to source context when available.
 - Update user Help, design/architecture guidance, tests, and release notes in the same change
   when their behavior changes.
 

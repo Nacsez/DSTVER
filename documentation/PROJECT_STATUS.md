@@ -70,8 +70,13 @@ No installer or publication artifact was produced from this candidate.
   target/zoom preservation and camera behavior have one implementation. Its measured small
   downward caret cannot overlap the caption at supported font/density/icon settings.
 - Workspace Parts filenames no longer carry bracketed lifecycle labels. Text-relative vector
-  glyphs distinguish not processed, processing, processed, and blocked states; one blocked part
-  can open a source-linked View Blockers explanation with effect and remediation.
+  glyphs distinguish not processed, processing, and processed states. Orange is reserved for a
+  no-usable-geometry processing failure or a source feature absent from the final presentation;
+  successful preview-applied/canonical evidence and export/certification gates keep usable rows
+  green. One affected part can open a source-linked View Blockers explanation with effect and
+  remediation.
+  Viewport-only SI/KO/PU coverage is tracked independently so visible markings do not create a
+  warning, while solid/export accounting still truthfully reports that overlays are excluded.
 - The displayed part is independent from the Ctrl/Shift/Ctrl-drag action group. Remove,
   Reprocess, STL, and STEP share that group across ribbon and context menu without cycling the
   viewport; right-click, Menu, and Shift+F10 expose the same commands. Removal corrects active

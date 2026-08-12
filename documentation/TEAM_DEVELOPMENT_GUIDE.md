@@ -74,9 +74,16 @@ outside collapses to and displays that one target. The keyboard Menu key and Shi
 that same context menu for the current group without mutating selection. A batch export may proceed when any target is
 eligible, then must independently preflight and report the skipped or blocked remainder. Rows
 keep the filename free of appended status text and use scalable vector state glyphs with matching
-tooltip/accessibility text. Only retained blocking diagnostics may replace the state glyph with
-the warning triangle, and View Blockers is visible only for exactly one blocked target and must
-expose the code, source context, effect, and next step.
+tooltip/accessibility text. Replace the state glyph with the orange warning triangle only when
+processing has no usable display geometry or when a source feature is genuinely absent from the
+final displayed presentation. Do not use it for successful preview-applied/canonical evidence or
+for export/certification gates; retain those as logs, reports, and technical gate results.
+**View Blockers** is visible only for exactly one affected target and must expose the code, source context,
+effect, and next step. Keep user-facing language focused on visual reference rather than direct
+manufacturing, approximation, perfection, or certification claims.
+SI/KO/PU markings rendered as viewport overlays use `DisplayedOverlaySourceLines` for that UI
+projection. Do not convert them to applied/preview-applied solid operations: export excludes
+overlays, and `OperationAccounting` must preserve that technical truth.
 
 Dropdown affordances and modal footer captions are measured layout content. In particular,
 Faces owns a small downward caret in its measured caption; do not restore an unreserved control

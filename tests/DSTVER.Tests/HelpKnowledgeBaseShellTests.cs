@@ -357,7 +357,7 @@ public sealed class HelpKnowledgeBaseShellTests
         string gettingStarted = File.ReadAllText(Path.Combine(HelpDirectory, "getting-started.html"));
         foreach (string state in new[]
                  {
-                     "NOT PROCESSED", "PROCESSING", "PROCESSED", "PROCESSING ERROR"
+                     "NOT PROCESSED", "PROCESSING", "PROCESSED", "DISPLAY ISSUE"
                  })
         {
             Assert.Contains(
@@ -379,6 +379,11 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("Shift-click", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Ctrl-drag", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("View Blockers", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("no usable display geometry", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("absent from or duplicated in the final presentation", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("do not make a normally displayed part orange", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("document-lifecycle states", gettingStarted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("separate orange", gettingStarted, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("left-pointing pane arrow beside Help", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("right-pointing pane arrow", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("remain visible even when normal command icons are set to None", gettingStarted, StringComparison.Ordinal);
@@ -424,6 +429,9 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("Shift+F10", commands, StringComparison.Ordinal);
         Assert.Contains("View Blockers", commands, StringComparison.Ordinal);
         Assert.Contains("only for one targeted row", commands, StringComparison.Ordinal);
+        Assert.Contains("genuine display issue", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no usable display geometry", commands, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("absent or duplicated in the final presentation", commands, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("at least one target has retained eligible geometry", commands, StringComparison.Ordinal);
         Assert.Contains("one folder", exporting, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("skipped, blocked, or failed target", exporting, StringComparison.OrdinalIgnoreCase);

@@ -6,7 +6,7 @@ using DSTVER.Infrastructure.Settings;
 namespace DSTVER.UI.Forms
 {
     /// <summary>
-    /// Read-only, responsive explanation of the retained blockers for one workspace part.
+    /// Read-only, responsive explanation of visual-model issues for one workspace part.
     /// </summary>
     internal sealed class PartBlockersDialog : Form
     {
@@ -28,10 +28,10 @@ namespace DSTVER.UI.Forms
             ArgumentNullException.ThrowIfNull(settings);
 
             appSettings = settings;
-            Text = "Part Blockers";
-            AccessibleName = "Part blockers";
+            Text = "Part Display Issues";
+            AccessibleName = "Part display issues";
             AccessibleDescription =
-                "Source-linked processing blockers for one workspace part.";
+                "Source-linked limitations that affect the displayed model for one workspace part.";
             BrandIconProvider.ApplyWindowIcon(this);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
@@ -70,7 +70,7 @@ namespace DSTVER.UI.Forms
                 AutoEllipsis = false,
                 UseMnemonic = false,
                 Text = BuildSummary(status.Blockers.Length),
-                AccessibleName = "Blocker summary"
+                AccessibleName = "Display issue summary"
             };
             detailsBox = new RichTextBox
             {
@@ -81,9 +81,9 @@ namespace DSTVER.UI.Forms
                 ScrollBars = RichTextBoxScrollBars.Vertical,
                 TabStop = true,
                 Text = BuildDetails(fileNode, status),
-                AccessibleName = "Blocker details",
+                AccessibleName = "Display issue details",
                 AccessibleDescription =
-                    "Each blocker includes its code, source location, consequence, and suggested next step."
+                    "Each display issue includes its code, source location, effect, and suggested next step."
             };
             buttonBar = new FlowLayoutPanel
             {
@@ -99,7 +99,7 @@ namespace DSTVER.UI.Forms
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Text = "Close",
                 DialogResult = DialogResult.OK,
-                AccessibleName = "Close blocker details"
+                AccessibleName = "Close display issue details"
             };
             buttonBar.Controls.Add(closeButton);
 
@@ -168,9 +168,9 @@ namespace DSTVER.UI.Forms
 
         internal static string BuildSummary(int blockerCount)
         {
-            string noun = blockerCount == 1 ? "blocker" : "blockers";
+            string noun = blockerCount == 1 ? "issue" : "issues";
             string verb = blockerCount == 1 ? "requires" : "require";
-            return $"{blockerCount:N0} processing {noun} {verb} attention.";
+            return $"{blockerCount:N0} display {noun} {verb} attention.";
         }
 
         internal static string BuildDetails(

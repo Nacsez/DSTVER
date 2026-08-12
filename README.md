@@ -5,9 +5,11 @@ operators, and technicians open a part program, understand its source and diagno
 processed 3D model, and create faceted exchange files for review.
 
 The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
-`PROCESSING ERROR` states while recording detailed source-operation and geometry evidence
-separately. A usable processed model can be exported as a faceted model for display and
-visualization.
+`PROCESSING ERROR` document-lifecycle states while recording detailed source-operation and
+geometry evidence separately. Workspace Parts may replace its lifecycle glyph with a distinct
+`DISPLAY ISSUE` warning when the final viewport presentation is unusable or knowingly omits or
+duplicates a visible source feature. A usable processed model can be exported as a faceted model
+for display and visualization.
 
 ## Current geometry and exchange posture
 
@@ -66,13 +68,20 @@ screenshot, STL, and STEP actions available, while lower-priority actions move i
 **More** menu when space is constrained. The **Remove Part** action in the Workspace Parts and
 viewport context menus removes only the loaded session entry; it never deletes the NC1 source file.
 
-Workspace Parts keeps filenames clean and uses a grey outlined square, yellow circle, green
-square, or orange warning triangle for not processed, processing, processed, or blocked states.
-Hover names the state; a single blocked part exposes source-linked details through **View
-Blockers**. Ctrl-click toggles action targets, Shift-click selects a contiguous range, and
-Ctrl-drag adds targets without changing the part shown in the viewport. Remove, Reprocess, STL,
+Workspace Parts keeps filenames clean and uses a grey outlined square, yellow circle, or green
+square for not processed, processing, or processed states. An orange warning triangle is used
+only when processing leaves no usable display geometry or when a source feature is known not to
+appear in the final displayed presentation. Hover names the state; a single affected part exposes
+source-linked details through **View Blockers**. Successful processing evidence and export-gate
+diagnostics remain out of the normal row status. Ctrl-click toggles action targets, Shift-click
+selects a contiguous range, and Ctrl-drag adds targets without changing the part shown in the
+viewport. Remove, Reprocess, STL,
 and STEP commands operate on that action group; batch exports choose one folder and retain the
 displayed part while each eligible mesh is preflighted and written separately.
+
+Viewport-only text and contour markings use separate display-coverage evidence. They can keep a
+row green when visibly presented without being mislabeled as part of the solid mesh; export
+accounting continues to disclose that overlays are excluded.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
 Comfortable or Compact density, a custom accent, a **Theme**, black, white, gray, or blue

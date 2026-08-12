@@ -163,13 +163,13 @@ namespace DSTVER.UI.Forms
             string lifecycleDescription = currentDocumentStatus?.Badge switch
             {
                 DocumentStatusBadge.Approximate =>
-                    "Processing completed with usable display geometry. Review source-linked feature disclosures before sharing or exporting. Reprocess refreshes source data; it does not change feature support.",
+                    "Processing completed. The display model is ready for visual reference.",
                 DocumentStatusBadge.Validated =>
-                    "Processing and the currently claimed canonical validation gates completed.",
+                    "Processing completed. The display model is ready for visual reference.",
                 DocumentStatusBadge.Unsupported =>
-                    "Processing completed, but no usable geometry path supports this document.",
+                    "Processing completed, but DSTVER could not create a usable display model for this document.",
                 DocumentStatusBadge.Invalid =>
-                    "Processing completed and found blocking source or geometry errors.",
+                    "Processing completed, but source or geometry errors prevented a usable display model.",
                 _ => string.Empty
             };
             DocumentStatusBadge? presentationBadge = currentDocumentStatus?.Badge switch

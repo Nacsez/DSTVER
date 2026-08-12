@@ -142,7 +142,7 @@ namespace DSTVER.UI.Forms
                 ProjectExplorerSessionActions.CreateCommandMenuItem(
                     ProjectExplorerSessionActions.ViewBlockersText,
                     null,
-                    "Show import and geometry blockers for this part.",
+                    "Show display issues for this part.",
                     ShowBlockersForContextSelection);
             projectPartBlockersSeparator = new ToolStripSeparator();
             projectExplorerContextMenu.Items.AddRange(

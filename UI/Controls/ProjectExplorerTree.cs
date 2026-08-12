@@ -15,6 +15,10 @@ namespace DSTVER.UI.Controls
         private AntdUI.TreeItem? pointerMoveItem;
         private AntdUI.TreeItem? lastCtrlDragItem;
         private bool ctrlDragActive;
+        private bool transientDisplaySelectionSuppression;
+        private bool protectedPointerGestureActive;
+        private MouseButtons protectedPointerButton;
+        private AntdUI.TreeItem? protectedPointerDisplayItem;
         private Color groupSelectionBackColor = Color.FromArgb(48, 128, 176);
 
         public ProjectExplorerTree()
@@ -33,11 +37,13 @@ namespace DSTVER.UI.Controls
         internal event EventHandler? KeyboardContextMenuRequested;
 
         /// <summary>
-        /// True only while a modifier/right-click is temporarily allowing AntdUI to
-        /// perform its normal hit testing. MainForm uses this to ignore the transient
-        /// native selection and therefore never loads the wrong document.
+        /// True while a modifier/right-click lets AntdUI perform native hit testing
+        /// through mouse-up, or while DSTVER restores the protected display item.
+        /// MainForm ignores those transient native selections so it never loads the
+        /// wrong document or collapses the independent action group.
         /// </summary>
-        internal bool SuppressDisplaySelectionChange { get; private set; }
+        internal bool SuppressDisplaySelectionChange =>
+            transientDisplaySelectionSuppression || protectedPointerGestureActive;
 
         internal Color GroupSelectionBackColor
         {
@@ -74,20 +80,30 @@ namespace DSTVER.UI.Controls
             Keys modifiers = ModifierKeys & (Keys.Control | Keys.Shift);
             bool modifierSelection = e.Button == MouseButtons.Left && modifiers != Keys.None;
             bool contextSelection = e.Button == MouseButtons.Right;
+
+            // AntdUI completes its native selection on mouse-up. Keep the display
+            // document protected for the entire modifier/right-click gesture, not
+            // just while OnMouseDown runs; otherwise SelectChanged collapses the
+            // action group just before the user can invoke a ribbon/context action.
+            CompleteProtectedPointerGesture(restoreDisplay: true);
             AntdUI.TreeItem? displayedBefore = SelectItem;
 
             if (modifierSelection || contextSelection)
             {
-                SuppressDisplaySelectionChange = true;
+                protectedPointerGestureActive = true;
+                protectedPointerButton = e.Button;
+                protectedPointerDisplayItem = displayedBefore;
             }
 
+            bool previousTransientSuppression = transientDisplaySelectionSuppression;
+            transientDisplaySelectionSuppression = modifierSelection || contextSelection;
             try
             {
                 base.OnMouseDown(e);
             }
             finally
             {
-                SuppressDisplaySelectionChange = false;
+                transientDisplaySelectionSuppression = previousTransientSuppression;
             }
 
             AntdUI.TreeItem? hit = pointerDownItem;
@@ -140,9 +156,21 @@ namespace DSTVER.UI.Controls
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            base.OnMouseUp(e);
-            ctrlDragActive = false;
-            lastCtrlDragItem = null;
+            bool completesProtectedGesture =
+                protectedPointerGestureActive && e.Button == protectedPointerButton;
+            try
+            {
+                base.OnMouseUp(e);
+            }
+            finally
+            {
+                if (completesProtectedGesture)
+                {
+                    CompleteProtectedPointerGesture(restoreDisplay: true);
+                }
+                ctrlDragActive = false;
+                lastCtrlDragItem = null;
+            }
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -291,6 +319,14 @@ namespace DSTVER.UI.Controls
 
             selectionAnchor = item;
             ReplaceActionSelection([item]);
+            if (protectedPointerGestureActive &&
+                protectedPointerButton == MouseButtons.Right)
+            {
+                // The context handler runs inside AntdUI's OnMouseUp. An outside
+                // right-click intentionally changes the displayed document, so make
+                // that item the one restored when the protected gesture completes.
+                protectedPointerDisplayItem = item;
+            }
             RestoreDisplayedItem(item);
             DisplayItemRequested?.Invoke(
                 this,
@@ -371,7 +407,8 @@ namespace DSTVER.UI.Controls
                 return;
             }
 
-            SuppressDisplaySelectionChange = true;
+            bool previousTransientSuppression = transientDisplaySelectionSuppression;
+            transientDisplaySelectionSuppression = true;
             try
             {
                 if (displayedItem is null)
@@ -385,8 +422,35 @@ namespace DSTVER.UI.Controls
             }
             finally
             {
-                SuppressDisplaySelectionChange = false;
+                transientDisplaySelectionSuppression = previousTransientSuppression;
             }
+        }
+
+        private void CompleteProtectedPointerGesture(bool restoreDisplay)
+        {
+            if (!protectedPointerGestureActive)
+            {
+                return;
+            }
+
+            AntdUI.TreeItem? displayItem = protectedPointerDisplayItem;
+            if (restoreDisplay)
+            {
+                if (!ReferenceEquals(SelectItem, displayItem))
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        "[DSTV-PART-SELECTION-NATIVE-RESTORE] " +
+                        $"Button={protectedPointerButton}; " +
+                        $"Native={SelectItem?.Text ?? "none"}; " +
+                        $"Display={displayItem?.Text ?? "none"}; " +
+                        $"ActionCount={actionSelection.Count}");
+                }
+                RestoreDisplayedItem(displayItem);
+            }
+
+            protectedPointerGestureActive = false;
+            protectedPointerButton = MouseButtons.None;
+            protectedPointerDisplayItem = null;
         }
 
         private void ReplaceActionSelection(IEnumerable<AntdUI.TreeItem> items)
