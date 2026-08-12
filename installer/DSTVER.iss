@@ -5,7 +5,7 @@
   #error OutputDir must point to the release artifact directory.
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.6"
+  #define AppVersion "0.1.0-beta.7"
 #endif
 #ifndef NumericVersion
   #define NumericVersion "0.1.0.0"

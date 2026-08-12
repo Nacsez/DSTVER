@@ -221,6 +221,29 @@ public sealed class DocumentationGuidanceTests
     }
 
     [Fact]
+    public void CurrentGuidance_DeclaresStabilizationAuthorityAndRejectsWholesaleUiRewrites()
+    {
+        string agentGuidance = File.ReadAllText(RepoPath("AGENTS.md"));
+        string projectStatus = File.ReadAllText(RepoPath("documentation/PROJECT_STATUS.md"));
+        string pullRequestTemplate = File.ReadAllText(RepoPath(".github/pull_request_template.md"));
+
+        Assert.Contains("## Stabilization notice", agentGuidance, StringComparison.Ordinal);
+        Assert.Contains("stale branches", agentGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("checked-in design contract", agentGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("passing regression tests", agentGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("incrementally", agentGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("wholesale", agentGuidance, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("## Active stabilization direction", projectStatus, StringComparison.Ordinal);
+        Assert.Contains("not a wholesale UI redesign", projectStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Stale branches", projectStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("green regression evidence", projectStatus, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("evidence rather than current direction", pullRequestTemplate, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no protected surface was replaced wholesale", pullRequestTemplate, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void CurrentGuidance_ProtectsTheConsolidatedSettingsContract()
     {
         string agentGuidance = File.ReadAllText(RepoPath("AGENTS.md"));

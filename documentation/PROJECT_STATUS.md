@@ -5,6 +5,15 @@ Last updated: 2026-08-11
 This page is the short current-state entry point. Dated records under `validation/` preserve the
 evidence for individual runs, while `audits/2026-07-09/` is historical planning input.
 
+## Active stabilization direction
+
+The active phase is consolidation, bug removal, responsiveness, accessibility, and fit-and-finish,
+not a wholesale UI redesign. The current [`DESIGN_CONTRACT.md`](DESIGN_CONTRACT.md) behavior,
+checked-in implementation, and green regression evidence are the baseline. Stale branches, dated
+audits, older screenshots, and remote variants are evidence to review selectively, not current
+implementation instructions. Port useful changes incrementally and prove that protected behavior
+still passes before integration.
+
 ## Current source baseline
 
 - GitHub `origin/main` was fetched and fast-forwarded to
