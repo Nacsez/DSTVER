@@ -1,6 +1,6 @@
 # Product and UI design contract
 
-Last updated: 2026-08-10
+Last updated: 2026-08-11
 
 This document is the current non-regression contract for DSTVER's public-beta experience. It
 turns design intent into reviewable behavior so a future contributor can improve one area
@@ -39,6 +39,13 @@ Status is never conveyed by color alone. Text, symbols, tooltips, and accessible
 must agree. A selected document and its visible geometry must not disagree with the Project
 Explorer status.
 
+Workspace Parts keeps the filename uncluttered and represents the lifecycle with a scalable
+shape as well as color: a grey outlined square means not processed, a yellow circle means
+processing, and a green square means processed. An orange warning triangle replaces the normal
+state glyph when retained blocking evidence says DSTVER could not fully interpret or construct
+the part. Hover and accessibility text name every state. **View Blockers** exposes the stable
+code, source location/context when available, effect, and suggested next step for one part.
+
 ## Responsive application layout
 
 All application-owned surfaces support:
@@ -75,7 +82,7 @@ hashes/dimensions are protected by the asset regression gate. The icon setting h
 choices:
 
 - **None**: no command image, with the full action still visible and operable for normal commands;
-  the two compact pane utilities retain their unambiguous `L`/`R` fallback;
+  the two compact pane utilities are the deliberate exception and keep their mirrored arrows;
 - **Small**: approximately two-thirds of adjacent rendered text height; and
 - **Large**: approximately one-and-a-half times adjacent rendered text height.
 
@@ -83,6 +90,10 @@ Transparent padding may be normalized at render time without rewriting the sourc
 must not disappear because its command is toggled, hovered, focused, or disabled. Do not revive
 the superseded Simplified/Full icon system or substitute unreviewed remote artwork. See
 [`ASSET_PROVENANCE.md`](ASSET_PROVENANCE.md).
+
+Dropdown affordances are included in measured command content. In particular, **Faces** uses a
+small downward caret and never AntdUI's unreserved right arrow, which can overlap the caption at
+large fonts or when command icons are hidden.
 
 ## Appearance and settings
 
@@ -124,19 +135,31 @@ and the screenshot and filename preferences described under Export below.
 ## Workspace Parts, side panels, Parts List, and file safety
 
 Workspace Parts selection belongs to the user. Import and background processing never drive it
-to advertise work happening elsewhere. Up/Down navigation preserves normal selection rules.
-**Remove Part** removes only the loaded session entry and never modifies or deletes
-the NC1 source file. **Clear All** first opens a themed confirmation that explains the session
-effects and that source files stay on disk. Cancel performs no mutation. Confirming clears the
-Workspace Parts immediately, releases its owned processing/results, and
-never deletes an NC1 source file.
+to advertise work happening elsewhere. The displayed part and the action group are deliberately
+separate. An unmodified click or Up/Down navigation selects one part and changes the viewport and
+inspector. Ctrl-click toggles individual action targets, Shift-click selects a contiguous range
+from the anchor, and Ctrl-drag adds several targets without changing the displayed part. A
+right-click inside a group preserves it; a right-click outside the group predictably targets and
+displays that one part. The keyboard Menu key and Shift+F10 open the same action menu for the
+current group without changing either selection owner.
+
+**Remove Part**, **Reprocess**, **Export STL**, and **Export STEP** operate on the current action
+group from either the ribbon or Workspace Parts context menu. Removing entries remains
+session-only and never modifies or deletes NC1 source files. Batch reprocessing recaptures and
+queues each selected source without cycling the viewport. Batch export reads retained processed
+payloads directly, asks for one folder, independently preflights each mesh, writes atomically,
+chooses non-colliding disclosure-suffixed names, and reports completed, skipped, blocked, and
+failed counts. **View Blockers** appears only for one targeted part that actually has blockers.
+**Clear All** first opens a themed confirmation that explains the session effects and that source
+files stay on disk. Cancel performs no mutation. Confirming clears Workspace Parts immediately,
+releases its owned processing/results, and never deletes an NC1 source file.
 
 The former timestamp-only Import Queue is not part of the workspace surface. Workspace Parts
-uses the full left-pane height. Compact checked **L** and **R** utilities immediately before Help
-show or hide Workspace Parts and the right inspector, respectively. Small and Large icon modes
-replace the compact captions with mirrored, theme-safe panel arrows; None keeps the caption-only
-L/R fallback. The glyphs remain present across hover, checked, and disabled states, and scale from the
-same rendered-text metric as all command artwork. Both entry points preserve
+uses the full left-pane height. Compact checked left- and right-pointing pane-arrow utilities
+immediately before Help show or hide Workspace Parts and the right inspector, respectively.
+Their mirrored, theme-safe arrows remain visible in None, Small, and Large modes; None uses the
+Small text-relative arrow size instead of falling back to an L/R caption. The glyphs remain
+present across hover, checked, and disabled states. Both entry points preserve
 the last useful expanded width, persist visibility through the versioned workspace layout, clamp
 invalid or cross-DPI restored dimensions safely, and never unload the selected part or affect
 background processing. The right inspector contains only Header Info and DSTV; screenshot, STL,
@@ -169,8 +192,12 @@ result. Tree selection does not own or cancel that work. Required behavior:
 3. Selecting a completed loaded part binds its retained detailed result directly. It must not
    flicker through `PROCESSING` or launch another CPU build.
 4. Rapid A/B/C navigation cannot publish an old generation into the current viewport.
-5. **Reprocess** deliberately replaces only the selected identity/result and preserves camera
-   state. Remove, Clear All, identity changes, and shutdown cancel/release only their owned work.
+5. **Reprocess** deliberately replaces each targeted identity/result and preserves the displayed
+   camera and selection. Remove, Clear All, identity changes, and shutdown cancel/release only
+   their owned work. Remove Part also abandons every active batch-ledger revision owned by each
+   removed key before cancellation: partial removal immediately shrinks the footer denominator
+   while unrelated work continues, final removal hides progress, and late cancellation cannot be
+   counted as a failure or recreate stale progress.
 6. Cache eviction cannot revoke the authoritative result retained by a still-loaded part.
 
 Detailed reasoning is in
@@ -283,6 +310,11 @@ operations. A destination is replaced atomically only after successful serializa
 where required. Reports retain source identity, units, topology, operation disclosure, and hash
 evidence.
 
+A normal single displayed selection uses the Windows Save dialog. A detached or multi-part
+Workspace Parts action group uses one Windows folder dialog and one output per retained eligible
+part. It never changes the displayed part. Existing files are preserved by allocating a
+non-colliding name, and a partial result is reported as a warning rather than blanket success.
+
 The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
 export preserves the current captured framebuffer dimensions. File type remains a finite,
 keyboard-accessible dropdown. Screenshot, STL, and shared STEP/STP naming controls are editable
@@ -316,7 +348,8 @@ expectation and ship project/dependency legal notices.
 | Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
 | Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
-| Parts List gesture/Best Fit | view-logic and AntdUI integration tests | drag while wheel/touchpad scrolling |
+| Parts List/Workspace Parts selection | view-logic and AntdUI integration tests | folder-table drag while scrolling; Ctrl/Shift/Ctrl-drag action groups stay independent from the viewport |
+| Workspace status/blockers | status factory, SVG, dialog, context, and source-contract tests | hover every glyph; open a real source-linked blocker at small/large font and DPI |
 | Offline Help | Help shell/content/navigation tests | F1, keyboard, search, minimum/default sizes |
 | Settings | schema, migration, normalization, editable-mask, wheel-routing, and persistence tests | live preview, Cancel, Save, restart, Options/legend, custom export names |
 | Export/package | preflight, serializer, naming, screenshot format, layout, legal, and release tests | screenshot format/dimension checks, consumer and disposable install/start/uninstall checks |

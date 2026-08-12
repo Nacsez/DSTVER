@@ -60,7 +60,7 @@
             <ol>
                 <li>Select <strong>Open Files</strong>, or press <span class="kbd">Ctrl+O</span>, and choose an <span class="kbd">.nc1</span> or <span class="kbd">.txt</span> file.</li>
                 <li>Select the file in <strong>Workspace Parts</strong>. This is the list on the left side of the main window.</li>
-                <li>Wait for the row to say <strong>PROCESSED</strong>. You can still move around the application while processing runs.</li>
+                <li>Wait for the row's status symbol to become a green square. You can still move around the application while processing runs.</li>
                 <li>Orbit the model with the left mouse button. Use the <strong>Header Info</strong> and <strong>DSTV</strong> tabs to compare the model with its source.</li>
                 <li>Read any diagnostic before relying on a feature or exporting geometry.</li>
             </ol>
@@ -105,8 +105,8 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Workspace Parts</th>
-                            <td>Lists every loaded file for the current session and controls which part is active.</td>
-                            <td>Load several members, then hop between them without reopening the source files.</td>
+                            <td>Lists every loaded file. An ordinary click controls the displayed part; Ctrl-click, Shift-click, and Ctrl-drag build a separate action group.</td>
+                            <td>Move between parts, then Remove, Reprocess, or export one or several targets without cycling the viewport.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Viewport and HUD</th>
@@ -136,7 +136,7 @@
             <div class="kb-article">
                 <h3>Inspect a Part</h3>
                 <ol>
-                    <li>Confirm the file name and processing state in Workspace Parts.</li>
+                    <li>Confirm the file name and processing-state symbol in Workspace Parts. Hover the symbol to read its state.</li>
                     <li>Check the overall profile and feature locations in the viewport.</li>
                     <li>Compare important values with Header Info and the original rows in the DSTV tab.</li>
                     <li>Read warnings and the operation disclosure before exporting or sharing the result.</li>

@@ -72,6 +72,12 @@ namespace DSTVER.UI.Forms
 
         private void projectTreeView_AfterSelect()
         {
+            if (projectTreeView.SuppressDisplaySelectionChange)
+            {
+                return;
+            }
+
+            projectTreeView.SynchronizeSingleSelectionFromDisplayChange();
             if (projectTreeView.SelectItem?.Tag is FileNode fileNode) LoadFileData(fileNode);
             RefreshCommandStates();
         }
@@ -103,38 +109,97 @@ namespace DSTVER.UI.Forms
 
         private void clearPartButton_Click(object? sender, EventArgs e)
         {
-            AntdUI.TreeItem? selectedNode = projectTreeView.SelectItem;
-            if (selectedNode == null) { SetStatus("No part selected.", true); return; }
+            if (RejectWorkspaceMutationDuringPreviewExport("Remove Part"))
+            {
+                return;
+            }
 
-            int removedIndex = selectedNode.Index;
-            if (selectedNode.Tag is FileNode removedFile)
+            AntdUI.TreeItem[] selectedNodes = GetProjectPartActionItems().ToArray();
+            if (selectedNodes.Length == 0)
+            {
+                SetStatus("No part selected.", true);
+                return;
+            }
+
+            AntdUI.TreeItem? displayedNode = projectTreeView.SelectItem;
+            bool displayedRemoved = displayedNode is not null &&
+                                    selectedNodes.Contains(displayedNode);
+            int removedIndex = selectedNodes.Min(node => node.Index);
+            FileNode[] removedFiles = selectedNodes
+                .Select(node => node.Tag)
+                .OfType<FileNode>()
+                .Distinct()
+                .ToArray();
+            AbandonRemovedPartBatchWork(removedFiles);
+            foreach (FileNode removedFile in removedFiles)
             {
                 RemovePartProcessing(removedFile);
             }
-            if (projectTreeView.Items.Count == 1)
+
+            if (selectedNodes.Length == projectTreeView.Items.Count)
             {
                 projectTreeView.ClearItemsAndInvalidate();
             }
             else
             {
-                projectTreeView.Items.Remove(selectedNode);
+                foreach (AntdUI.TreeItem selectedNode in selectedNodes)
+                {
+                    projectTreeView.Items.Remove(selectedNode);
+                }
+                projectTreeView.PruneActionSelection();
             }
 
             if (projectTreeView.Items.Count > 0)
             {
-                projectTreeView.SelectItem = projectTreeView.Items[Math.Min(removedIndex, projectTreeView.Items.Count - 1)];
+                if (displayedRemoved ||
+                    displayedNode is null ||
+                    !projectTreeView.Items.Contains(displayedNode))
+                {
+                    projectTreeView.SelectItem =
+                        projectTreeView.Items[Math.Min(removedIndex, projectTreeView.Items.Count - 1)];
+                }
+                else
+                {
+                    projectTreeView.ResetActionSelectionToDisplayedItem();
+                }
             }
             else
             {
                 ClearLoadedData();
             }
 
-            SetStatus("Selected part removed.");
+            string label = selectedNodes.Length == 1 ? "part" : "parts";
+            Debug.WriteLine(
+                $"[DSTV-PART-BATCH-REMOVE] Count={selectedNodes.Length}; " +
+                $"DisplayedRemoved={displayedRemoved}");
+            SetStatus($"{selectedNodes.Length:N0} selected {label} removed.");
             RefreshCommandStates();
+        }
+
+        private void AbandonRemovedPartBatchWork(IEnumerable<FileNode> removedFiles)
+        {
+            int abandoned = partBatchProgress.AbandonKeys(
+                removedFiles,
+                out KeyedBatchProgressSnapshot progress);
+            if (abandoned == 0)
+            {
+                return;
+            }
+
+            WriteGeometryDiagnostic(
+                "[DSTV-PART-BATCH-ABANDONED] " +
+                $"Batch={progress.Generation}; WorkItems={abandoned}; " +
+                $"Remaining={progress.Completed}/{progress.Total}; Failures={progress.Failures}");
+            UpdateImportBatchProgress(progress);
         }
 
         private void clearAllPartsButton_Click(object? sender, EventArgs e)
         {
+            if (RejectWorkspaceMutationDuringPreviewExport("Clear All"))
+            {
+                return;
+            }
+
             int loadedPartCount = projectTreeView.Items
                 .Cast<AntdUI.TreeItem>()
                 .Select(item => item.Tag)
@@ -178,13 +243,609 @@ namespace DSTVER.UI.Forms
 
         private async void exportSTLButton_Click(object? sender, EventArgs e)
         {
-            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StlValidatedBeta);
+            if (previewExportInProgress)
+            {
+                SetStatus("Export STL is unavailable while another preview export is running.", true);
+                return;
+            }
+
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                await ExecutePreviewExportRouteAsync(PreviewExportFormat.StlValidatedBeta);
+                return;
+            }
+
+            await ExecuteBatchPreviewExportRouteAsync(PreviewExportFormat.StlValidatedBeta);
         }
 
         private async void exportSTEPButton_Click(object? sender, EventArgs e)
         {
-            await ExecutePreviewExportRouteAsync(PreviewExportFormat.StepFacetedBeta);
+            if (previewExportInProgress)
+            {
+                SetStatus("Export STEP is unavailable while another preview export is running.", true);
+                return;
+            }
+
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                await ExecutePreviewExportRouteAsync(PreviewExportFormat.StepFacetedBeta);
+                return;
+            }
+
+            await ExecuteBatchPreviewExportRouteAsync(PreviewExportFormat.StepFacetedBeta);
         }
+
+        private CancellationTokenSource BeginPreviewExportOperation()
+        {
+            if (mainFormClosing || previewExportInProgress)
+            {
+                throw new InvalidOperationException(
+                    "A preview export cannot begin while the application is closing or another export is active.");
+            }
+
+            var cancellation = new CancellationTokenSource();
+            previewExportCancellation = cancellation;
+            previewExportInProgress = true;
+            RefreshCommandStates();
+            return cancellation;
+        }
+
+        private void CompletePreviewExportOperation(CancellationTokenSource cancellation)
+        {
+            ArgumentNullException.ThrowIfNull(cancellation);
+            if (ReferenceEquals(previewExportCancellation, cancellation))
+            {
+                previewExportCancellation = null;
+                previewExportInProgress = false;
+            }
+
+            cancellation.Dispose();
+            if (!mainFormClosing && !IsDisposed)
+            {
+                RefreshCommandStates();
+            }
+        }
+
+        private void CancelActivePreviewExport(string reason)
+        {
+            CancellationTokenSource? cancellation = previewExportCancellation;
+            if (cancellation is null)
+            {
+                return;
+            }
+
+            Debug.WriteLine(
+                $"[DSTV-PREVIEW-EXPORT-CANCEL-REQUESTED] Reason={reason}; " +
+                $"Closing={mainFormClosing}");
+            try
+            {
+                cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The completing continuation won the race and already released it.
+            }
+        }
+
+        private bool RejectWorkspaceMutationDuringPreviewExport(string action)
+        {
+            if (!previewExportInProgress)
+            {
+                return false;
+            }
+
+            Debug.WriteLine(
+                $"[DSTV-WORKSPACE-MUTATION-BLOCKED] Action={action}; Reason=PreviewExportActive");
+            SetStatus($"{action} is unavailable while a preview export is writing files.", true);
+            return true;
+        }
+
+        private bool TryCreatePreviewExportCandidate(
+            FileNode fileNode,
+            out BatchPreviewExportCandidate candidate,
+            out string unavailableReason)
+        {
+            ArgumentNullException.ThrowIfNull(fileNode);
+            candidate = null!;
+            if (mainFormClosing)
+            {
+                unavailableReason = "the application is closing";
+                return false;
+            }
+
+            if (sourceReloadRequests.IsActive(fileNode))
+            {
+                unavailableReason = "the source snapshot is being refreshed";
+                return false;
+            }
+
+            if (fileNode.SourceSnapshot is not SourceSnapshot sourceSnapshot)
+            {
+                unavailableReason = "source snapshot is unavailable";
+                return false;
+            }
+
+            if (!partProcessingQueue.TryGetCurrentSucceeded(
+                    fileNode,
+                    out GeometryWorkPayload payload))
+            {
+                unavailableReason = "processed geometry is not retained yet";
+                return false;
+            }
+
+            if (payload.Part.SourceSnapshot is not SourceSnapshot payloadSnapshot ||
+                !ReferenceEquals(sourceSnapshot, payloadSnapshot))
+            {
+                unavailableReason = "retained geometry does not match the current source snapshot";
+                return false;
+            }
+
+            GeometryBuildResult geometry = payload.Presentation.Geometry;
+            if (!HasUsableProcessedGeometry(geometry) ||
+                geometry.SolidMesh.Vertices.Count == 0 ||
+                (geometry.SolidMesh.Triangles.Count == 0 &&
+                 geometry.SolidMesh.Indices.Count == 0))
+            {
+                unavailableReason = "retained solid geometry is unavailable";
+                return false;
+            }
+
+            DocumentStatusResult status = EvaluateRetainedDocumentStatus(
+                sourceSnapshot,
+                payload.Part,
+                geometry,
+                payload.Presentation.CanonicalResult);
+            if (status.Badge is not
+                (DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated))
+            {
+                unavailableReason = status.Badge switch
+                {
+                    DocumentStatusBadge.Unsupported => "retained document status is unsupported",
+                    DocumentStatusBadge.Invalid => "retained document status is invalid",
+                    _ => "retained document status is not exportable"
+                };
+                return false;
+            }
+
+            candidate = new BatchPreviewExportCandidate(
+                fileNode,
+                sourceSnapshot,
+                sourceSnapshot.CanonicalPath,
+                Path.GetFileName(sourceSnapshot.CanonicalPath),
+                payload,
+                status);
+            unavailableReason = string.Empty;
+            return true;
+        }
+
+        private bool IsPreviewExportCandidateCurrent(
+            BatchPreviewExportCandidate candidate,
+            out string unavailableReason)
+        {
+            ArgumentNullException.ThrowIfNull(candidate);
+            if (mainFormClosing)
+            {
+                unavailableReason = "the application is closing";
+                return false;
+            }
+
+            if (sourceReloadRequests.IsActive(candidate.FileNode))
+            {
+                unavailableReason = "the source snapshot is being refreshed";
+                return false;
+            }
+
+            if (!projectTreeView.Items.Cast<AntdUI.TreeItem>()
+                    .Any(item => ReferenceEquals(item.Tag, candidate.FileNode)))
+            {
+                unavailableReason = "the part is no longer in the workspace";
+                return false;
+            }
+
+            if (!ReferenceEquals(
+                    candidate.FileNode.SourceSnapshot,
+                    candidate.SourceSnapshot))
+            {
+                unavailableReason = "the source snapshot changed after export was requested";
+                return false;
+            }
+
+            if (!partProcessingQueue.TryGetCurrentSucceeded(
+                    candidate.FileNode,
+                    out GeometryWorkPayload retainedPayload) ||
+                !ReferenceEquals(retainedPayload, candidate.Payload))
+            {
+                unavailableReason = "the retained geometry was replaced after export was requested";
+                return false;
+            }
+
+            if (!ReferenceEquals(
+                    candidate.Payload.Part.SourceSnapshot,
+                    candidate.SourceSnapshot))
+            {
+                unavailableReason = "retained geometry provenance no longer matches the source snapshot";
+                return false;
+            }
+
+            if (candidate.Status.Badge is not
+                (DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated))
+            {
+                unavailableReason = "retained document status is no longer exportable";
+                return false;
+            }
+
+            unavailableReason = string.Empty;
+            return true;
+        }
+
+        /// <summary>
+        /// Exports a detached or multi-part action selection without changing the
+        /// viewport/inspector SelectItem. One folder is chosen, each retained mesh is
+        /// independently preflighted, and existing destinations are never overwritten.
+        /// </summary>
+        private async Task ExecuteBatchPreviewExportRouteAsync(PreviewExportFormat format)
+        {
+            bool isStep = format == PreviewExportFormat.StepFacetedBeta;
+            string formatName = isStep ? "Export STEP" : "Export STL";
+            FileNode[] selectedFiles = GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .Distinct()
+                .ToArray();
+            var candidates = new List<BatchPreviewExportCandidate>(selectedFiles.Length);
+            var skipped = new List<string>();
+            foreach (FileNode fileNode in selectedFiles)
+            {
+                if (TryCreatePreviewExportCandidate(
+                        fileNode,
+                        out BatchPreviewExportCandidate candidate,
+                        out string unavailableReason))
+                {
+                    candidates.Add(candidate);
+                }
+                else
+                {
+                    skipped.Add($"{fileNode.FileName}: {unavailableReason}");
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                string details = skipped.Count == 0
+                    ? "No parts are selected."
+                    : string.Join("\n", skipped.Take(12));
+                SetStatus($"{formatName} blocked: no selected part has retained exportable geometry.");
+                ThemedDialog.Warning(
+                    this,
+                    $"{formatName} Unavailable",
+                    "None of the selected parts has retained exportable geometry.\n\n" +
+                    details +
+                    "\n\nNo file was written.");
+                return;
+            }
+
+            int omittedOperationCount = candidates.Sum(candidate =>
+                GetBatchExportAccounting(candidate.Payload)
+                    .Count(operation => operation.BlocksCertification));
+            string formatDetails = isStep
+                ? "Each part is written as a shading-capable AP203 FACETED_BREP/CLOSED_SHELL. Curves are represented by polygonal facets."
+                : "Each part is written as a deterministic ASCII STL. Millimetres are assumed.";
+            bool acknowledged = ThemedDialog.Confirm(
+                this,
+                $"Confirm Batch {formatName}",
+                $"{PreviewExportRequest.DisplayModelReviewStatement}\n\n" +
+                $"{formatDetails}\n\n" +
+                $"Selected parts: {selectedFiles.Length:N0}\n" +
+                $"Ready for individual mesh preflight: {candidates.Count:N0}\n" +
+                $"Not ready and skipped: {skipped.Count:N0}\n" +
+                $"Unrepresented source operations across ready parts: {omittedOperationCount:N0}\n\n" +
+                "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded. " +
+                "Existing files in the chosen folder are preserved; DSTVER chooses a non-colliding name.\n\n" +
+                "Continue and choose one output folder?",
+                "Choose output folder");
+            if (!acknowledged)
+            {
+                SetStatus($"Batch {formatName} cancelled before choosing a folder.");
+                return;
+            }
+
+            string initialDirectory = ResolveExportDirectory(
+                isStep ? appSettings.StepPath : appSettings.StlPath);
+            using var folderDialog = new FolderBrowserDialog
+            {
+                Description = $"Choose a folder for {candidates.Count:N0} {formatName} files",
+                InitialDirectory = initialDirectory,
+                ShowNewFolderButton = true,
+                UseDescriptionForTitle = true
+            };
+            if (folderDialog.ShowDialog(this) != DialogResult.OK ||
+                string.IsNullOrWhiteSpace(folderDialog.SelectedPath))
+            {
+                SetStatus($"Batch {formatName} cancelled; no file was written.");
+                return;
+            }
+
+            string outputDirectory = Path.GetFullPath(folderDialog.SelectedPath);
+            string configuredNamingMask = isStep
+                ? appSettings.StepNamingMask
+                : appSettings.StlNamingMask;
+            string namingMask = ExportFileNaming.TryNormalizeModelMask(
+                configuredNamingMask,
+                out string normalizedNamingMask)
+                    ? normalizedNamingMask
+                    : ExportFileNaming.DefaultModelMask;
+            DateTime batchTimestamp = DateTime.Now;
+            var reservedDestinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var completed = new List<string>();
+            var blocked = new List<string>();
+            var failed = new List<string>();
+            var cancelled = new List<string>();
+
+            if (mainFormClosing || previewExportInProgress)
+            {
+                return;
+            }
+
+            CancellationTokenSource exportCancellation = BeginPreviewExportOperation();
+            CancellationToken cancellationToken = exportCancellation.Token;
+            statusBar.ShowProgress($"{formatName} 0/{candidates.Count:N0}", 0D);
+            Debug.WriteLine(
+                $"[DSTV-PREVIEW-EXPORT-BATCH-START] Format={format}; " +
+                $"Selected={selectedFiles.Length}; Ready={candidates.Count}; Skipped={skipped.Count}; " +
+                $"Display={((projectTreeView.SelectItem?.Tag as FileNode)?.FileName ?? "none")}; " +
+                $"Directory={outputDirectory}");
+            try
+            {
+                for (int index = 0; index < candidates.Count; index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    BatchPreviewExportCandidate candidate = candidates[index];
+                    FileNode fileNode = candidate.FileNode;
+                    GeometryWorkPayload payload = candidate.Payload;
+                    if (!IsPreviewExportCandidateCurrent(
+                            candidate,
+                            out string staleReason))
+                    {
+                        skipped.Add($"{candidate.SourceFileName}: {staleReason}");
+                        Debug.WriteLine(
+                            $"[DSTV-PREVIEW-EXPORT-BATCH-ITEM-STALE] Format={format}; " +
+                            $"Index={index + 1}; Total={candidates.Count}; " +
+                            $"File={candidate.SourceFileName}; Reason={staleReason}");
+                        statusBar.ShowProgress(
+                            $"{formatName} {index + 1:N0}/{candidates.Count:N0}",
+                            (index + 1) / (double)Math.Max(1, candidates.Count));
+                        continue;
+                    }
+
+                    string generatedFileName = isStep
+                        ? ExportFileNaming.BuildFacetedStepFileName(
+                            namingMask,
+                            candidate.SourcePath,
+                            batchTimestamp,
+                            payload.Part.Header)
+                        : ExportFileNaming.BuildValidatedStlFileName(
+                            namingMask,
+                            candidate.SourcePath,
+                            batchTimestamp,
+                            payload.Part.Header);
+                    string destinationPath = ReserveBatchExportDestination(
+                        outputDirectory,
+                        generatedFileName,
+                        format,
+                        reservedDestinations);
+                    IEnumerable<OperationAccountingRecord> accounting =
+                        GetBatchExportAccounting(payload);
+                    var request = new PreviewExportRequest(
+                        format,
+                        destinationPath,
+                        candidate.SourceSnapshot.Sha256,
+                        payload.Presentation.Geometry.Fidelity,
+                        payload.Part.SemanticCompleteness,
+                        accounting,
+                        Path.GetFileNameWithoutExtension(candidate.SourcePath));
+
+                    statusBar.ShowProgress(
+                        $"{formatName} {index + 1:N0}/{candidates.Count:N0}",
+                        index / (double)Math.Max(1, candidates.Count));
+                    statusBar.Message =
+                        $"Writing {fileNode.FileName} without changing the displayed part.";
+                    Debug.WriteLine(
+                        $"[DSTV-PREVIEW-EXPORT-BATCH-ITEM-START] Format={format}; " +
+                        $"Index={index + 1}; Total={candidates.Count}; File={fileNode.FileName}; " +
+                        $"Destination={destinationPath}");
+
+                    Mesh exportMesh = payload.Presentation.Geometry.SolidMesh;
+                    PreviewExportReport report = await Task.Run(
+                        () => previewExportService.ExportAsync(
+                            request,
+                            exportMesh,
+                            cancellationToken));
+                    if (mainFormClosing)
+                    {
+                        return;
+                    }
+
+                    string result = $"{candidate.SourceFileName}: {report.Outcome}";
+                    if (report.Succeeded)
+                    {
+                        completed.Add(result);
+                    }
+                    else if (report.Outcome == PreviewExportOutcome.Blocked)
+                    {
+                        string issue = report.Issues.FirstOrDefault()?.Message ??
+                                       "mesh preflight blocked the export";
+                        blocked.Add($"{candidate.SourceFileName}: {issue}");
+                    }
+                    else if (report.Outcome == PreviewExportOutcome.Cancelled)
+                    {
+                        string issue = report.Issues.FirstOrDefault()?.Message ??
+                                       "export was cancelled";
+                        cancelled.Add($"{candidate.SourceFileName}: {issue}");
+                    }
+                    else
+                    {
+                        string issue = report.Issues.FirstOrDefault()?.Message ??
+                                       "export did not complete";
+                        failed.Add($"{candidate.SourceFileName}: {issue}");
+                    }
+
+                    Debug.WriteLine(
+                        $"[DSTV-PREVIEW-EXPORT-BATCH-ITEM-{report.Outcome.ToString().ToUpperInvariant()}] " +
+                        $"Format={format}; File={fileNode.FileName}; Destination={destinationPath}; " +
+                        $"Vertices={report.VertexCount}; Triangles={report.TriangleCount}; " +
+                        $"Issues={report.Issues.Length}");
+                    statusBar.ShowProgress(
+                        $"{formatName} {index + 1:N0}/{candidates.Count:N0}",
+                        (index + 1) / (double)Math.Max(1, candidates.Count));
+                    if (report.Outcome == PreviewExportOutcome.Cancelled)
+                    {
+                        break;
+                    }
+                }
+
+                string summary =
+                    $"Completed: {completed.Count:N0}\n" +
+                    $"Blocked by mesh preflight: {blocked.Count:N0}\n" +
+                    $"Failed: {failed.Count:N0}\n" +
+                    $"Cancelled: {cancelled.Count:N0}\n" +
+                    $"Skipped before preflight: {skipped.Count:N0}\n\n" +
+                    BuildBatchExportIssueSummary(skipped, blocked, failed, cancelled) +
+                    $"\nOutput folder:\n{outputDirectory}";
+                SetStatus(
+                    $"Batch {formatName}: {completed.Count:N0} completed, " +
+                    $"{blocked.Count + failed.Count + cancelled.Count + skipped.Count:N0} not written.");
+                bool allSelectedPartsWritten =
+                    completed.Count == selectedFiles.Length &&
+                    blocked.Count == 0 &&
+                    failed.Count == 0 &&
+                    cancelled.Count == 0 &&
+                    skipped.Count == 0;
+                if (allSelectedPartsWritten)
+                {
+                    ThemedDialog.Success(this, $"Batch {formatName} Complete", summary);
+                }
+                else
+                {
+                    string title = completed.Count > 0
+                        ? $"Batch {formatName} Complete With Issues"
+                        : $"Batch {formatName} Did Not Write Files";
+                    ThemedDialog.Warning(this, title, summary);
+                }
+            }
+            catch (OperationCanceledException ex)
+            {
+                Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-BATCH-CANCELLED] {ex.Message}");
+                if (!mainFormClosing)
+                {
+                    SetStatus($"Batch {formatName} cancelled; completed files were preserved.");
+                    ThemedDialog.Info(
+                        this,
+                        $"Batch {formatName} Cancelled",
+                        $"Batch {formatName} was cancelled.\n\n" +
+                        $"Completed before cancellation: {completed.Count:N0}\n" +
+                        "Each completed destination remains valid; no partial destination was committed.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-BATCH-FAILED] {ex}");
+                if (!mainFormClosing)
+                {
+                    SetStatus($"Batch {formatName} failed; prior destinations were preserved.");
+                    ThemedDialog.Error(
+                        this,
+                        $"Batch {formatName} Failed",
+                        $"Batch {formatName} failed.\n\n{ex.Message}\n\n" +
+                        "Each destination is written atomically; existing files were preserved.");
+                }
+            }
+            finally
+            {
+                CompletePreviewExportOperation(exportCancellation);
+                if (!mainFormClosing)
+                {
+                    HideGeometryProgressUnlessBatchActive();
+                }
+            }
+        }
+
+        private static IEnumerable<OperationAccountingRecord> GetBatchExportAccounting(
+            GeometryWorkPayload payload) =>
+            payload.Presentation.Geometry.OperationAccounting.IsEmpty
+                ? payload.Part.OperationAccounting
+                : payload.Presentation.Geometry.OperationAccounting;
+
+        private static string ReserveBatchExportDestination(
+            string directory,
+            string generatedFileName,
+            PreviewExportFormat format,
+            ISet<string> reservedDestinations)
+        {
+            string requiredSuffix = format == PreviewExportFormat.StepFacetedBeta
+                ? ".faceted-beta.step"
+                : ".validated-beta.stl";
+            string normalizedName;
+            if (generatedFileName.EndsWith(
+                    requiredSuffix,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedName = Path.GetFileName(generatedFileName);
+            }
+            else
+            {
+                string unnormalizedPath = Path.Combine(directory, generatedFileName);
+                string normalizedPath = format == PreviewExportFormat.StepFacetedBeta
+                    ? ExportFileNaming.NormalizeFacetedStepDestination(unnormalizedPath)
+                    : ExportFileNaming.NormalizeValidatedStlDestination(unnormalizedPath);
+                normalizedName = Path.GetFileName(normalizedPath);
+            }
+            string stem = normalizedName[..^requiredSuffix.Length];
+            int copyIndex = 1;
+            while (true)
+            {
+                string candidateName = copyIndex == 1
+                    ? normalizedName
+                    : $"{stem}_{copyIndex}{requiredSuffix}";
+                string candidatePath = Path.GetFullPath(Path.Combine(directory, candidateName));
+                if (!File.Exists(candidatePath) && reservedDestinations.Add(candidatePath))
+                {
+                    if (copyIndex > 1)
+                    {
+                        Debug.WriteLine(
+                            $"[DSTV-PREVIEW-EXPORT-BATCH-RENAME] " +
+                            $"Original={normalizedName}; Reserved={candidateName}");
+                    }
+                    return candidatePath;
+                }
+                copyIndex++;
+            }
+        }
+
+        private static string BuildBatchExportIssueSummary(
+            IEnumerable<string> skipped,
+            IEnumerable<string> blocked,
+            IEnumerable<string> failed,
+            IEnumerable<string> cancelled)
+        {
+            string[] issues = skipped
+                .Select(issue => $"Skipped - {issue}")
+                .Concat(blocked.Select(issue => $"Blocked - {issue}"))
+                .Concat(failed.Select(issue => $"Failed - {issue}"))
+                .Concat(cancelled.Select(issue => $"Cancelled - {issue}"))
+                .Take(12)
+                .ToArray();
+            return issues.Length == 0
+                ? "All ready parts passed preflight and were written atomically.\n"
+                : string.Join("\n", issues) + "\n";
+        }
+
+        private sealed record BatchPreviewExportCandidate(
+            FileNode FileNode,
+            SourceSnapshot SourceSnapshot,
+            string SourcePath,
+            string SourceFileName,
+            GeometryWorkPayload Payload,
+            DocumentStatusResult Status);
 
         /// <summary>
         /// The single UI route for faceted display-model output. Certified export
@@ -197,22 +858,27 @@ namespace DSTVER.UI.Forms
 
             bool isStep = format == PreviewExportFormat.StepFacetedBeta;
             string formatName = isStep ? "Export STEP" : "Export STL";
-            SourceSnapshot? snapshot = loadedPart?.SourceSnapshot ??
-                (projectTreeView.SelectItem?.Tag as FileNode)?.SourceSnapshot;
-            if (!CanPreviewExportCurrentPart() || loadedPart is null ||
-                currentGeometryResult is null || snapshot is null)
+            string unavailableReason = "select a processed part in Workspace Parts";
+            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode ||
+                !TryCreatePreviewExportCandidate(
+                    fileNode,
+                    out BatchPreviewExportCandidate candidate,
+                    out unavailableReason))
             {
-                const string reason =
-                    "No usable, processed display geometry is available. Select a part and wait for processing/rendering to finish.";
+                string reason = string.IsNullOrWhiteSpace(unavailableReason)
+                    ? "No usable, processed display geometry is available."
+                    : unavailableReason;
                 SetStatus($"{formatName} blocked: {reason}");
-                ThemedDialog.Warning(this, $"{formatName} Unavailable", $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.");
+                ThemedDialog.Warning(
+                    this,
+                    $"{formatName} Unavailable",
+                    $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.");
                 return;
             }
 
+            GeometryWorkPayload payload = candidate.Payload;
             IEnumerable<OperationAccountingRecord> accounting =
-                currentGeometryResult.OperationAccounting.IsEmpty
-                    ? loadedPart.OperationAccounting
-                    : currentGeometryResult.OperationAccounting;
+                GetBatchExportAccounting(payload);
             int omittedOperationCount = accounting.Count(operation => operation.BlocksCertification);
             string formatDetails = isStep
                 ? "This writes a shading-capable AP203 FACETED_BREP/CLOSED_SHELL from the validated display mesh. Curves are represented by polygonal facets."
@@ -232,7 +898,7 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            string sourceName = Path.GetFileNameWithoutExtension(selectedFilePath);
+            string sourceName = Path.GetFileNameWithoutExtension(candidate.SourcePath);
             string configuredNamingMask = isStep
                 ? appSettings.StepNamingMask
                 : appSettings.StlNamingMask;
@@ -244,14 +910,14 @@ namespace DSTVER.UI.Forms
             string defaultFileName = isStep
                 ? ExportFileNaming.BuildFacetedStepFileName(
                     namingMask,
-                    selectedFilePath,
+                    candidate.SourcePath,
                     DateTime.Now,
-                    loadedPart.Header)
+                    payload.Part.Header)
                 : ExportFileNaming.BuildValidatedStlFileName(
                     namingMask,
-                    selectedFilePath,
+                    candidate.SourcePath,
                     DateTime.Now,
-                    loadedPart.Header);
+                    payload.Part.Header);
             string initialDirectory = ResolveExportDirectory(
                 isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog
@@ -300,32 +966,58 @@ namespace DSTVER.UI.Forms
                 }
             }
 
-            var request = new PreviewExportRequest(
-                format,
-                destinationPath,
-                snapshot.Sha256,
-                currentGeometryResult.Fidelity,
-                loadedPart.SemanticCompleteness,
-                accounting,
-                sourceName);
+            if (mainFormClosing || previewExportInProgress)
+            {
+                return;
+            }
 
-            previewExportInProgress = true;
+            CancellationTokenSource exportCancellation = BeginPreviewExportOperation();
+            CancellationToken cancellationToken = exportCancellation.Token;
             UseWaitCursor = true;
-            RefreshCommandStates();
-            SetStatus($"Writing {formatName}: {destinationPath}");
-            Debug.WriteLine(
-                $"[DSTV-PREVIEW-EXPORT-START] Format={format}; Fidelity={request.Fidelity}; " +
-                $"SourceSHA256={request.SourceSha256}; " +
-                $"AppliedOperations={request.AppliedOperations.Length}; " +
-                $"PreviewAppliedOperations={request.PreviewAppliedOperations.Length}; " +
-                $"OmittedOperations={request.OmittedOperations.Length}; " +
-                $"OperationAccountingTotal={request.OperationAccountingCount}; " +
-                $"Destination={request.DestinationPath}");
             try
             {
-                Mesh exportMesh = currentGeometryResult.SolidMesh;
+                if (!IsPreviewExportCandidateCurrent(
+                        candidate,
+                        out string staleReason))
+                {
+                    SetStatus($"{formatName} blocked: {staleReason}");
+                    ThemedDialog.Warning(
+                        this,
+                        $"{formatName} Source Changed",
+                        $"{formatName} did not start because {staleReason}.\n\n" +
+                        "Choose Export again after processing finishes. No file was written.");
+                    return;
+                }
+
+                var request = new PreviewExportRequest(
+                    format,
+                    destinationPath,
+                    candidate.SourceSnapshot.Sha256,
+                    payload.Presentation.Geometry.Fidelity,
+                    payload.Part.SemanticCompleteness,
+                    accounting,
+                    sourceName);
+                SetStatus($"Writing {formatName}: {destinationPath}");
+                Debug.WriteLine(
+                    $"[DSTV-PREVIEW-EXPORT-START] Format={format}; Fidelity={request.Fidelity}; " +
+                    $"SourceSHA256={request.SourceSha256}; " +
+                    $"AppliedOperations={request.AppliedOperations.Length}; " +
+                    $"PreviewAppliedOperations={request.PreviewAppliedOperations.Length}; " +
+                    $"OmittedOperations={request.OmittedOperations.Length}; " +
+                    $"OperationAccountingTotal={request.OperationAccountingCount}; " +
+                    $"Destination={request.DestinationPath}");
+
+                Mesh exportMesh = payload.Presentation.Geometry.SolidMesh;
                 PreviewExportReport report = await Task.Run(
-                    () => previewExportService.ExportAsync(request, exportMesh));
+                    () => previewExportService.ExportAsync(
+                        request,
+                        exportMesh,
+                        cancellationToken));
+                if (mainFormClosing)
+                {
+                    return;
+                }
+
                 string issueSummary = report.Issues.IsEmpty
                     ? "No additional diagnostics."
                     : string.Join(
@@ -380,21 +1072,38 @@ namespace DSTVER.UI.Forms
                 else
                     ThemedDialog.Error(this, $"{formatName} {report.Outcome}", outcomeMessage);
             }
+            catch (OperationCanceledException ex)
+            {
+                Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-UI-CANCELLED] {ex.Message}");
+                if (!mainFormClosing)
+                {
+                    SetStatus($"{formatName} cancelled; no destination was replaced.");
+                    ThemedDialog.Info(
+                        this,
+                        $"{formatName} Cancelled",
+                        $"{formatName} was cancelled. No destination was created or replaced.");
+                }
+            }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[DSTV-PREVIEW-EXPORT-UI-FAILED] {ex}");
-                SetStatus($"{formatName} failed; no destination was intentionally replaced.");
-                ThemedDialog.Error(
-                    this,
-                    $"{formatName} Failed",
-                    $"{formatName} failed.\n\n{ex.Message}\n\n" +
-                    "The export did not complete. If an older destination existed, the atomic writer preserves it.");
+                if (!mainFormClosing)
+                {
+                    SetStatus($"{formatName} failed; no destination was intentionally replaced.");
+                    ThemedDialog.Error(
+                        this,
+                        $"{formatName} Failed",
+                        $"{formatName} failed.\n\n{ex.Message}\n\n" +
+                        "The export did not complete. If an older destination existed, the atomic writer preserves it.");
+                }
             }
             finally
             {
-                previewExportInProgress = false;
-                UseWaitCursor = false;
-                RefreshCommandStates();
+                CompletePreviewExportOperation(exportCancellation);
+                if (!mainFormClosing)
+                {
+                    UseWaitCursor = false;
+                }
             }
         }
 
@@ -576,7 +1285,7 @@ namespace DSTVER.UI.Forms
             // authoritative content and preserves the exact original bytes/newlines.
             fileNode.FileData["lines"] = snapshot.Text;
 
-            var node = new AntdUI.TreeItem($"{fileNode.FileName} [NOT PROCESSED]") { Tag = fileNode };
+            AntdUI.TreeItem node = CreateWorkspacePartNode(fileNode);
             projectTreeView.Items.Add(node);
             if (selectAfterImport)
             {
@@ -629,7 +1338,8 @@ namespace DSTVER.UI.Forms
                     fileNode,
                     ResolvePartProcessingDisplayState(
                         KeyedBackgroundWorkState.Succeeded,
-                        completedPayload));
+                        completedPayload),
+                    completedPayload);
                 BindCompletedProcessingResult(
                     fileNode,
                     identity,
@@ -724,7 +1434,6 @@ namespace DSTVER.UI.Forms
             currentGeometryResult = null;
             currentDocumentStatus = null;
             documentProcessingStateOverride = null;
-            hasValidPartData = false;
             dstvFileReader.Clear();
             propertiesGrid.DataSource = null;
             ResetHeaderizer();
@@ -880,6 +1589,15 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
+            if (progress.Total == 0)
+            {
+                statusBar.HideProgress();
+                WriteGeometryDiagnostic(
+                    "[DSTV-PART-BATCH-EMPTY] " +
+                    $"Batch={progress.Generation}; No retained work remains in this batch.");
+                return;
+            }
+
             int total = Math.Max(1, progress.Total);
             int completed = Math.Clamp(progress.Completed, 0, total);
             if (completed < total)
@@ -992,11 +1710,97 @@ namespace DSTVER.UI.Forms
 
         private async void ReloadAndReprocessSelected()
         {
-            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode)
+            if (RejectWorkspaceMutationDuringPreviewExport("Reprocess"))
+            {
+                return;
+            }
+
+            FileNode[] selectedFiles = GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .Distinct()
+                .ToArray();
+            if (selectedFiles.Length == 0)
             {
                 SetStatus("No part selected.", true);
                 return;
             }
+
+            int completed = 0;
+            int skippedOrFailed = 0;
+            bool batch = selectedFiles.Length > 1 || !projectTreeView.IsDisplaySelectionOnly;
+            Debug.WriteLine(
+                $"[DSTV-SOURCE-RELOAD-BATCH-START] Count={selectedFiles.Length}; " +
+                $"Display={((projectTreeView.SelectItem?.Tag as FileNode)?.FileName ?? "none")}");
+            foreach (FileNode fileNode in selectedFiles)
+            {
+                if (mainFormClosing)
+                {
+                    return;
+                }
+
+                try
+                {
+                    bool succeeded = await ReloadAndReprocessPartAsync(
+                        fileNode,
+                        showFailureDialog: !batch);
+                    if (mainFormClosing)
+                    {
+                        return;
+                    }
+
+                    if (succeeded)
+                    {
+                        completed++;
+                    }
+                    else
+                    {
+                        skippedOrFailed++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    skippedOrFailed++;
+                    WriteGeometryDiagnostic(
+                        "[DSTV-SOURCE-RELOAD-BATCH-ITEM-FAILED] " +
+                        $"File={fileNode.FileName}; Error={ex}");
+                    if (mainFormClosing || IsDisposed)
+                    {
+                        return;
+                    }
+
+                    SetStatus(
+                        $"Reprocess failed for {fileNode.FileName}: {ex.GetBaseException().Message}",
+                        true);
+                    if (!batch)
+                    {
+                        ThemedDialog.Error(
+                            this,
+                            "Reprocess Failed",
+                            $"DSTVER could not finish reprocessing {fileNode.FileName}.\n\n" +
+                            $"{ex.GetBaseException().Message}\n\n" +
+                            "The full exception was written to the diagnostic log.");
+                    }
+                }
+            }
+
+            if (batch && !mainFormClosing && !IsDisposed)
+            {
+                SetStatus(
+                    $"Reprocess queued for {completed:N0} selected part(s); " +
+                    $"{skippedOrFailed:N0} skipped or failed.");
+                Debug.WriteLine(
+                    $"[DSTV-SOURCE-RELOAD-BATCH-FINISHED] Selected={selectedFiles.Length}; " +
+                    $"Queued={completed}; SkippedOrFailed={skippedOrFailed}; " +
+                    $"Display={((projectTreeView.SelectItem?.Tag as FileNode)?.FileName ?? "none")}");
+            }
+        }
+
+        private async Task<bool> ReloadAndReprocessPartAsync(
+            FileNode fileNode,
+            bool showFailureDialog)
+        {
+            ArgumentNullException.ThrowIfNull(fileNode);
 
             if (!sourceReloadRequests.TryBegin(fileNode, out long reloadGeneration))
             {
@@ -1005,7 +1809,7 @@ namespace DSTVER.UI.Forms
                     $"File={fileNode.FileName}; A source refresh is already active for this node.");
                 SetStatus($"Source refresh already in progress: {fileNode.FileName}", true);
                 RefreshCommandStates();
-                return;
+                return false;
             }
 
             WriteGeometryDiagnostic(
@@ -1027,7 +1831,7 @@ namespace DSTVER.UI.Forms
                         "[DSTV-SOURCE-RELOAD-STALE] " +
                         $"File={fileNode.FileName}; Generation={reloadGeneration}; " +
                         "The node was removed, the workspace closed, or the request was invalidated.");
-                    return;
+                    return false;
                 }
 
                 bool contentChanged = !string.Equals(
@@ -1064,11 +1868,18 @@ namespace DSTVER.UI.Forms
                     WriteGeometryDiagnostic(
                         "[DSTV-SOURCE-RELOAD-STALE-FAILURE] " +
                         $"File={fileNode.FileName}; Generation={reloadGeneration}; Error={ex.Message}");
-                    return;
+                    return false;
                 }
 
                 SetStatus($"Reload failed; previous snapshot preserved: {ex.Message}");
-                ThemedDialog.Error(this, "Reprocess Failed", $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}");
+                if (showFailureDialog)
+                {
+                    ThemedDialog.Error(
+                        this,
+                        "Reprocess Failed",
+                        $"Unable to reload the selected source. The previous immutable snapshot was preserved.\n\n{ex.Message}");
+                }
+                return false;
             }
             finally
             {
@@ -1084,6 +1895,8 @@ namespace DSTVER.UI.Forms
                     RefreshCommandStates();
                 }
             }
+
+            return true;
         }
 
         private bool CanPublishSourceReload(FileNode fileNode, long generation) =>

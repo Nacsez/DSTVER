@@ -6,6 +6,8 @@ namespace DSTVER.UI.Controls
 {
     public sealed class ModernCommandBar : UserControl
     {
+        internal const string DropDownCaret = "\u25BE";
+
         private readonly TableLayoutPanel rootLayout;
         private readonly FlowLayoutPanel commandFlow;
         private readonly FlowLayoutPanel utilityFlow;
@@ -263,7 +265,13 @@ namespace DSTVER.UI.Controls
             var button = new AntdUI.Button
             {
                 Tag = command.Id,
-                Text = command.Text,
+                // AntdUI's built-in ShowArrow glyph is painted beside the text after
+                // the caption has been measured. At large fonts (and especially when
+                // command artwork is disabled) that unreserved glyph can overlap the
+                // final letters. Keep the dropdown affordance in the measured caption
+                // instead: the small down-pointing triangle remains centered with the
+                // label and participates in every responsive width calculation.
+                Text = GetRibbonButtonText(command),
                 IconPosition = AntdUI.TAlignMini.Top,
                 // AntdUI's true mode centers the text alone and then places a top icon above it,
                 // which biases the combined icon/text block toward the top edge. The false mode
@@ -276,7 +284,7 @@ namespace DSTVER.UI.Controls
                 Enabled = command.IsEnabled,
                 Toggle = toggleState?.Invoke(command.Id) == true,
                 Margin = new Padding(3, 0, 3, 0),
-                ShowArrow = command.HasDropDown,
+                ShowArrow = false,
                 AccessibleName = command.AccessibleName ?? command.Text
             };
             button.Click += (_, _) => execute?.Invoke(command.Id);
@@ -287,6 +295,14 @@ namespace DSTVER.UI.Controls
             bool hasIcon = ApplyCommandIcon(button, command, context);
             StyleButton(button, command, context, hasIcon);
             return button;
+        }
+
+        internal static string GetRibbonButtonText(UiCommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            return command.HasDropDown
+                ? $"{command.Text} {DropDownCaret}"
+                : command.Text;
         }
 
         private static Panel CreateSeparator(ThemePalette palette) => new()
@@ -312,17 +328,23 @@ namespace DSTVER.UI.Controls
             ThemeContext context)
         {
             int textHeight = MeasureTextHeight(button.Font);
+            bool isWorkspaceUtility = IsWorkspaceUtilityCommand(command);
+            IconDisplayMode effectiveIconMode =
+                isWorkspaceUtility && iconDisplayMode == IconDisplayMode.None
+                    ? IconDisplayMode.Small
+                    : iconDisplayMode;
             bool hasIcon = BrandIconProvider.ApplyCommandIcon(
                 button,
                 command.Id,
                 context.Palette,
-                iconDisplayMode,
+                effectiveIconMode,
                 textHeight);
-            if (IsWorkspaceUtilityCommand(command))
+            if (isWorkspaceUtility)
             {
-                // The arrow is the compact visible symbol when artwork is enabled. Keep the
-                // L/R command text as a deliberate fallback for None mode and Command Search.
-                button.Text = hasIcon ? string.Empty : command.Text;
+                // Pane visibility must remain visually directional even when normal command
+                // artwork is disabled. These two utilities therefore keep their reviewed
+                // Small-mode arrows while the command model retains L/R for search surfaces.
+                button.Text = string.Empty;
             }
             button.IconPosition = AntdUI.TAlignMini.Top;
             button.TextCenterHasIcon = false;

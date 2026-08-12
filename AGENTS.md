@@ -40,15 +40,28 @@ Do not change these behaviors incidentally:
   nearest-face HUD line are independent opt-in display aids.
 - Command artwork uses the reviewed light/dark PNG assets. Icon choices are None, Small, and
   Large; sizing stays relative to rendered text, icons remain present across toggle/disabled
-  states, and the complete icon/text block stays vertically centered.
+  states, and the complete icon/text block stays vertically centered. Dropdown affordances use
+  a measured small downward caret; do not restore AntdUI's overlapping right-arrow treatment.
+  The two pane-arrow utilities are the deliberate exception to None: they always show their
+  mirrored arrow symbols and never fall back to visible L/R captions.
 - Every supported 8–18 pt font, Compact/Comfortable density, and 100/150/200% DPI combination
   must remain usable. Text must wrap, scroll, resize, or move into overflow; it must not be cut
   off.
-- Parts List pointer range selection remains scroll-aware until mouse-up. Ctrl/Shift, keyboard,
-  sorting, filtering, Best Fit, and saved column layout continue to work.
+- The folder-browser Parts List keeps its scroll-aware table gestures, sorting, filtering, Best
+  Fit, and saved layout. In main-window Workspace Parts, an unmodified single selection alone
+  changes the displayed part. Ctrl-click toggles individual action targets, Shift-click selects
+  an anchored contiguous range, and Ctrl-drag adds several targets without changing the
+  viewport/inspector.
+  Remove Part, Reprocess, STL, and STEP use that action group; View Blockers is single-part only.
+- Workspace Parts rows show scalable shape-and-color lifecycle glyphs instead of appended status
+  labels: grey outline = not processed, yellow circle = processing, green square = processed, and
+  orange warning triangle = retained blocking issue. Hover/accessibility text names the state.
+  A warning must open a source-linked explanation with consequence and remediation.
 - Multi-part processing does not take over selection or the UI thread. A queued selection shows
   its nominal preview; a completed loaded part reuses its retained result without a false
-  `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action.
+  `PROCESSING` transition. Reprocess is the explicit cache/result invalidation action. Removing
+  parts must abandon their active batch-ledger revisions before cancellation so the footer never
+  counts an intentional removal as a failure or resurrects progress for an unloaded part.
 - The bundled Help system is a searchable, fully offline knowledge base written for a first-time
   user. Workspace Parts removal is session-only and never deletes source files.
 - The right inspector contains Header Info and a full-height, source-ordered DSTV line table only.

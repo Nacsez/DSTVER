@@ -406,7 +406,8 @@ public sealed class ModernCommandBarTests
             IconDisplayMode.Large);
 
         AntdUI.Button button = GetButton(bar, "view-faces");
-        Assert.True(button.ShowArrow);
+        Assert.False(button.ShowArrow);
+        Assert.Equal($"Faces {ModernCommandBar.DropDownCaret}", button.Text);
         Assert.False(button.AutoEllipsis);
         Assert.NotNull(button.Icon);
         Assert.Equal("Choose viewport face", button.AccessibleName);
@@ -429,11 +430,14 @@ public sealed class ModernCommandBarTests
     }
 
     [Theory]
-    [InlineData(8f, "Compact")]
-    [InlineData(18f, "Comfortable")]
+    [InlineData(8f, "Compact", IconDisplayMode.None)]
+    [InlineData(18f, "Comfortable", IconDisplayMode.None)]
+    [InlineData(8f, "Compact", IconDisplayMode.Large)]
+    [InlineData(18f, "Comfortable", IconDisplayMode.Large)]
     public void Render_WorkspaceUtilitiesStayCompactAccessibleAndImmediatelyBeforeHelp(
         float fontSize,
-        string density)
+        string density,
+        IconDisplayMode iconDisplayMode)
     {
         bool leftVisible = true;
         UiCommand[] commands =
@@ -447,7 +451,7 @@ public sealed class ModernCommandBarTests
             },
             new UiCommand
             {
-                Id = "toggle-left-pane",
+                Id = "toggle-left-workspace-pane",
                 Text = "L",
                 AccessibleName = "Toggle Workspace Parts pane",
                 Description = "Show or hide the Workspace Parts pane.",
@@ -456,7 +460,7 @@ public sealed class ModernCommandBarTests
             },
             new UiCommand
             {
-                Id = "toggle-right-pane",
+                Id = "toggle-right-inspector-pane",
                 Text = "R",
                 AccessibleName = "Toggle Inspector pane",
                 Description = "Show or hide the Inspector pane.",
@@ -484,31 +488,48 @@ public sealed class ModernCommandBarTests
             commands,
             command => command.Text,
             _ => { },
-            commandId => commandId == "toggle-left-pane" && leftVisible,
+            commandId => commandId == "toggle-left-workspace-pane" && leftVisible,
             theme,
-            IconDisplayMode.Large);
+            iconDisplayMode);
         bar.PerformLayout();
 
         FlowLayoutPanel commandFlow = GetPrivateField<FlowLayoutPanel>(bar, "commandFlow");
         FlowLayoutPanel utilityFlow = GetPrivateField<FlowLayoutPanel>(bar, "utilityFlow");
         Assert.DoesNotContain(
             commandFlow.Controls.Cast<Control>(),
-            control => Equals(control.Tag, "toggle-left-pane") || Equals(control.Tag, "toggle-right-pane"));
+            control => Equals(control.Tag, "toggle-left-workspace-pane") ||
+                       Equals(control.Tag, "toggle-right-inspector-pane"));
         Assert.Equal(
-            ["toggle-left-pane", "toggle-right-pane", "help"],
+            ["toggle-left-workspace-pane", "toggle-right-inspector-pane", "help"],
             utilityFlow.Controls
                 .OfType<AntdUI.Button>()
                 .Select(button => button.Tag as string)
                 .Where(id => id is not null));
 
-        AntdUI.Button left = GetButton(bar, "toggle-left-pane");
-        AntdUI.Button right = GetButton(bar, "toggle-right-pane");
+        AntdUI.Button left = GetButton(bar, "toggle-left-workspace-pane");
+        AntdUI.Button right = GetButton(bar, "toggle-right-inspector-pane");
         Assert.True(left.Visible);
         Assert.True(right.Visible);
         Assert.Equal(left.Width, left.Height);
         Assert.Equal(right.Width, right.Height);
-        Assert.Null(left.Icon);
-        Assert.Null(right.Icon);
+        Assert.True(string.IsNullOrEmpty(left.Text));
+        Assert.True(string.IsNullOrEmpty(right.Text));
+        Image leftIcon = Assert.IsAssignableFrom<Image>(left.Icon);
+        Image rightIcon = Assert.IsAssignableFrom<Image>(right.Icon);
+        Assert.NotSame(leftIcon, rightIcon);
+        int textHeight = TextRenderer.MeasureText(
+            "Ag",
+            left.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        IconDisplayMode effectiveIconMode = iconDisplayMode == IconDisplayMode.None
+            ? IconDisplayMode.Small
+            : iconDisplayMode;
+        int expectedIconSize = IconDisplaySettings.CalculatePixelSize(
+            effectiveIconMode,
+            textHeight);
+        Assert.Equal(new Size(expectedIconSize, expectedIconSize), left.IconSize);
+        Assert.Equal(left.IconSize, right.IconSize);
         Assert.True(left.Toggle);
         Assert.False(right.Toggle);
         Assert.Equal("Toggle Workspace Parts pane", left.AccessibleName);
@@ -517,6 +538,8 @@ public sealed class ModernCommandBarTests
         leftVisible = false;
         bar.RefreshStates();
         Assert.False(left.Toggle);
+        Assert.Same(leftIcon, left.Icon);
+        Assert.Same(rightIcon, right.Icon);
     }
 
     [Fact]

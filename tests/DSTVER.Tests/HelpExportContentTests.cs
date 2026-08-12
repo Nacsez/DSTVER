@@ -97,8 +97,9 @@ public sealed class HelpExportContentTests
         Assert.Contains("asks before replacing it", exporting, StringComparison.Ordinal);
 
         string troubleshooting = File.ReadAllText(Path.Combine(HelpDirectory, "troubleshooting.html"));
-        Assert.Contains("A project row says PROCESSED", troubleshooting, StringComparison.Ordinal);
-        Assert.Contains("A project row says PROCESSING ERROR", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("A row has a green processed square", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("A row has an orange warning triangle", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("View Blockers", troubleshooting, StringComparison.Ordinal);
         Assert.Contains("Processing completed with usable display geometry", troubleshooting, StringComparison.Ordinal);
 
         string support = File.ReadAllText(Path.Combine(HelpDirectory, "dstv-content-support.html"));
@@ -113,7 +114,8 @@ public sealed class HelpExportContentTests
         Assert.Contains("Light Grey", viewer, StringComparison.Ordinal);
         Assert.Contains("Colored Faces", viewer, StringComparison.Ordinal);
         Assert.Contains("Metal Material", viewer, StringComparison.Ordinal);
-        Assert.Contains("without discarding the current review angle and zoom", viewer, StringComparison.Ordinal);
+        Assert.Contains("without discarding the current displayed document", viewer, StringComparison.Ordinal);
+        Assert.Contains("review angle, or zoom", viewer, StringComparison.Ordinal);
     }
 
     [Fact]

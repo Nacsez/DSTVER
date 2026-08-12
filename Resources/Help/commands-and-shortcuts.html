@@ -94,7 +94,7 @@
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Remove Part</th>
                             <td><span class="kbd">Delete</span></td>
-                            <td>Removes the selected part from the current session only. The same action is available by right-clicking the viewport or Workspace Parts.</td>
+                            <td>Removes the Workspace Parts action group from the current session only. The same single-part action is available by right-clicking the viewport.</td>
                         </tr>
                         <tr>
                             <td>Inspect</td>
@@ -106,7 +106,7 @@
                             <td>Inspect</td>
                             <th class="kb-row-heading" scope="row">Reprocess</th>
                             <td><span class="kbd">Ctrl+Shift+R</span></td>
-                            <td>Recaptures the selected file from disk and forces parsing plus geometry-preview generation while preserving the current camera. An I/O failure preserves the prior immutable snapshot.</td>
+                            <td>Recaptures every Workspace Parts action target from disk and queues parsing plus geometry generation without changing the displayed part or camera. An I/O failure preserves the prior immutable snapshot.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -118,7 +118,7 @@
                             <td>View</td>
                             <th class="kb-row-heading" scope="row">Faces</th>
                             <td>None</td>
-                            <td>Opens the Faces dropdown in the ribbon. Choose Top, Bottom, Left, Right, Front, or Back to change orientation while preserving the current target and zoom. These are the same actions as Viewport Right-Click &gt; Faces.</td>
+                            <td>Opens the Faces dropdown, identified by a small downward caret. Choose Top, Bottom, Left, Right, Front, or Back to change orientation while preserving the current target and zoom. These are the same actions as Viewport Right-Click &gt; Faces.</td>
                         </tr>
                         <tr>
                             <td>View</td>
@@ -166,13 +166,13 @@
                             <td>Export</td>
                             <th class="kb-row-heading" scope="row">Export STL</th>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
-                            <td>Writes a deterministic, topology-checked ASCII display model when usable processed geometry is selected. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
+                            <td>For one displayed part, opens Save As. For a detached or multi-part Workspace Parts action group, chooses one folder and writes every retained eligible deterministic, topology-checked ASCII display model without changing the viewport. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
                             <th class="kb-row-heading" scope="row">Export STEP</th>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
-                            <td>Writes a product-rooted AP203 FACETED_BREP/CLOSED_SHELL that is shading-capable in CAD applications and follows the processed display mesh.</td>
+                            <td>For one displayed part, opens Save As. For a detached or multi-part Workspace Parts action group, chooses one folder and writes each retained eligible product-rooted AP203 FACETED_BREP/CLOSED_SHELL without changing the viewport.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
@@ -182,15 +182,15 @@
                         </tr>
                         <tr>
                             <td>Workspace</td>
-                            <th class="kb-row-heading" scope="row">L</th>
+                            <th class="kb-row-heading" scope="row">Left pane arrow</th>
                             <td>None</td>
-                            <td>Shows or hides Workspace Parts. Its checked state means the panel is visible. Small and Large icon settings show a left-pointing panel arrow; None uses the L caption as the compact fallback.</td>
+                            <td>Shows or hides Workspace Parts. Its checked state means the panel is visible. The arrow remains visible in None, Small, and Large icon modes; None uses the Small text-relative arrow size.</td>
                         </tr>
                         <tr>
                             <td>Workspace</td>
-                            <th class="kb-row-heading" scope="row">R</th>
+                            <th class="kb-row-heading" scope="row">Right pane arrow</th>
                             <td>None</td>
-                            <td>Shows or hides the Header Info and DSTV inspector. Its checked state means the panel is visible. Small and Large icon settings show a right-pointing panel arrow; None uses the R caption as the compact fallback.</td>
+                            <td>Shows or hides the Header Info and DSTV inspector. Its checked state means the panel is visible. The arrow remains visible in None, Small, and Large icon modes; None uses the Small text-relative arrow size.</td>
                         </tr>
                         <tr>
                             <td>Help</td>
@@ -202,19 +202,22 @@
                 </table>
             </div>
 
+            <h2>Workspace Parts Right-Click Actions</h2>
+            <p>Right-click inside the current action group to preserve it, or right-click another row to target that single part. Keyboard users can press the Menu key or <span class="kbd">Shift+F10</span> while Workspace Parts has focus. The menu provides <strong>Remove Part</strong>, <strong>Reprocess</strong>, <strong>Export STL</strong>, and <strong>Export STEP</strong>. The same ribbon commands use the same targets. <strong>View Blockers</strong> appears only for one targeted row whose orange warning triangle has retained blocker details.</p>
+
             <h2>Viewport Right-Click Actions</h2>
             <p>A stationary right-click opens a themed menu with <strong>Remove Part</strong>, <strong>Faces</strong>, and <strong>Reset View</strong>. Remove Part affects only the loaded session entry and never deletes its source file. Faces contains Top, Bottom, Left, Right, Front, and Back; choosing one changes orientation while preserving target and zoom. The Faces dropdown in the ribbon exposes the same six actions. A right-button drag remains pan and does not open the menu when released.</p>
 
             <h2>Why a Command May Be Unavailable</h2>
             <ul>
-                <li>Validated STL (Beta) and Faceted STEP (Beta) require one processed mesh that passes the closed-manifold exchange gate: the triangle surface must form one closed, consistently oriented body. Both are faceted models built from flat triangles for display and visualization.</li>
+                <li>Each Validated STL (Beta) or Faceted STEP (Beta) candidate requires a processed mesh that passes the closed-manifold exchange gate: the triangle surface must form one closed, consistently oriented body. A group can proceed when at least one target has retained eligible geometry; ineligible targets are skipped and reported. Both outputs are faceted models built from flat triangles for display and visualization.</li>
                 <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
                 <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
                 <li>Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
                 <li>Clear All confirms before mutation, immediately empties Workspace Parts after confirmation, and never deletes an NC1 source file.</li>
                 <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>
                 <li>The direct render-mode commands are available by shortcut and through command search, even though they do not appear as separate buttons on the command bar.</li>
-                <li>Commands refresh after the selected part or document state changes. A disabled command therefore indicates that its current requirement has not been met.</li>
+                <li>Commands refresh after the displayed part, action group, or retained processing/export state changes. A disabled command therefore indicates that its current requirement has not been met.</li>
             </ul>
 
             <h2>Examples</h2>

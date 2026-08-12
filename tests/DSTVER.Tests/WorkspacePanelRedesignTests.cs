@@ -194,41 +194,32 @@ public sealed class WorkspacePanelRedesignTests
             left.Font,
             Size.Empty,
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        IconDisplayMode effectiveIconMode = iconDisplayMode == IconDisplayMode.None
+            ? IconDisplayMode.Small
+            : iconDisplayMode;
         int expectedIconSize = IconDisplaySettings.CalculatePixelSize(
-            iconDisplayMode,
+            effectiveIconMode,
             textHeight);
-        if (iconDisplayMode == IconDisplayMode.None)
-        {
-            Assert.Equal("L", left.Text);
-            Assert.Equal("R", right.Text);
-            Assert.Null(left.Icon);
-            Assert.Null(right.Icon);
-            Assert.Equal(Size.Empty, left.IconSize);
-            Assert.Equal(Size.Empty, right.IconSize);
-        }
-        else
-        {
-            Assert.True(string.IsNullOrEmpty(left.Text));
-            Assert.True(string.IsNullOrEmpty(right.Text));
-            Image leftIcon = Assert.IsAssignableFrom<Image>(left.Icon);
-            Image rightIcon = Assert.IsAssignableFrom<Image>(right.Icon);
-            Assert.NotSame(leftIcon, rightIcon);
-            Assert.Equal(new Size(expectedIconSize, expectedIconSize), left.IconSize);
-            Assert.Equal(left.IconSize, right.IconSize);
-            Assert.Same(leftIcon, left.IconHover);
-            Assert.Same(leftIcon, left.ToggleIcon);
-            Assert.Same(leftIcon, left.ToggleIconHover);
-            Assert.Same(rightIcon, right.IconHover);
-            Assert.Same(rightIcon, right.ToggleIcon);
-            Assert.Same(rightIcon, right.ToggleIconHover);
-            Assert.Equal(0F, left.IconGap);
-            Assert.True(left.Height >= expectedIconSize);
-            int availableHeight = left.ClientSize.Height - left.Padding.Vertical;
-            int topInset = (availableHeight - left.IconSize.Height) / 2;
-            int bottomInset = availableHeight - left.IconSize.Height - topInset;
-            Assert.True(topInset > 0);
-            Assert.InRange(Math.Abs(topInset - bottomInset), 0, 1);
-        }
+        Assert.True(string.IsNullOrEmpty(left.Text));
+        Assert.True(string.IsNullOrEmpty(right.Text));
+        Image leftIcon = Assert.IsAssignableFrom<Image>(left.Icon);
+        Image rightIcon = Assert.IsAssignableFrom<Image>(right.Icon);
+        Assert.NotSame(leftIcon, rightIcon);
+        Assert.Equal(new Size(expectedIconSize, expectedIconSize), left.IconSize);
+        Assert.Equal(left.IconSize, right.IconSize);
+        Assert.Same(leftIcon, left.IconHover);
+        Assert.Same(leftIcon, left.ToggleIcon);
+        Assert.Same(leftIcon, left.ToggleIconHover);
+        Assert.Same(rightIcon, right.IconHover);
+        Assert.Same(rightIcon, right.ToggleIcon);
+        Assert.Same(rightIcon, right.ToggleIconHover);
+        Assert.Equal(0F, left.IconGap);
+        Assert.True(left.Height >= expectedIconSize);
+        int availableHeight = left.ClientSize.Height - left.Padding.Vertical;
+        int topInset = (availableHeight - left.IconSize.Height) / 2;
+        int bottomInset = availableHeight - left.IconSize.Height - topInset;
+        Assert.True(topInset > 0);
+        Assert.InRange(Math.Abs(topInset - bottomInset), 0, 1);
 
         Image? initialIcon = left.Icon;
         leftVisible = false;

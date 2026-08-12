@@ -28,7 +28,10 @@ decision changes scheduling, ownership, presentation, and retention only.
    Overlapping import entry points add their key/revision tickets to one aggregate ledger;
    duplicate tickets are counted once, empty batches cannot invalidate live progress, and each
    completion updates the footer as it actually arrives. The footer reports completed/total
-   progress while normal navigation remains enabled.
+   progress while normal navigation remains enabled. Removing a workspace part abandons every
+   retained ledger revision for that key before its queue work is cancelled. The denominator and
+   failure count therefore describe only parts that remain loaded, and a late cancellation cannot
+   resurrect abandoned progress or be reported as a processing failure.
 3. Selection controls viewport publication only. It may subscribe to work that is already
    queued or running, but it does not cancel another part's useful CPU work. Publication still
    requires the current node, immutable identity, queue revision, and viewport request version.
@@ -95,6 +98,9 @@ decision changes scheduling, ownership, presentation, and retention only.
   Clear All, settings invalidation, or shutdown cannot attach or queue work.
 - Overlapping imports contribute all unique key/revision tickets to one footer total, report
   out-of-order completions immediately, and an empty overlapping import leaves progress intact.
+- Removing a subset during active pre-render immediately removes all of those keys' revisions
+  from the footer while unrelated work continues. Removing the final tracked key hides progress;
+  late cancelled-ticket completions are rejected and do not add failures.
 - Cancellation between a geometry cache store and queue success removes only that exact
   unpublished presentation; a newer same-key presentation remains cached.
 - A retained selection does not emit a `PROCESSED -> PROCESSING -> PROCESSED` transition.

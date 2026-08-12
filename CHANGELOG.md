@@ -11,12 +11,22 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
+- Workspace Parts now separates the displayed part from a Ctrl/Shift/Ctrl-drag action group.
+  Remove Part, Reprocess, STL, and STEP share that group across ribbon and context-menu routes;
+  retained-payload batch exports choose one folder, preserve the viewport selection, preflight
+  each mesh, and allocate non-colliding beta-disclosure filenames.
+- Compact scalable Workspace Parts status glyphs replace appended lifecycle labels: grey outline
+  for not processed, yellow circle for processing, green square for processed, and an orange
+  warning triangle for a retained blocker. A single blocked part can open a responsive,
+  source-linked View Blockers explanation with effect and remediation.
+
 - A command-bar **Faces** dropdown between Reset View and Render Mode exposes Top, Bottom,
   Left, Right, Front, and Back through the same command route as the viewport right-click menu,
-  preserving the current target and zoom.
+  preserving the current target and zoom. Its measured small downward caret replaces the
+  overlapping right-arrow treatment at every icon/font/density combination.
 - Compact checked workspace utilities beside Help hide and restore the full-height Workspace
-  Parts pane and Header Info/DSTV inspector. Reviewed mirrored arrows are shown in Small/Large
-  icon modes, with L/R captions retained as the None-mode fallback. Visibility and useful
+  Parts pane and Header Info/DSTV inspector. Reviewed mirrored arrows remain visible in
+  None/Small/Large icon modes, with no ambiguous L/R caption fallback. Visibility and useful
   expanded widths persist through DPI-aware workspace-layout restores.
 - An opt-in Directional Arrows orientation widget for all six X/Y/Z directions, with the
   established clickable Classic cube retained as the default, a persisted 1-5 size setting
@@ -84,6 +94,10 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- Workspace Parts removal now abandons every selected part's active pre-render ledger entries
+  before cancelling its keyed work. Partial removal immediately corrects the footer denominator,
+  removing the final tracked part hides progress, and late cancellation cannot become a false
+  processing failure.
 - The former Interaction and Workspace Settings tabs are one focused **Options** tab. It retains
   reverse zoom, DSTV line numbers, background pre-rendering, and a new default-on viewport-legend
   toggle while removing the vestigial compact-command, status-hint, and reset-layout controls.

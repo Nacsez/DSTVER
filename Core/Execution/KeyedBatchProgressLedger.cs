@@ -111,6 +111,41 @@ public sealed class KeyedBatchProgressLedger<TKey>
         }
     }
 
+    /// <summary>
+    /// Removes every retained revision for the supplied keys from the current batch.
+    /// This is distinct from completing work: an item deliberately removed from the
+    /// owning workspace must not increase either the completed or failure count when
+    /// its cancelled ticket eventually settles.
+    /// </summary>
+    public int AbandonKeys(
+        IEnumerable<TKey> keys,
+        out KeyedBatchProgressSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        TKey[] requested = keys.ToArray();
+        if (requested.Any(key => key is null))
+        {
+            throw new ArgumentException(
+                "Batch keys cannot contain null values.",
+                nameof(keys));
+        }
+
+        var requestedKeys = requested.ToHashSet();
+        lock (gate)
+        {
+            KeyedBatchWorkId<TKey>[] abandoned = entries.Keys
+                .Where(workItem => requestedKeys.Contains(workItem.Key))
+                .ToArray();
+            foreach (KeyedBatchWorkId<TKey> workItem in abandoned)
+            {
+                entries.Remove(workItem);
+            }
+
+            snapshot = CaptureUnsafe();
+            return abandoned.Length;
+        }
+    }
+
     public KeyedBatchProgressSnapshot Capture()
     {
         lock (gate)

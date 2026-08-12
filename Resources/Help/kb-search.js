@@ -8,13 +8,13 @@
             href: "index.html",
             title: "Help Home",
             summary: "What DSTVER does, a safe first review, a workspace map, and a suggested learning order.",
-            keywords: "home overview workflow workspace parts left panel toggle viewport inspector help what is dstver first part"
+            keywords: "home overview workflow workspace parts left panel toggle pane arrow viewport inspector help what is dstver first part group select"
         },
         {
             href: "getting-started.html",
             title: "Getting Started",
             summary: "Open NC1 files, understand each processing state, navigate Workspace Parts, and manage several loaded parts.",
-            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace workspace parts project explorer left panel toggle hide reveal up down clear clear all confirmation source stays disk immediate refresh pre-render prerender footer not processed processing processed processing error reload file reprocess processing slow"
+            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace workspace parts project explorer left panel toggle hide reveal up down clear clear all confirmation source stays disk immediate refresh pre-render prerender footer not processed processing processed processing error grey square yellow circle green orange warning triangle blocker view blockers ctrl shift group multi select reload file reprocess processing slow"
         },
         {
             href: "viewer-and-inspector.html",
@@ -44,13 +44,13 @@
             href: "exporting.html",
             title: "Exporting",
             summary: "Choose a screenshot, STL, or faceted STEP; understand geometry checks, format limits, and blocked exports.",
-            keywords: "export cannot export disabled unavailable stl step stp screenshot save image png jpeg jpg bmp default file type dropdown viewport dimensions filename naming mask header order drawing piece profile length date time validated beta faceted beta suffix manifold faceted brep closed shell preflight report"
+            keywords: "export cannot export disabled unavailable stl step stp screenshot save image png jpeg jpg bmp default file type dropdown viewport dimensions filename naming mask header order drawing piece profile length date time validated beta faceted beta suffix manifold faceted brep closed shell preflight report batch group folder non colliding skipped blocked"
         },
         {
             href: "commands-and-shortcuts.html",
             title: "Commands and Shortcuts",
             summary: "Command bar actions, command palette search, availability rules, and keyboard shortcuts.",
-            keywords: "command shortcut keyboard ribbon bar palette ctrl f1 f12 overlay reprocess"
+            keywords: "command shortcut keyboard ribbon bar palette ctrl shift group context menu view blockers faces caret down arrow f1 f12 overlay reprocess export batch"
         },
         {
             href: "troubleshooting.html",

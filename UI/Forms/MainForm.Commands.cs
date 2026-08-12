@@ -69,7 +69,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 300,
                 Shortcut = Keys.Delete,
-                CanExecute = HasSelectedPart,
+                CanExecute = CanRemoveSelectedParts,
                 Execute = () => clearPartButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -80,7 +80,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Contextual,
                 OverflowPriority = 320,
                 Shortcut = Keys.Control | Keys.Delete,
-                CanExecute = () => projectTreeView.Items.Count > 0,
+                CanExecute = CanClearAllParts,
                 Execute = () => clearAllPartsButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -177,7 +177,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Output,
                 OverflowPriority = 220,
                 Shortcut = Keys.Control | Keys.Shift | Keys.S,
-                CanExecute = CanPreviewExportCurrentPart,
+                CanExecute = CanPreviewExportSelection,
                 Execute = () => exportSTLButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -188,7 +188,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Output,
                 OverflowPriority = 230,
                 Shortcut = Keys.Control | Keys.Shift | Keys.E,
-                CanExecute = CanPreviewExportCurrentPart,
+                CanExecute = CanPreviewExportSelection,
                 Execute = () => exportSTEPButton_Click(this, EventArgs.Empty)
             });
             AddCommand(new UiCommand
@@ -386,47 +386,84 @@ namespace DSTVER.UI.Forms
                 : $"{description} ({shortcut})";
         }
 
-        private bool HasSelectedPart() => projectTreeView.SelectItem?.Tag is FileNode;
-        private bool CanReloadAndReprocessSelected() =>
-            projectTreeView.SelectItem?.Tag is FileNode fileNode &&
-            !sourceReloadRequests.IsActive(fileNode);
+        private bool HasSelectedPart() => GetProjectPartActionItems().Count > 0;
+
+        private bool CanRemoveSelectedParts() =>
+            !previewExportInProgress && HasSelectedPart();
+
+        private bool CanClearAllParts() =>
+            !previewExportInProgress && projectTreeView.Items.Count > 0;
+
+        private bool CanReloadAndReprocessSelected()
+        {
+            FileNode[] selected = GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .ToArray();
+            return !previewExportInProgress &&
+                   selected.Length > 0 &&
+                   selected.Any(fileNode => !sourceReloadRequests.IsActive(fileNode));
+        }
+
+        private bool CanPreviewExportSelection()
+        {
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                return CanPreviewExportCurrentPart();
+            }
+
+            return !previewExportInProgress &&
+                   GetProjectPartActionItems()
+                       .Select(item => item.Tag)
+                       .OfType<FileNode>()
+                       .Any(fileNode => TryCreatePreviewExportCandidate(
+                           fileNode,
+                           out _,
+                           out _));
+        }
+
         private bool CanPreviewExportCurrentPart() => GetPreviewExportUnavailableReason() is null;
 
         private string? GetCommandUnavailableReason(string commandId) => commandId switch
         {
+            "remove-part" or "clear-all" or "reload-reprocess" when previewExportInProgress =>
+                "a preview export is using immutable workspace geometry",
             "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Workspace Parts",
-            "reload-reprocess" when projectTreeView.SelectItem?.Tag is FileNode fileNode &&
-                                     sourceReloadRequests.IsActive(fileNode) =>
-                "the selected part's source snapshot is already being refreshed",
+            "reload-reprocess" when !CanReloadAndReprocessSelected() =>
+                "all selected parts are already being refreshed",
             "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
-            "export-stl" or "export-step" => GetPreviewExportUnavailableReason(),
+            "export-stl" or "export-step" => GetPreviewExportSelectionUnavailableReason(),
             _ => null
         };
+
+        private string? GetPreviewExportSelectionUnavailableReason()
+        {
+            if (projectTreeView.IsDisplaySelectionOnly)
+            {
+                return GetPreviewExportUnavailableReason();
+            }
+
+            if (previewExportInProgress)
+            {
+                return "an export is already running";
+            }
+
+            return GetProjectPartActionItems()
+                .Select(item => item.Tag)
+                .OfType<FileNode>()
+                .Any(fileNode => TryCreatePreviewExportCandidate(fileNode, out _, out _))
+                    ? null
+                    : "none of the selected parts has retained exportable geometry";
+        }
 
         private string? GetPreviewExportUnavailableReason()
         {
             if (previewExportInProgress) return "an export is already running";
-            if (geometryBuildInProgress) return "geometry is still processing";
-            if (!HasSelectedPart()) return "select a part in Workspace Parts";
-            if (!hasValidPartData || loadedPart is null) return "the selected part did not parse successfully";
-            if (loadedPart.SemanticCompleteness == SemanticCompleteness.Invalid)
-                return "the selected part has invalid semantic data";
-            if (currentDocumentStatus?.Badge is not
-                (DocumentStatusBadge.Approximate or DocumentStatusBadge.Validated))
-                return currentDocumentStatus?.Badge switch
-                {
-                    DocumentStatusBadge.Unsupported => "the selected part uses unsupported geometry",
-                    DocumentStatusBadge.Invalid => "the selected part failed validation",
-                    _ => "processed geometry is not ready"
-                };
-            if (currentGeometryResult is null) return "processed geometry is not ready";
-            if (currentGeometryResult.Fidelity is GeometryFidelity.Unsupported or GeometryFidelity.Failed)
-                return "the selected part has no exportable solid geometry";
-            if (currentGeometryResult.SolidMesh.Vertices.Count == 0 ||
-                (currentGeometryResult.SolidMesh.Triangles.Count == 0 &&
-                 currentGeometryResult.SolidMesh.Indices.Count == 0))
-                return "the processed solid mesh is empty";
-            return null;
+            if (projectTreeView.SelectItem?.Tag is not FileNode fileNode)
+                return "select a part in Workspace Parts";
+            return TryCreatePreviewExportCandidate(fileNode, out _, out string unavailableReason)
+                ? null
+                : unavailableReason;
         }
 
     }
