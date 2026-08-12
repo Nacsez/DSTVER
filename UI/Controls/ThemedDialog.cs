@@ -61,7 +61,22 @@ namespace DSTVER.UI.Controls
             int maximumDialogWidth = Math.Max(
                 Scale(320),
                 Math.Min(Scale(760), workingArea.Width - Scale(48)));
-            int minimumDialogWidth = Math.Min(maximumDialogWidth, Scale(380));
+            Size acceptButtonSize = CalculateButtonMinimumSize(
+                MeasureSingleLine(acceptText, owner.Font),
+                dpi);
+            Size cancelButtonSize = cancelText is null
+                ? Size.Empty
+                : CalculateButtonMinimumSize(
+                    MeasureSingleLine(cancelText, owner.Font),
+                    dpi);
+            int buttonGap = cancelText is null ? 0 : Scale(8);
+            int buttonRowWidth =
+                acceptButtonSize.Width + cancelButtonSize.Width + buttonGap;
+            int minimumDialogWidth = Math.Min(
+                maximumDialogWidth,
+                Math.Max(
+                    Scale(380),
+                    buttonRowWidth + (outerHorizontalPadding * 2)));
             int maximumContentWidth = Math.Max(
                 Scale(180),
                 maximumDialogWidth -
@@ -94,10 +109,9 @@ namespace DSTVER.UI.Controls
                 TextFormatFlags.NoPadding |
                 TextFormatFlags.NoPrefix);
             int textHeight = MeasureSingleLine("Ag", owner.Font).Height;
-            int buttonHeight = DSTVER.Infrastructure.Settings.UiLayoutMetrics.CalculateTextControlHeight(
-                textHeight,
-                Scale(7),
-                Scale(34));
+            int buttonHeight = Math.Max(
+                acceptButtonSize.Height,
+                cancelButtonSize.Height);
             int buttonBarHeight = buttonHeight + Scale(18);
             int titleHeight = Math.Max(textHeight, MeasureSingleLine(title, owner.Font).Height);
             int minimumDialogHeight = Math.Min(
@@ -106,7 +120,6 @@ namespace DSTVER.UI.Controls
                 (outerVerticalPadding * 2) +
                 (contentVerticalPadding * 2) +
                 Scale(56));
-            int buttonHorizontalPadding = Scale(20);
 
             AntdUI.Modal.Config config = AntdUI.Modal.config(owner, title, message, type);
             config.Font = owner.Font;
@@ -133,16 +146,35 @@ namespace DSTVER.UI.Controls
             config.Resizable = true;
             config.OnButtonStyle = (_, button) =>
             {
-                int captionWidth = MeasureSingleLine(button.Text, owner.Font).Width;
+                Size minimumButtonSize = CalculateButtonMinimumSize(
+                    MeasureSingleLine(button.Text, owner.Font),
+                    dpi);
                 button.Font = owner.Font;
                 button.AutoEllipsis = false;
-                button.Padding = new Padding(buttonHorizontalPadding, 0, buttonHorizontalPadding, 0);
-                button.MinimumSize = new Size(
-                    captionWidth + (buttonHorizontalPadding * 2),
-                    buttonHeight);
+                button.TextAlign = ContentAlignment.MiddleCenter;
+                button.AutoSizeMode = AntdUI.TAutoSize.Width;
+                button.Padding = new Padding(Scale(20), 0, Scale(20), 0);
+                button.MinimumSize = minimumButtonSize;
                 button.Size = button.MinimumSize;
             };
             return config;
+        }
+
+        internal static Size CalculateButtonMinimumSize(
+            Size measuredCaption,
+            int dpi)
+        {
+            int safeDpi = Math.Max(96, dpi);
+            int Scale(int value) => Math.Max(
+                1,
+                (int)Math.Ceiling(value * safeDpi / 96f));
+
+            return new Size(
+                Math.Max(Scale(72), Math.Max(1, measuredCaption.Width) + Scale(40)),
+                DSTVER.Infrastructure.Settings.UiLayoutMetrics.CalculateTextControlHeight(
+                    Math.Max(1, measuredCaption.Height),
+                    Scale(7),
+                    Scale(34)));
         }
 
         public static void ToastSuccess(Form owner, string message) =>

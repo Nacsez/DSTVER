@@ -39,7 +39,7 @@ The following remote work is accepted and adapted:
   the unchanged default;
 - nearest canonical-face reporting as an optional HUD detail;
 - separate default STL and STEP export destinations;
-- Project Explorer Up/Down navigation and a right-click **Remove from workspace** action that
+- Project Explorer Up/Down navigation and a right-click **Remove Part** action that
   never deletes a source file;
 - a right-click viewport **Reset View** action that distinguishes a click from a pan gesture;
 - a targeted AntdUI 2.4.3 Best Fit correction that clears stale user-width overrides before

@@ -29,7 +29,7 @@ namespace DSTVER.UI.Controls
                 allLines.Add((index++, line));
             }
 
-            ApplyFilter();
+            RefreshRows();
         }
 
         public void Clear()
@@ -37,8 +37,6 @@ namespace DSTVER.UI.Controls
             allLines.Clear();
             visibleLines.Clear();
             linesListView.DataSource = null;
-            lineDetailTextBox.Text = string.Empty;
-            lineCountLabel.Text = "0 lines";
             UpdateColumnWidths();
         }
 
@@ -46,7 +44,7 @@ namespace DSTVER.UI.Controls
         {
             showLineNumbers = enabled;
             UpdateColumnWidths();
-            ApplyFilter();
+            RefreshRows();
         }
 
         public string? SelectedLineText
@@ -68,22 +66,6 @@ namespace DSTVER.UI.Controls
             compactDensity = compact;
             UiStyler.ApplyTheme(this, palette, compact);
             BackColor = palette.Surface;
-            UiStyler.ApplySectionChrome(searchPanel, palette, compact);
-            lineSearchLabel.ForeColor = palette.TextMuted;
-            lineCountLabel.ForeColor = palette.TextMuted;
-            detailHeaderLabel.ForeColor = palette.TextMuted;
-            lineSearchTextBox.BackColor = palette.InputSurface;
-            lineSearchTextBox.ForeColor = palette.TextPrimary;
-            lineSearchTextBox.BorderColor = palette.Border;
-            lineSearchTextBox.BorderHover = palette.Hover;
-            lineSearchTextBox.BorderActive = palette.Focus;
-            lineSearchTextBox.Radius = compact ? 4 : 6;
-            lineDetailTextBox.BackColor = palette.Card;
-            lineDetailTextBox.ForeColor = palette.TextPrimary;
-            lineDetailTextBox.BorderColor = palette.SoftBorder;
-            lineDetailTextBox.BorderHover = palette.SoftBorder;
-            lineDetailTextBox.BorderActive = palette.Focus;
-            lineDetailTextBox.Radius = compact ? 4 : 6;
             linesListView.BackColor = palette.Card;
             linesListView.ForeColor = palette.TextPrimary;
             linesListView.ColumnBack = palette.Chrome;
@@ -102,96 +84,32 @@ namespace DSTVER.UI.Controls
             UpdateResponsiveMetrics();
         }
 
-        private void lineSearchTextBox_TextChanged(object sender, EventArgs e)
-        {
-            ApplyFilter();
-        }
-
         private void linesListView_SelectedIndexChanged(object sender, EventArgs e)
         {
             int rowIndex = linesListView.SelectedIndex - 1;
             if (rowIndex < 0 || rowIndex >= visibleLines.Count)
             {
-                lineDetailTextBox.Text = string.Empty;
                 return;
             }
 
             LineRow item = visibleLines[rowIndex];
             int lineNumber = item.SourceNumber;
-            string lineText = item.Text;
-
-            lineDetailTextBox.Text =
-                $"Line: {lineNumber}{Environment.NewLine}" +
-                $"Length: {lineText.Length}{Environment.NewLine}" +
-                $"Tokens: {lineText.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length}{Environment.NewLine}" +
-                $"Content:{Environment.NewLine}{lineText}";
-
             LineSelected?.Invoke(this, lineNumber);
         }
 
-        private void ApplyFilter()
+        private void RefreshRows()
         {
-            string query = lineSearchTextBox.Text.Trim();
-
-            IEnumerable<(int Number, string Text)> filtered = allLines;
-            if (!string.IsNullOrWhiteSpace(query))
-            {
-                filtered = filtered.Where(l => l.Text.Contains(query, StringComparison.OrdinalIgnoreCase));
-            }
-
-            visibleLines = filtered
+            visibleLines = allLines
                 .Select(line => new LineRow(showLineNumbers ? line.Number.ToString() : string.Empty, line.Text, line.Number))
                 .ToList();
             linesListView.DataSource = visibleLines;
-            lineCountLabel.Text = $"{visibleLines.Count} lines";
             UpdateColumnWidths();
-
-            if (visibleLines.Count == 0)
-            {
-                lineDetailTextBox.Text = string.Empty;
-            }
         }
 
         private void UpdateResponsiveMetrics()
         {
-            int textHeight = TextRenderer.MeasureText(
-                "Ag",
-                Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
             int panelPadding = ScaleLogical(compactDensity ? 6 : 8);
-            int labelGap = ScaleLogical(compactDensity ? 3 : 4);
-            int inputHeight = UiLayoutMetrics.CalculateTextControlHeight(
-                textHeight,
-                ScaleLogical(compactDensity ? 5 : 7),
-                ScaleLogical(compactDensity ? 34 : 38));
-            searchPanel.Padding = new Padding(panelPadding);
-            searchPanel.Margin = new Padding(panelPadding, panelPadding, panelPadding, 0);
-            lineSearchLabel.Margin = new Padding(0, 0, ScaleLogical(8), labelGap);
-            lineCountLabel.Margin = new Padding(ScaleLogical(8), 0, 0, labelGap);
-            lineSearchTextBox.Margin = new Padding(0, labelGap, 0, 0);
-            lineSearchTextBox.MinimumSize = new Size(ScaleLogical(80), inputHeight);
-            searchPanel.RowStyles[1].SizeType = SizeType.Absolute;
-            searchPanel.RowStyles[1].Height = inputHeight + lineSearchTextBox.Margin.Vertical;
-
-            int detailContentPadding = ScaleLogical(compactDensity ? 12 : 16);
-            detailHeaderLabel.Margin = new Padding(panelPadding, 0, panelPadding, 0);
-            lineDetailTextBox.Margin = new Padding(
-                panelPadding,
-                labelGap,
-                panelPadding,
-                panelPadding);
             linesListView.Margin = new Padding(panelPadding);
-            int detailMargin = lineDetailTextBox.Margin.Vertical;
-            layoutRoot.RowStyles[3].SizeType = SizeType.Absolute;
-            layoutRoot.RowStyles[3].Height = Math.Max(
-                ScaleLogical(120),
-                UiLayoutMetrics.CalculateOccupiedTextControlHeight(
-                    textHeight * 5,
-                    contentPaddingVertical: detailContentPadding,
-                    externalMarginVertical: detailMargin,
-                    borderHeight: ScaleLogical(2),
-                    minimumHeight: ScaleLogical(120)));
             UpdateColumnWidths();
         }
 

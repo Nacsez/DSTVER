@@ -222,6 +222,86 @@ public sealed class BProfilePreviewAccountingTests
                            StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void Build_VisibleTextAndContourMarkings_AreTrackedWithoutWeakeningExportAccounting()
+    {
+        var part = CreatePlatePart();
+        part.Markings.Add(new DstvMarkingOperation
+        {
+            Code = "SI",
+            LineNumber = 100,
+            Face = DstvFace.Front,
+            X = 10d,
+            Y = 10d,
+            LetterHeight = 5d,
+            Text = "VISIBLE"
+        });
+        part.ContourMarkings.Add(Contour(
+            "KO",
+            (110, DstvFace.Front, 20d, 20d),
+            (111, DstvFace.Front, 35d, 20d),
+            (112, DstvFace.Front, 35d, 35d),
+            (113, DstvFace.Front, 20d, 20d)));
+        part = WithAccounting(
+            part,
+            [("SI", 100), ("KO", 110), ("KO", 111), ("KO", 112), ("KO", 113)]);
+
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions
+            {
+                ArcSegments = 24,
+                LegacyPreviewOperationMode = LegacyPreviewOperationMode.ValidatedSolidPreview
+            });
+
+        Assert.Contains(
+            result.MarkingOverlays,
+            overlay => overlay.DisplayLayer == PolylineDisplayLayer.TextMarking);
+        Assert.Contains(
+            result.MarkingOverlays,
+            overlay => overlay.DisplayLayer == PolylineDisplayLayer.GeometryMarking);
+        Assert.All(
+            new[] { "SI-L100", "KO-L110", "KO-L111", "KO-L112", "KO-L113" },
+            featureId => Assert.Equal(
+                OperationAccountingStatus.Blocked,
+                FindOperation(result, featureId).Status));
+        Assert.Equal(
+            new[] { 100, 110, 111, 112, 113 },
+            result.DisplayedOverlaySourceLines.OrderBy(line => line));
+    }
+
+    [Fact]
+    public void Build_RejectedTextMarking_RemainsBlockedInDisplayAccounting()
+    {
+        var part = CreatePlatePart();
+        part.Markings.Add(new DstvMarkingOperation
+        {
+            Code = "SI",
+            LineNumber = 120,
+            Face = DstvFace.Front,
+            X = 10d,
+            Y = 10d,
+            LetterHeight = 0d,
+            Text = "OMITTED"
+        });
+        part = WithAccounting(part, [("SI", 120)]);
+
+        GeometryBuildResult result = DstvGeometryBuilder.Build(
+            part,
+            new GeometryBuildOptions
+            {
+                ArcSegments = 24,
+                LegacyPreviewOperationMode = LegacyPreviewOperationMode.ValidatedSolidPreview
+            });
+
+        Assert.Equal(
+            OperationAccountingStatus.Blocked,
+            FindOperation(result, "SI-L120").Status);
+        Assert.DoesNotContain(
+            result.MarkingOverlays,
+            overlay => overlay.DisplayLayer == PolylineDisplayLayer.TextMarking);
+    }
+
     private static DstvPartModel CreatePlatePart() =>
         new()
         {
@@ -262,6 +342,8 @@ public sealed class BProfilePreviewAccountingTests
             InnerBorders = source.InnerBorders,
             Holes = source.Holes,
             Cuts = source.Cuts,
+            Markings = source.Markings,
+            ContourMarkings = source.ContourMarkings,
             OperationAccounting = operations
                 .Select(operation => new OperationAccountingRecord(
                     $"{operation.Kind}-L{operation.Line}",

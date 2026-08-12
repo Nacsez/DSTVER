@@ -1,6 +1,6 @@
 # DSTV Documentation
 
-Last updated: 2026-08-05
+Last updated: 2026-08-11
 
 This folder contains DSTVER's current contracts, architecture, operating procedures, and dated
 evidence. Start with current guidance; use dated records to understand what a particular build
@@ -23,6 +23,8 @@ proved, not to override a later accepted decision.
 - `documentation/UI_VALIDATION_CHECKLIST.md`: Light/Dark/System/High Contrast and DPI/font/density UI review matrix.
 - `documentation/ASSET_PROVENANCE.md`: ownership, reviewed hashes, dimensions, and change gate
   for application and command icon assets.
+- `documentation/ICON_ARTIST_HANDOFF.md`: artist-ready replacement inventory, export formats,
+  dimensions, theme/accessibility requirements, source delivery, and acceptance checklist.
 - `documentation/RELEASE_PACKAGING.md`: offline installer, release workflow, package evidence,
   and install/uninstall validation.
 - `documentation/architecture/`: architecture decisions for the canonical solid engine,

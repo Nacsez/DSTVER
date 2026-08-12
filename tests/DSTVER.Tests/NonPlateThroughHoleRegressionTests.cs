@@ -79,6 +79,24 @@ public sealed class NonPlateThroughHoleRegressionTests
             Assert.Empty(unappliedAccounting.GeometryResultIds);
         }
 
+        OperationAccountingRecord[] innerContourAccounting = result.OperationAccounting
+            .Where(operation => string.Equals(
+                operation.SemanticKind,
+                "IK",
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.NotEmpty(innerContourAccounting);
+        Assert.All(
+            innerContourAccounting,
+            operation =>
+            {
+                Assert.Equal(OperationAccountingStatus.Blocked, operation.Status);
+                Assert.Equal(
+                    "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
+                    operation.Diagnostic?.Code);
+                Assert.Empty(operation.GeometryResultIds);
+            });
+
         SideWallProbe throughProbe = CreateSideWallProbe(
             part.Header,
             stock,
@@ -594,19 +612,40 @@ public sealed class NonPlateThroughHoleRegressionTests
                 Depth = -1d
             }
         ];
+        var innerContour = new DstvContourBlock
+        {
+            Code = "IK",
+            StartLine = 40,
+            Points =
+            [
+                new DstvContourPoint { LineNumber = 41, Face = DstvFace.Front, X = 450d, Y = 135d },
+                new DstvContourPoint { LineNumber = 42, Face = DstvFace.Front, X = 550d, Y = 135d },
+                new DstvContourPoint { LineNumber = 43, Face = DstvFace.Front, X = 550d, Y = 165d },
+                new DstvContourPoint { LineNumber = 44, Face = DstvFace.Front, X = 450d, Y = 165d },
+                new DstvContourPoint { LineNumber = 45, Face = DstvFace.Front, X = 450d, Y = 135d }
+            ]
+        };
+        OperationAccountingRecord[] accounting = holes
+            .Select(hole => new OperationAccountingRecord(
+                $"BO-L{hole.LineNumber}",
+                [SourceSpan.AtLine(hole.LineNumber)],
+                "BO",
+                geometryResultIds: null,
+                OperationAccountingStatus.Unaccounted))
+            .Concat(innerContour.Points.Select(point => new OperationAccountingRecord(
+                $"IK-L{point.LineNumber}",
+                [SourceSpan.AtLine(point.LineNumber)],
+                "IK",
+                geometryResultIds: null,
+                OperationAccountingStatus.Unaccounted)))
+            .ToArray();
 
         return new DstvPartModel
         {
             Header = header,
             Holes = holes.ToList(),
-            OperationAccounting = holes
-                .Select(hole => new OperationAccountingRecord(
-                    $"BO-L{hole.LineNumber}",
-                    [SourceSpan.AtLine(hole.LineNumber)],
-                    "BO",
-                    geometryResultIds: null,
-                    OperationAccountingStatus.Unaccounted))
-                .ToImmutableArray()
+            InnerBorders = [innerContour],
+            OperationAccounting = accounting.ToImmutableArray()
         };
     }
 

@@ -183,9 +183,9 @@ public sealed class UiLayoutMetricsTests
         ];
         string[] headerCaptions =
         [
+            "Workspace Parts",
             "Header Info",
-            "DSTV source search",
-            "Selected line details",
+            "DSTV",
             "Validation status"
         ];
 

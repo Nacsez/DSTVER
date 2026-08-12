@@ -11,16 +11,33 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
+- Workspace Parts now separates the displayed part from a Ctrl/Shift/Ctrl-drag action group.
+  Remove Part, Reprocess, STL, and STEP share that group across ribbon and context-menu routes;
+  retained-payload batch exports choose one folder, preserve the viewport selection, preflight
+  each mesh, and allocate non-colliding beta-disclosure filenames.
+- Compact scalable Workspace Parts status glyphs replace appended lifecycle labels: grey outline
+  for not processed, yellow circle for processing, green square for processed, and an orange
+  warning triangle for a retained blocker. A single blocked part can open a responsive,
+  source-linked View Blockers explanation with effect and remediation.
+
+- A command-bar **Faces** dropdown between Reset View and Render Mode exposes Top, Bottom,
+  Left, Right, Front, and Back through the same command route as the viewport right-click menu,
+  preserving the current target and zoom. Its measured small downward caret replaces the
+  overlapping right-arrow treatment at every icon/font/density combination.
+- Compact checked workspace utilities beside Help hide and restore the full-height Workspace
+  Parts pane and Header Info/DSTV inspector. Reviewed mirrored arrows remain visible in
+  None/Small/Large icon modes, with no ambiguous L/R caption fallback. Visibility and useful
+  expanded widths persist through DPI-aware workspace-layout restores.
 - An opt-in Directional Arrows orientation widget for all six X/Y/Z directions, with the
   established clickable Classic cube retained as the default, a persisted 1-5 size setting
   whose level 3 preserves the former size, and an independent optional nearest-face HUD line.
-- Independent default STL and STEP export folders, Project Explorer Up/Down navigation and a
-  session-only right-click Remove from workspace action, plus a drag-aware viewport context menu
-  with Remove, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
-- A Settings Export tab with true dropdowns for persisted PNG/JPEG/BMP screenshot types and
-  finite naming presets for screenshots, STL, and shared STEP/STP names. Presets can use source
-  filename, date/time, or any NC1 header field; a structured in-app guide explains every token,
-  and required beta suffixes remain outside the customizable mask.
+- Independent default STL and STEP export folders, Workspace Parts Up/Down navigation and a
+  session-only right-click **Remove Part** action, plus a drag-aware viewport context menu with
+  Remove Part, Top/Bottom/Left/Right/Front/Back face navigation, and Reset View.
+- A Settings Export tab with a true dropdown for persisted PNG/JPEG/BMP screenshot types and
+  editable preset-backed naming masks for screenshots, STL, and shared STEP/STP names. Custom
+  prefixes, suffixes, separators, source/date/time tokens, and any NC1 header field round-trip;
+  invalid masks stay visible for correction, and required beta suffixes remain outside the mask.
 - A keyed, selection-independent multi-part work queue with per-loaded-part result retention,
   revision-safe publication, prompt foreground nominal previews, and completed/total footer
   progress for opt-in pre-render batches.
@@ -77,11 +94,50 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- The active contributor direction now treats stale branches, old screenshots, and dated audits as
+  historical evidence rather than a current UI specification. Protected surfaces are refined
+  incrementally against the checked-in design contract and regression suite instead of being
+  replaced wholesale.
+- Workspace Parts action groups now survive native mouse-up, focus, and command-dispatch
+  transitions, so Ctrl/Shift selections remain available to ribbon and context-menu operations.
+  User-facing orange warnings are limited to failures that prevent usable display geometry or
+  source features genuinely absent from the final presentation; detailed diagnostic and export
+  accounting remains available without nagging normal visual-reference workflows.
+- Workspace Parts removal now abandons every selected part's active pre-render ledger entries
+  before cancelling its keyed work. Partial removal immediately corrects the footer denominator,
+  removing the final tracked part hides progress, and late cancellation cannot become a false
+  processing failure.
+- The former Interaction and Workspace Settings tabs are one focused **Options** tab. It retains
+  reverse zoom, DSTV line numbers, background pre-rendering, and a new default-on viewport-legend
+  toggle while removing the vestigial compact-command, status-hint, and reset-layout controls.
+  Scrolling anywhere in Settings now moves the current page without changing hovered dropdowns;
+  precision-wheel input is accumulated correctly, including over an open dropdown. Settings are
+  persisted from an isolated candidate so a failed save cannot leak partial changes into the
+  live workspace. Ribbon density follows the main density choice and footer hints remain
+  consistently visible.
+
+- Workspace Parts now uses the complete left-pane height. The timestamp-only Import Queue and
+  redundant inspector Export tab were removed without changing background processing, retained
+  geometry, footer progress, ribbon export commands, or Settings Export preferences.
+- The DSTV inspector now dedicates its tab to the ordered source-line table; its redundant
+  Search/filter header and Line Information panel were removed. An English AntdUI localization
+  provider is installed before any forms are created, so its built-in edit menus no longer
+  appear in Chinese.
 - Clear All now asks for themed confirmation before changing the session, states that source
-  files remain on disk, and immediately repaints the Project Explorer empty after confirmation.
-- Settings is deliberately fixed-size while retaining scrollable, measured content for every
-  supported font, density, and DPI. The nearest-face value now has a dedicated measured HUD line
-  instead of being clipped inside the main view line.
+  files remain on disk, and immediately repaints Workspace Parts empty after confirmation.
+- Settings retains a normal sizable Windows frame and resize grip while keeping every tab
+  scrollable at constrained sizes for every supported font, density, and DPI. Its default client
+  area is now 50% larger in both dimensions, while the existing working-area clamp still keeps it
+  usable on smaller displays. The nearest-face value now has a dedicated measured HUD line instead
+  of being clipped inside the main view line.
+- Final STL, STEP, and STP destinations are normalized after the Save dialog returns, so manual
+  filename edits cannot remove the required `.validated-beta.stl`, `.faceted-beta.step`, or
+  `.faceted-beta.stp` disclosure. If normalization redirects to an existing disclosed file,
+  DSTVER requires a second explicit replacement confirmation before writing.
+- Right-button drags that begin over viewport HUD or overlay controls now pan through the same
+  camera path as drags on the render surface, while stationary presses still open the context
+  menu. A Classic-cube press that crosses the DPI-aware click threshold promotes smoothly to
+  orbit without applying the accumulated press distance as a camera jump.
 - Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
   columns and fails open with opt-in diagnostic evidence if that private compatibility seam
   changes. The DSTV inspector's designer font is converted through DPI-aware device units.
@@ -168,7 +224,7 @@ are added under `RELEASE_POLICY.md`.
   preserves the user's camera, while Reset View remains the sole command that restores the home
   orientation and fitted zoom.
 - Command-bar widths are measured from their full captions and overflow as complete buttons.
-  The four-row viewport HUD, DSTV search header, inspector tabs, inline export controls,
+  The four-row viewport HUD, full-height DSTV source table, inspector tabs, inline export controls,
   settings rows, parts-list banners, and grid rows/headers now use responsive or font-aware
   layout metrics with regression coverage. The documented DPI/font/density matrix remains a
   manual publication gate for clipping.

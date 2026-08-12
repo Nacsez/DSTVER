@@ -99,12 +99,12 @@
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Snap to a major face</th>
-                            <td>Click the Classic orientation cube, or right-click without dragging and choose Faces</td>
-                            <td>The Faces submenu is ordered Top, Bottom, Left, Right, Front, Back. Either route preserves the current zoom and viewport target.</td>
+                            <td>Use the ribbon Faces dropdown, click the Classic orientation cube, or right-click without dragging and choose Faces</td>
+                            <td>The Faces menus are ordered Top, Bottom, Left, Right, Front, Back. Each route preserves the current zoom and viewport target.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Remove the active part</th>
-                            <td>Right-click without dragging, then choose Remove from workspace</td>
+                            <td>Right-click without dragging, then choose Remove Part</td>
                             <td>Removes only the selected session entry. The NC1 source file remains on disk.</td>
                         </tr>
                         <tr>
@@ -126,7 +126,7 @@
 
             <div class="kb-callout">
                 <strong>Viewport right-click menu</strong>
-                <p>Right-click without dragging to open Remove from workspace, Faces, and Reset View. Remove is session-only, Faces changes orientation while retaining target and zoom, and Reset View restores the fitted home camera. A right-button drag remains pan.</p>
+                <p>Right-click without dragging to open Remove Part, Faces, and Reset View. Remove Part is session-only and leaves the source file on disk, Faces changes orientation while retaining target and zoom, and Reset View restores the fitted home camera. The ribbon Faces dropdown provides the same Top, Bottom, Left, Right, Front, and Back choices without opening the context menu. A right-button drag remains pan.</p>
             </div>
 
             <h2 id="display-layers">Surface Modes, Overlays, and Markings</h2>
@@ -180,10 +180,11 @@
 
             <div class="kb-callout">
                 <strong>Detailed geometry processing</strong>
-                <p>A nominal shape&mdash;the base profile shown while detailed holes, cuts, and contours are still being built&mdash;appears promptly during processing. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until the selected detailed result is ready. Returning to a processed part reuses its retained result; <strong>Reprocess</strong> intentionally rebuilds only the selected part.</p>
+                <p>A nominal shape&mdash;the base profile shown while detailed holes, cuts, and contours are still being built&mdash;appears promptly during processing. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until a targeted detailed result is ready. Returning to a processed part reuses its retained result; <strong>Reprocess</strong> intentionally rebuilds the current Workspace Parts action group without cycling the viewport.</p>
             </div>
 
             <h2 id="inspector-tabs">Use the Inspector Tabs</h2>
+            <p>The right-pointing pane arrow beside Help hides or restores the inspector. Hiding it only gives the viewport more room; it does not discard the active part or its inspector data.</p>
             <div class="kb-article-list">
                 <div class="kb-article">
                     <h3>Header Info</h3>
@@ -191,24 +192,19 @@
                 </div>
                 <div class="kb-article">
                     <h3>DSTV</h3>
-                    <p>Shows the source file line by line with search filtering. Selecting a line reveals its line number, character length, token count, and full content.</p>
-                </div>
-                <div class="kb-article">
-                    <h3>Export</h3>
-                    <p>Contains screenshot, STL, and STEP actions. Geometry exports require a processed mesh that passes the closed-manifold exchange gate. See <a href="exporting.html">Exporting</a> before choosing a format.</p>
+                    <p>Shows the selected file's original source in a two-column table: source line number and line content. The table uses the full tab so long files remain straightforward to scan.</p>
                 </div>
             </div>
 
             <h3>DSTV Tab Details</h3>
             <ul>
-                <li>Line numbers can be turned on or off from the Interaction tab in Settings.</li>
-                <li>The responsive search header keeps its query field and line count separate even when the inspector is narrow or the UI font is enlarged.</li>
-                <li>The search box filters visible rows by substring match.</li>
-                <li>The detail panel helps when you need to confirm whether a source row is complete, empty, or unusually formatted.</li>
+                <li>Line numbers can be turned on or off from the Options tab in Settings.</li>
+                <li>Each row preserves the source order and complete line text; selecting a row does not edit the file.</li>
+                <li>The table scrolls independently and resizes with the inspector, application font, spacing choice, and display scale.</li>
             </ul>
 
             <h2>Reset the Camera or Rebuild the Part</h2>
-            <p>The <strong>Reset View</strong> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reprocess rebuilds the selected document without discarding the current review angle and zoom.</p>
+            <p>The <strong>Reset View</strong> command is the one control that restores the default camera angle, fitted zoom, target, and viewport offset. It changes camera state only. Reprocess rebuilds the Workspace Parts action group without discarding the current displayed document, review angle, or zoom.</p>
 
             <h2>Common Review Tasks</h2>
             <div class="kb-article">
@@ -223,7 +219,7 @@
 
             <div class="kb-article">
                 <h3>Prepare a Screenshot for Review</h3>
-                <p>Choose the surface mode and contour-overlay state that best communicates the issue, position the model, confirm the HUD context if needed, and then capture the viewport from the Export tab or with <span class="kbd">F12</span>.</p>
+                <p>Choose the surface mode and contour-overlay state that best communicates the issue, position the model, confirm the viewport legend context if needed, and then use <strong>Screenshot</strong> on the command bar or press <span class="kbd">F12</span>. The legend can be shown or hidden from Settings &gt; Options.</p>
             </div>
 
             <h2>See Also</h2>

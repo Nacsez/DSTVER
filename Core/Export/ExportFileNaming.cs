@@ -6,12 +6,16 @@ using DSTVER.Core.Parsing;
 namespace DSTVER.Core.Export;
 
 /// <summary>
-/// Expands the finite, user-selectable naming masks used by export save dialogs.
-/// Masks produce a basename only; each export route retains ownership of its
-/// required beta disclosure suffix and file extension.
+/// Expands editable naming masks used by export save dialogs. The published
+/// choices are convenient presets, while a valid custom mask may combine
+/// supported tokens with literal prefixes, suffixes, and separators. Masks
+/// produce a basename only; each export route retains ownership of its required
+/// beta disclosure suffix and file extension.
 /// </summary>
 public static class ExportFileNaming
 {
+    public const int MaximumMaskLength = 180;
+
     public const string FileNameToken = "{FILENAME}";
     public const string DateToken = "{DATE}";
     public const string TimeToken = "{TIME}";
@@ -64,6 +68,9 @@ public static class ExportFileNaming
     private static readonly string[] HeaderTokens = HeaderTokenDefinitions
         .Select(definition => definition.Token)
         .ToArray();
+    private static readonly HashSet<string> SupportedTokens = new(
+        [FileNameToken, DateToken, TimeToken, .. HeaderTokens],
+        StringComparer.OrdinalIgnoreCase);
     private static readonly string[] ModelMasks = CreateModelMasks();
     private static readonly string[] ScreenshotMasks = CreateScreenshotMasks();
 
@@ -132,6 +139,60 @@ public static class ExportFileNaming
         Headerizer? header = null) =>
         ExpandMask(mask, sourceFileName, timestamp, header) + ".faceted-beta.step";
 
+    /// <summary>
+    /// Canonicalizes the final path chosen by the user for the validated STL route.
+    /// The directory is retained and the beta disclosure is made authoritative at
+    /// the write boundary rather than remaining editable Save-dialog text.
+    /// </summary>
+    public static string NormalizeValidatedStlDestination(string destinationPath) =>
+        NormalizeModelDestination(
+            destinationPath,
+            disclosureSuffix: ".validated-beta",
+            extension: ".stl");
+
+    /// <summary>
+    /// Canonicalizes the final path chosen by the user for the faceted STEP route.
+    /// An explicit STP extension remains STP; every other input uses STEP.
+    /// </summary>
+    public static string NormalizeFacetedStepDestination(string destinationPath)
+    {
+        string fileName = RequireDestinationFileName(destinationPath);
+        string extension = Path.GetExtension(fileName)
+            .Equals(".stp", StringComparison.OrdinalIgnoreCase)
+                ? ".stp"
+                : ".step";
+        return NormalizeModelDestination(
+            destinationPath,
+            disclosureSuffix: ".faceted-beta",
+            extension);
+    }
+
+    /// <summary>
+    /// Determines whether suffix enforcement redirected an export to an existing
+    /// file that was not covered by the Save dialog's native overwrite prompt.
+    /// Windows paths are compared canonically and case-insensitively.
+    /// </summary>
+    public static bool RequiresNormalizedDestinationOverwriteConfirmation(
+        string dialogDestinationPath,
+        string normalizedDestinationPath,
+        bool normalizedDestinationExists)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dialogDestinationPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedDestinationPath);
+
+        if (!normalizedDestinationExists)
+        {
+            return false;
+        }
+
+        string dialogFullPath = Path.GetFullPath(dialogDestinationPath);
+        string normalizedFullPath = Path.GetFullPath(normalizedDestinationPath);
+        return !string.Equals(
+            dialogFullPath,
+            normalizedFullPath,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string[] CreateModelMasks()
     {
         var masks = new List<string>
@@ -176,6 +237,34 @@ public static class ExportFileNaming
         out string normalized)
     {
         string candidate = value?.Trim() ?? string.Empty;
+        if (candidate.Length == 0 || candidate.Length > MaximumMaskLength ||
+            candidate.IndexOfAny(['\\', '/']) >= 0 ||
+            candidate.Any(char.IsControl))
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        MatchCollection tokenMatches = TokenPattern.Matches(candidate);
+        if (tokenMatches.Count == 0 ||
+            TokenPattern.Replace(candidate, string.Empty).IndexOfAny(['{', '}']) >= 0)
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        foreach (Match match in tokenMatches)
+        {
+            if (!SupportedTokens.Contains(match.Value))
+            {
+                normalized = string.Empty;
+                return false;
+            }
+        }
+
+        // Preserve canonical casing for a selected preset. Custom masks remain
+        // exactly as typed (apart from surrounding whitespace) so intentional
+        // literal prefixes and suffixes survive a settings round trip.
         foreach (string choice in choices)
         {
             if (candidate.Equals(choice, StringComparison.OrdinalIgnoreCase))
@@ -185,8 +274,8 @@ public static class ExportFileNaming
             }
         }
 
-        normalized = string.Empty;
-        return false;
+        normalized = candidate;
+        return true;
     }
 
     private static string GetSafeSourceBaseName(
@@ -226,22 +315,111 @@ public static class ExportFileNaming
                 : fallbackFileName.Trim();
         }
 
-        int firstPeriod = sanitized.IndexOf('.');
-        string deviceStem = firstPeriod >= 0
-            ? sanitized[..firstPeriod]
-            : sanitized;
-        if (ReservedWindowsDeviceNames.Contains(deviceStem))
-        {
-            sanitized = "_" + sanitized;
-        }
-
         const int maximumBaseNameLength = 180;
         if (sanitized.Length > maximumBaseNameLength)
         {
             sanitized = sanitized[..maximumBaseNameLength].TrimEnd(' ', '.');
         }
 
-        return string.IsNullOrWhiteSpace(sanitized) ? "DSTVER" : sanitized;
+        if (string.IsNullOrWhiteSpace(sanitized))
+        {
+            sanitized = "DSTVER";
+        }
+
+        // Truncation can expose a reserved device stem (for example, a long
+        // value beginning with "CON" followed by padding). Check only after
+        // the final trim/truncate canonicalization has established the name.
+        if (IsReservedWindowsDeviceName(sanitized))
+        {
+            // Leave room for the safe prefix without exceeding the basename cap,
+            // then check the finally-trimmed value again before applying it.
+            if (sanitized.Length >= maximumBaseNameLength)
+            {
+                sanitized = sanitized[..(maximumBaseNameLength - 1)].TrimEnd(' ', '.');
+            }
+
+            if (!IsReservedWindowsDeviceName(sanitized))
+            {
+                return sanitized;
+            }
+
+            sanitized = "_" + sanitized;
+        }
+
+        return sanitized;
+    }
+
+    private static string NormalizeModelDestination(
+        string destinationPath,
+        string disclosureSuffix,
+        string extension)
+    {
+        string fileName = RequireDestinationFileName(destinationPath);
+        string stem = StripModelExportEnding(fileName);
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            stem = "DSTVER";
+        }
+
+        string normalizedFileName = stem + disclosureSuffix + extension;
+        string? directory = Path.GetDirectoryName(destinationPath);
+        return string.IsNullOrEmpty(directory)
+            ? normalizedFileName
+            : Path.Combine(directory, normalizedFileName);
+    }
+
+    private static string RequireDestinationFileName(string destinationPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        string fileName = Path.GetFileName(destinationPath);
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new ArgumentException(
+                "The export destination must identify a file.",
+                nameof(destinationPath));
+        }
+
+        return fileName;
+    }
+
+    private static string StripModelExportEnding(string fileName)
+    {
+        string stem = fileName.Trim();
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (string ending in new[]
+                     {
+                         ".stl",
+                         ".step",
+                         ".stp",
+                         ".validated-beta",
+                         ".faceted-beta"
+                     })
+            {
+                if (!stem.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                stem = stem[..^ending.Length].TrimEnd();
+                changed = true;
+                break;
+            }
+        }
+        while (changed);
+
+        return stem.TrimEnd('.');
+    }
+
+    private static bool IsReservedWindowsDeviceName(string value)
+    {
+        int firstPeriod = value.IndexOf('.');
+        string deviceStem = firstPeriod >= 0
+            ? value[..firstPeriod]
+            : value;
+        return ReservedWindowsDeviceNames.Contains(deviceStem);
     }
 
     private sealed record HeaderTokenDefinition(

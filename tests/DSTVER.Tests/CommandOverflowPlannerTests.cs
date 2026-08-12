@@ -58,11 +58,40 @@ public sealed class CommandOverflowPlannerTests
         Assert.Equal(["secondary-high", "secondary-low"], overflowed);
     }
 
-    private static UiCommand Command(string id, CommandPresentation presentation, int priority) => new()
+    [Fact]
+    public void FacesAndWorkspaceUtilitiesRemainVisibleWhenSecondaryCommandsOverflow()
+    {
+        UiCommand[] commands =
+        [
+            Command("reset-view", CommandPresentation.Primary, 999),
+            Command("view-faces", CommandPresentation.Primary, 999),
+            Command("toggle-left-pane", CommandPresentation.Utility, 999, "WorkspaceUtility"),
+            Command("toggle-right-pane", CommandPresentation.Utility, 999, "WorkspaceUtility"),
+            Command("export-step", CommandPresentation.Output, 300)
+        ];
+        var widths = commands.ToDictionary(command => command.Id, _ => 100);
+
+        IReadOnlyList<string> overflowed = CommandOverflowPlanner.GetOverflowedCommandIds(
+            commands,
+            widths,
+            occupiedWidth: 300,
+            availableWidth: 200);
+
+        Assert.Equal(["export-step"], overflowed);
+        Assert.DoesNotContain("view-faces", overflowed);
+        Assert.DoesNotContain("toggle-left-pane", overflowed);
+        Assert.DoesNotContain("toggle-right-pane", overflowed);
+    }
+
+    private static UiCommand Command(
+        string id,
+        CommandPresentation presentation,
+        int priority,
+        string group = "Test") => new()
     {
         Id = id,
         Text = id,
-        Group = "Test",
+        Group = group,
         Presentation = presentation,
         OverflowPriority = priority,
         Execute = () => { }

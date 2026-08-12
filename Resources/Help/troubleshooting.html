@@ -59,7 +59,7 @@
             <div class="kb-callout">
                 <strong>Start here</strong>
                 <ol>
-                    <li>Select the intended file in the Project Explorer.</li>
+                    <li>Select the intended file in Workspace Parts.</li>
                     <li>Read the row state and the footer message.</li>
                     <li>If geometry is visible, compare the suspect feature with its source row in the DSTV tab.</li>
                     <li>If a diagnostic appears, record its stable code before changing the file or settings.</li>
@@ -91,42 +91,37 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">You import a file but do not see a duplicate row.</th>
                             <td>The file is already loaded in the session.</td>
-                            <td>Look in the Project Explorer; DSTVER selects the existing node instead of adding a second copy.</td>
+                            <td>Look in Workspace Parts; DSTVER selects the existing row instead of adding a second copy.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Validated STL (Beta) or Faceted STEP (Beta) is disabled.</th>
-                            <td>No selected document has finished processing into a nonempty display mesh, or the row is in PROCESSING ERROR. Stable diagnostics can separately identify unsupported operations, invalid source data, or a later mesh preflight failure. Preflight is the check performed before an export destination is replaced.</td>
-                            <td>Select a usable processed part. Read the stable diagnostics if processing cannot produce a topology-checkable display model.</td>
+                            <td>For a normal displayed-single export, that part has no retained exportable mesh. For an action group, none of the targets has an eligible retained payload. Stable diagnostics can separately identify unsupported operations, invalid source data, or a later mesh preflight failure.</td>
+                            <td>Select one usable processed part, or build an action group containing at least one eligible part. Group export chooses one folder, independently preflights each eligible candidate, and reports every skipped or blocked row without changing the displayed part.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says NOT PROCESSED or PROCESSING.</th>
+                            <th class="kb-row-heading" scope="row">A row has a grey outline or yellow processing circle.</th>
                             <td>Only the final imported row is processed automatically unless Pre-render all imported parts is enabled. PROCESSING means a selected or queued imported row is still building.</td>
                             <td>Select the row to see its prompt nominal preview, or enable Pre-render all imported parts for future batches. The footer shows batch progress and navigation remains available. Use Reprocess if the source changed on disk.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says PROCESSED.</th>
+                            <th class="kb-row-heading" scope="row">A row has a green processed square.</th>
                             <td>Processing completed with usable display geometry. This status does not replace the source-operation, measurement, or export diagnostics.</td>
                             <td>Continue visual inspection and review source-linked feature disclosures before sharing or exporting the model.</td>
                         </tr>
                         <tr>
-                            <th class="kb-row-heading" scope="row">A project row says PROCESSING ERROR.</th>
-                            <td>The source could not be parsed or processing could not produce usable geometry.</td>
-                            <td>Read the status message and stable diagnostics for the exact failure before retrying or correcting the source.</td>
+                            <th class="kb-row-heading" scope="row">A row has an orange warning triangle.</th>
+                            <td>The viewer has no usable display geometry, or DSTVER knows that a source feature is absent from or duplicated in the final presentation. Routine reader, processing, and export information is shown separately and does not by itself make a row orange.</td>
+                            <td>Target only that row, right-click it, and choose <strong>View Blockers</strong>. Review the affected source context and next useful step before retrying or correcting the source.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">The model orientation feels wrong while zooming.</th>
                             <td>Scroll direction is not set to your preference.</td>
-                            <td>Toggle <strong>Reverse scroll wheel for zoom</strong> in the Interaction tab.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Status hints are missing.</th>
-                            <td>Status hints were disabled in settings.</td>
-                            <td>Re-enable <strong>Show status hints in status bar</strong>.</td>
+                            <td>Toggle <strong>Reverse scroll wheel for zoom</strong> in the Options tab.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">A window reopens off the expected screen layout.</th>
                             <td>Saved monitor geometry no longer matches the current display configuration.</td>
-                            <td>Reset workspace layout on save, then reopen the relevant window.</td>
+                            <td>Resize the window or affected pane. Use the left- or right-pointing pane arrow beside Help to restore a hidden side panel; DSTVER clamps restored geometry to an available screen.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Rendered geometry appears incomplete or unexpected.</th>
@@ -149,7 +144,7 @@
 
             <h2>Investigate a Geometry or Source Warning</h2>
             <ol>
-                <li>Confirm the correct part is selected in the Project Explorer.</li>
+                <li>Confirm the correct part is selected in Workspace Parts.</li>
                 <li>Check the footer for an import, processing, or geometry message.</li>
                 <li>Open the DSTV tab and inspect the relevant source rows.</li>
                 <li>Compare the source feature and intended output with the live capability matrix.</li>
@@ -162,7 +157,7 @@
                 <li>The action you performed and the result you expected.</li>
                 <li>The selected row's processing state and complete footer message.</li>
                 <li>Any stable diagnostic code and affected source line number.</li>
-                <li>A screenshot that includes the Project Explorer, viewport, and inspector context when the problem is visual.</li>
+                <li>A screenshot that includes Workspace Parts, the viewport, and inspector context when the problem is visual.</li>
             </ul>
             <p>Do not attach customer or production NC1 files unless you are authorized to share them. A reduced, non-sensitive reproduction is preferable.</p>
 
@@ -170,14 +165,14 @@
             <p>DSTVER stores its settings and dialog state in INI files under your local application data area. That location is used so preferences survive application restarts and do not depend on the executable folder being writable.</p>
 
             <div class="kb-callout">
-                <strong>Choose the correct reset</strong>
-                <p>Use <span class="kbd">Ctrl+R</span> to reset only the camera. Use <strong>Reset workspace layout on save</strong> in Settings when splitter positions or saved panes no longer fit the current display setup.</p>
+                <strong>Camera and workspace recovery are separate</strong>
+                <p>Use <span class="kbd">Ctrl+R</span> to reset only the camera. Resize the window or drag a splitter for workspace layout changes; use L or R beside Help if a side panel is hidden.</p>
             </div>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">
                 <li><a href="getting-started.html">Getting Started</a> for session behavior after import.</li>
-                <li><a href="settings-and-workspace.html">Settings and Workspace</a> for layout reset and path configuration.</li>
+                <li><a href="settings-and-workspace.html">Settings and Workspace</a> for layout behavior and path configuration.</li>
                 <li><a href="dstv-content-support.html">DSTV Content Support</a> for interpreting warnings and missing features.</li>
             </ul>
         </main>

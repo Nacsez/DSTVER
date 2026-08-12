@@ -354,6 +354,314 @@ public sealed class ModernCommandBarTests
         Assert.Equal(button.Size, button.MinimumSize);
     }
 
+    [Theory]
+    [InlineData(8, "Compact", "Light")]
+    [InlineData(18, "Comfortable", "Dark")]
+    public void Render_DropDownKeepsDeclaredOrderAndDelegatesToChildCommands(
+        int fontSize,
+        string density,
+        string themeMode)
+    {
+        var executed = new List<string>();
+        string[] labels = ["Top", "Bottom", "Left", "Right", "Front", "Back"];
+        UiCommand[] faceCommands = labels
+            .Select(label => new UiCommand
+            {
+                Id = $"view-face-{label.ToLowerInvariant()}",
+                Text = label,
+                Description = $"Look directly at the {label.ToLowerInvariant()} face.",
+                ShowInCommandBar = false,
+                Execute = () => { }
+            })
+            .ToArray();
+        UiCommand[] commands =
+        [
+            .. faceCommands,
+            new UiCommand
+            {
+                Id = "view-faces",
+                Text = "Faces",
+                AccessibleName = "Choose viewport face",
+                Description = "Choose a canonical viewport face.",
+                Presentation = CommandPresentation.Primary,
+                DropDownCommandIds = faceCommands.Select(command => command.Id).ToArray(),
+                Execute = () => { }
+            }
+        ];
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings
+        {
+            ThemeMode = themeMode,
+            FontSize = fontSize,
+            UiDensity = density
+        });
+        using Font font = theme.CreateFont();
+        using var bar = new ModernCommandBar { Font = font };
+
+        bar.Render(
+            commands,
+            command => command.Text,
+            executed.Add,
+            _ => false,
+            theme,
+            IconDisplayMode.Large);
+
+        AntdUI.Button button = GetButton(bar, "view-faces");
+        Assert.False(button.ShowArrow);
+        Assert.Equal($"Faces {ModernCommandBar.DropDownCaret}", button.Text);
+        Assert.False(button.AutoEllipsis);
+        Assert.NotNull(button.Icon);
+        Assert.Equal("Choose viewport face", button.AccessibleName);
+        Assert.Equal("Choose a canonical viewport face.", button.AccessibleDescription);
+
+        Dictionary<string, ContextMenuStrip> menus =
+            GetPrivateField<Dictionary<string, ContextMenuStrip>>(bar, "dropDownMenus");
+        ContextMenuStrip menu = menus["view-faces"];
+        Assert.Equal(font.Size, menu.Font.Size);
+        Assert.Equal(
+            labels,
+            menu.Items.Cast<ToolStripItem>().Select(item => item.Text));
+        Assert.Equal(
+            labels.Select(label => $"Look directly at the {label.ToLowerInvariant()} face."),
+            menu.Items.Cast<ToolStripItem>().Select(item => item.ToolTipText));
+
+        menu.Items[5].PerformClick();
+
+        Assert.Equal(["view-face-back"], executed);
+    }
+
+    [Theory]
+    [InlineData(8f, "Compact", IconDisplayMode.None)]
+    [InlineData(18f, "Comfortable", IconDisplayMode.None)]
+    [InlineData(8f, "Compact", IconDisplayMode.Large)]
+    [InlineData(18f, "Comfortable", IconDisplayMode.Large)]
+    public void Render_WorkspaceUtilitiesStayCompactAccessibleAndImmediatelyBeforeHelp(
+        float fontSize,
+        string density,
+        IconDisplayMode iconDisplayMode)
+    {
+        bool leftVisible = true;
+        UiCommand[] commands =
+        [
+            new UiCommand
+            {
+                Id = "open-file",
+                Text = "Open Files",
+                Presentation = CommandPresentation.Primary,
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "toggle-left-workspace-pane",
+                Text = "L",
+                AccessibleName = "Toggle Workspace Parts pane",
+                Description = "Show or hide the Workspace Parts pane.",
+                Group = "WorkspaceUtility",
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "toggle-right-inspector-pane",
+                Text = "R",
+                AccessibleName = "Toggle Inspector pane",
+                Description = "Show or hide the Inspector pane.",
+                Group = "WorkspaceUtility",
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "help",
+                Text = "Help",
+                Group = "Help",
+                Execute = () => { }
+            }
+        ];
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings
+        {
+            ThemeMode = "Dark",
+            FontSize = (int)fontSize,
+            UiDensity = density
+        });
+        using Font font = theme.CreateFont();
+        using var bar = new ModernCommandBar { Font = font, Size = new Size(320, 140) };
+
+        bar.Render(
+            commands,
+            command => command.Text,
+            _ => { },
+            commandId => commandId == "toggle-left-workspace-pane" && leftVisible,
+            theme,
+            iconDisplayMode);
+        bar.PerformLayout();
+
+        FlowLayoutPanel commandFlow = GetPrivateField<FlowLayoutPanel>(bar, "commandFlow");
+        FlowLayoutPanel utilityFlow = GetPrivateField<FlowLayoutPanel>(bar, "utilityFlow");
+        Assert.DoesNotContain(
+            commandFlow.Controls.Cast<Control>(),
+            control => Equals(control.Tag, "toggle-left-workspace-pane") ||
+                       Equals(control.Tag, "toggle-right-inspector-pane"));
+        Assert.Equal(
+            ["toggle-left-workspace-pane", "toggle-right-inspector-pane", "help"],
+            utilityFlow.Controls
+                .OfType<AntdUI.Button>()
+                .Select(button => button.Tag as string)
+                .Where(id => id is not null));
+
+        AntdUI.Button left = GetButton(bar, "toggle-left-workspace-pane");
+        AntdUI.Button right = GetButton(bar, "toggle-right-inspector-pane");
+        Assert.True(left.Visible);
+        Assert.True(right.Visible);
+        Assert.Equal(left.Width, left.Height);
+        Assert.Equal(right.Width, right.Height);
+        Assert.True(string.IsNullOrEmpty(left.Text));
+        Assert.True(string.IsNullOrEmpty(right.Text));
+        Image leftIcon = Assert.IsAssignableFrom<Image>(left.Icon);
+        Image rightIcon = Assert.IsAssignableFrom<Image>(right.Icon);
+        Assert.NotSame(leftIcon, rightIcon);
+        int textHeight = TextRenderer.MeasureText(
+            "Ag",
+            left.Font,
+            Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+        IconDisplayMode effectiveIconMode = iconDisplayMode == IconDisplayMode.None
+            ? IconDisplayMode.Small
+            : iconDisplayMode;
+        int expectedIconSize = IconDisplaySettings.CalculatePixelSize(
+            effectiveIconMode,
+            textHeight);
+        Assert.Equal(new Size(expectedIconSize, expectedIconSize), left.IconSize);
+        Assert.Equal(left.IconSize, right.IconSize);
+        Assert.True(left.Toggle);
+        Assert.False(right.Toggle);
+        Assert.Equal("Toggle Workspace Parts pane", left.AccessibleName);
+        Assert.Equal("Show or hide the Workspace Parts pane.", left.AccessibleDescription);
+
+        leftVisible = false;
+        bar.RefreshStates();
+        Assert.False(left.Toggle);
+        Assert.Same(leftIcon, left.Icon);
+        Assert.Same(rightIcon, right.Icon);
+    }
+
+    [Fact]
+    public void Render_ReplacesAndDisposesPriorControlsWhileKeepingReusableMoreButton()
+    {
+        var executed = new List<string>();
+        UiCommand faceCommand = new()
+        {
+            Id = "view-face-front",
+            Text = "Front",
+            Description = "Look directly at the front face.",
+            ShowInCommandBar = false,
+            Execute = () => { }
+        };
+        UiCommand[] commands =
+        [
+            faceCommand,
+            new UiCommand
+            {
+                Id = "open-file",
+                Text = "Open Files",
+                Description = "Open one or more parts.",
+                Group = "File",
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "view-faces",
+                Text = "Faces",
+                Description = "Choose a canonical viewport face.",
+                Group = "View",
+                DropDownCommandIds = [faceCommand.Id],
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "toggle-left-pane",
+                Text = "L",
+                Description = "Show or hide the Workspace Parts pane.",
+                Group = "WorkspaceUtility",
+                Execute = () => { }
+            },
+            new UiCommand
+            {
+                Id = "help",
+                Text = "Help",
+                Description = "Open help.",
+                Group = "Help",
+                Execute = () => { }
+            }
+        ];
+        ThemeContext theme = ThemeManager.GetContext(new AppSettings { ThemeMode = "Dark" });
+        using var bar = new ModernCommandBar();
+
+        bar.Render(
+            commands,
+            command => command.Description ?? command.Text,
+            executed.Add,
+            _ => false,
+            theme,
+            IconDisplayMode.Large);
+
+        FlowLayoutPanel commandFlow = GetPrivateField<FlowLayoutPanel>(bar, "commandFlow");
+        FlowLayoutPanel utilityFlow = GetPrivateField<FlowLayoutPanel>(bar, "utilityFlow");
+        AntdUI.Button moreButton = GetPrivateField<AntdUI.Button>(bar, "moreButton");
+        ContextMenuStrip overflowMenu = GetPrivateField<ContextMenuStrip>(bar, "overflowMenu");
+        ToolTip toolTip = GetPrivateField<ToolTip>(bar, "toolTip");
+        Dictionary<string, AntdUI.Button> firstButtons =
+            GetPrivateField<Dictionary<string, AntdUI.Button>>(bar, "buttons")
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        Panel firstSeparator = Assert.Single(commandFlow.Controls.OfType<Panel>());
+        ContextMenuStrip firstMenu =
+            GetPrivateField<Dictionary<string, ContextMenuStrip>>(bar, "dropDownMenus")["view-faces"];
+        Assert.All(firstButtons.Values, button =>
+            Assert.False(string.IsNullOrEmpty(toolTip.GetToolTip(button))));
+        MethodInfo addOverflowItem = typeof(ModernCommandBar).GetMethod(
+            "AddOverflowItem",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        addOverflowItem.Invoke(bar, [commands.Single(command => command.Id == "open-file")]);
+        moreButton.Visible = true;
+        Assert.Single(overflowMenu.Items);
+        Assert.True(moreButton.Visible);
+
+        bar.Render(
+            commands,
+            command => command.Description ?? command.Text,
+            executed.Add,
+            _ => false,
+            theme,
+            IconDisplayMode.Large);
+
+        Dictionary<string, AntdUI.Button> replacementButtons =
+            GetPrivateField<Dictionary<string, AntdUI.Button>>(bar, "buttons");
+        ContextMenuStrip replacementMenu =
+            GetPrivateField<Dictionary<string, ContextMenuStrip>>(bar, "dropDownMenus")["view-faces"];
+
+        Assert.All(firstButtons.Values, button =>
+        {
+            Assert.True(button.IsDisposed);
+            Assert.Equal(string.Empty, toolTip.GetToolTip(button));
+        });
+        Assert.True(firstSeparator.IsDisposed);
+        Assert.True(firstMenu.IsDisposed);
+        Assert.False(moreButton.IsDisposed);
+        Assert.False(moreButton.Visible);
+        Assert.Empty(overflowMenu.Items);
+        Assert.Same(moreButton, utilityFlow.Controls[0]);
+        Assert.All(firstButtons.Values, button =>
+        {
+            Assert.DoesNotContain(button, commandFlow.Controls.Cast<Control>());
+            Assert.DoesNotContain(button, utilityFlow.Controls.Cast<Control>());
+        });
+        Assert.All(replacementButtons.Values, button => Assert.False(button.IsDisposed));
+        Assert.False(replacementMenu.IsDisposed);
+        Assert.NotSame(firstMenu, replacementMenu);
+
+        replacementButtons["open-file"].PerformClick();
+        replacementMenu.Items[0].PerformClick();
+
+        Assert.Equal(["open-file", "view-face-front"], executed);
+    }
+
     private static AntdUI.Button GetButton(ModernCommandBar bar, string commandId)
     {
         FieldInfo field = typeof(ModernCommandBar).GetField(

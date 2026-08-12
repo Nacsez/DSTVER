@@ -5,9 +5,11 @@ operators, and technicians open a part program, understand its source and diagno
 processed 3D model, and create faceted exchange files for review.
 
 The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
-`PROCESSING ERROR` states while recording detailed source-operation and geometry evidence
-separately. A usable processed model can be exported as a faceted model for display and
-visualization.
+`PROCESSING ERROR` document-lifecycle states while recording detailed source-operation and
+geometry evidence separately. Workspace Parts may replace its lifecycle glyph with a distinct
+`DISPLAY ISSUE` warning when the final viewport presentation is unusable or knowingly omits or
+duplicates a visible source feature. A usable processed model can be exported as a faceted model
+for display and visualization.
 
 ## Current geometry and exchange posture
 
@@ -56,10 +58,30 @@ historical evidence rather than a newer specification.
 
 ## Appearance and workspace
 
-DSTVER uses a modern, VS Code-inspired CAD workspace without changing the familiar project
-explorer, OpenGL viewport, and inspector layout. The command bar keeps the primary file and
-view actions large; contextual and output actions move into a stable **More** menu when space
-is constrained. Pane widths, collapsed panes, and the active inspector tab remain persistent.
+DSTVER uses a modern, Visual Studio-inspired CAD workspace with full-height **Workspace Parts**,
+an OpenGL viewport, and a two-tab Header Info/DSTV inspector. Compact checked panel-arrow
+utilities beside Help hide or restore the side panels without unloading the active part. Those
+two arrows remain visible even when normal command icons are disabled, and visibility/useful
+widths persist. The DSTV
+tab is a full-height ordered source-line table. The command bar keeps primary file, view,
+screenshot, STL, and STEP actions available, while lower-priority actions move into a stable
+**More** menu when space is constrained. The **Remove Part** action in the Workspace Parts and
+viewport context menus removes only the loaded session entry; it never deletes the NC1 source file.
+
+Workspace Parts keeps filenames clean and uses a grey outlined square, yellow circle, or green
+square for not processed, processing, or processed states. An orange warning triangle is used
+only when processing leaves no usable display geometry or when a source feature is known not to
+appear in the final displayed presentation. Hover names the state; a single affected part exposes
+source-linked details through **View Blockers**. Successful processing evidence and export-gate
+diagnostics remain out of the normal row status. Ctrl-click toggles action targets, Shift-click
+selects a contiguous range, and Ctrl-drag adds targets without changing the part shown in the
+viewport. Remove, Reprocess, STL,
+and STEP commands operate on that action group; batch exports choose one folder and retain the
+displayed part while each eligible mesh is preflighted and written separately.
+
+Viewport-only text and contour markings use separate display-coverage evidence. They can keep a
+row green when visibly presented without being mislabeled as part of the solid mesh; export
+accounting continues to disclose that overlays are excluded.
 
 Open **Settings → Appearance** to choose **System**, **Light**, or **Dark**, an 8–18 pt font,
 Comfortable or Compact density, a custom accent, a **Theme**, black, white, gray, or blue
@@ -72,12 +94,21 @@ the Windows app theme; an explicit Light or Dark choice remains fixed. Accent in
 are derived automatically. Windows High Contrast uses system colors. The live preview is
 isolated until **Save**, so Cancel leaves the owning workspace unchanged.
 
-Open **Settings → Workspace** to opt into pre-rendering every part in a multi-file import.
+Open **Settings → Options** to opt into pre-rendering every part in a multi-file import or to
+show/hide the default-on viewport legend. Options also contains reverse viewport zoom and DSTV
+line-number preferences. The Settings mouse wheel always scrolls the current page; it does not
+change a dropdown merely because the pointer is over it.
 Pre-rendering processes parts sequentially in the background without changing the user's tree
 selection. A queued selection receives a prompt nominal preview, while each successful detailed
 result is retained for as long as that source/options identity remains loaded. Later selections
 therefore open without another CPU build or a false processing-state transition, at the cost of
 longer batch imports and memory proportional to the processed parts kept in the workspace.
+
+In **Settings → Export**, choose a filename preset or edit the field to add a prefix, suffix,
+separator, and supported tokens—for example `CompanyName_{FILENAME}_{DATE}`. Custom masks retain
+their text across Save/restart, while path separators, malformed or unknown tokens, and masks
+without a dynamic token are rejected before they can become an unsafe or collision-prone
+default.
 
 The native Windows frame remains enabled for snapping, resizing, minimizing, and maximizing.
 On supported Windows 10/11 builds, its non-client title bar follows the effective dark theme.
@@ -163,6 +194,7 @@ Historical audit findings and their original evidence are preserved in the
 - [`RELEASE_POLICY.md`](RELEASE_POLICY.md)
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - [`Asset provenance and regression gate`](documentation/ASSET_PROVENANCE.md)
+- [`Icon and logo artist handoff`](documentation/ICON_ARTIST_HANDOFF.md)
 
 ## License
 
