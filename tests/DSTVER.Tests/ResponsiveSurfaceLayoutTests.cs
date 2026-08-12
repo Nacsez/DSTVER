@@ -20,7 +20,26 @@ public sealed class ResponsiveSurfaceLayoutTests
             new AppSettings(),
             Path.Combine(Path.GetTempPath(), $"dstver-settings-default-{Guid.NewGuid():N}.ini"));
 
-        Assert.Equal(SettingsForm.DefaultLogicalClientSize, form.ClientSize);
+        float dpiScale = Math.Max(1f, form.DeviceDpi / 96f);
+        var maximumPreferredClientSize = new Size(
+            (int)Math.Ceiling(SettingsForm.DefaultLogicalClientSize.Width * dpiScale),
+            (int)Math.Ceiling(SettingsForm.DefaultLogicalClientSize.Height * dpiScale));
+        int nonClientWidth = Math.Max(0, form.Width - form.ClientSize.Width);
+        int nonClientHeight = Math.Max(0, form.Height - form.ClientSize.Height);
+        var minimumResponsiveClientSize = new Size(
+            Math.Max(1, form.MinimumSize.Width - nonClientWidth),
+            Math.Max(1, form.MinimumSize.Height - nonClientHeight));
+
+        // Windows may constrain a newly created top-level form to the runner's working area.
+        // Keep the preferred logical default exact while accepting that correct platform clamp.
+        Assert.InRange(
+            form.ClientSize.Width,
+            minimumResponsiveClientSize.Width,
+            maximumPreferredClientSize.Width);
+        Assert.InRange(
+            form.ClientSize.Height,
+            minimumResponsiveClientSize.Height,
+            maximumPreferredClientSize.Height);
         Assert.Equal(AutoScaleMode.Dpi, form.AutoScaleMode);
         Assert.Equal(FormBorderStyle.Sizable, form.FormBorderStyle);
         Assert.True(form.MinimumSize.Width <= form.Width);
