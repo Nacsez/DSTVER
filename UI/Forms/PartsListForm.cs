@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using DSTVER.Core.Diagnostics;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
@@ -587,6 +588,9 @@ namespace DSTVER.UI.Forms
         {
             if (IsDisposed || Disposing || formLifetimeToken.IsCancellationRequested)
             {
+                WritePartsLoadDiagnostic(
+                    $"RejectedBeforeStart Disposed={IsDisposed}; Disposing={Disposing}; " +
+                    $"LifetimeCanceled={formLifetimeToken.IsCancellationRequested}");
                 return false;
             }
 
@@ -597,6 +601,8 @@ namespace DSTVER.UI.Forms
             string partsPath = requestedPath ?? partsPathInput.Text?.Trim() ?? string.Empty;
             if (!TryApplyPartsPath(partsPath, out string normalizedPath))
             {
+                WritePartsLoadDiagnostic(
+                    $"RejectedInvalidPath Requested='{partsPath}'; ClearRows={clearRowsOnFailure}");
                 RestoreAfterPartsLoadFailure(clearRowsOnFailure);
                 return false;
             }
@@ -604,6 +610,9 @@ namespace DSTVER.UI.Forms
             var cancellation = new CancellationTokenSource();
             partsLoadCancellation = cancellation;
             int generation = ++partsLoadGeneration;
+            WritePartsLoadDiagnostic(
+                $"Started Generation={generation}; Path='{normalizedPath}'; " +
+                $"PersistDefault={persistAsDefault}; ClearRows={clearRowsOnFailure}");
             SetPartsLoadInProgress(true, normalizedPath);
             var progress = new Progress<PartsLoadProgress>(update =>
             {
@@ -630,13 +639,19 @@ namespace DSTVER.UI.Forms
                 List<PartRow> loadedRows = await Task.Run(
                     () => ReadPartRows(normalizedPath, cancellation.Token, progress),
                     cancellation.Token).ConfigureAwait(false);
+                WritePartsLoadDiagnostic(
+                    $"WorkerCompleted Generation={generation}; Rows={loadedRows.Count}; " +
+                    $"CurrentGeneration={partsLoadGeneration}; Canceled={cancellation.IsCancellationRequested}");
                 if (cancellation.IsCancellationRequested || generation != partsLoadGeneration)
                 {
+                    WritePartsLoadDiagnostic(
+                        $"WorkerResultSuppressed Generation={generation}; " +
+                        $"CurrentGeneration={partsLoadGeneration}; Canceled={cancellation.IsCancellationRequested}");
                     return false;
                 }
 
                 bool committed = false;
-                await InvokeOnUiThreadAsync(() =>
+                bool publicationDispatched = await InvokeOnUiThreadAsync(() =>
                 {
                     // Recheck on the UI thread. A newer request can cancel this generation after
                     // the worker-side check but before this queued callback is dispatched.
@@ -648,15 +663,24 @@ namespace DSTVER.UI.Forms
                     CommitLoadedParts(normalizedPath, loadedRows, persistAsDefault);
                     committed = true;
                 }).ConfigureAwait(false);
+                WritePartsLoadDiagnostic(
+                    $"PublicationCompleted Generation={generation}; Dispatched={publicationDispatched}; " +
+                    $"Committed={committed}; CurrentGeneration={partsLoadGeneration}; " +
+                    $"Canceled={cancellation.IsCancellationRequested}");
                 return committed;
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
+                WritePartsLoadDiagnostic(
+                    $"Canceled Generation={generation}; CurrentGeneration={partsLoadGeneration}");
                 return false;
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
+                WritePartsLoadDiagnostic(
+                    $"Failed Generation={generation}; CurrentGeneration={partsLoadGeneration}; " +
+                    $"Error={ex.GetType().Name}; Message={ex.Message}");
                 if (generation == partsLoadGeneration)
                 {
                     await InvokeOnUiThreadAsync(() =>
@@ -674,7 +698,7 @@ namespace DSTVER.UI.Forms
             }
             finally
             {
-                await InvokeOnUiThreadAsync(() =>
+                bool completionDispatched = await InvokeOnUiThreadAsync(() =>
                 {
                     if (generation == partsLoadGeneration)
                     {
@@ -682,8 +706,18 @@ namespace DSTVER.UI.Forms
                         SetPartsLoadInProgress(false, normalizedPath);
                     }
                 }).ConfigureAwait(false);
+                WritePartsLoadDiagnostic(
+                    $"Finished Generation={generation}; CompletionDispatched={completionDispatched}; " +
+                    $"CurrentGeneration={partsLoadGeneration}; LoadedPath='{loadedPartsPath}'");
                 cancellation.Dispose();
             }
+        }
+
+        private static void WritePartsLoadDiagnostic(string message)
+        {
+            string entry = $"[DSTV-PARTS-LIST-LOAD] {message}";
+            Debug.WriteLine(entry);
+            OverlayDebugLogger.Write(entry);
         }
 
         private static List<PartRow> ReadPartRows(

@@ -146,6 +146,78 @@ public sealed class WorkspacePartViewIntegrationTests
         Assert.True(tree.Items[1].Expand);
     });
 
+    [Fact]
+    public void ReapplyingWorkspaceViewReusesImmutableSnapshotMetadata() =>
+        RunOnStaThread(() =>
+    {
+        using var form = new MainForm();
+        ProjectExplorerTree tree = GetField<ProjectExplorerTree>(form, "projectTreeView");
+        MethodInfo createNode = GetMethod(form, "CreateWorkspacePartNode");
+        MethodInfo applyView = GetMethod(form, "ApplyWorkspacePartView");
+        var fileNode = new FileNode(
+            CreateSnapshot("cached.nc1", codeProfile: "I", length: "1234"));
+        AntdUI.TreeItem item = Assert.IsType<AntdUI.TreeItem>(
+            createNode.Invoke(form, [fileNode]));
+        tree.AddPartItem(item);
+
+        applyView.Invoke(form, [false]);
+        Dictionary<FileNode, WorkspacePartMetadata> metadata =
+            GetField<Dictionary<FileNode, WorkspacePartMetadata>>(
+                form,
+                "workspacePartMetadata");
+        WorkspacePartMetadata first = metadata[fileNode];
+
+        applyView.Invoke(form, [false]);
+
+        Assert.Same(first, metadata[fileNode]);
+        Assert.Equal("I", metadata[fileNode].CodeProfile);
+        Assert.Equal("1234", metadata[fileNode].Length);
+    });
+
+    [Fact]
+    public void FinalizedGroupedImportBatchRebuildsOnceIntoGroupsAndPreservesSelection() =>
+        RunOnStaThread(() =>
+    {
+        using var form = new MainForm();
+        ProjectExplorerTree tree = GetField<ProjectExplorerTree>(form, "projectTreeView");
+        MethodInfo createNode = GetMethod(form, "CreateWorkspacePartNode");
+        MethodInfo setGroup = GetMethod(form, "SetWorkspacePartGrouping");
+        MethodInfo finalizeBatch = GetMethod(form, "FinalizeWorkspacePartImportBatch");
+        AntdUI.TreeItem alpha = AddPart(
+            form,
+            tree,
+            createNode,
+            CreateSnapshot("alpha.nc1", codeProfile: "B", length: "10"));
+        setGroup.Invoke(form, [WorkspacePartField.CodeProfile]);
+        tree.Items[0].Expand = true;
+        tree.SelectPartItem(alpha);
+
+        AntdUI.TreeItem zulu = AddPart(
+            form,
+            tree,
+            createNode,
+            CreateSnapshot("zulu.nc1", codeProfile: "M", length: "20"));
+        AntdUI.TreeItem beta = AddPart(
+            form,
+            tree,
+            createNode,
+            CreateSnapshot("beta.nc1", codeProfile: "B", length: "30"));
+        Assert.Contains(tree.Items.Cast<AntdUI.TreeItem>(), item => ReferenceEquals(item, zulu));
+        Assert.Contains(tree.Items.Cast<AntdUI.TreeItem>(), item => ReferenceEquals(item, beta));
+
+        finalizeBatch.Invoke(form, [new AntdUI.TreeItem[] { zulu, beta }]);
+
+        AntdUI.TreeItem[] groups = tree.Items.Cast<AntdUI.TreeItem>().ToArray();
+        Assert.Equal(["Code Profile: B", "Code Profile: M"], groups.Select(group => group.Text));
+        Assert.All(groups, group => Assert.IsNotType<FileNode>(group.Tag));
+        Assert.Equal([beta, alpha], groups[0].Sub.Cast<AntdUI.TreeItem>());
+        Assert.Equal([zulu], groups[1].Sub.Cast<AntdUI.TreeItem>());
+        Assert.True(groups[0].Expand);
+        Assert.False(groups[1].Expand);
+        Assert.Same(alpha, tree.SelectItem);
+        Assert.Equal([beta, alpha, zulu], tree.PartItems);
+    });
+
     private static AntdUI.TreeItem AddPart(
         MainForm form,
         ProjectExplorerTree tree,

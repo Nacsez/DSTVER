@@ -117,7 +117,14 @@ namespace DSTVER.UI.Forms
             {
                 if (item.Tag is FileNode fileNode)
                 {
-                    workspacePartMetadata[fileNode] = CreateWorkspacePartMetadata(fileNode);
+                    // SourceSnapshot is immutable. Retain its parsed header metadata
+                    // until Reload & Reprocess explicitly refreshes this FileNode.
+                    if (!workspacePartMetadata.ContainsKey(fileNode))
+                    {
+                        workspacePartMetadata.Add(
+                            fileNode,
+                            CreateWorkspacePartMetadata(fileNode));
+                    }
                 }
             }
 
