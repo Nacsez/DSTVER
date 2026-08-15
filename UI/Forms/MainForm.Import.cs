@@ -54,7 +54,8 @@ namespace DSTVER.UI.Forms
                     AntdUI.TreeItem? imported = await ImportFileAsync(
                         filePath,
                         workspaceGeneration,
-                        selectAfterImport: false);
+                        selectAfterImport: false,
+                        refreshWorkspacePartView: false);
                     if (imported is not null) importedNodes.Add(imported);
                 }
             }
@@ -93,7 +94,8 @@ namespace DSTVER.UI.Forms
                 AntdUI.TreeItem? imported = await ImportFileAsync(
                     filePath,
                     workspaceGeneration,
-                    selectAfterImport: false);
+                    selectAfterImport: false,
+                    refreshWorkspacePartView: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
@@ -1201,7 +1203,8 @@ namespace DSTVER.UI.Forms
         private async Task<AntdUI.TreeItem?> ImportFileAsync(
             string filePath,
             long workspaceGeneration,
-            bool selectAfterImport = true)
+            bool selectAfterImport = true,
+            bool refreshWorkspacePartView = true)
         {
             if (!CanContinueImport(workspaceGeneration))
             {
@@ -1277,7 +1280,10 @@ namespace DSTVER.UI.Forms
 
             AntdUI.TreeItem node = CreateWorkspacePartNode(fileNode);
             projectTreeView.AddPartItem(node);
-            ApplyWorkspacePartView(resetGroupExpansion: false);
+            if (refreshWorkspacePartView)
+            {
+                ApplyWorkspacePartView(resetGroupExpansion: false);
+            }
             if (selectAfterImport)
             {
                 projectTreeView.SelectPartItem(node);
@@ -1456,7 +1462,8 @@ namespace DSTVER.UI.Forms
                 AntdUI.TreeItem? imported = await ImportFileAsync(
                     filePath,
                     workspaceGeneration,
-                    selectAfterImport: false);
+                    selectAfterImport: false,
+                    refreshWorkspacePartView: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
@@ -1468,6 +1475,8 @@ namespace DSTVER.UI.Forms
             long workspaceGeneration)
         {
             if (!CanContinueImport(workspaceGeneration)) return;
+            FinalizeWorkspacePartImportBatch(importedNodes);
+
             IReadOnlyList<AntdUI.TreeItem> processingOrder = ImportProcessingPlanner.CreateProcessingOrder(
                 importedNodes,
                 appSettings.ProcessAllPartsOnImport);
@@ -1503,6 +1512,24 @@ namespace DSTVER.UI.Forms
                 stage: "Processing imported parts",
                 message: "Background processing",
                 completion: "Import processing");
+        }
+
+        private void FinalizeWorkspacePartImportBatch(
+            IReadOnlyList<AntdUI.TreeItem> importedNodes)
+        {
+            if (importedNodes.Count == 0)
+            {
+                return;
+            }
+
+            // A bulk import can contain hundreds or thousands of parts. Rebuild
+            // the grouped/sorted presentation once after capture instead of once
+            // per file, which avoids quadratic UI-thread work while preserving the
+            // immutable snapshots and geometry-processing order.
+            ApplyWorkspacePartView(resetGroupExpansion: false);
+            Debug.WriteLine(
+                $"[DSTV-WORKSPACE-PARTS-BATCH-VIEW] Imported={importedNodes.Count}; " +
+                $"Loaded={projectTreeView.PartCount}; Rebuilds=1");
         }
 
         private bool CanContinueImport(long workspaceGeneration) =>

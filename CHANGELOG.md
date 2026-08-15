@@ -110,6 +110,13 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- Multi-file Open, drag/drop, and Parts List imports now cache immutable DSTV header metadata and
+  rebuild the grouped/sorted Workspace Parts presentation once per completed batch instead of
+  reparsing and rebuilding every loaded row after every file. This removes quadratic UI-thread
+  presentation work without changing source snapshots, processing order, selection, or geometry.
+- Opt-in diagnostic logging now records Parts List folder-load generations, worker completion,
+  stale-result suppression, UI publication, cancellation, and exact I/O failures so asynchronous
+  scan problems can be reconstructed without relying on screenshots or manual error capture.
 - The active contributor direction now treats stale branches, old screenshots, and dated audits as
   historical evidence rather than a current UI specification. Protected surfaces are refined
   incrementally against the checked-in design contract and regression suite instead of being
