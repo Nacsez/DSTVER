@@ -329,6 +329,28 @@ public sealed class DocumentationGuidanceTests
         Assert.Contains("action group", commands, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Menu key", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("Shift+F10", commands, StringComparison.Ordinal);
+        Assert.Contains("Group By", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Sort By", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Filename descending", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Sort Group By Fields", designContract, StringComparison.Ordinal);
+        Assert.Contains("headers are navigation containers", designContract, StringComparison.Ordinal);
+        Assert.Contains("one ownerless, modeless top-level window", designContract, StringComparison.Ordinal);
+        Assert.Contains("restores maximized", designContract, StringComparison.Ordinal);
+        Assert.Contains("Settings remains the higher-priority modal workflow", designContract, StringComparison.Ordinal);
+        Assert.Contains("default `PartsPath`", designContract, StringComparison.Ordinal);
+        Assert.Contains("a **Use Alias**", designContract, StringComparison.Ordinal);
+        Assert.Contains("entry alone selects it without changing folders", designContract, StringComparison.Ordinal);
+        Assert.Contains("Yes/No confirmation", designContract, StringComparison.Ordinal);
+        Assert.Contains("never deletes the folder", designContract, StringComparison.Ordinal);
+        Assert.Contains("Parts List loading bar", designContract, StringComparison.Ordinal);
+        Assert.DoesNotContain("conditional white-X/red-box clear action", designContract, StringComparison.Ordinal);
+        Assert.Contains("Use Alias", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("alias dropdown", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("answer <strong>Yes</strong>", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("never removes the folder or any source files", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Parts List loading bar", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("<strong>+ Alias</strong>", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("When an alias is active, select the white X", gettingStarted, StringComparison.Ordinal);
 
         string[] currentHelpPaths = Directory.GetFiles(
             RepoPath("Resources/Help"),

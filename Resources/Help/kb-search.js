@@ -25,8 +25,8 @@
         {
             href: "parts-list.html",
             title: "Parts List",
-            summary: "Scan the configured parts folder, filter and sort columns, reset columns with Best Fit, drag-select row ranges, and import selected parts.",
-            keywords: "parts library folder filter columns sort best fit selection click drag multiple rows import"
+            summary: "Use the independent Parts List window to scan default or aliased folders, filter and sort columns, and import selected parts while continuing to work in the main window.",
+            keywords: "parts library folder alias shortcut use alias checkbox dropdown plus add minus remove delete confirmation yes no default path refresh loading progress bar large folder filter columns sort best fit selection click drag multiple rows import independent taskbar minimize maximize bring front settings priority"
         },
         {
             href: "dstv-content-support.html",

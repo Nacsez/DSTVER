@@ -897,6 +897,7 @@ namespace DSTVER.UI.Forms
                     payload.Presentation);
             }
             ForgetWorkspacePartStatus(fileNode);
+            ForgetWorkspacePartMetadata(fileNode);
         }
 
         private void RemoveGeometryPreviewWork(FileNode fileNode, bool cancel)
@@ -941,8 +942,7 @@ namespace DSTVER.UI.Forms
             Exception? exception = null,
             IEnumerable<Diagnostic>? retainedDiagnostics = null)
         {
-            AntdUI.TreeItem? node = projectTreeView.Items
-                .Cast<AntdUI.TreeItem>()
+            AntdUI.TreeItem? node = projectTreeView.PartItems
                 .FirstOrDefault(item => ReferenceEquals(item.Tag, fileNode));
             if (node is null)
             {

@@ -60,10 +60,21 @@ namespace DSTVER.UI.Controls
             }
         }
 
-        internal IReadOnlyList<AntdUI.TreeItem> ActionSelection => Items
-            .Cast<AntdUI.TreeItem>()
+        internal IReadOnlyList<AntdUI.TreeItem> ActionSelection => EnumeratePartItems(Items)
             .Where(item => actionSelection.Contains(item))
             .ToArray();
+
+        /// <summary>
+        /// Every loaded part row, independent of whether the current presentation is
+        /// flat or nested below collapsed group headers.
+        /// </summary>
+        internal IReadOnlyList<AntdUI.TreeItem> PartItems =>
+            EnumeratePartItems(Items).ToArray();
+
+        internal IReadOnlyList<AntdUI.TreeItem> VisiblePartItems =>
+            EnumerateVisiblePartItems(Items).ToArray();
+
+        internal int PartCount => PartItems.Count;
 
         internal bool IsDisplaySelectionOnly =>
             SelectItem is AntdUI.TreeItem displayed &&
@@ -72,6 +83,175 @@ namespace DSTVER.UI.Controls
 
         internal bool ContainsActionItem(AntdUI.TreeItem item) =>
             actionSelection.Contains(item);
+
+        internal bool ContainsPartItem(AntdUI.TreeItem item) =>
+            PartItems.Contains(item);
+
+        internal int IndexOfPartItem(AntdUI.TreeItem item) =>
+            PartItems.ToList().IndexOf(item);
+
+        internal void AddPartItem(AntdUI.TreeItem item)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            if (IsGroupItem(item))
+            {
+                throw new ArgumentException("A group header cannot be added as a part row.", nameof(item));
+            }
+
+            Items.Add(item);
+        }
+
+        internal void SelectPartItem(
+            AntdUI.TreeItem item,
+            bool preserveGroupExpansion = true)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            if (!ContainsPartItem(item) || IsGroupItem(item))
+            {
+                throw new ArgumentException("Only a loaded Workspace Parts row can be selected.", nameof(item));
+            }
+
+            Dictionary<string, bool>? expansion = preserveGroupExpansion
+                ? CaptureGroupExpansion()
+                : null;
+            Select(item);
+            if (expansion is not null)
+            {
+                RestoreGroupExpansion(expansion);
+            }
+        }
+
+        internal void RemovePartItems(IEnumerable<AntdUI.TreeItem> items)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+            foreach (AntdUI.TreeItem item in items.Distinct().ToArray())
+            {
+                if (!ContainsPartItem(item))
+                {
+                    continue;
+                }
+
+                RemoveItemFromCollection(Items, item);
+            }
+
+            PruneActionSelection();
+            Invalidate();
+        }
+
+        /// <summary>
+        /// Rebuilds only the visual hierarchy. Existing part item instances remain
+        /// authoritative so status icons, action targets, and display identity survive
+        /// sorting and grouping without triggering document work.
+        /// </summary>
+        internal void RebuildPartView(
+            IReadOnlyList<AntdUI.TreeItem> orderedParts,
+            IReadOnlyList<ProjectExplorerPartGroup> groups,
+            bool resetGroupExpansion)
+        {
+            ArgumentNullException.ThrowIfNull(orderedParts);
+            ArgumentNullException.ThrowIfNull(groups);
+
+            AntdUI.TreeItem[] currentParts = PartItems.ToArray();
+            if (currentParts.Length != orderedParts.Count ||
+                !currentParts.ToHashSet().SetEquals(orderedParts))
+            {
+                throw new ArgumentException(
+                    "The rebuilt Workspace Parts view must contain every loaded part exactly once.",
+                    nameof(orderedParts));
+            }
+
+            var expandedGroups = resetGroupExpansion
+                ? new Dictionary<string, bool>(StringComparer.Ordinal)
+                : CaptureGroupExpansion();
+
+            AntdUI.TreeItem? displayedItem =
+                SelectItem is AntdUI.TreeItem selected && currentParts.Contains(selected)
+                    ? selected
+                    : null;
+            bool previousSuppression = transientDisplaySelectionSuppression;
+            bool previousPauseLayout = PauseLayout;
+            transientDisplaySelectionSuppression = true;
+            PauseLayout = true;
+            try
+            {
+                USelect();
+                Items.Clear();
+                var requestedExpansion = new Dictionary<string, bool>(StringComparer.Ordinal);
+                if (groups.Count == 0)
+                {
+                    foreach (AntdUI.TreeItem item in orderedParts)
+                    {
+                        Items.Add(item);
+                    }
+                }
+                else
+                {
+                    var presentedParts = new HashSet<AntdUI.TreeItem>();
+                    foreach (ProjectExplorerPartGroup group in groups)
+                    {
+                        if (string.IsNullOrWhiteSpace(group.Key))
+                        {
+                            throw new ArgumentException("A Workspace Parts group key is required.", nameof(groups));
+                        }
+
+                        if (group.Items.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        foreach (AntdUI.TreeItem item in group.Items)
+                        {
+                            if (!presentedParts.Add(item))
+                            {
+                                throw new ArgumentException(
+                                    "A Workspace Parts row cannot appear in more than one group.",
+                                    nameof(groups));
+                            }
+                        }
+
+                        var groupItem = new AntdUI.TreeItem(group.Text)
+                        {
+                            Name = $"{group.Text}; collapsible group",
+                            Tag = new ProjectExplorerGroupTag(group.Key),
+                            Expand = expandedGroups.GetValueOrDefault(group.Key, false)
+                        };
+                        requestedExpansion[group.Key] = groupItem.Expand;
+                        groupItem.SetSub(group.Items.ToArray());
+                        Items.Add(groupItem);
+                    }
+
+                    if (!presentedParts.SetEquals(orderedParts))
+                    {
+                        throw new ArgumentException(
+                            "Grouped Workspace Parts must contain every loaded part exactly once.",
+                            nameof(groups));
+                    }
+                }
+
+                if (displayedItem is not null)
+                {
+                    Select(displayedItem);
+                }
+
+                // Selecting a retained child makes AntdUI expand its ancestors. A view
+                // rebuild must not override the user's collapsed-group state merely to
+                // retain the independently displayed document.
+                foreach (AntdUI.TreeItem groupItem in Items.Cast<AntdUI.TreeItem>().Where(IsGroupItem))
+                {
+                    string key = ((ProjectExplorerGroupTag)groupItem.Tag!).Key;
+                    groupItem.Expand = requestedExpansion.GetValueOrDefault(key, false);
+                }
+            }
+            finally
+            {
+                PauseLayout = previousPauseLayout;
+                transientDisplaySelectionSuppression = previousSuppression;
+            }
+
+            PruneActionSelection();
+            RefreshActionSelectionBackgrounds();
+            Invalidate();
+        }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -109,6 +289,19 @@ namespace DSTVER.UI.Controls
             AntdUI.TreeItem? hit = pointerDownItem;
             if (hit is null || !hit.Visible || !hit.Enabled)
             {
+                ctrlDragActive = false;
+                return;
+            }
+
+            if (IsGroupItem(hit))
+            {
+                // AntdUI completes both selection and expansion on mouse-up. Protect
+                // the displayed part while allowing the native group caret/header to
+                // toggle its expansion state.
+                protectedPointerGestureActive = true;
+                protectedPointerButton = e.Button;
+                protectedPointerDisplayItem = displayedBefore;
+                RestoreDisplayedItem(displayedBefore);
                 ctrlDragActive = false;
                 return;
             }
@@ -158,12 +351,27 @@ namespace DSTVER.UI.Controls
         {
             bool completesProtectedGesture =
                 protectedPointerGestureActive && e.Button == protectedPointerButton;
+            AntdUI.TreeItem? groupRow =
+                e.Button == MouseButtons.Left &&
+                pointerDownItem is AntdUI.TreeItem pressed &&
+                IsGroupItem(pressed)
+                    ? pressed
+                    : null;
+            AntdUI.TreeItem? released = HitTest(e.X, e.Y, out AntdUI.TreeCType hitType);
+            bool toggleGroupRow = groupRow is not null &&
+                                  ReferenceEquals(groupRow, released) &&
+                                  hitType == AntdUI.TreeCType.Item &&
+                                  e.Clicks <= 1;
             try
             {
                 base.OnMouseUp(e);
             }
             finally
             {
+                if (toggleGroupRow)
+                {
+                    groupRow!.Expand = !groupRow.Expand;
+                }
                 if (completesProtectedGesture)
                 {
                     CompleteProtectedPointerGesture(restoreDisplay: true);
@@ -183,11 +391,20 @@ namespace DSTVER.UI.Controls
 
             Keys modifiers = keyData & Keys.Modifiers;
             Keys keyCode = keyData & Keys.KeyCode;
-            if (modifiers == Keys.None &&
-                keyCode is Keys.Up or Keys.Down &&
-                TryMoveSelection(keyCode == Keys.Down ? 1 : -1))
+            if (modifiers == Keys.None && keyCode is Keys.Up or Keys.Down)
             {
-                return true;
+                if (TryMoveSelection(keyCode == Keys.Down ? 1 : -1))
+                {
+                    return true;
+                }
+
+                // With every group collapsed there is no visible part row to move
+                // to. AntdUI's default navigation would select a group container,
+                // which must never replace the independently displayed part.
+                if (Items.Cast<AntdUI.TreeItem>().Any(IsGroupItem))
+                {
+                    return true;
+                }
             }
 
             return base.ProcessCmdKey(ref msg, keyData);
@@ -203,8 +420,7 @@ namespace DSTVER.UI.Controls
 
         internal bool TryMoveSelection(int direction)
         {
-            AntdUI.TreeItem[] selectableItems = Items
-                .Cast<AntdUI.TreeItem>()
+            AntdUI.TreeItem[] selectableItems = VisiblePartItems
                 .Where(item => item.Visible && item.Enabled)
                 .ToArray();
             if (selectableItems.Length == 0)
@@ -246,6 +462,10 @@ namespace DSTVER.UI.Controls
 
             if (SelectItem is AntdUI.TreeItem selected && selected.Visible && selected.Enabled)
             {
+                if (IsGroupItem(selected))
+                {
+                    return;
+                }
                 selectionAnchor = selected;
                 ReplaceActionSelection([selected]);
             }
@@ -262,6 +482,10 @@ namespace DSTVER.UI.Controls
             bool fromDrag)
         {
             ArgumentNullException.ThrowIfNull(hit);
+            if (IsGroupItem(hit))
+            {
+                return;
+            }
             Keys selectionModifiers = modifiers & (Keys.Control | Keys.Shift);
             bool control = (selectionModifiers & Keys.Control) != 0;
             bool shift = (selectionModifiers & Keys.Shift) != 0;
@@ -312,6 +536,10 @@ namespace DSTVER.UI.Controls
         internal bool SetContextTarget(AntdUI.TreeItem item)
         {
             ArgumentNullException.ThrowIfNull(item);
+            if (IsGroupItem(item))
+            {
+                return false;
+            }
             if (actionSelection.Contains(item))
             {
                 return false;
@@ -342,9 +570,7 @@ namespace DSTVER.UI.Controls
 
         internal void PruneActionSelection()
         {
-            HashSet<AntdUI.TreeItem> currentItems = Items
-                .Cast<AntdUI.TreeItem>()
-                .ToHashSet();
+            HashSet<AntdUI.TreeItem> currentItems = PartItems.ToHashSet();
             AntdUI.TreeItem[] removed = actionSelection
                 .Where(item => !currentItems.Contains(item))
                 .ToArray();
@@ -384,8 +610,7 @@ namespace DSTVER.UI.Controls
             AntdUI.TreeItem first,
             AntdUI.TreeItem last)
         {
-            AntdUI.TreeItem[] selectable = Items
-                .Cast<AntdUI.TreeItem>()
+            AntdUI.TreeItem[] selectable = VisiblePartItems
                 .Where(item => item.Visible && item.Enabled)
                 .ToArray();
             int firstIndex = Array.IndexOf(selectable, first);
@@ -407,6 +632,7 @@ namespace DSTVER.UI.Controls
                 return;
             }
 
+            Dictionary<string, bool> expansion = CaptureGroupExpansion();
             bool previousTransientSuppression = transientDisplaySelectionSuppression;
             transientDisplaySelectionSuppression = true;
             try
@@ -424,6 +650,7 @@ namespace DSTVER.UI.Controls
             {
                 transientDisplaySelectionSuppression = previousTransientSuppression;
             }
+            RestoreGroupExpansion(expansion);
         }
 
         private void CompleteProtectedPointerGesture(bool restoreDisplay)
@@ -548,7 +775,101 @@ namespace DSTVER.UI.Controls
                 item.Back = background;
             }
         }
+
+        private static bool IsGroupItem(AntdUI.TreeItem item) =>
+            item.Tag is ProjectExplorerGroupTag;
+
+        private Dictionary<string, bool> CaptureGroupExpansion() => Items
+            .Cast<AntdUI.TreeItem>()
+            .Where(IsGroupItem)
+            .Select(item => (Tag: (ProjectExplorerGroupTag)item.Tag!, item.Expand))
+            .GroupBy(entry => entry.Tag.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Expand, StringComparer.Ordinal);
+
+        private void RestoreGroupExpansion(IReadOnlyDictionary<string, bool> expansion)
+        {
+            foreach (AntdUI.TreeItem groupItem in Items.Cast<AntdUI.TreeItem>().Where(IsGroupItem))
+            {
+                string key = ((ProjectExplorerGroupTag)groupItem.Tag!).Key;
+                groupItem.Expand = expansion.GetValueOrDefault(key, false);
+            }
+            Invalidate();
+        }
+
+        private static IEnumerable<AntdUI.TreeItem> EnumeratePartItems(
+            IEnumerable<AntdUI.TreeItem> items)
+        {
+            foreach (AntdUI.TreeItem item in items)
+            {
+                if (!IsGroupItem(item))
+                {
+                    yield return item;
+                    continue;
+                }
+
+                foreach (AntdUI.TreeItem child in EnumeratePartItems(item.Sub))
+                {
+                    yield return child;
+                }
+            }
+        }
+
+        private static IEnumerable<AntdUI.TreeItem> EnumerateVisiblePartItems(
+            IEnumerable<AntdUI.TreeItem> items)
+        {
+            foreach (AntdUI.TreeItem item in items)
+            {
+                if (!item.Visible)
+                {
+                    continue;
+                }
+
+                if (!IsGroupItem(item))
+                {
+                    yield return item;
+                    continue;
+                }
+
+                if (!item.Expand)
+                {
+                    continue;
+                }
+
+                foreach (AntdUI.TreeItem child in EnumerateVisiblePartItems(item.Sub))
+                {
+                    yield return child;
+                }
+            }
+        }
+
+        private static bool RemoveItemFromCollection(
+            AntdUI.TreeItemCollection collection,
+            AntdUI.TreeItem target)
+        {
+            if (collection.Contains(target))
+            {
+                collection.Remove(target);
+                return true;
+            }
+
+            foreach (AntdUI.TreeItem item in collection.Cast<AntdUI.TreeItem>().ToArray())
+            {
+                if (RemoveItemFromCollection(item.Sub, target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
+
+    internal sealed record ProjectExplorerPartGroup(
+        string Key,
+        string Text,
+        IReadOnlyList<AntdUI.TreeItem> Items);
+
+    internal sealed record ProjectExplorerGroupTag(string Key);
 
     internal sealed class ProjectExplorerDisplayItemEventArgs(
         AntdUI.TreeItem item) : EventArgs

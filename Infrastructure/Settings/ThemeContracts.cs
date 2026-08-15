@@ -93,6 +93,9 @@ namespace DSTVER.Infrastructure.Settings
         public int InspectorTabIndex { get; set; } = 0;
         public bool LeftPaneCollapsed { get; set; } = false;
         public bool RightPaneCollapsed { get; set; } = false;
+        public string WorkspacePartGroupBy { get; set; } = string.Empty;
+        public string WorkspacePartSortBy { get; set; } = "Filename";
+        public bool WorkspacePartSortDescending { get; set; } = true;
         // Read-only compatibility slot for layouts written by older builds. Current
         // builds ignore this value and derive command-bar density only from UiDensity;
         // newly captured layouts leave the slot at false.

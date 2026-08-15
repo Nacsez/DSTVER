@@ -668,6 +668,7 @@ namespace DSTVER.Infrastructure.Settings
 
             SetValue(data, "Paths", "ImportPath", settings.ImportPath);
             SetValue(data, "Paths", "PartsPath", settings.PartsPath);
+            SetValue(data, "Paths", "PartFolderAliases", settings.PartFolderAliases ?? string.Empty);
             SetValue(data, "Paths", "StlPath", settings.StlPath);
             SetValue(data, "Paths", "StepPath", settings.StepPath);
             SetValue(data, "Export", "ScreenshotFormat", normalizedScreenshotFormat);
@@ -706,6 +707,7 @@ namespace DSTVER.Infrastructure.Settings
             SetValue(data, "Workspace", "ShowLineNumbers", settings.ShowLineNumbers.ToString());
             SetValue(data, "Workspace", "ShowStatusHints", settings.ShowStatusHints.ToString());
             SetValue(data, "Workspace", "ShowViewportLegend", settings.ShowViewportLegend.ToString());
+            SetValue(data, "Workspace", "SortGroupByFields", settings.SortGroupByFields.ToString());
             SetValue(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout ?? string.Empty);
 
             return normalizationDiagnostics;
@@ -718,6 +720,11 @@ namespace DSTVER.Infrastructure.Settings
             var settings = new AppSettings();
             settings.ImportPath = GetString(data, "Paths", "ImportPath", settings.ImportPath);
             settings.PartsPath = GetString(data, "Paths", "PartsPath", settings.PartsPath);
+            settings.PartFolderAliases = GetString(
+                data,
+                "Paths",
+                "PartFolderAliases",
+                settings.PartFolderAliases);
             settings.StlPath = GetString(data, "Paths", "StlPath", settings.StlPath);
             settings.StepPath = GetString(data, "Paths", "StepPath", settings.StepPath);
             settings.ScreenshotFormat = ReadNormalizedStringSetting(
@@ -804,6 +811,11 @@ namespace DSTVER.Infrastructure.Settings
                 "Workspace",
                 "ShowViewportLegend",
                 settings.ShowViewportLegend);
+            settings.SortGroupByFields = GetBool(
+                data,
+                "Workspace",
+                "SortGroupByFields",
+                settings.SortGroupByFields);
             settings.LastWorkspaceLayout = GetString(data, "Workspace", "LastWorkspaceLayout", settings.LastWorkspaceLayout);
             return settings;
         }
