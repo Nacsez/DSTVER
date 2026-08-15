@@ -11,6 +11,22 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
+- Parts List is now a separate, modeless taskbar window with the DSTVER logo and standard
+  minimize/maximize controls. It remains open after imports so the main workspace stays
+  interactive; choosing **Parts List** again restores a minimized window maximized or brings the
+  existing window forward. Settings retains modal priority while it is open.
+- Parts List now supports persisted, named folder aliases through a compact right-aligned
+  **Use Alias** checkbox, alias dropdown, **+**, and **-** controls. The dropdown selects an
+  alias, the checkbox switches between it and the unchanged default Parts Path, and removing an
+  alias requires confirmation and never deletes its folder or source files. A Parts List loading
+  bar provides visible feedback while initial or refreshed folders are being populated.
+- Workspace Parts now offers compact **Group By**, **Sort By**, and
+  **Ascending/Descending** controls. One DSTV header property can form expandable groups while
+  parts sort by filename or selected text/numeric metadata; the defaults are no grouping and
+  Filename descending. Choices persist with the workspace layout, a red X clears grouping, and
+  the default-off **Sort Group By Fields** option lets sort direction also reverse group headers.
+  Group headers never become display or action targets, and existing selection gestures,
+  context commands, and lifecycle glyphs remain intact.
 - Workspace Parts now separates the displayed part from a Ctrl/Shift/Ctrl-drag action group.
   Remove Part, Reprocess, STL, and STEP share that group across ribbon and context-menu routes;
   retained-payload batch exports choose one folder, preserve the viewport selection, preflight

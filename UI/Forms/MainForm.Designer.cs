@@ -11,6 +11,7 @@ namespace DSTVER.UI.Forms
             if (disposing)
             {
                 mainFormClosing = true;
+                ClosePartsListWindow();
                 CancelActivePreviewExport("main form disposing");
                 importWorkspaceGeneration.Invalidate();
                 sourceReloadRequests.InvalidateAll();
@@ -33,7 +34,8 @@ namespace DSTVER.UI.Forms
             mainLayout = new TableLayoutPanel();
             splitWorkspace = new AntdUI.Splitter();
             leftPaneLayout = new TableLayoutPanel();
-            projectLabel = new Label();
+            workspacePartsHeader = new WorkspacePartsHeader();
+            projectLabel = workspacePartsHeader.TitleLabel;
             projectTreeView = new ProjectExplorerTree();
             splitCenterRight = new AntdUI.Splitter();
             viewportHostPanel = new Panel();
@@ -120,7 +122,7 @@ namespace DSTVER.UI.Forms
             // 
             leftPaneLayout.ColumnCount = 1;
             leftPaneLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            leftPaneLayout.Controls.Add(projectLabel, 0, 0);
+            leftPaneLayout.Controls.Add(workspacePartsHeader, 0, 0);
             leftPaneLayout.Controls.Add(projectTreeView, 0, 1);
             leftPaneLayout.Dock = DockStyle.Fill;
             leftPaneLayout.Location = new Point(0, 0);
@@ -131,15 +133,21 @@ namespace DSTVER.UI.Forms
             leftPaneLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             leftPaneLayout.Size = new Size(260, 853);
             leftPaneLayout.TabIndex = 0;
+            //
+            // workspacePartsHeader
+            //
+            workspacePartsHeader.Dock = DockStyle.Fill;
+            workspacePartsHeader.Location = new Point(0, 0);
+            workspacePartsHeader.Margin = new Padding(0);
+            workspacePartsHeader.Name = "workspacePartsHeader";
+            workspacePartsHeader.Size = new Size(260, 35);
+            workspacePartsHeader.TabIndex = 0;
             // 
             // projectLabel
             // 
-            projectLabel.AutoSize = true;
-            projectLabel.Location = new Point(8, 8);
-            projectLabel.Margin = new Padding(8, 8, 8, 4);
+            projectLabel.AutoSize = false;
             projectLabel.Name = "projectLabel";
             projectLabel.Size = new Size(101, 15);
-            projectLabel.TabIndex = 0;
             projectLabel.Text = "Workspace Parts";
             // 
             // projectTreeView
@@ -372,6 +380,7 @@ namespace DSTVER.UI.Forms
         private TableLayoutPanel mainLayout;
         private AntdUI.Splitter splitWorkspace;
         private TableLayoutPanel leftPaneLayout;
+        private WorkspacePartsHeader workspacePartsHeader;
         private Label projectLabel;
         private ProjectExplorerTree projectTreeView;
         private AntdUI.Splitter splitCenterRight;

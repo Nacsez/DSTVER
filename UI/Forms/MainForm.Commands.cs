@@ -392,7 +392,7 @@ namespace DSTVER.UI.Forms
             !previewExportInProgress && HasSelectedPart();
 
         private bool CanClearAllParts() =>
-            !previewExportInProgress && projectTreeView.Items.Count > 0;
+            !previewExportInProgress && projectTreeView.PartCount > 0;
 
         private bool CanReloadAndReprocessSelected()
         {
@@ -431,7 +431,7 @@ namespace DSTVER.UI.Forms
             "remove-part" or "reload-reprocess" when !HasSelectedPart() => "select a part in Workspace Parts",
             "reload-reprocess" when !CanReloadAndReprocessSelected() =>
                 "all selected parts are already being refreshed",
-            "clear-all" when projectTreeView.Items.Count == 0 => "the workspace is empty",
+            "clear-all" when projectTreeView.PartCount == 0 => "the workspace is empty",
             "export-stl" or "export-step" => GetPreviewExportSelectionUnavailableReason(),
             _ => null
         };

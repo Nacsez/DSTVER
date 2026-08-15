@@ -118,6 +118,7 @@ namespace DSTVER.UI.Forms
             headerizer = new Headerizer();
             InitializeCommands();
             InitializeProjectExplorerInteractions();
+            InitializeWorkspacePartView();
             InitializeWorkspacePartStatusPresentation();
             InitializeViewportContextMenu();
             BuildCommandStrip();

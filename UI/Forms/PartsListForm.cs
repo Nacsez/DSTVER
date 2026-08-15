@@ -20,7 +20,7 @@ namespace DSTVER.UI.Forms
             ("Flange End Cut", 22)
         ];
 
-        private readonly AppSettings appSettings;
+        private AppSettings appSettings;
         private readonly string appConfigPath;
         private readonly RangeSelectableTable partsGridView;
         private readonly Panel filterPanel;
@@ -28,21 +28,32 @@ namespace DSTVER.UI.Forms
         private readonly Panel bannerPanel;
         private readonly Label bannerLabel;
         private readonly System.Windows.Forms.Timer bannerTimer;
+        private readonly Panel partsLoadingPanel;
+        private readonly Label partsLoadingLabel;
+        private readonly AntdUI.Progress partsLoadingProgress;
         private readonly TableLayoutPanel partsPathBar;
         private readonly AntdUI.Input partsPathInput;
         private readonly AntdUI.Button browsePartsPathButton;
         private readonly AntdUI.Button refreshButton;
         private readonly FlowLayoutPanel commandStrip;
+        private readonly TableLayoutPanel commandBar;
+        private readonly FlowLayoutPanel aliasStrip;
         private readonly AntdUI.Button importButton;
         private readonly AntdUI.Button columnsButton;
         private readonly AntdUI.Button bestFitButton;
         private readonly AntdUI.Button clearFiltersButton;
+        private readonly AntdUI.Checkbox useAliasCheckBox;
+        private readonly AntdUI.Select aliasSelect;
+        private readonly AntdUI.Button addAliasButton;
+        private readonly AntdUI.Button deleteAliasButton;
         private readonly ContextMenuStrip columnsMenu;
         private readonly System.Windows.Forms.Timer filterLayoutTimer;
         private readonly Panel footerPanel;
         private readonly Label footerSummaryLabel;
         private readonly Label footerSelectionLabel;
         private readonly ToolTip toolTip;
+        private readonly CancellationTokenSource formLifetimeCancellation;
+        private readonly CancellationToken formLifetimeToken;
         private readonly Dictionary<AntdUI.Column, AntdUI.Input> filterControls = new();
         private List<PartRow> allRows = new();
         private List<PartRow> visibleRows = new();
@@ -52,6 +63,15 @@ namespace DSTVER.UI.Forms
         private int dragSelectionLastRow = -1;
         private Point dragSelectionPointer;
         private bool dragSelectionPointerTracked;
+        private PartFolderAliasCatalog aliasCatalog;
+        private PartFolderAlias? activeAlias;
+        private string loadedPartsPath = string.Empty;
+        private bool lastPartsPathPreferenceSaveFailed;
+        private bool suppressAliasControlEvents;
+        private bool aliasOperationInProgress;
+        private bool partsLoadInProgress;
+        private CancellationTokenSource? partsLoadCancellation;
+        private int partsLoadGeneration;
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
         private bool updatingResponsiveLayout;
 
@@ -60,13 +80,20 @@ namespace DSTVER.UI.Forms
 
         public PartsListForm(AppSettings settings, string configPath)
         {
-            appSettings = settings;
+            formLifetimeCancellation = new CancellationTokenSource();
+            formLifetimeToken = formLifetimeCancellation.Token;
+            appSettings = settings ?? throw new ArgumentNullException(nameof(settings));
             appConfigPath = configPath;
+            aliasCatalog = PartFolderAliasCatalog.Parse(appSettings.PartFolderAliases);
             Text = "Parts List";
             BrandIconProvider.ApplyWindowIcon(this);
             AutoScaleMode = AutoScaleMode.Dpi;
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.SizableToolWindow;
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            ShowIcon = true;
+            ShowInTaskbar = true;
+            MinimizeBox = true;
+            MaximizeBox = true;
             MinimumSize = new Size(760, 420);
 
             var sizeSettings = SettingsManager.LoadDialogIntSettings("PartsListForm:main");
@@ -114,12 +141,12 @@ namespace DSTVER.UI.Forms
                 AllowClear = true,
                 Radius = 6
             };
-            partsPathInput.Text = SettingsManager.LoadSettings(appConfigPath).PartsPath;
-            partsPathInput.KeyDown += (_, e) =>
+            partsPathInput.Text = appSettings.PartsPath;
+            partsPathInput.KeyDown += async (_, e) =>
             {
                 if (e.KeyCode != Keys.Enter) return;
                 e.SuppressKeyPress = true;
-                RefreshPartsFromPath();
+                await RefreshPartsFromPathAsync();
             };
             browsePartsPathButton = new AntdUI.Button
             {
@@ -136,7 +163,7 @@ namespace DSTVER.UI.Forms
             refreshButton = CreateCommandButton("Refresh");
             refreshButton.Dock = DockStyle.Fill;
             refreshButton.Margin = Padding.Empty;
-            refreshButton.Click += (_, _) => RefreshPartsFromPath();
+            refreshButton.Click += async (_, _) => await RefreshPartsFromPathAsync();
             toolTip.SetToolTip(refreshButton, "Reload NC1 parts from the selected folder");
             partsPathBar.Controls.Add(partsPathLabel, 0, 0);
             partsPathBar.Controls.Add(partsPathInput, 1, 0);
@@ -145,7 +172,7 @@ namespace DSTVER.UI.Forms
 
             commandStrip = new FlowLayoutPanel
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Height = 52,
                 Padding = new Padding(8),
                 WrapContents = false,
@@ -170,6 +197,94 @@ namespace DSTVER.UI.Forms
             commandStrip.Controls.Add(CreateCommandSeparator());
             commandStrip.Controls.Add(clearFiltersButton);
 
+            aliasStrip = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Height = 52,
+                Padding = new Padding(8),
+                WrapContents = false,
+                FlowDirection = FlowDirection.RightToLeft,
+                AutoScroll = true,
+                Margin = Padding.Empty
+            };
+            useAliasCheckBox = new AntdUI.Checkbox
+            {
+                Name = "UseAliasCheckBox",
+                Text = "Use Alias",
+                AutoSize = true,
+                AccessibleName = "Use alias folder",
+                AccessibleDescription =
+                    "When checked, load parts from the alias selected in the adjacent list."
+            };
+            useAliasCheckBox.CheckedChanged += async (_, _) =>
+            {
+                if (!suppressAliasControlEvents)
+                {
+                    await RunAliasControlOperationAsync(
+                        () => SetAliasUsageAsync(useAliasCheckBox.Checked));
+                }
+            };
+            aliasSelect = new AntdUI.Select
+            {
+                Name = "AliasSelect",
+                ReadOnly = true,
+                ListAutoWidth = true,
+                DropDownArrow = true,
+                ClickSwitchDropdown = true,
+                WheelModifyEnabled = false,
+                PlaceholderText = "Select alias",
+                Radius = 6,
+                AccessibleName = "Parts folder alias",
+                AccessibleDescription = "Select the named parts folder used by Use Alias."
+            };
+            aliasSelect.SelectedIndexChanged += async (_, _) =>
+            {
+                if (!suppressAliasControlEvents && useAliasCheckBox.Checked)
+                {
+                    await RunAliasControlOperationAsync(ActivateSelectedAliasAsync);
+                }
+                else if (!suppressAliasControlEvents)
+                {
+                    UpdateAliasControlAvailability();
+                }
+            };
+            addAliasButton = CreateCommandButton("+");
+            addAliasButton.AccessibleName = "Add parts-folder alias";
+            addAliasButton.AccessibleDescription = "Create a named shortcut to another parts folder.";
+            addAliasButton.Click += (_, _) => AddAlias();
+            toolTip.SetToolTip(addAliasButton, "Add a parts-folder alias");
+            deleteAliasButton = CreateCommandButton("-");
+            deleteAliasButton.AccessibleName = "Delete selected parts-folder alias";
+            deleteAliasButton.AccessibleDescription =
+                "Delete the alias selected in the adjacent list after confirmation.";
+            deleteAliasButton.Type = AntdUI.TTypeMini.Error;
+            deleteAliasButton.Click += async (_, _) =>
+                await RunAliasControlOperationAsync(DeleteSelectedAliasAsync);
+            toolTip.SetToolTip(deleteAliasButton, "Delete the selected parts-folder alias");
+
+            // Right-to-left flow right-aligns the strip. Adding controls in reverse visual
+            // order keeps the requested left-to-right presentation: checkbox, list, +, -.
+            aliasStrip.Controls.Add(deleteAliasButton);
+            aliasStrip.Controls.Add(addAliasButton);
+            aliasStrip.Controls.Add(aliasSelect);
+            aliasStrip.Controls.Add(useAliasCheckBox);
+
+            commandBar = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 52,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            commandBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            commandBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180f));
+            commandBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            commandBar.Controls.Add(commandStrip, 0, 0);
+            commandBar.Controls.Add(aliasStrip, 1, 0);
+            RebuildAliasControls();
+
             columnsMenu = new ContextMenuStrip { ShowImageMargin = false };
             columnsButton.Click += (_, _) => columnsMenu.Show(columnsButton, new Point(0, columnsButton.Height));
 
@@ -185,6 +300,49 @@ namespace DSTVER.UI.Forms
             bannerPanel.Controls.Add(bannerLabel);
             bannerTimer = new System.Windows.Forms.Timer { Interval = 2800 };
             bannerTimer.Tick += (_, _) => { bannerTimer.Stop(); bannerPanel.Visible = false; };
+
+            partsLoadingLabel = new Label
+            {
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Text = "Loading parts",
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                AccessibleName = "Parts List loading status"
+            };
+            partsLoadingProgress = new AntdUI.Progress
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Radius = 3,
+                Loading = false,
+                Value = 0f,
+                AccessibleName = "Loading parts"
+            };
+            var partsLoadingLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                ColumnCount = 2,
+                RowCount = 1
+            };
+            partsLoadingLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            partsLoadingLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            partsLoadingLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            partsLoadingLayout.Controls.Add(partsLoadingLabel, 0, 0);
+            partsLoadingLayout.Controls.Add(partsLoadingProgress, 1, 0);
+            partsLoadingPanel = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 28,
+                Padding = new Padding(10, 5, 10, 5),
+                Margin = Padding.Empty,
+                Visible = false,
+                AccessibleName = "Parts List loading progress"
+            };
+            partsLoadingPanel.Controls.Add(partsLoadingLayout);
 
             filterPanel = new Panel
             {
@@ -275,7 +433,8 @@ namespace DSTVER.UI.Forms
             Controls.Add(partsGridView);
             Controls.Add(filterPanel);
             Controls.Add(bannerPanel);
-            Controls.Add(commandStrip);
+            Controls.Add(partsLoadingPanel);
+            Controls.Add(commandBar);
             Controls.Add(partsPathBar);
             Controls.Add(footerPanel);
 
@@ -284,7 +443,15 @@ namespace DSTVER.UI.Forms
             LoadGridState();
             EnsureHeadersFit();
             suppressGridStatePersistence = false;
-            LoadParts();
+            Load += async (_, _) =>
+            {
+                // Start before the first paint, then yield immediately inside LoadPartsAsync so
+                // the window appears with its progress row instead of blocking MainForm.
+                await LoadPartsAsync(
+                    appSettings.PartsPath,
+                    persistAsDefault: true,
+                    clearRowsOnFailure: true);
+            };
             Shown += (_, _) =>
             {
                 // Re-measure after the native handle has its actual monitor DPI.
@@ -413,32 +580,240 @@ namespace DSTVER.UI.Forms
             RebuildFilterPanel();
         }
 
-        private bool LoadParts()
+        private async Task<bool> LoadPartsAsync(
+            string? requestedPath = null,
+            bool persistAsDefault = true,
+            bool clearRowsOnFailure = true)
         {
-            string partsPath = partsPathInput.Text?.Trim() ?? string.Empty;
+            if (IsDisposed || Disposing || formLifetimeToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            // A newer request supersedes the previous scan even when its own path is invalid.
+            // Otherwise the older worker can commit stale rows after the newer error is shown.
+            CancelPendingPartsLoad();
+            lastPartsPathPreferenceSaveFailed = false;
+            string partsPath = requestedPath ?? partsPathInput.Text?.Trim() ?? string.Empty;
             if (!TryApplyPartsPath(partsPath, out string normalizedPath))
+            {
+                RestoreAfterPartsLoadFailure(clearRowsOnFailure);
+                return false;
+            }
+
+            var cancellation = new CancellationTokenSource();
+            partsLoadCancellation = cancellation;
+            int generation = ++partsLoadGeneration;
+            SetPartsLoadInProgress(true, normalizedPath);
+            var progress = new Progress<PartsLoadProgress>(update =>
+            {
+                _ = InvokeOnUiThreadAsync(() =>
+                {
+                    if (generation == partsLoadGeneration)
+                    {
+                        UpdatePartsLoadingProgress(update);
+                    }
+                });
+            });
+
+            try
+            {
+                // Return to the UI message loop once so the progress row can paint before I/O
+                // begins. This also gives an immediately newer request a deterministic chance
+                // to supersede this generation before its worker starts.
+                await Task.Yield();
+                if (cancellation.IsCancellationRequested || generation != partsLoadGeneration)
+                {
+                    return false;
+                }
+
+                List<PartRow> loadedRows = await Task.Run(
+                    () => ReadPartRows(normalizedPath, cancellation.Token, progress),
+                    cancellation.Token).ConfigureAwait(false);
+                if (cancellation.IsCancellationRequested || generation != partsLoadGeneration)
+                {
+                    return false;
+                }
+
+                bool committed = false;
+                await InvokeOnUiThreadAsync(() =>
+                {
+                    // Recheck on the UI thread. A newer request can cancel this generation after
+                    // the worker-side check but before this queued callback is dispatched.
+                    if (cancellation.IsCancellationRequested || generation != partsLoadGeneration)
+                    {
+                        return;
+                    }
+
+                    CommitLoadedParts(normalizedPath, loadedRows, persistAsDefault);
+                    committed = true;
+                }).ConfigureAwait(false);
+                return committed;
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                return false;
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                if (generation == partsLoadGeneration)
+                {
+                    await InvokeOnUiThreadAsync(() =>
+                    {
+                        if (generation != partsLoadGeneration)
+                        {
+                            return;
+                        }
+
+                        RestoreAfterPartsLoadFailure(clearRowsOnFailure);
+                        ShowBanner("The selected parts folder could not be read.", true);
+                    }).ConfigureAwait(false);
+                }
+                return false;
+            }
+            finally
+            {
+                await InvokeOnUiThreadAsync(() =>
+                {
+                    if (generation == partsLoadGeneration)
+                    {
+                        partsLoadCancellation = null;
+                        SetPartsLoadInProgress(false, normalizedPath);
+                    }
+                }).ConfigureAwait(false);
+                cancellation.Dispose();
+            }
+        }
+
+        private static List<PartRow> ReadPartRows(
+            string normalizedPath,
+            CancellationToken cancellationToken,
+            IProgress<PartsLoadProgress>? progress)
+        {
+            string[] paths = Directory.GetFiles(normalizedPath, "*.nc1");
+            var loadedRows = new List<PartRow>(paths.Length);
+            progress?.Report(new PartsLoadProgress(0, paths.Length));
+            int reportStride = Math.Max(1, paths.Length / 100);
+            for (int index = 0; index < paths.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string path = paths[index];
+                loadedRows.Add(new PartRow(
+                    Path.GetFileName(path),
+                    File.GetCreationTime(path).ToString("yyyy-MM-dd HH:mm:ss"),
+                    ExtractFileData(path)));
+                int completed = index + 1;
+                if (completed == paths.Length || completed % reportStride == 0)
+                {
+                    progress?.Report(new PartsLoadProgress(completed, paths.Length));
+                }
+            }
+
+            return loadedRows
+                .OrderBy(row => row.FileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private void CommitLoadedParts(
+            string normalizedPath,
+            List<PartRow> loadedRows,
+            bool persistAsDefault)
+        {
+            loadedPartsPath = normalizedPath;
+            allRows = loadedRows;
+            ApplyFilters(this, EventArgs.Empty);
+            RestoreSortState();
+            UpdateFooter();
+            if (persistAsDefault &&
+                !PathsEqual(appSettings.PartsPath, normalizedPath))
+            {
+                AppSettings candidateSettings = appSettings.CreateSnapshot();
+                candidateSettings.PartsPath = normalizedPath;
+                SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(
+                    candidateSettings,
+                    appConfigPath);
+                if (saveResult.Succeeded)
+                {
+                    appSettings.PartsPath = normalizedPath;
+                }
+                else
+                {
+                    lastPartsPathPreferenceSaveFailed = true;
+                    ShowBanner("The folder was opened, but the preference could not be saved.", true);
+                }
+            }
+        }
+
+        private void RestoreAfterPartsLoadFailure(bool clearRowsOnFailure)
+        {
+            if (clearRowsOnFailure)
             {
                 allRows.Clear();
                 visibleRows.Clear();
                 partsGridView.DataSource = null;
+                loadedPartsPath = string.Empty;
                 UpdateFooter();
-                return false;
             }
-
-            allRows = Directory.GetFiles(normalizedPath, "*.nc1")
-                .Select(path => new PartRow(
-                    Path.GetFileName(path),
-                    File.GetCreationTime(path).ToString("yyyy-MM-dd HH:mm:ss"),
-                    ExtractFileData(path)))
-                .OrderBy(row => row.FileName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            ApplyFilters(this, EventArgs.Empty);
-            RestoreSortState();
-            UpdateFooter();
-            return true;
+            else if (!string.IsNullOrWhiteSpace(loadedPartsPath))
+            {
+                partsPathInput.Text = loadedPartsPath;
+            }
         }
 
-        private bool TryApplyPartsPath(string candidate, out string normalizedPath)
+        private void CancelPendingPartsLoad()
+        {
+            partsLoadGeneration++;
+            CancellationTokenSource? pending = partsLoadCancellation;
+            partsLoadCancellation = null;
+            pending?.Cancel();
+            SetPartsLoadInProgress(false, loadedPartsPath);
+        }
+
+        private void SetPartsLoadInProgress(bool inProgress, string path)
+        {
+            partsLoadInProgress = inProgress;
+            if (!IsDisposed)
+            {
+                partsLoadingLabel.Text = inProgress
+                    ? $"Finding parts in {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))}"
+                    : "Loading parts";
+                partsLoadingProgress.Loading = inProgress;
+                partsLoadingProgress.Value = 0f;
+                partsLoadingPanel.Visible = inProgress;
+                partsPathInput.Enabled = !inProgress && activeAlias is null;
+                browsePartsPathButton.Enabled = !inProgress && activeAlias is null;
+                refreshButton.Enabled = !inProgress;
+                UpdateAliasControlAvailability();
+            }
+        }
+
+        private void UpdatePartsLoadingProgress(PartsLoadProgress update)
+        {
+            if (!partsLoadInProgress)
+            {
+                return;
+            }
+
+            if (update.Total <= 0)
+            {
+                partsLoadingLabel.Text = "No NC1 parts found";
+                partsLoadingProgress.Loading = false;
+                partsLoadingProgress.Value = 1f;
+                return;
+            }
+
+            partsLoadingLabel.Text = $"Loading parts {update.Completed:N0} / {update.Total:N0}";
+            partsLoadingProgress.Loading = false;
+            partsLoadingProgress.Value = Math.Clamp(
+                (float)update.Completed / update.Total,
+                0f,
+                1f);
+        }
+
+        private bool TryApplyPartsPath(
+            string candidate,
+            out string normalizedPath)
         {
             normalizedPath = string.Empty;
             if (string.IsNullOrWhiteSpace(candidate))
@@ -464,15 +839,6 @@ namespace DSTVER.UI.Forms
             }
 
             partsPathInput.Text = normalizedPath;
-            if (!string.Equals(appSettings.PartsPath, normalizedPath, StringComparison.OrdinalIgnoreCase))
-            {
-                appSettings.PartsPath = normalizedPath;
-                SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(appSettings, appConfigPath);
-                if (!saveResult.Succeeded)
-                {
-                    ShowBanner("The folder was opened, but the preference could not be saved.", true);
-                }
-            }
             return true;
         }
 
@@ -490,6 +856,369 @@ namespace DSTVER.UI.Forms
                 partsPathInput.Text = folderDialog.SelectedPath;
                 partsPathInput.Focus();
             }
+        }
+
+        private void AddAlias()
+        {
+            using var dialog = new PartsListAliasDialog(
+                appSettings,
+                aliasCatalog.Aliases.Select(alias => alias.Name),
+                Directory.Exists(loadedPartsPath) ? loadedPartsPath : appSettings.PartsPath);
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            TryAddAlias(dialog.AliasName, dialog.AliasPath);
+        }
+
+        internal bool TryAddAlias(string aliasName, string aliasPath)
+        {
+            PartFolderAliasCatalog candidateCatalog = PartFolderAliasCatalog.Parse(
+                appSettings.PartFolderAliases);
+            if (!candidateCatalog.TryAdd(
+                    aliasName,
+                    aliasPath,
+                    out PartFolderAlias? addedAlias,
+                    out string validationMessage) ||
+                addedAlias is null)
+            {
+                ShowBanner(validationMessage, true);
+                return false;
+            }
+
+            AppSettings candidateSettings = appSettings.CreateSnapshot();
+            candidateSettings.PartFolderAliases = candidateCatalog.Serialize();
+            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(
+                candidateSettings,
+                appConfigPath);
+            if (!saveResult.Succeeded)
+            {
+                ShowBanner("The alias could not be saved. No alias was added.", true);
+                return false;
+            }
+
+            appSettings.PartFolderAliases = candidateSettings.PartFolderAliases;
+            aliasCatalog = candidateCatalog;
+            RebuildAliasControls(activeAlias?.Name ?? addedAlias.Name);
+            ShowBanner($"Alias '{addedAlias.Name}' added.", false);
+            return true;
+        }
+
+        private async Task RunAliasControlOperationAsync(Func<Task> operation)
+        {
+            if (aliasOperationInProgress || IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            aliasOperationInProgress = true;
+            UpdateAliasControlAvailability();
+            try
+            {
+                await operation().ConfigureAwait(false);
+            }
+            finally
+            {
+                await InvokeOnUiThreadAsync(() =>
+                {
+                    aliasOperationInProgress = false;
+                    UpdateAliasControlAvailability();
+                }).ConfigureAwait(false);
+            }
+        }
+
+        private async Task SetAliasUsageAsync(bool useAlias)
+        {
+            if (useAlias)
+            {
+                await ActivateSelectedAliasAsync();
+                return;
+            }
+
+            string? preferredAlias = activeAlias?.Name ?? GetSelectedAlias()?.Name;
+            if (activeAlias is null)
+            {
+                RebuildAliasControls(preferredAlias);
+                return;
+            }
+
+            PartFolderAlias previousAlias = activeAlias;
+            bool loaded = await LoadPartsAsync(
+                appSettings.PartsPath,
+                persistAsDefault: false,
+                clearRowsOnFailure: false).ConfigureAwait(false);
+            await InvokeOnUiThreadAsync(() =>
+            {
+                if (!loaded)
+                {
+                    RebuildAliasControls(previousAlias.Name);
+                    return;
+                }
+
+                activeAlias = null;
+                RebuildAliasControls(preferredAlias);
+                ShowBanner("Showing parts from the default folder.", false);
+            }).ConfigureAwait(false);
+        }
+
+        private async Task ActivateSelectedAliasAsync()
+        {
+            PartFolderAlias? selectedAlias = GetSelectedAlias();
+            if (selectedAlias is null)
+            {
+                ShowBanner("Add or select an alias before enabling Use Alias.", true);
+                RebuildAliasControls();
+                return;
+            }
+
+            PartFolderAlias? previousAlias = activeAlias;
+            if (previousAlias is not null &&
+                string.Equals(previousAlias.Name, selectedAlias.Name, StringComparison.OrdinalIgnoreCase) &&
+                PathsEqual(previousAlias.Path, selectedAlias.Path))
+            {
+                RebuildAliasControls(selectedAlias.Name);
+                return;
+            }
+
+            bool loaded = await LoadPartsAsync(
+                    selectedAlias.Path,
+                    persistAsDefault: false,
+                    clearRowsOnFailure: false).ConfigureAwait(false);
+            await InvokeOnUiThreadAsync(() =>
+            {
+                if (!loaded)
+                {
+                    RebuildAliasControls(previousAlias?.Name ?? selectedAlias.Name);
+                    return;
+                }
+
+                activeAlias = selectedAlias;
+                RebuildAliasControls(selectedAlias.Name);
+                ShowBanner($"Showing parts from '{selectedAlias.Name}'.", false);
+            }).ConfigureAwait(false);
+        }
+
+        private async Task DeleteSelectedAliasAsync()
+        {
+            PartFolderAlias? selectedAlias = GetSelectedAlias();
+            if (selectedAlias is null)
+            {
+                ShowBanner("Select an alias to delete.", true);
+                return;
+            }
+
+            bool confirmed = ThemedDialog.Confirm(
+                this,
+                "Delete Alias?",
+                $"Delete the alias '{selectedAlias.Name}'?\n\n" +
+                "Only the saved shortcut will be removed. Its folder and NC1 source files remain on disk.",
+                "Yes",
+                "No");
+            if (!confirmed)
+            {
+                return;
+            }
+
+            await TryDeleteAliasAsync(selectedAlias.Name);
+        }
+
+        internal async Task<bool> TryDeleteAliasAsync(string aliasName)
+        {
+            PartFolderAliasCatalog candidateCatalog = PartFolderAliasCatalog.Parse(
+                appSettings.PartFolderAliases);
+            if (!candidateCatalog.TryRemove(aliasName, out PartFolderAlias? removedAlias) ||
+                removedAlias is null)
+            {
+                ShowBanner("The selected alias no longer exists.", true);
+                RebuildAliasControls();
+                return false;
+            }
+
+            AppSettings candidateSettings = appSettings.CreateSnapshot();
+            candidateSettings.PartFolderAliases = candidateCatalog.Serialize();
+            SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(
+                candidateSettings,
+                appConfigPath);
+            if (!saveResult.Succeeded)
+            {
+                ShowBanner("The alias could not be deleted. No changes were made.", true);
+                return false;
+            }
+
+            bool removedActiveAlias = activeAlias is not null &&
+                string.Equals(activeAlias.Name, removedAlias.Name, StringComparison.OrdinalIgnoreCase) &&
+                PathsEqual(activeAlias.Path, removedAlias.Path);
+            appSettings.PartFolderAliases = candidateSettings.PartFolderAliases;
+            aliasCatalog = candidateCatalog;
+
+            if (removedActiveAlias)
+            {
+                bool loadedDefault = await LoadPartsAsync(
+                    appSettings.PartsPath,
+                    persistAsDefault: false,
+                    clearRowsOnFailure: true).ConfigureAwait(false);
+                return await InvokeOnUiThreadAsync(() =>
+                {
+                    activeAlias = null;
+                    RebuildAliasControls();
+                    ShowBanner(
+                        loadedDefault
+                            ? $"Alias '{removedAlias.Name}' deleted. Showing the default folder."
+                            : $"Alias '{removedAlias.Name}' deleted, but the default folder could not be loaded.",
+                        !loadedDefault);
+                }).ConfigureAwait(false);
+            }
+            else
+            {
+                RebuildAliasControls();
+                ShowBanner($"Alias '{removedAlias.Name}' deleted.", false);
+            }
+
+            return true;
+        }
+
+        private void RebuildAliasControls(string? preferredAliasName = null)
+        {
+            if (aliasSelect is null)
+            {
+                return;
+            }
+
+            string? selectedBefore = GetSelectedAlias()?.Name;
+            string? selectionName = activeAlias?.Name ?? preferredAliasName ?? selectedBefore;
+            suppressAliasControlEvents = true;
+            try
+            {
+                aliasSelect.Items.Clear();
+                foreach (PartFolderAlias alias in aliasCatalog.Aliases)
+                {
+                    aliasSelect.Items.Add(alias.Name);
+                }
+
+                int selectedIndex = aliasCatalog.Aliases
+                    .Select((alias, index) => (alias, index))
+                    .Where(entry => string.Equals(
+                        entry.alias.Name,
+                        selectionName,
+                        StringComparison.OrdinalIgnoreCase))
+                    .Select(entry => entry.index)
+                    .DefaultIfEmpty(aliasCatalog.Aliases.Count > 0 ? 0 : -1)
+                    .First();
+                aliasSelect.SelectedIndex = selectedIndex;
+                useAliasCheckBox.Checked = activeAlias is not null;
+            }
+            finally
+            {
+                suppressAliasControlEvents = false;
+            }
+
+            UpdateAliasControlAvailability();
+            if (IsHandleCreated)
+            {
+                ApplyStyling();
+            }
+        }
+
+        private PartFolderAlias? GetSelectedAlias()
+        {
+            int index = aliasSelect.SelectedIndex;
+            return index >= 0 && index < aliasCatalog.Aliases.Count
+                ? aliasCatalog.Aliases[index]
+                : null;
+        }
+
+        private void UpdateAliasControlAvailability()
+        {
+            bool hasAliases = aliasCatalog.Aliases.Count > 0;
+            bool controlsAvailable = !partsLoadInProgress && !aliasOperationInProgress;
+            useAliasCheckBox.Enabled = hasAliases && controlsAvailable;
+            aliasSelect.Enabled = hasAliases && controlsAvailable;
+            addAliasButton.Enabled = controlsAvailable;
+            deleteAliasButton.Enabled = GetSelectedAlias() is not null && controlsAvailable;
+            partsPathInput.Enabled = controlsAvailable && activeAlias is null;
+            browsePartsPathButton.Enabled = controlsAvailable && activeAlias is null;
+            refreshButton.Enabled = controlsAvailable;
+        }
+
+        private static bool PathsEqual(string? left, string? right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            {
+                return false;
+            }
+
+            try
+            {
+                string normalizedLeft = Path.TrimEndingDirectorySeparator(Path.GetFullPath(left ?? string.Empty));
+                string normalizedRight = Path.TrimEndingDirectorySeparator(Path.GetFullPath(right ?? string.Empty));
+                return string.Equals(normalizedLeft, normalizedRight, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
+        }
+
+        private Task<bool> InvokeOnUiThreadAsync(Action action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            if (IsDisposed || Disposing || formLifetimeToken.IsCancellationRequested)
+            {
+                return Task.FromResult(false);
+            }
+
+            if (!InvokeRequired)
+            {
+                action();
+                return Task.FromResult(true);
+            }
+
+            var completion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationTokenRegistration cancellationRegistration;
+            try
+            {
+                cancellationRegistration = formLifetimeToken.Register(
+                    () => completion.TrySetResult(false));
+            }
+            catch (ObjectDisposedException)
+            {
+                return Task.FromResult(false);
+            }
+            _ = completion.Task.ContinueWith(
+                _ => cancellationRegistration.Dispose(),
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed || Disposing || formLifetimeToken.IsCancellationRequested)
+                    {
+                        completion.TrySetResult(false);
+                        return;
+                    }
+
+                    try
+                    {
+                        action();
+                        completion.TrySetResult(true);
+                    }
+                    catch (Exception exception)
+                    {
+                        completion.TrySetException(exception);
+                    }
+                }));
+            }
+            catch (Exception exception) when (
+                exception is InvalidOperationException or ObjectDisposedException)
+            {
+                completion.TrySetResult(false);
+            }
+
+            return completion.Task;
         }
 
         private void UseBestFitColumns()
@@ -647,9 +1376,26 @@ namespace DSTVER.UI.Forms
             ShowBanner("Filters cleared.", false);
         }
 
-        private void RefreshPartsFromPath()
+        internal async Task<bool> RefreshPartsFromPathAsync()
         {
-            if (LoadParts()) ShowBanner("Parts list refreshed.", false);
+            bool usingAlias = activeAlias is not null;
+            string? activeAliasName = activeAlias?.Name;
+            string requestedPath = activeAlias?.Path ?? partsPathInput.Text?.Trim() ?? string.Empty;
+            bool loaded = await LoadPartsAsync(
+                requestedPath,
+                persistAsDefault: !usingAlias,
+                clearRowsOnFailure: !usingAlias).ConfigureAwait(false);
+            if (loaded && !lastPartsPathPreferenceSaveFailed)
+            {
+                await InvokeOnUiThreadAsync(() => ShowBanner(
+                        usingAlias
+                            ? $"Alias '{activeAliasName}' refreshed."
+                            : "Parts list refreshed.",
+                        false))
+                    .ConfigureAwait(false);
+            }
+
+            return loaded;
         }
 
         private void UpdateFooter()
@@ -671,7 +1417,7 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            string partsPath = appSettings.PartsPath;
+            string partsPath = loadedPartsPath;
             IReadOnlyList<PartRow> selectedRows = PartsListViewLogic.ResolveSelectedRows(visibleRows, selectedRealRows);
             if (selectedRows.Count == 0)
             {
@@ -692,7 +1438,6 @@ namespace DSTVER.UI.Forms
         {
             if (partsGridView.SelectedIndex <= 0) return;
             ImportSelectedFile(sender, EventArgs.Empty);
-            Close();
         }
 
         private void PartsGridView_MouseDown(object? sender, MouseEventArgs e)
@@ -861,8 +1606,50 @@ namespace DSTVER.UI.Forms
             RebuildFilterPanel();
         }
 
+        internal async Task ApplySettingsAsync(AppSettings settings)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+
+            appSettings = settings;
+            PartFolderAliasCatalog refreshedCatalog = PartFolderAliasCatalog.Parse(
+                appSettings.PartFolderAliases);
+            if (activeAlias is not null)
+            {
+                activeAlias = refreshedCatalog.Aliases.FirstOrDefault(alias =>
+                    string.Equals(alias.Name, activeAlias.Name, StringComparison.OrdinalIgnoreCase) &&
+                    PathsEqual(alias.Path, activeAlias.Path));
+            }
+
+            aliasCatalog = refreshedCatalog;
+            string effectivePath = activeAlias?.Path ?? appSettings.PartsPath;
+            bool reloadEffectivePath = !PathsEqual(loadedPartsPath, effectivePath);
+            if (reloadEffectivePath)
+            {
+                // Supersede the prior scan before responsive/theme work can pump a queued stale
+                // completion back onto this window.
+                CancelPendingPartsLoad();
+            }
+
+            RebuildAliasControls(activeAlias?.Name);
+            if (reloadEffectivePath)
+            {
+                partsPathInput.Text = effectivePath;
+                await LoadPartsAsync(
+                    effectivePath,
+                    persistAsDefault: false,
+                    clearRowsOnFailure: activeAlias is null).ConfigureAwait(false);
+            }
+
+            await InvokeOnUiThreadAsync(() => ApplyStyling()).ConfigureAwait(false);
+        }
+
         private void PartsListForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
+            if (!formLifetimeToken.IsCancellationRequested)
+            {
+                formLifetimeCancellation.Cancel();
+            }
+            CancelPendingPartsLoad();
             bannerTimer.Stop();
             filterLayoutTimer.Stop();
             Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
@@ -883,12 +1670,20 @@ namespace DSTVER.UI.Forms
         {
             if (disposing)
             {
+                if (!formLifetimeToken.IsCancellationRequested)
+                {
+                    formLifetimeCancellation.Cancel();
+                }
+                partsLoadCancellation?.Cancel();
+                partsLoadCancellation?.Dispose();
+                partsLoadCancellation = null;
                 bannerTimer.Stop();
                 filterLayoutTimer.Stop();
                 bannerTimer.Dispose();
                 filterLayoutTimer.Dispose();
                 columnsMenu.Dispose();
                 toolTip.Dispose();
+                formLifetimeCancellation.Dispose();
             }
 
             base.Dispose(disposing);
@@ -896,6 +1691,11 @@ namespace DSTVER.UI.Forms
 
         private void ShowBanner(string message, bool isError)
         {
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
             bannerLabel.Text = $"{(isError ? "!" : "✓")}  {message}";
             bannerPanel.BackColor = isError ? palette.DangerBackground : palette.SuccessBackground;
             bannerLabel.ForeColor = isError ? palette.Danger : palette.Success;
@@ -914,7 +1714,15 @@ namespace DSTVER.UI.Forms
             NativeWindowTheme.Apply(this, theme);
             FontManager.ApplyGlobalFont(this, theme.CreateFont());
             UiStyler.ApplyTheme(this, palette, theme.Compact);
+            commandBar.BackColor = palette.Chrome;
             commandStrip.BackColor = palette.Chrome;
+            aliasStrip.BackColor = palette.Chrome;
+            partsLoadingPanel.BackColor = palette.Chrome;
+            partsLoadingLabel.BackColor = Color.Transparent;
+            partsLoadingLabel.ForeColor = palette.TextMuted;
+            partsLoadingProgress.Back = palette.InputSurface;
+            partsLoadingProgress.Fill = palette.Accent;
+            partsLoadingProgress.ForeColor = palette.TextPrimary;
             foreach (Panel separator in commandStrip.Controls.OfType<Panel>()) separator.BackColor = palette.Separator;
             filterPanel.BackColor = palette.Chrome;
             filterCanvas.BackColor = palette.Chrome;
@@ -967,6 +1775,15 @@ namespace DSTVER.UI.Forms
             footerSelectionLabel.ForeColor = palette.TextMuted;
 
             foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>()) ApplyButtonTheme(button, theme);
+            foreach (AntdUI.Button button in aliasStrip.Controls.OfType<AntdUI.Button>()) ApplyButtonTheme(button, theme);
+            useAliasCheckBox.BackColor = Color.Transparent;
+            useAliasCheckBox.ForeColor = palette.TextPrimary;
+            aliasSelect.BackColor = palette.InputSurface;
+            aliasSelect.ForeColor = palette.TextPrimary;
+            aliasSelect.BorderColor = palette.Border;
+            aliasSelect.BorderHover = palette.Hover;
+            aliasSelect.BorderActive = palette.Focus;
+            aliasSelect.Radius = theme.Compact ? 4 : 6;
             foreach (AntdUI.Input input in filterControls.Values)
             {
                 input.Height = Math.Max(34, textHeight + 14);
@@ -1043,12 +1860,95 @@ namespace DSTVER.UI.Forms
                         center.Bottom);
                 }
 
+                aliasStrip.Padding = new Padding(
+                    stripHorizontalPadding,
+                    stripVerticalPadding,
+                    stripHorizontalPadding,
+                    stripVerticalPadding);
+                useAliasCheckBox.AutoSize = false;
+                int useAliasWidth = MeasureSingleLineWidth(
+                    useAliasCheckBox.Text,
+                    useAliasCheckBox.Font) + ScaleLogical(52);
+                useAliasCheckBox.MinimumSize = new Size(useAliasWidth, controlHeight);
+                useAliasCheckBox.Size = useAliasCheckBox.MinimumSize;
+                useAliasCheckBox.Margin = new Padding(commandGap, 0, 0, 0);
+                useAliasCheckBox.TabIndex = 0;
+
+                int longestAliasWidth = aliasCatalog.Aliases.Count == 0
+                    ? MeasureSingleLineWidth("Select alias", aliasSelect.Font)
+                    : aliasCatalog.Aliases.Max(alias =>
+                        MeasureSingleLineWidth(alias.Name, aliasSelect.Font));
+                int aliasSelectWidth = Math.Clamp(
+                    longestAliasWidth + (horizontalInset * 2) + ScaleLogical(24),
+                    ScaleLogical(theme.Compact ? 126 : 142),
+                    ScaleLogical(theme.Compact ? 220 : 250));
+                aliasSelect.MinimumSize = new Size(aliasSelectWidth, controlHeight);
+                aliasSelect.Size = aliasSelect.MinimumSize;
+                aliasSelect.Margin = new Padding(commandGap, 0, 0, 0);
+                aliasSelect.TabIndex = 1;
+
+                foreach (AntdUI.Button button in new[] { addAliasButton, deleteAliasButton })
+                {
+                    button.AutoEllipsis = false;
+                    button.MinimumSize = new Size(controlHeight, controlHeight);
+                    button.Size = button.MinimumSize;
+                    button.Margin = new Padding(commandGap, 0, 0, 0);
+                }
+                addAliasButton.TabIndex = 2;
+                deleteAliasButton.TabIndex = 3;
+
+                int occupiedAliasWidth = aliasStrip.Controls.Cast<Control>()
+                    .Where(control => control.Visible)
+                    .Sum(control => control.Width + control.Margin.Horizontal) +
+                    aliasStrip.Padding.Horizontal;
+                int minimumAliasWidth = Math.Min(
+                    occupiedAliasWidth,
+                    ScaleLogical(theme.Compact ? 300 : 330));
+                int maximumAliasWidth = Math.Max(
+                    minimumAliasWidth,
+                    (int)Math.Floor(Math.Max(1, ClientSize.Width) * 0.62f));
+                int aliasColumnWidth = Math.Clamp(
+                    occupiedAliasWidth,
+                    minimumAliasWidth,
+                    maximumAliasWidth);
+                commandBar.ColumnStyles[1].Width = aliasColumnWidth;
+
                 int occupiedStripWidth = commandStrip.Controls.Cast<Control>()
                     .Sum(control => control.Width + control.Margin.Horizontal) +
                     commandStrip.Padding.Horizontal;
-                bool needsHorizontalScroll = occupiedStripWidth > Math.Max(1, ClientSize.Width);
-                commandStrip.Height = controlHeight + commandStrip.Padding.Vertical +
+                int availableCommandWidth = Math.Max(1, ClientSize.Width - aliasColumnWidth);
+                bool needsHorizontalScroll = occupiedStripWidth > availableCommandWidth;
+                bool aliasesNeedHorizontalScroll = occupiedAliasWidth > aliasColumnWidth;
+                int commandHeight = controlHeight + commandStrip.Padding.Vertical +
                     (needsHorizontalScroll ? SystemInformation.HorizontalScrollBarHeight : 0);
+                int aliasHeight = controlHeight + aliasStrip.Padding.Vertical +
+                    (aliasesNeedHorizontalScroll ? SystemInformation.HorizontalScrollBarHeight : 0);
+                commandStrip.Height = commandHeight;
+                aliasStrip.Height = aliasHeight;
+                commandBar.Height = Math.Max(commandHeight, aliasHeight);
+                commandBar.PerformLayout();
+                aliasStrip.PerformLayout();
+                aliasStrip.AutoScrollPosition = aliasesNeedHorizontalScroll
+                    ? new Point(aliasStrip.HorizontalScroll.Maximum, 0)
+                    : Point.Empty;
+
+                int loadingVerticalPadding = ScaleLogical(theme.Compact ? 4 : 5);
+                int loadingHorizontalPadding = ScaleLogical(theme.Compact ? 8 : 10);
+                partsLoadingPanel.Padding = new Padding(
+                    loadingHorizontalPadding,
+                    loadingVerticalPadding,
+                    loadingHorizontalPadding,
+                    loadingVerticalPadding);
+                partsLoadingLabel.MinimumSize = new Size(
+                    Math.Min(
+                        ScaleLogical(240),
+                        MeasureSingleLineWidth(partsLoadingLabel.Text, partsLoadingLabel.Font) +
+                        ScaleLogical(12)),
+                    textHeight);
+                partsLoadingLabel.Margin = new Padding(0, 0, commandGap, 0);
+                partsLoadingPanel.Height = Math.Max(
+                    ScaleLogical(theme.Compact ? 24 : 28),
+                    textHeight + (loadingVerticalPadding * 2));
 
                 int browseIconPixels = browseHasIconOverride == true ||
                     (browseHasIconOverride is null && browsePartsPathButton.Icon is not null)
@@ -1159,11 +2059,18 @@ namespace DSTVER.UI.Forms
         {
             ThemePalette palette = theme.Palette;
             bool primary = button.Type == AntdUI.TTypeMini.Primary;
+            bool danger = button.Type == AntdUI.TTypeMini.Error;
             button.Radius = theme.Compact ? 4 : 6;
-            button.BackColor = primary ? palette.Accent : palette.Card;
-            button.BackHover = palette.Hover;
-            button.BackActive = palette.Pressed;
-            button.ForeColor = primary ? ThemeManager.GetReadableTextColor(palette.Accent) : palette.TextPrimary;
+            Color background = danger ? palette.Danger : primary ? palette.Accent : palette.Card;
+            button.BackColor = background;
+            button.DefaultBack = background;
+            button.BackHover = danger ? ControlPaint.Light(background) : palette.Hover;
+            button.BackActive = danger ? ControlPaint.Dark(background) : palette.Pressed;
+            button.ForeColor = danger || primary
+                ? ThemeManager.GetReadableTextColor(background)
+                : palette.TextPrimary;
+            button.ForeHover = danger ? Color.White : button.ForeColor;
+            button.ForeActive = danger ? Color.White : button.ForeColor;
             button.DefaultBorderColor = palette.Border;
             button.BorderWidth = 1f;
         }
@@ -1227,6 +2134,8 @@ namespace DSTVER.UI.Forms
                 }
             }
         }
+
+        private readonly record struct PartsLoadProgress(int Completed, int Total);
 
         private sealed class PartRow
         {

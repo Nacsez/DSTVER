@@ -151,7 +151,9 @@ parts are processed sequentially in the background, later selections are faster,
 take longer, and retained session results consume memory. Settings also preserve independent
 default STL and STEP export folders, workspace pane state, icon size, density, font, theme,
 viewport background, orientation widget choice and size, the optional nearest-face indicator,
-and the screenshot and filename preferences described under Export below.
+the default-off **Sort Group By Fields** preference, and the screenshot and filename preferences
+described under Export below. That preference only allows the Workspace Parts sort direction to
+reverse property-group headers; it does not enable grouping or change part selection.
 
 ## Workspace Parts, side panels, Parts List, and file safety
 
@@ -163,6 +165,34 @@ from the anchor, and Ctrl-drag adds several targets without changing the display
 right-click inside a group preserves it; a right-click outside the group predictably targets and
 displays that one part. The keyboard Menu key and Shift+F10 open the same action menu for the
 current group without changing either selection owner.
+
+Workspace Parts provides compact, theme-safe **Group By**, **Sort By**, and
+**Ascending/Descending** controls beside its heading. They remain usable with an empty workspace
+and wrap onto a second header row when font, DPI, density, or pane width cannot fit them without
+clipping. Group By permits exactly one property at a time: Order Identification, Drawing
+Identification, Phase Identification, Piece Identification, Steel Quality, Profile, or Code
+Profile. **None**, selecting the checked property again, and the white X in the conditional red
+clear control all remove grouping without changing the chosen sort. Each new grouping starts as
+collapsed `Property: Value` headers; each header expands independently, and unavailable values
+use `(Not specified)`.
+
+Sort By offers Filename, every grouping property, Quantity Of Pieces, Length, Weight By Meter,
+and Painting Surface By Meter. Quantity Of Pieces and the three measurement fields compare as
+numbers; all other values compare case-insensitively as text, with deterministic ties. The
+direction toggle reverses parts within the flat list or within each group. Group headers remain
+ascending unless the default-off Options setting **Sort Group By Fields** is enabled, when the
+same direction also applies to them. New and invalid layouts fall back to no grouping, Filename,
+descending. Group field, sort field, and direction persist in the versioned workspace layout;
+sorting, reversing, importing, or reprocessing preserves expansion for surviving groups, while
+choosing another grouping field creates newly collapsed groups.
+
+The loaded-part collection remains canonical and independent of the tree hierarchy. Property
+headers are navigation containers, not display selections or action targets, and rebuilding the
+presentation retains each part row, lifecycle glyph, displayed-part identity, action group, and
+processing state. Up/Down and Shift ranges traverse visible expanded part rows only. Collapsing
+a property group hides its rows without discarding an existing action selection. Ctrl-click,
+Shift-click, Ctrl-drag, right-click, Menu key, Shift+F10, removal, reprocessing, and batch export
+retain their established behavior whether the list is flat or grouped.
 
 **Remove Part**, **Reprocess**, **Export STL**, and **Export STEP** operate on the current action
 group from either the ribbon or Workspace Parts context menu. Removing entries remains
@@ -197,6 +227,31 @@ mouse-up; the committed range must not jump or collapse afterward. Ctrl/Shift an
 selection, double-click import, sorting, filters, column visibility/order/width persistence, and
 Best Fit remain compatible. Best Fit clears AntdUI's stale manual-width override before it
 remeasures and fails open with opt-in diagnostic evidence if that compatibility seam changes.
+
+Parts List is one ownerless, modeless top-level window per main workspace. Its standard native
+frame shows the application logo beside **Parts List**, participates in the taskbar, and retains
+normal minimize, maximize, resize, and saved-window-layout behavior. Import and double-click
+import leave it open and do not block interaction with MainForm. Invoking **Parts List** while the
+window already exists activates that instance; a minimized instance restores maximized, and an
+obscured instance comes to the front. Settings remains the higher-priority modal workflow:
+MainForm is its owner and any open Parts List is explicitly disabled until Settings closes, with
+Cancel and failed saves retaining their established no-mutation behavior. Closing MainForm closes
+its Parts List window cleanly.
+
+The right side of the Parts List command row contains, from left to right, a **Use Alias**
+checkbox, one persisted-name dropdown, **+**, and **-**, opposite the existing table commands.
+Creating an alias requires a unique nonblank name and an existing normalized folder; settings are
+updated atomically, so a failed write does not add it to the live catalog. Choosing a dropdown
+entry alone selects it without changing folders while **Use Alias** is off. Checking **Use Alias**
+refreshes the table from the selected alias and uses that effective folder for imports without
+changing the default `PartsPath`; changing the selection while enabled refreshes to the new alias.
+Unchecking it reloads the default Parts Path. **-** presents a Yes/No confirmation before removing
+the selected saved shortcut; declining changes nothing, and confirmation never deletes the folder
+or a source file. Alias controls remain theme-safe, keyboard accessible, measured from the active
+font/DPI/density, and horizontally reachable rather than clipped at narrow widths. Folder aliases
+survive restart, but the selected/active alias is a view choice rather than a replacement for the
+default path. Initial and subsequent folder enumeration exposes the Parts List loading bar while
+the table is being populated so long-running scans retain visible activity feedback.
 
 ## Background processing and retained results
 

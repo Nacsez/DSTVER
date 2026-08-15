@@ -103,6 +103,21 @@
                 <li>Each imported file is added to Workspace Parts and becomes selectable for inspection.</li>
             </ol>
 
+            <h2>Keep Parts List Open While You Work</h2>
+            <p><strong>Parts List</strong> opens in its own taskbar window, identified by the DSTVER logo beside its title. You can minimize, maximize, move, or resize it independently. Importing or double-clicking a part leaves Parts List open, so you can immediately inspect and work with the imported part in the main window.</p>
+            <p>Selecting <strong>Parts List</strong> on the main command bar again reuses the existing window instead of opening a duplicate. If it is minimized, DSTVER restores it maximized; if it is behind another window, DSTVER brings it to the front. Settings still has priority: while Settings is open, both the main workspace and the separate Parts List wait until you Save or Cancel.</p>
+
+            <h3>Use Named Folder Aliases</h3>
+            <p>An alias is a saved name for another folder of NC1 parts. It does not move, copy, rename, or edit any source file, and using it does not replace the default Parts Path in Settings.</p>
+            <ol>
+                <li>Select <strong>+</strong> at the right end of the Parts List command row.</li>
+                <li>Enter a unique alias name, choose an existing folder, and select <strong>Add alias</strong>.</li>
+                <li>Choose the saved name from the alias dropdown. With <strong>Use Alias</strong> off, this selects the alias without changing the folder.</li>
+                <li>Check <strong>Use Alias</strong> to refresh Parts List from the selected alias. Uncheck it to reload the default parts folder.</li>
+                <li>To remove the selected shortcut, select <strong>-</strong> and answer <strong>Yes</strong> in the confirmation prompt. Answering <strong>No</strong> changes nothing; deletion never removes the folder or any source files.</li>
+            </ol>
+            <p>Saved aliases remain available after restart. If a folder contains many files or takes longer to scan, the Parts List loading bar remains visible while the table is populated.</p>
+
             <div class="kb-callout">
                 <strong>If the file is already open</strong>
                 <p>If you import a file that is already loaded in the current session, DSTVER does not create a duplicate node. Instead, it selects the existing entry and reports that the file is already loaded.</p>
@@ -179,6 +194,9 @@
             <div class="kb-article">
                 <h3>Workspace Parts</h3>
                 <p>Workspace Parts is the session list. It does not modify files on disk. An ordinary click changes the one part shown by the viewer and inspector. Ctrl-click toggles individual action targets, Shift-click selects a contiguous range, and Ctrl-drag adds several rows without changing the displayed part. Once the list has focus, unmodified <span class="kbd">Up</span> and <span class="kbd">Down</span> move the single displayed part. Right-click inside an action group to keep it, or outside the group to target and display that one part.</p>
+                <p>The three small controls beside the heading change only how this list is presented. <strong>Group By</strong> can place parts under one expandable DSTV property at a time: Order Identification, Drawing Identification, Phase Identification, Piece Identification, Steel Quality, Profile, or Code Profile. New groups start collapsed and show labels such as <strong>Code Profile: B</strong>; a blank value appears as <strong>(Not specified)</strong>. Choose <strong>None</strong>, choose the checked property again, or use the white X in the red box to clear grouping.</p>
+                <p><strong>Sort By</strong> orders parts by Filename, any grouping property, Quantity Of Pieces, Length, Weight By Meter, or Painting Surface By Meter. Quantity and measurement fields sort numerically; the other fields sort alphabetically without treating upper- and lowercase as different. The up/down arrow reverses the order. DSTVER starts with no grouping and Filename descending, and remembers the group, sort field, and direction for the workspace.</p>
+                <p>Group headings remain ascending while the arrow reverses the parts inside them. To reverse the headings too, enable <strong>Sort Group By Fields</strong> in Settings &gt; Options; it is off by default. Group headings only expand and collapse their rows&mdash;they are never displayed parts or action targets. Sorting, grouping, and collapsing preserve lifecycle icons and the current action selection; <span class="kbd">Up</span>, <span class="kbd">Down</span>, and Shift-click move through visible expanded part rows.</p>
                 <p>The Workspace Parts context menu provides <strong>Remove Part</strong>, <strong>Reprocess</strong>, <strong>Export STL</strong>, and <strong>Export STEP</strong> for the action group. Open it with a right-click, the keyboard Menu key, or <span class="kbd">Shift+F10</span>. <strong>View Blockers</strong> appears only when one targeted part has a genuine display issue: no usable display geometry, or a source feature known to be absent or duplicated in the final presentation. The viewport right-click menu continues to provide its active-part and camera actions.</p>
             </div>
 

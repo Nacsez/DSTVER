@@ -53,6 +53,32 @@ At minimum, default, and maximized states supported by each surface verify:
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
+- open Parts List and confirm its native title bar shows the DSTVER logo and standard minimize,
+  maximize, resize, and taskbar behaviors. Import with the button and by double-click; the same
+  Parts List stays open and the imported part is immediately usable in MainForm. Invoke
+  **Parts List** again while its window is behind another window, then while minimized: the same
+  instance comes forward in the first case and restores maximized in the second, with no duplicate;
+- while Parts List is open, open Settings. Confirm Settings retains modal priority and both
+  MainForm and Parts List reject interaction until Save or Cancel closes it. Repeat after a failed
+  settings write, then confirm Parts List is re-enabled and no live setting was partially applied;
+- use right-aligned alias controls ordered **Use Alias**, dropdown, **+**, and **-**. Add a uniquely
+  named existing folder with **+**, select it in the dropdown, and confirm that selection alone
+  does not reload while the checkbox is off. Check **Use Alias** and confirm the table refreshes
+  and imports from that folder without changing the default Parts Path; uncheck it and confirm the
+  default folder reloads. Confirm the alias persists after restart. Cancel the prompt, try a blank
+  or duplicate name and a missing folder, and simulate a failed atomic write; none may add or
+  partially expose an alias;
+- select an alias and choose **-**. Answer **No** and confirm nothing changes; repeat with **Yes**
+  and confirm only the saved shortcut is removed, never its folder or source files. Repeat for the
+  active alias and after a failed atomic write, preserving the effective folder and live catalog
+  whenever deletion cannot commit;
+- open and refresh a large or deliberately slowed folder, then switch aliases in both directions.
+  Confirm the Parts List loading bar appears while the table is populated, disappears on completion or error,
+  and never permits a stale scan to replace the latest requested folder;
+- at 8-18 pt, Compact/Comfortable density, 100/150/200% DPI, and light/dark/High Contrast themes,
+  confirm Clear Filters remains on the command side while **Use Alias**, the dropdown, **+**, and
+  **-** remain right aligned in that order, readable, keyboard accessible, and horizontally
+  reachable without clipping the table or path controls;
 - Settings keeps its sizable native frame and normal resize grip. Exercise edge/corner resizing
   and Windows snap, then constrain the window and confirm every Appearance, Paths, Export, and
   Options control remains reachable by scrolling. Wheel over the tab background, a checkbox,
@@ -154,6 +180,28 @@ fails without usable display geometry, and one with a source feature known not t
 final displayed presentation. Include successful preview-applied/canonical processing evidence
 and an export/certification gate diagnostic on otherwise usable processed parts. Verify:
 
+- with an empty workspace, **Group By**, **Sort By**, and **Ascending/Descending** remain visible
+  and usable. At 8-18 pt, Compact/Comfortable density, 100/150/200% DPI, light/dark/High Contrast,
+  and the narrowest supported pane, their scalable icons remain clear and the controls move to a
+  second header row rather than clipping;
+- a new or invalid workspace layout shows a flat list sorted by Filename descending. Restart
+  after choosing each sort field, both directions, and each group field; the normalized choices
+  restore. Older layouts with no new keys use the same defaults;
+- **Group By** offers None, Order Identification, Drawing Identification, Phase Identification,
+  Piece Identification, Steel Quality, Profile, and Code Profile, with only one checked property.
+  Each choice creates collapsed `Property: Value` headers, including `(Not specified)` for blank
+  metadata; expand and collapse groups independently. The red clear X, None, and choosing the
+  checked property again all restore the flat list without changing its sort;
+- **Sort By** offers Filename, every grouping field, Quantity Of Pieces, Length, Weight By Meter,
+  and Painting Surface By Meter. Confirm case-insensitive alphabetic ordering for text, numeric
+  ordering for quantity and measurement fields, deterministic ties, and correct reversal by the
+  direction toggle in both flat and grouped lists;
+- group headers stay ascending by default while direction reverses parts inside them. Enable the
+  default-off Settings > Options checkbox **Sort Group By Fields**, save, and confirm direction
+  also reverses the headers immediately and after restart. Cancel and a failed settings write
+  leave both the preference and current ordering unchanged;
+- change sort/direction, import, and reprocess while groups are expanded and confirm surviving
+  groups keep their expansion. Changing the grouping property creates newly collapsed groups;
 - rows contain filenames without appended bracketed state labels; the grey outlined square,
   yellow circle, green square, and orange warning triangle remain crisp and distinguishable in
   every theme, including High Contrast. Orange appears only for the no-usable-geometry failure or
@@ -167,8 +215,12 @@ and an export/certification gate diagnostic on otherwise usable processed parts.
   the file, stable code, stage, source line/context when available, effect, and next step, and
   that Close never clips. View Blockers is absent for normal processed rows and action groups;
 - click A normally and note the viewport/inspector. Ctrl-click C and E, Shift-click a range, and
-  Ctrl-drag across several rows. The action group changes, but A remains displayed until a normal
-  unmodified click selects another single row;
+  Ctrl-drag across several rows, first flat and then across expanded property groups. The action
+  group changes, but A remains displayed until a normal unmodified part-row click selects another
+  single row. Property headers never become display selections or command targets;
+- use Up/Down and Shift-click with collapsed and expanded groups. Navigation and ranges follow
+  visible expanded part rows only. Collapse a group containing existing action targets and
+  confirm those targets remain selected and available to commands when the group is reopened;
 - right-click inside the group and confirm it remains intact. Right-click outside it and confirm
   that one row becomes both the action target and displayed part;
 - focus Workspace Parts and open the same menu with both the keyboard Menu key and Shift+F10;
