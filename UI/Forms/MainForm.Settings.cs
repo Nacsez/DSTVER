@@ -27,6 +27,7 @@ namespace DSTVER.UI.Forms
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             mainFormClosing = true;
+            CancelPendingCameraMotion("main form closing");
             ClosePartsListWindow();
             CancelActivePreviewExport("main form closing");
             importWorkspaceGeneration.Invalidate();
@@ -73,6 +74,7 @@ namespace DSTVER.UI.Forms
 
         private async void openSettingsFormButton_Click(object? sender, EventArgs e)
         {
+            CancelPendingCameraMotion("settings opened");
             int previousArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
             string previousOrientationWidgetMode = appSettings.RenderCubeMode;

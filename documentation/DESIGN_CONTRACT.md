@@ -98,6 +98,12 @@ Buttons use measured content and spacing rather than fixed offsets that happen t
 When width is constrained, a whole secondary command moves to the **More** menu in stable order;
 captions are not truncated into ambiguous fragments.
 
+The same final-caption measurement applies to modal footers and remaining AntdUI command rows.
+Normal, hover, pressed, toggled, and disabled states own explicit foreground/background pairs;
+custom accents may change those pairs, but must not make a caption blend into its surface. This
+is a shared popup contract rather than a per-dialog exception: default/neutral actions such as
+**Cancel** retain readable hover contrast in both Light and Dark themes.
+
 Only reviewed repository PNG artwork is authoritative. Light/dark variants and their recorded
 hashes/dimensions are protected by the asset regression gate. The icon setting has three
 choices:
@@ -257,7 +263,11 @@ the table is being populated so long-running scans retain visible activity feedb
 
 Detailed geometry is CPU work performed away from the UI thread. The user can orbit, resize,
 change presentation, and navigate among parts while a batch runs. The footer reports readable
-completed/total progress without obscuring the current message or lifecycle state.
+completed/total progress without obscuring the current message or lifecycle state. Percentage
+text receives at least its measured font height plus rendering safety. At constrained widths the
+lifecycle and progress stage stack into dedicated rows, including character wrapping for a long
+unbroken filename; widening restores the compact arrangement. Indeterminate work says `Working`,
+while determined work shows a complete integer percentage.
 
 Each loaded immutable source/options/pipeline identity owns its work and retained authoritative
 result. Tree selection does not own or cancel that work. Required behavior:
@@ -283,31 +293,44 @@ and
 
 ## Processed solid geometry and operation evidence
 
-The processed solid and its inspection overlays are independent evidence. For every supported,
-unambiguous through `BO` operation on a non-`B` profile:
+The processed solid and normal inspection overlay are separate render buffers but one physical
+claim. The overlay may show only stock and feature boundaries that exist in the displayed solid;
+it is not an alternate source-intent preview. For every supported, unambiguous through `BO`
+operation on a non-`B` profile:
 
 1. the final processed solid contains a through-void across the intended local material wall;
 2. that void remains present in every surface mode with **Overlays** either on or off; and
 3. the operation is recorded as preview-applied only after the physical geometry is committed.
 
-Entry/exit rings are useful inspection contours, but they are never a substitute for material
-removed from the solid and never prove that a `BO` operation was applied.
+Entry/exit rings are useful inspection contours only after their corresponding material removal
+survives into the displayed solid. A ring is never a substitute for material removed from the
+solid and never proves that a `BO` operation was applied by itself.
 
-For the recovery-enabled `I`, `U`, and `M` profile families, if the primary combined feature
+For the recovery-enabled `I`, `U`, `M`, and supported `L` profile families, if the primary combined feature
 build is rejected, the builder must attempt a printable nominal-wall recovery: rebuild coherent
 nominal stock, apply each individually resolvable supported through `BO`, and accept the result
 only when it remains one closed, consistently wound two-manifold component. Every other
 unsupported or unapplied operation stays blocked with source-linked evidence, and the usable
 recovery reports
 `VALIDATED-SOLID-PREVIEW-PARTIAL`; it must not report the whole result as
-`VALIDATED-SOLID-PREVIEW-BLOCKED`. Profile families outside that implemented recovery set retain
-their fail-closed validated fallback.
+`VALIDATED-SOLID-PREVIEW-BLOCKED`. The `L` recovery covers unambiguous through holes on the DSTV
+Front face of the vertical leg and Bottom face of the horizontal leg, within each paired material
+domain. Profile families outside that implemented recovery set retain their fail-closed validated
+fallback.
 
 Only actually committed operations may be counted as applied. An ambiguous, unsupported,
-no-effect, or topology-invalid operation remains unapplied/blocked even when a bounded
-source-intent contour is available for inspection. If no printable recovery can preserve the
-supported physical work, the result fails closed rather than promoting an overlay into solid or
-export geometry.
+no-effect, or topology-invalid operation remains unapplied/blocked. Its source definition stays
+available through the DSTV inspector, operation disclosure, source-linked diagnostics, and logs;
+the normal overlay must not draw it as a ring or path. If no printable recovery can preserve the
+supported physical work, the result fails closed rather than promoting an overlay into solid,
+overlay, or export geometry.
+
+Geometry processing preserves two deliberately different mesh roles. The pre-feature
+`ProfileBoundarySourceMesh` remains stable stock for validation and dimensional comparisons. The
+`FeatureEdgeSourceMesh` is topology-faithful to the displayed solid and is the renderer's source
+for physical feature edges. A successfully integrated I-section `AK`/`IK` opening therefore
+contributes its final-topology boundary to the overlay even though it is absent from the stock
+snapshot. Consumers must not substitute the stock snapshot when a feature-edge source exists.
 
 ## Viewport presentation
 
@@ -320,15 +343,27 @@ Surface material, contour inspection, and fabrication markings are three separat
 3. Colored Faces; and
 4. Metal Material.
 
-**Overlays** independently shows or hides inspection contours. When enabled, visible contours
-are yellow and hidden/X-ray contour evidence is blue. It does not select a translucent mode,
-change surface material, or own the markings.
+**Overlays** independently shows or hides inspection contours. In Light theme, visible contours
+use high-contrast bright pink and hidden/X-ray evidence uses muted green. In Dark theme, visible
+physical edges remain yellow and hidden/X-ray evidence uses muted blue. Color reinforces the
+distinction but does not determine it: the visible pass uses unbiased,
+strict depth testing, and near/far planes derive from the camera-projected scene AABB so changing
+zoom cannot promote rear contours into the visible layer. It does not select a translucent mode,
+change surface material, or own the markings. **Translucent Blue** retains its independent blue
+surface palette; contour-color changes must never recolor that surface mode.
+
+Every surface mode applies bounded, two-sided normal lighting. Light Grey, Colored Faces, and
+Translucent Blue share a low-cost form tone while Metal Material retains its stronger diffuse and
+view-responsive highlight. Surfaces whose normals differ from adjacent stock gain clear form
+separation; this covers typical hole walls, cut walls, countersinks, and bevels without textures,
+shadow maps, extra geometry passes, or semantic face tags. A coplanar prepared face continues to
+rely on its physical depth and boundary contours rather than an invented semantic darkness.
 
 KO/PU geometry markings and SI/Sn text markings remain visible in every one of the eight
 surface/Overlay combinations. Their face, footprint, orientation, and readable handedness do
 not move when presentation changes. Physical-feature contours must agree with coherent
-stock/feature boundaries. A bounded source-intent contour for an unapplied operation must retain
-explicit blocked accounting and must not be presented as proof of physical geometry.
+stock/feature boundaries. An unapplied operation must retain explicit blocked accounting and
+must not be presented in the normal physical overlay.
 Unsupported fallback paths must not create diagonals, bowties, duplicate perimeters, or pretend
 to be applied geometry.
 
@@ -337,6 +372,16 @@ processing state, work queue, cached result, and geometry identity. **Reset View
 command that restores the home orientation and fitted zoom; **Reprocess** preserves the current
 review angle. See
 [`architecture/ADR-0005-orthogonal-render-modes-and-overlays.md`](architecture/ADR-0005-orthogonal-render-modes-and-overlays.md).
+
+## Camera interaction
+
+Orbit and wheel-zoom input uses a short, bounded smoothing window to render intermediate camera
+states without changing the final requested movement. The accumulator drains exactly, stops when
+input settles, and provides no momentum, inertia, or post-input drift. Orbit deltas are normalized
+from device pixels to logical pixels before sensitivity is applied, so the same physical drag has
+consistent behavior across supported DPI settings. Reset, canonical face snaps, part rebinding,
+and shutdown cancel any pending motion before applying their explicit camera state. Camera-only
+input invalidates the viewport and never rebuilds geometry.
 
 ## Orientation widget
 
@@ -420,8 +465,8 @@ expectation and ship project/dependency legal notices.
 | Contract | Automated evidence | Manual evidence |
 | --- | --- | --- |
 | Processing identity/cache | processing coordinator, queue, cache, and integration tests | 12-part responsive batch scenario |
-| Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
-| Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
+| Non-plate through holes | solid-axis/topology, operation-accounting, L/I/U/M recovery, and overlay-parity regressions | I/U holes and L Front/Bottom holes remain open in all surface modes with Overlays off |
+| Render/Overlay independence | viewport presentation, final-topology feature-edge, and rendering regression tests | all eight presentation cells on marked geometry; no ring without a solid opening and no applied internal cut without its boundary |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
 | Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
 | Parts List/Workspace Parts selection | view-logic and AntdUI integration tests | folder-table drag while scrolling; Ctrl/Shift/Ctrl-drag action groups stay independent from the viewport |

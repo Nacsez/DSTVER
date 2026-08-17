@@ -48,7 +48,10 @@ At minimum, default, and maximized states supported by each surface verify:
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
   wraps or remains reachable by scrolling rather than being cut off. Trigger Clear All, a long
   export confirmation, and View Blockers; every footer button must contain its full caption at
-  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI;
+  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI. Exercise normal, hover, pressed,
+  toggled, disabled, then re-enabled states in Light and Dark; captions must retain readable
+  contrast throughout. Open every popup/modal route with a neutral or Cancel action and hover
+  each button; Light-theme Cancel text must not fade into its hover background;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
@@ -97,11 +100,12 @@ At minimum, default, and maximized states supported by each surface verify:
   **Show legend in viewport** only. The former compact-command, status-hint, and reset-layout
   controls remain absent. Turn the legend off/on and confirm only the upper-left viewport card
   changes; geometry, contour overlays, markings, orientation widget, and footer remain visible;
-- viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
-  Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
-  and geometry/text markings remain visible in every combination; every ribbon button's complete
-  icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
-  readable;
+- viewport pan, reset, geometry colors, and geometry output are unchanged. At 100/150/200% DPI,
+  short and continuous orbit/zoom gestures move smoothly, reach the exact requested final camera
+  state, and stop without inertia or drift. Render Mode changes only the surface material,
+  Overlays changes only theme-aware contour highlights, and geometry/text markings remain visible
+  in every combination; every ribbon button's complete icon/text block stays vertically centered
+  and the HUD grows or wraps to keep long selections readable;
 - Faces shows a small measured downward caret in None, Small, and Large modes; it never overlaps
   the caption or uses the former right-pointing arrow at any supported font/density/DPI;
 - Classic remains the default clickable orientation cube. Directional Arrows displays
@@ -138,7 +142,10 @@ failure. Verify:
 
 - the batch never changes the user's tree selection after the initial import selection;
 - the footer continuously reports completed/total progress without obscuring its message or
-  lifecycle state, and orbit, resize, render-mode, and part-selection input remain responsive;
+  lifecycle state, and orbit, resize, render-mode, and part-selection input remain responsive.
+  Narrow the window until lifecycle and progress stack, use a long filename without spaces, and
+  confirm the full stage plus `Working` or the integer percentage remains visible before widening
+  back to the compact arrangement;
 - each tree node independently advances through `PROCESSING` to `PROCESSED` or
   `PROCESSING ERROR`; a non-selected failure does not change the selected document;
 - selecting a queued part promptly displays its nominal preview, while selecting a completed
@@ -261,42 +268,75 @@ exercise the complete presentation matrix:
 
 | Surface mode | Overlays off | Overlays on |
 | --- | --- | --- |
-| Translucent Blue | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Light Grey | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Colored Faces | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Metal Material | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Translucent Blue | blue surface and both marking layers | blue surface, markings, theme-aware contours |
+| Light Grey | surface and both marking layers | surface, markings, theme-aware contours |
+| Colored Faces | surface and both marking layers | surface, markings, theme-aware contours |
+| Metal Material | surface and both marking layers | surface, markings, theme-aware contours |
 
-For every transition, confirm the selected part, camera, processing state, and cached result remain
-unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
-and overflow copies; checked state and live tooltips must agree.
+Confirm the contour palette separately from the surface palette:
+
+| Application theme | Visible physical contour | Hidden/X-ray contour |
+| --- | --- | --- |
+| Light | high-contrast bright pink | muted green, visually subordinate |
+| Dark | bright yellow | muted blue, visually subordinate |
+
+In both themes, Translucent Blue must remain blue; changing the hidden-contour palette must not
+recolor its triangles. On a long I, U, angle, or hollow-section fixture, establish front and rear
+contours, then zoom from fitted view to the nearest allowed view and back. Unbiased strict depth
+classification and projected-AABB clip planes must keep every rear contour in the hidden style at
+every zoom value. Repeat while orbiting and confirm no line changes to the visible style until its
+geometry actually becomes unoccluded from the camera.
+
+With Overlays both on and off, inspect a through hole, a countersink, a bevel, and an applied cut
+in every surface mode. Walls and prepared faces whose normals differ from adjacent stock must
+separate visibly through lightweight normal-based shading; Colored Faces and Translucent Blue
+must not flatten those surfaces, and changing the contour palette must not change surface
+shading. Judge a coplanar recess floor by its physical depth and boundary rather than expecting a
+semantic inner-face tint.
+
+For every presentation transition, confirm the selected part, camera, processing state, and cached
+result remain unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon
+buttons, and overflow copies; checked state and live tooltips must agree. Exercise short and
+continuous left-drag orbit plus wheel zoom at 100/150/200% DPI; motion must be continuous, settle
+promptly at the exact accumulated input, and never coast or drift after release.
 
 Process these local physical-through-hole fixtures:
 
 - `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1` (six front-face holes and twelve entry/exit
-  contour rings); and
+  contour rings);
 - `0008-SE0004__DNA__U_MCP-200__L322p25.nc1` (two front-face holes and four entry/exit
-  contour rings).
+  contour rings);
+- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1` (four front/vertical-leg holes and eight
+  entry/exit contour rings); and
+- `DSTV_Angle__DNA__L_L38-1-38-1-3-18__L304p8.nc1` (every eligible Front/vertical-leg hole
+  has one physical opening and two rings).
 
 With **Overlays** enabled, orbit each part from visible and hidden-face angles and confirm both
 rings stay bounded to the correct local material wall for every hole. Then disable **Overlays**
 and inspect all four surface modes. Every listed hole must remain visibly open through the solid;
-turning contours off must not reveal an uncut web/wall, change the mesh, restart processing, or
-move the text marking. Operation evidence must record each `BO` as preview-applied. If an
+turning contours off must not reveal an uncut web/wall/angle leg, change the mesh, restart
+processing, or move the text marking. Operation evidence must record each `BO` as preview-applied. If an
 unrelated operation is blocked, diagnostics may include
 `VALIDATED-SOLID-PREVIEW-PARTIAL`, but must not include the global
 `VALIDATED-SOLID-PREVIEW-BLOCKED` after a printable recovery succeeds. An overlay ring by itself
-does not pass this check.
+does not pass this check. Repeat the same solid-axis and two-ring contract on a generated or
+available `L` fixture with an eligible Bottom/horizontal-leg through hole; Front and Bottom angle
+recovery must remain within their paired material-wall domains.
 
-Separately orbit the remaining fallback-sanitization fixtures with **Overlays** enabled and
-disabled:
+Separately orbit the remaining fallback and internal-feature fixtures with **Overlays** enabled
+and disabled:
 
-- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1` (eight bounded source-intent `BO` rings); and
-- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1` (no `BO` rings).
+- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1` (blocked source operations produce no
+  physical `BO` rings or unapplied contour paths); and
+- `DSTV_Beam__DNA__I_UC152-4-152-4-6-35__L304p8.nc1` (the successfully integrated front-face
+  internal cut contributes its rectangular boundary from final solid topology).
 
-Confirm the nominal fallback boundary remains coherent and no unapplied `AK`/`IK`/`SC` source
-path appears as a diagonal, bowtie, or duplicated perimeter. The Frame 34 rings remain
-unapplied source intent under the current capability boundary: they must disappear when
-**Overlays** is disabled and must not be reported as physical holes or applied operations.
+Confirm the nominal fallback boundary remains coherent and no unapplied `BO` ring or
+`AK`/`IK`/`SC` source path appears as a diagonal, bowtie, duplicated perimeter, or false opening.
+For the I-section, confirm the internal opening remains in the solid with Overlays off and its
+complete bounded contour appears when Overlays is on. For every fixture, the normal overlay must
+agree with displayed-solid topology in both directions: no ring/path without a physical feature,
+and no successfully applied internal boundary missing from the overlay.
 
 Read an asymmetric SI/Sn marking from the outward material side on Front, Behind, Top, and
 Bottom where fixtures are available. The characters must read forward and upright without

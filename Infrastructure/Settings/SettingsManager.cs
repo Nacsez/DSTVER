@@ -14,6 +14,7 @@ namespace DSTVER.Infrastructure.Settings
 
         private static readonly object IniMigrationLock = new();
         private static bool iniMigrationChecked;
+        private static readonly AsyncLocal<IniDirectoryOverride?> IniDirectoryOverrideContext = new();
         private static readonly IReadOnlyDictionary<string, string> SupportedRenderModes =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -251,11 +252,71 @@ namespace DSTVER.Infrastructure.Settings
 
         public static string GetIniFilePath(string fileName)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+            string? overriddenIniFolder = IniDirectoryOverrideContext.Value?.DirectoryPath;
+
+            if (overriddenIniFolder is not null)
+            {
+                Directory.CreateDirectory(overriddenIniFolder);
+                return Path.Combine(overriddenIniFolder, fileName);
+            }
+
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string iniFolder = Path.Combine(localAppData, "DSTVER", "IniFiles");
 
             EnsureIniDirectoryReady(iniFolder);
             return Path.Combine(iniFolder, fileName);
+        }
+
+        /// <summary>
+        /// Redirects shared INI files into an isolated directory for an integration-test scope.
+        /// The override follows the current execution context so an abandoned STA test cannot
+        /// redirect unrelated tests. Callers must still dispose nested scopes in
+        /// last-in/first-out order. Production code cannot opt into this path because the hook is
+        /// internal to the assembly.
+        /// </summary>
+        internal static IDisposable UseIniDirectoryForTests(string directoryPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
+            string canonicalPath = Path.GetFullPath(directoryPath);
+            var scope = new IniDirectoryOverride(
+                canonicalPath,
+                IniDirectoryOverrideContext.Value);
+            IniDirectoryOverrideContext.Value = scope;
+            return scope;
+        }
+
+        private sealed class IniDirectoryOverride : IDisposable
+        {
+            private readonly IniDirectoryOverride? previous;
+            private bool disposed;
+
+            public IniDirectoryOverride(
+                string directoryPath,
+                IniDirectoryOverride? previousOverride)
+            {
+                DirectoryPath = directoryPath;
+                previous = previousOverride;
+            }
+
+            public string DirectoryPath { get; }
+
+            public void Dispose()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                if (!ReferenceEquals(IniDirectoryOverrideContext.Value, this))
+                {
+                    throw new InvalidOperationException(
+                        "INI directory test scopes must be disposed in last-in/first-out order.");
+                }
+
+                IniDirectoryOverrideContext.Value = previous;
+                disposed = true;
+            }
         }
 
         public static void SaveDialogSettings(string dialogName, Dictionary<string, bool> settings)

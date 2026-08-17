@@ -312,15 +312,25 @@ namespace DSTVER.UI.Forms
                      })
             {
                 button.Type = AntdUI.TTypeMini.Default;
-                button.DefaultBack = theme.Palette.Card;
+                UiStyler.ApplyAntdButtonTheme(
+                    button,
+                    theme.Palette,
+                    UiButtonEmphasis.Neutral);
+                // The compact header deliberately uses the quieter divider tone while
+                // still sharing the complete normal/hover/pressed foreground contract.
                 button.DefaultBorderColor = theme.Palette.SoftBorder;
-                button.ForeColor = theme.Palette.TextPrimary;
-                button.ForeHover = theme.Palette.TextPrimary;
-                button.ForeActive = theme.Palette.TextPrimary;
                 button.ToggleType = AntdUI.TTypeMini.Primary;
+                button.ToggleBack = theme.Palette.Selection;
+                button.ToggleFore = UiStyler.EnsureTextContrast(
+                    theme.Palette.TextPrimary,
+                    theme.Palette.Selection);
             }
 
             workspacePartsHeader.ClearGroupingButton.Type = AntdUI.TTypeMini.Error;
+            UiStyler.ApplyAntdButtonTheme(
+                workspacePartsHeader.ClearGroupingButton,
+                theme.Palette,
+                UiButtonEmphasis.Danger);
             if (workspacePartGroupMenu is not null)
             {
                 workspacePartGroupMenu.Font = Font;

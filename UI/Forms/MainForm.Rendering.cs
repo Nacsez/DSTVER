@@ -70,11 +70,11 @@ namespace DSTVER.UI.Forms
                         float key = abs(dot(n, keyDirection));
                         float fill = abs(dot(n, fillDirection));
                         float inspection = clamp(ambientStrength + 0.52 * key + 0.14 * fill, 0.0, 1.0);
+                        float surfaceTone = 0.50 + 0.50 * inspection;
 
                         if (renderMode == 1)
                         {
-                            float neutralTone = 0.72 + 0.28 * inspection;
-                            fragColor = vec4(lightGraySurfaceColor * neutralTone, 1.0);
+                            fragColor = vec4(lightGraySurfaceColor * surfaceTone, 1.0);
                         }
                         else if (renderMode == 2)
                         {
@@ -83,7 +83,7 @@ namespace DSTVER.UI.Forms
                                 orientationXColor * weights.x +
                                 orientationYColor * weights.y +
                                 orientationZColor * weights.z;
-                            fragColor = vec4(orientationColor, 1.0);
+                            fragColor = vec4(orientationColor * surfaceTone, 1.0);
                         }
                         else if (renderMode == 3)
                         {
@@ -106,7 +106,7 @@ namespace DSTVER.UI.Forms
                         else
                         {
                             vec3 blueSurface = translucentSurfaceColor *
-                                (0.62 + 0.38 * inspection);
+                                surfaceTone;
                             fragColor = vec4(blueSurface, baseAlpha);
                         }
                     }
@@ -204,15 +204,17 @@ namespace DSTVER.UI.Forms
                     }
 
                     orientationCubePress = null;
-                    ApplyCameraUpdate(cameraNavigation.Orbit(
-                        cameraState,
-                        pointerMove.OrbitDeviceDelta));
+                    QueueCameraMotion(
+                        dpiScale.DeviceDeltaToLogical(pointerMove.OrbitDeviceDelta),
+                        wheelDelta: 0d);
                     return;
                 }
 
                 NumericsVector2 delta = PointerDelta(e.Location);
                 lastPointerPosition = e.Location;
-                ApplyCameraUpdate(cameraNavigation.Orbit(cameraState, delta));
+                QueueCameraMotion(
+                    GetViewportDpiScale().DeviceDeltaToLogical(delta),
+                    wheelDelta: 0d);
             }
             else if ((e.Button & (MouseButtons.Right | MouseButtons.Middle)) != MouseButtons.None)
             {
@@ -256,7 +258,9 @@ namespace DSTVER.UI.Forms
             GL.Uniform3(
                 lightGraySurfaceUniformLocation,
                 ToOpenTk(ViewportPresentationContract.LightGraySurface));
-            GL.Uniform3(translucentSurfaceUniformLocation, ToOpenTk(viewportVisualPalette.HiddenContour));
+            GL.Uniform3(
+                translucentSurfaceUniformLocation,
+                ToOpenTk(viewportVisualPalette.TranslucentSurface));
             GL.Uniform3(orientationXUniformLocation, ToOpenTk(viewportVisualPalette.OrientationX));
             GL.Uniform3(orientationYUniformLocation, ToOpenTk(viewportVisualPalette.OrientationY));
             GL.Uniform3(orientationZUniformLocation, ToOpenTk(viewportVisualPalette.OrientationZ));
@@ -371,10 +375,14 @@ namespace DSTVER.UI.Forms
         {
             GL.Uniform1(renderModeUniformLocation, 0);
             GL.Uniform1(useForcedColorUniformLocation, 1);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0.000010f);
+            // The surface pass already uses polygon offset. Pulling contours forward
+            // again in clip space can exceed a thin wall's real depth separation when
+            // the camera is close, causing rear lines to become falsely front-visible.
+            GL.Uniform1(
+                clipDepthBiasUniformLocation,
+                ViewportPresentationContract.SemanticLayerClipDepthBias);
             GL.DepthMask(false);
-            GL.DepthFunc(DepthFunction.Lequal);
-            const float obscuredAlpha = 0.58f;
+            const float obscuredAlpha = ViewportPresentationContract.HiddenContourAlpha;
             if (obscuredAlpha > 0f)
             {
                 GL.Enable(EnableCap.Blend);
@@ -388,7 +396,9 @@ namespace DSTVER.UI.Forms
                 GL.Enable(EnableCap.DepthTest);
             }
 
-            GL.DepthFunc(DepthFunction.Lequal);
+            // Strict depth testing deliberately rejects depth-equal, quantized rear
+            // fragments; only contours genuinely in front of the offset surface pass.
+            GL.DepthFunc(DepthFunction.Less);
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.SemanticContour));
@@ -413,27 +423,35 @@ namespace DSTVER.UI.Forms
 
             const float hiddenAlpha = 0.36f;
             GL.Disable(EnableCap.DepthTest);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0.000020f);
+            GL.Uniform1(
+                clipDepthBiasUniformLocation,
+                ViewportPresentationContract.SemanticLayerClipDepthBias);
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.GeometryMarking));
             GL.Uniform1(baseAlphaUniformLocation, hiddenAlpha);
             renderer.DrawMarkingOverlays(2.0f);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0.000030f);
+            GL.Uniform1(
+                clipDepthBiasUniformLocation,
+                ViewportPresentationContract.SemanticLayerClipDepthBias);
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.TextMarking));
             renderer.DrawTextMarkingOverlays(2.1f);
 
             GL.Enable(EnableCap.DepthTest);
-            GL.DepthFunc(DepthFunction.Lequal);
+            GL.DepthFunc(DepthFunction.Less);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0.000020f);
+            GL.Uniform1(
+                clipDepthBiasUniformLocation,
+                ViewportPresentationContract.SemanticLayerClipDepthBias);
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.GeometryMarking));
             renderer.DrawMarkingOverlays(2.5f);
-            GL.Uniform1(clipDepthBiasUniformLocation, 0.000030f);
+            GL.Uniform1(
+                clipDepthBiasUniformLocation,
+                ViewportPresentationContract.SemanticLayerClipDepthBias);
             GL.Uniform3(
                 forcedColorUniformLocation,
                 ToOpenTk(viewportVisualPalette.TextMarking));
@@ -523,10 +541,10 @@ namespace DSTVER.UI.Forms
 
         private void glControl_MouseWheel(object sender, MouseEventArgs e)
         {
-            ApplyCameraUpdate(cameraNavigation.Zoom(
-                cameraState,
-                e.Delta,
-                appSettings.ReverseScrollWheel));
+            double effectiveWheelDelta = appSettings.ReverseScrollWheel
+                ? -e.Delta
+                : e.Delta;
+            QueueCameraMotion(NumericsVector2.Zero, effectiveWheelDelta);
         }
 
         private void redrawButton_Click(object? sender, EventArgs e)
@@ -691,6 +709,7 @@ namespace DSTVER.UI.Forms
 
             try
             {
+                CancelPendingCameraMotion("fit new geometry");
                 SceneBounds bounds = SceneBounds.FromPoints(mesh.Vertices);
                 cameraState = cameraController.CreateFitted(
                     bounds,
@@ -715,6 +734,7 @@ namespace DSTVER.UI.Forms
 
             try
             {
+                CancelPendingCameraMotion("rebind regenerated geometry");
                 SceneBounds bounds = SceneBounds.FromPoints(mesh.Vertices);
                 double previousDistance = cameraState.Distance;
                 cameraState = cameraController.RebindSceneBoundsPreservingView(cameraState, bounds);
@@ -738,6 +758,7 @@ namespace DSTVER.UI.Forms
             CameraNavigationUpdate update,
             bool updateHud = true)
         {
+            CancelPendingCameraMotion("immediate camera command");
             if (update.RequiresGeometryRebuild)
             {
                 throw new InvalidOperationException(
@@ -752,6 +773,112 @@ namespace DSTVER.UI.Forms
 
             glControl.Invalidate();
         }
+
+        private void QueueCameraMotion(
+            NumericsVector2 orbitLogicalPixels,
+            double wheelDelta)
+        {
+            cameraMotion.Queue(orbitLogicalPixels, wheelDelta);
+            if (!cameraMotion.HasPending)
+            {
+                StopCameraMotionTimer();
+                return;
+            }
+
+            if (cameraMotionTimer is null || cameraMotionTimer.Enabled)
+            {
+                return;
+            }
+
+            cameraMotionLastTimestamp = Stopwatch.GetTimestamp();
+            cameraMotionTimer.Start();
+            Debug.WriteLine(
+                "[DSTV-CAMERA-MOTION-START] " +
+                $"OrbitPending={cameraMotion.PendingOrbitLogicalPixels}; " +
+                $"WheelPending={cameraMotion.PendingWheelDelta:0.###}");
+        }
+
+        private void CameraMotionTimer_Tick(object? sender, EventArgs e)
+        {
+            if (mainFormClosing || IsDisposed || Disposing)
+            {
+                CancelPendingCameraMotion("window closing");
+                return;
+            }
+
+            long now = Stopwatch.GetTimestamp();
+            double elapsedSeconds = cameraMotionLastTimestamp == 0L
+                ? 0.016d
+                : (now - cameraMotionLastTimestamp) / (double)Stopwatch.Frequency;
+            cameraMotionLastTimestamp = now;
+            elapsedSeconds = Math.Clamp(elapsedSeconds, 1d / 240d, 0.050d);
+
+            CameraMotionStep step = cameraMotion.Consume(elapsedSeconds);
+            CameraState next = cameraState;
+            if (step.OrbitLogicalPixels != NumericsVector2.Zero)
+            {
+                CameraNavigationUpdate orbit = cameraNavigation.Orbit(
+                    next,
+                    step.OrbitLogicalPixels);
+                EnsureViewportOnlyCameraUpdate(orbit);
+                next = orbit.State;
+            }
+
+            if (step.WheelDelta != 0d)
+            {
+                CameraNavigationUpdate zoom = cameraNavigation.Zoom(
+                    next,
+                    step.WheelDelta,
+                    reverseDirection: false);
+                EnsureViewportOnlyCameraUpdate(zoom);
+                next = zoom.State;
+            }
+
+            if (step.HasMotion)
+            {
+                cameraState = next;
+                glControl.Invalidate();
+            }
+
+            if (!cameraMotion.HasPending)
+            {
+                StopCameraMotionTimer();
+                UpdateHud();
+                Debug.WriteLine(
+                    "[DSTV-CAMERA-MOTION-SETTLED] " +
+                    $"Distance={cameraState.Distance:0.###}; " +
+                    $"Orientation={cameraState.Orientation.Rotation}");
+            }
+        }
+
+        private static void EnsureViewportOnlyCameraUpdate(CameraNavigationUpdate update)
+        {
+            if (update.RequiresGeometryRebuild)
+            {
+                throw new InvalidOperationException(
+                    "Smoothed camera input attempted to invalidate manufacturing geometry.");
+            }
+        }
+
+        private void CancelPendingCameraMotion(string reason)
+        {
+            bool hadPending = cameraMotion.HasPending;
+            cameraMotion.Clear();
+            StopCameraMotionTimer();
+            if (hadPending)
+            {
+                Debug.WriteLine($"[DSTV-CAMERA-MOTION-CANCELLED] Reason={reason}");
+            }
+        }
+
+        private void StopCameraMotionTimer()
+        {
+            cameraMotionTimer?.Stop();
+            cameraMotionLastTimestamp = 0L;
+        }
+
+        private DpiScale GetViewportDpiScale() =>
+            DpiScale.FromDpi(glControl.DeviceDpi, glControl.DeviceDpi);
 
         private NumericsVector2 PointerDelta(Point current) =>
             new(current.X - lastPointerPosition.X, current.Y - lastPointerPosition.Y);

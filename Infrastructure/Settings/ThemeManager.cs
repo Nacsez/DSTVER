@@ -212,6 +212,15 @@ namespace DSTVER.Infrastructure.Settings
         {
             ArgumentNullException.ThrowIfNull(context);
             ThemePalette palette = context.Palette;
+            Color primaryText = GetReadableTextColor(palette.Accent);
+            Color primaryHover = CreateInteractiveBackground(
+                palette.Accent,
+                primaryText,
+                0.10d);
+            Color primaryActive = CreateInteractiveBackground(
+                palette.Accent,
+                primaryText,
+                0.18d);
 
             AntdUI.Config.Animation = false;
             AntdUI.Config.Mode = context.EffectiveMode == ThemeMode.Dark
@@ -224,17 +233,34 @@ namespace DSTVER.Infrastructure.Settings
 
             AntdUI.Style.Clear();
             SetAntdColor(AntdUI.Colour.Primary, palette.Accent);
-            SetAntdColor(AntdUI.Colour.PrimaryColor, GetReadableTextColor(palette.Accent));
-            SetAntdColor(AntdUI.Colour.PrimaryHover, palette.Hover);
-            SetAntdColor(AntdUI.Colour.PrimaryActive, palette.Pressed);
+            SetAntdColor(AntdUI.Colour.PrimaryColor, primaryText);
+            // Primary buttons retain their accent identity on hover/press. Reusing the
+            // quiet, surface-level Hover token here can put the accent's white caption
+            // on a light surface (or its black caption on a dark one), effectively
+            // making the label disappear for otherwise valid custom accents.
+            SetAntdColor(AntdUI.Colour.PrimaryHover, primaryHover);
+            SetAntdColor(AntdUI.Colour.PrimaryActive, primaryActive);
             SetAntdColor(AntdUI.Colour.PrimaryBg, palette.Selection);
             SetAntdColor(AntdUI.Colour.PrimaryBgHover, palette.Hover);
             SetAntdColor(AntdUI.Colour.PrimaryBorder, palette.Focus);
             SetAntdColor(AntdUI.Colour.PrimaryBorderHover, palette.Focus);
+            // AntdUI's outlined Default button uses this separate token family and
+            // does not fall back through Text/BgContainer while painting. Supplying
+            // it explicitly keeps unwrapped popup buttons aligned with the same
+            // light/dark contract as DSTVER-owned controls.
+            SetAntdColor(AntdUI.Colour.DefaultColor, palette.TextPrimary);
+            SetAntdColor(AntdUI.Colour.DefaultBg, palette.Card);
+            SetAntdColor(AntdUI.Colour.DefaultBorder, palette.Border);
             SetAntdColor(AntdUI.Colour.TextBase, palette.TextPrimary);
             SetAntdColor(AntdUI.Colour.Text, palette.TextPrimary);
             SetAntdColor(AntdUI.Colour.TextSecondary, palette.TextMuted);
             SetAntdColor(AntdUI.Colour.TextTertiary, palette.DisabledText);
+            SetAntdColor(
+                AntdUI.Colour.TextQuaternary,
+                UiStyler.EnsureTextContrast(
+                    palette.DisabledText,
+                    palette.Card,
+                    UiStyler.MinimumDisabledButtonTextContrast));
             SetAntdColor(AntdUI.Colour.BgBase, palette.Surface);
             SetAntdColor(AntdUI.Colour.BgLayout, palette.Surface);
             SetAntdColor(AntdUI.Colour.BgContainer, palette.Card);
@@ -244,10 +270,49 @@ namespace DSTVER.Infrastructure.Settings
             SetAntdColor(AntdUI.Colour.Split, palette.Separator);
             SetAntdColor(AntdUI.Colour.HoverBg, palette.Hover);
             SetAntdColor(AntdUI.Colour.Success, palette.Success);
+            SetAntdColor(AntdUI.Colour.SuccessColor, GetReadableTextColor(palette.Success));
+            SetAntdColor(
+                AntdUI.Colour.SuccessHover,
+                CreateInteractiveBackground(
+                    palette.Success,
+                    GetReadableTextColor(palette.Success),
+                    0.10d));
+            SetAntdColor(
+                AntdUI.Colour.SuccessActive,
+                CreateInteractiveBackground(
+                    palette.Success,
+                    GetReadableTextColor(palette.Success),
+                    0.18d));
             SetAntdColor(AntdUI.Colour.SuccessBg, palette.SuccessBackground);
             SetAntdColor(AntdUI.Colour.Warning, palette.Warning);
+            SetAntdColor(AntdUI.Colour.WarningColor, GetReadableTextColor(palette.Warning));
+            SetAntdColor(
+                AntdUI.Colour.WarningHover,
+                CreateInteractiveBackground(
+                    palette.Warning,
+                    GetReadableTextColor(palette.Warning),
+                    0.10d));
+            SetAntdColor(
+                AntdUI.Colour.WarningActive,
+                CreateInteractiveBackground(
+                    palette.Warning,
+                    GetReadableTextColor(palette.Warning),
+                    0.18d));
             SetAntdColor(AntdUI.Colour.WarningBg, palette.WarningBackground);
             SetAntdColor(AntdUI.Colour.Error, palette.Danger);
+            SetAntdColor(AntdUI.Colour.ErrorColor, GetReadableTextColor(palette.Danger));
+            SetAntdColor(
+                AntdUI.Colour.ErrorHover,
+                CreateInteractiveBackground(
+                    palette.Danger,
+                    GetReadableTextColor(palette.Danger),
+                    0.10d));
+            SetAntdColor(
+                AntdUI.Colour.ErrorActive,
+                CreateInteractiveBackground(
+                    palette.Danger,
+                    GetReadableTextColor(palette.Danger),
+                    0.18d));
             SetAntdColor(AntdUI.Colour.ErrorBg, palette.DangerBackground);
         }
 
@@ -351,6 +416,24 @@ namespace DSTVER.Infrastructure.Settings
 
         public static Color GetReadableTextColor(Color background) =>
             GetContrastRatio(Color.White, background) >= 4.5d ? Color.White : Color.Black;
+
+        /// <summary>
+        /// Produces a hover/pressed background that moves farther away from the
+        /// foreground luminance. The same caption color therefore remains readable
+        /// throughout an interaction instead of crossing from an accent onto the
+        /// opposite light/dark surface.
+        /// </summary>
+        public static Color CreateInteractiveBackground(
+            Color background,
+            Color foreground,
+            double intensity)
+        {
+            Color contrastTarget = GetRelativeLuminance(foreground) >=
+                GetRelativeLuminance(background)
+                ? Color.Black
+                : Color.White;
+            return BlendColors(background, contrastTarget, intensity);
+        }
 
         private static double GetRelativeLuminance(Color color)
         {

@@ -69,6 +69,17 @@ The detailed Workspace Parts review remains in
 - The four surface modes, independent contour Overlay, persistent marking layers, scroll-aware
   Parts List selection, reviewed PNG icon system, responsive layout, optional orientation aids,
   and offline searchable Help remain protected by regression tests.
+- Contour visibility is zoom-stable through unbiased strict depth testing and projected-AABB
+  camera clip planes. Light theme uses bright pink visible edges with muted green hidden/X-ray
+  evidence; Dark theme retains yellow visible physical edges with muted blue hidden/X-ray
+  evidence. The translucent surface owns a separate palette role and remains blue. All four
+  surface modes shade triangle normals so cut walls, hole interiors, countersinks, and bevels
+  remain readable.
+- The normal physical overlay follows displayed-solid topology in both directions. Unapplied
+  `BO`/`AK`/`IK`/`SC` source intent stays in source-linked disclosure and logs instead of appearing
+  as an uncut ring/path, while integrated I-section internal cuts derive feature edges from final
+  topology. A separate pre-feature stock mesh remains available for validation and dimensional
+  comparisons.
 - Classic remains the default clickable orientation cube. Users may opt into six-axis
   Directional Arrows, choose a persisted widget size from 1-5, and independently show the
   nearest-face HUD line.
@@ -76,6 +87,9 @@ The detailed Workspace Parts review remains in
   and Reset View. Right drags pan consistently across the render surface and HUD/overlay
   controls, and cube clicks promote smoothly to orbit once the DPI-aware movement threshold is
   crossed.
+- Left-drag orbit and wheel zoom use short bounded input smoothing. Orbit deltas normalize to
+  logical pixels across DPI, exact input is conserved, and movement stops without inertia or
+  post-input drift.
 - Workspace Parts now uses the full left-pane height; the timestamp-only Import Queue is gone.
   Checked pane utilities immediately before Help fully hide or restore Workspace Parts and the
   two-tab Header Info/DSTV inspector, including persisted visibility and last useful expanded
@@ -114,8 +128,9 @@ The detailed Workspace Parts review remains in
   enforced after Save-dialog edits, and any redirected existing target requires an explicit
   replacement confirmation.
 - Validated `I`, `U`, and `M` fallback recovery keeps individually resolvable through holes in the
-  physical solid independently of Overlay visibility. Unsupported work remains blocked and
-  source-linked.
+  physical solid independently of Overlay visibility. The same nominal-wall recovery now covers
+  unambiguous `L` Front/vertical-leg and Bottom/horizontal-leg through holes. Unsupported work
+  remains blocked and source-linked without entering the normal physical overlay.
 
 ## Latest verified installer
 
@@ -154,13 +169,20 @@ It is not a signed publication release candidate under [`../RELEASE_POLICY.md`](
   resurrect intentionally cancelled work.
 - At the supported font/density/DPI/theme matrix, confirm the measured Faces caret never overlaps,
   persistent pane arrows remain centered in None/Small/Large, and Clear All, export, and View
-  Blockers buttons never clip. Batch-export mixed eligible/blocked parts and verify per-item
+  Blockers buttons never clip. Hover every popup/default action in both themes, especially
+  Light-theme Cancel, and confirm its caption remains readable. Batch-export mixed
+  eligible/blocked parts and verify per-item
   summaries, non-colliding disclosure names, cancellation, and stale-source rejection.
 - Save real PNG, JPEG, and BMP screenshots; verify their encoders, signatures, dimensions,
   persisted defaults, token expansion, suffix enforcement, and replacement-confirmation flow.
 - Repeat the overlay-off and overlay-on I/U/M visual checks in all four surface modes on target
-  OpenGL drivers. The automated mesh/overlay tests remain authoritative for code-level geometry,
-  but no framebuffer golden-image harness exists.
+  OpenGL drivers. In Light and Dark themes, zoom long members through the complete allowed range
+  and confirm rear contours never switch to the visible style; confirm Translucent Blue remains
+  blue. Add `L` Front/Bottom through-hole checks and an I-section integrated internal-cut check:
+  no overlay ring/path may lack a displayed-solid feature, and no applied internal boundary may
+  be absent from the overlay. Exercise short and continuous orbit/zoom at 100/150/200% DPI and
+  verify smooth exact settlement without drift. The automated mesh/overlay/camera tests remain authoritative for
+  code-level behavior, but no framebuffer golden-image harness exists.
 - Install beta.7 on a separate offline target computer and repeat launch, OpenGL-driver behavior,
   file-association, upgrade/repair, and uninstall checks outside the build machine.
 - Continue independent STL/STEP consumer checks after any geometry, topology, serializer, or

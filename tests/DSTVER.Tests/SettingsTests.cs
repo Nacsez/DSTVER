@@ -7,6 +7,47 @@ namespace DSTVER.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public async Task IniDirectoryTestScope_IsNestedAndFlowsWithoutLeakingIntoItsParent()
+    {
+        string root = Path.Combine(
+            Path.GetTempPath(),
+            "dstver-ini-scope-tests",
+            Guid.NewGuid().ToString("N"));
+        string outer = Path.Combine(root, "outer");
+        string inner = Path.Combine(root, "inner");
+
+        try
+        {
+            using IDisposable outerScope = SettingsManager.UseIniDirectoryForTests(outer);
+            Assert.Equal(
+                Path.Combine(outer, "dlgs.ini"),
+                SettingsManager.GetIniFilePath("dlgs.ini"));
+
+            await Task.Run(() =>
+            {
+                Assert.Equal(
+                    Path.Combine(outer, "appConfig.ini"),
+                    SettingsManager.GetIniFilePath("appConfig.ini"));
+                using IDisposable innerScope = SettingsManager.UseIniDirectoryForTests(inner);
+                Assert.Equal(
+                    Path.Combine(inner, "dlgs.ini"),
+                    SettingsManager.GetIniFilePath("dlgs.ini"));
+            });
+
+            Assert.Equal(
+                Path.Combine(outer, "dlgs.ini"),
+                SettingsManager.GetIniFilePath("dlgs.ini"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void WorkspaceLayoutSerializer_ReadsLegacyRawWidthsAndWritesCaptureDpi()
     {
         WorkspaceLayoutState legacy = WorkspaceLayoutSerializer.DeserializeOrDefault(

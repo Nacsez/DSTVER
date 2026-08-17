@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Forms;
 
 namespace DSTVER.Tests;
@@ -263,13 +264,32 @@ public sealed class PartsListWindowLifecycleTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
+            string isolatedIniRoot = Path.Combine(
+                Path.GetTempPath(),
+                $"dstver-parts-window-ini-{Guid.NewGuid():N}");
             try
             {
+                using IDisposable iniScope = SettingsManager.UseIniDirectoryForTests(
+                    isolatedIniRoot);
                 action();
             }
             catch (Exception ex)
             {
                 failure = ex;
+            }
+            finally
+            {
+                try
+                {
+                    if (Directory.Exists(isolatedIniRoot))
+                    {
+                        Directory.Delete(isolatedIniRoot, recursive: true);
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    failure ??= cleanupException;
+                }
             }
         })
         {

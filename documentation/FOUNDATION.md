@@ -92,22 +92,26 @@ supports `NumericAnnotation` tokens, but this path is not the geometry pipeline 
 profile volume, applies supported through `BO` features with polygonal Boolean/planar-region
 construction, applies supported face-specific `AK`/`IK` contours on I sections, and rejects a
 result unless the final mesh is one closed, consistently wound two-manifold component.
-4. For `I`, `U`, and `M`, if the primary combined feature build is rejected, the release path
+4. For `I`, `U`, `M`, and supported `L` cases, if the primary combined feature build is rejected, the release path
 attempts a printable nominal-wall recovery. It rebuilds coherent nominal stock, physically
 applies every individually resolvable supported through `BO`, and accepts only a printable final
 topology. Unsupported or unapplied operations retain source-linked blocked accounting; a
 usable recovery emits `VALIDATED-SOLID-PREVIEW-PARTIAL`, not
-`VALIDATED-SOLID-PREVIEW-BLOCKED`. `L`, `T`, `RU`, and `RO` do not yet use this recovery helper
-and retain the fail-closed validated fallback.
+`VALIDATED-SOLID-PREVIEW-BLOCKED`. The `L` path supports unambiguous Front holes through the
+vertical leg and Bottom holes through the horizontal leg. `T`, `RU`, and `RO` do not yet use this
+recovery helper and retain the fail-closed validated fallback.
 5. A through-hole overlay never substitutes for a solid subtraction. Only successfully
-committed physical operations are recorded as preview-applied. When no printable recovery is
-possible, the release path falls back to coherent nominal stock plus bounded source-intent
-overlays, keeps the affected operation unapplied, and emits
-`VALIDATED-SOLID-PREVIEW-BLOCKED`.
+committed physical operations are recorded as preview-applied or emitted as normal physical
+contours. When no printable recovery is possible, the release path falls back to coherent
+nominal stock, keeps the affected operation unapplied, omits its ring/path from the viewport,
+and emits `VALIDATED-SOLID-PREVIEW-BLOCKED`. Source intent remains available in source data,
+operation disclosure, diagnostics, and logs.
 6. The historical `ProfileRender` plus adaptive sampled-cut path remains only as an explicitly
 selected compatibility/characterization mode. It is not the release UI default.
-7. Hole/contour overlays and face-mapped markings are generated independently of the processed
-solid for both `B` and supported non-`B` profiles.
+7. Normal hole/contour overlays are derived from geometry present in the processed solid. The
+stable pre-feature `ProfileBoundarySourceMesh` supports stock validation and dimensions; the
+topology-faithful `FeatureEdgeSourceMesh` drives rendered physical feature boundaries. Face-mapped
+markings remain a separate display-only layer for both `B` and supported non-`B` profiles.
 8. `SI` and plane-scoped `S0`-`S9` markings render as a dedicated single-stroke text layer.
 9. `KO`/`PU` and plane-scoped `K0`-`K9` / `P0`-`P9` markings render as a separate geometry-marking layer. Semantic contours, geometry markings, and text markings have distinct theme-aware colors and remain display-only.
 10. Additional plane definitions `E0`-`E9` are parsed and used by plane-scoped marking blocks.
