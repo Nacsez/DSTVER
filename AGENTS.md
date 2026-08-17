@@ -47,9 +47,22 @@ Do not change these behaviors incidentally:
 - The UI uses only `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and `PROCESSING ERROR` as
   user-facing processing states. Internal diagnostic and exchange identifiers may retain
   fidelity terminology, but the normal UI and Help do not label a part “approximate.”
-- Render Mode selects one of Translucent Blue, Light Grey, Colored Faces, or Metal Material. Overlays
-  independently toggles only yellow visible and blue hidden contours. Geometry and text
-  markings remain visible in every combination.
+- Render Mode selects one of Translucent Blue, Light Grey, Colored Faces, or Metal Material.
+  Overlays independently toggles only inspection contours. Light theme uses bright pink visible
+  contours with muted green hidden/X-ray evidence; Dark theme uses bright yellow visible contours
+  with muted blue hidden/X-ray evidence. Translucent Blue remains a separate blue surface
+  presentation. Geometry and text markings remain visible in every combination. Every surface
+  mode applies lightweight normal-based shading so hole walls, cuts, and bevels remain legible.
+- The normal contour overlay is physical evidence, not a second source-intent preview. Every
+  stock, hole, cut, or internal-feature contour it presents must exist in the displayed solid.
+  Unapplied or rejected `BO`/`AK`/`IK`/`SC` rows remain source-linked in diagnostics, operation
+  disclosure, and logs; they must not appear as viewport rings or paths. Preserve the separate
+  pre-feature `ProfileBoundarySourceMesh` used for dimensional/validation checks and the
+  topology-faithful `FeatureEdgeSourceMesh` used to derive displayed feature edges.
+- Visible/hidden contour classification is camera- and zoom-stable: derive clip planes from the
+  projected scene AABB and use unbiased, strict depth testing for the visible pass. Orbit deltas
+  are DPI-normalized, and orbit/zoom input may use only short bounded smoothing that drains to the
+  exact requested result without inertia or post-input drift.
 - The Classic clickable orientation cube remains the default. Directional Arrows and the
   nearest-face HUD line are independent opt-in display aids.
 - Command artwork uses the reviewed light/dark PNG assets. Icon choices are None, Small, and
@@ -60,7 +73,12 @@ Do not change these behaviors incidentally:
   mirrored arrow symbols and never fall back to visible L/R captions.
 - Every supported 8–18 pt font, Compact/Comfortable density, and 100/150/200% DPI combination
   must remain usable. Text must wrap, scroll, resize, or move into overflow; it must not be cut
-  off.
+  off. Buttons use their final captions for two-dimensional measurement and retain readable
+  foreground/background contrast in normal, hover, pressed, toggled, and disabled states. The
+  footer measures its lifecycle and progress percentage, stacks at narrow widths, and never
+  substitutes clipped text for important processing state. This lifecycle-state contract applies
+  globally to popup and modal default buttons too: neutral actions such as **Cancel** must remain
+  readable when hovered in both Light and Dark themes.
 - The folder-browser Parts List keeps its scroll-aware table gestures, sorting, filtering, Best
   Fit, and saved layout. In main-window Workspace Parts, an unmodified single selection alone
   changes the displayed part. Ctrl-click toggles individual action targets, Shift-click selects

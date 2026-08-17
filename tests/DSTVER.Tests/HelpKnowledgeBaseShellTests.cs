@@ -387,7 +387,38 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("left-pointing pane arrow beside Help", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("right-pointing pane arrow", gettingStarted, StringComparison.Ordinal);
         Assert.Contains("remain visible even when normal command icons are set to None", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("own taskbar window", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("restores it maximized", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Settings still has priority", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Use Alias", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("alias dropdown", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("does not replace the default Parts Path", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("never removes the folder or any source files", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Parts List loading bar", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("<strong>+ Alias</strong>", gettingStarted, StringComparison.Ordinal);
+        Assert.DoesNotContain("When an alias is active, select the white X", gettingStarted, StringComparison.Ordinal);
         Assert.DoesNotContain("Import Queue", gettingStarted, StringComparison.Ordinal);
+
+        string partsList = File.ReadAllText(Path.Combine(HelpDirectory, "parts-list.html"));
+        Assert.Contains("own taskbar window", partsList, StringComparison.Ordinal);
+        Assert.Contains("Settings still has priority", partsList, StringComparison.Ordinal);
+        Assert.Contains("Use Alias", partsList, StringComparison.Ordinal);
+        Assert.Contains("Alias dropdown", partsList, StringComparison.Ordinal);
+        Assert.Contains("Choosing a dropdown entry by itself only selects the alias", partsList, StringComparison.Ordinal);
+        Assert.Contains("does not replace the default Parts Path", partsList, StringComparison.Ordinal);
+        Assert.Contains("Yes</strong> or <strong>No", partsList, StringComparison.Ordinal);
+        Assert.Contains("never deletes its folder or any source files", partsList, StringComparison.Ordinal);
+        Assert.Contains("Parts List loading bar", partsList, StringComparison.Ordinal);
+        Assert.DoesNotContain("+ Alias", partsList, StringComparison.Ordinal);
+        Assert.DoesNotContain("white X in the red box", partsList, StringComparison.Ordinal);
+        Assert.Contains("keeping the Parts List open", partsList, StringComparison.Ordinal);
+        Assert.DoesNotContain("closes the Parts List window", partsList, StringComparison.Ordinal);
+
+        string helpSearch = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));
+        Assert.Contains("folder alias", helpSearch, StringComparison.Ordinal);
+        Assert.Contains("use alias checkbox dropdown", helpSearch, StringComparison.Ordinal);
+        Assert.Contains("loading progress bar", helpSearch, StringComparison.Ordinal);
+        Assert.Contains("independent taskbar", helpSearch, StringComparison.Ordinal);
 
         Assert.Contains("Directional Arrows", settings, StringComparison.Ordinal);
         Assert.Contains("Classic", settings, StringComparison.Ordinal);
@@ -437,6 +468,12 @@ public sealed class HelpKnowledgeBaseShellTests
         Assert.Contains("skipped, blocked, or failed target", exporting, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("displayed part does not change", exporting, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("arrow remains visible in None, Small, and Large", commands, StringComparison.Ordinal);
+        Assert.Contains("Group By", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Sort By", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Filename descending", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Quantity and measurement fields sort numerically", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("Sort Group By Fields", gettingStarted, StringComparison.Ordinal);
+        Assert.Contains("never displayed parts or action targets", gettingStarted, StringComparison.Ordinal);
 
         foreach (string path in Directory.EnumerateFiles(HelpDirectory, "*.html"))
         {

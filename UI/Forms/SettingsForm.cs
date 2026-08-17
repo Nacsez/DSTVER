@@ -73,6 +73,7 @@ namespace DSTVER.UI.Forms
         private readonly AntdUI.Checkbox reverseScrollCheckBox;
         private readonly AntdUI.Checkbox showLineNumbersCheckBox;
         private readonly AntdUI.Checkbox showViewportLegendCheckBox;
+        private readonly AntdUI.Checkbox sortGroupByFieldsCheckBox;
         private readonly AntdUI.Checkbox processAllPartsOnImportCheckBox;
         private readonly Label shortcutsLabel;
         private readonly Label preRenderDescriptionLabel;
@@ -411,15 +412,24 @@ namespace DSTVER.UI.Forms
             reverseScrollCheckBox = CreateCheckbox("Reverse scroll wheel for zoom");
             showLineNumbersCheckBox = CreateCheckbox("Show line numbers in DSTV inspector");
             showViewportLegendCheckBox = CreateCheckbox("Show legend in viewport");
+            sortGroupByFieldsCheckBox = CreateCheckbox("Sort Group By Fields");
             optionsLayout.Controls.Add(reverseScrollCheckBox);
             optionsLayout.Controls.Add(showLineNumbersCheckBox);
             optionsLayout.Controls.Add(showViewportLegendCheckBox);
+            optionsLayout.Controls.Add(sortGroupByFieldsCheckBox);
             const string viewportLegendToolTip =
                 "Shows or hides the upper-left viewport legend containing View, Mode, Overlay, " +
                 "Distance, Selection, and State. This does not change the model, contour overlays, " +
                 "markings, orientation widget, or footer status.";
             settingsToolTip.SetToolTip(showViewportLegendCheckBox, viewportLegendToolTip);
             showViewportLegendCheckBox.AccessibleDescription = viewportLegendToolTip;
+            const string sortGroupByFieldsToolTip =
+                "When Workspace Parts is grouped, applies the current ascending or descending " +
+                "direction to group headers as well as the parts. Leave this off to keep group " +
+                "headers in ascending order.";
+            sortGroupByFieldsCheckBox.AccessibleName = "Sort Group By Fields";
+            settingsToolTip.SetToolTip(sortGroupByFieldsCheckBox, sortGroupByFieldsToolTip);
+            sortGroupByFieldsCheckBox.AccessibleDescription = sortGroupByFieldsToolTip;
 
             shortcutsLabel = new Label
             {
@@ -654,6 +664,7 @@ namespace DSTVER.UI.Forms
             reverseScrollCheckBox.Checked = appSettings.ReverseScrollWheel;
             showLineNumbersCheckBox.Checked = appSettings.ShowLineNumbers;
             showViewportLegendCheckBox.Checked = appSettings.ShowViewportLegend;
+            sortGroupByFieldsCheckBox.Checked = appSettings.SortGroupByFields;
             processAllPartsOnImportCheckBox.Checked = appSettings.ProcessAllPartsOnImport;
         }
 
@@ -831,6 +842,7 @@ namespace DSTVER.UI.Forms
                          reverseScrollCheckBox,
                          showLineNumbersCheckBox,
                          showViewportLegendCheckBox,
+                         sortGroupByFieldsCheckBox,
                          processAllPartsOnImportCheckBox
                      })
             {
@@ -1257,6 +1269,7 @@ namespace DSTVER.UI.Forms
             candidate.ReverseScrollWheel = reverseScrollCheckBox.Checked;
             candidate.ShowLineNumbers = showLineNumbersCheckBox.Checked;
             candidate.ShowViewportLegend = showViewportLegendCheckBox.Checked;
+            candidate.SortGroupByFields = sortGroupByFieldsCheckBox.Checked;
             candidate.ProcessAllPartsOnImport = processAllPartsOnImportCheckBox.Checked;
 
             SettingsSaveResult saveResult = SettingsManager.TrySaveSettings(candidate, iniFilePath);
@@ -1484,14 +1497,11 @@ namespace DSTVER.UI.Forms
         {
             button.Radius = compact ? 4 : 6;
             button.Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default;
-            button.BackColor = primary ? palette.Accent : palette.Card;
-            button.BackHover = primary ? palette.Hover : palette.Hover;
-            button.BackActive = primary ? palette.Pressed : palette.Pressed;
-            button.ForeColor = primary ? ThemeManager.GetReadableTextColor(palette.Accent) : palette.TextPrimary;
-            button.ForeHover = palette.TextPrimary;
-            button.ForeActive = palette.TextPrimary;
+            UiStyler.ApplyAntdButtonTheme(
+                button,
+                palette,
+                primary ? UiButtonEmphasis.Primary : UiButtonEmphasis.Neutral);
             button.BorderWidth = 1f;
-            button.DefaultBorderColor = palette.Border;
         }
 
         private sealed class SettingsMouseWheelRouter : IMessageFilter

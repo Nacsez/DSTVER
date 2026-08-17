@@ -11,7 +11,7 @@ namespace DSTVER.Core.Geometry
 {
     public static class DstvGeometryBuilder
     {
-        public const string AlgorithmVersion = "validated-solid-preview-2026.08.05.1";
+        public const string AlgorithmVersion = "validated-solid-preview-2026.08.17.1";
 
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
@@ -183,6 +183,7 @@ namespace DSTVER.Core.Geometry
                 HashSet<int> previewAppliedOperationLines = [];
                 Mesh legacyMesh;
                 Mesh? profileBoundarySourceMesh;
+                Mesh? featureEdgeSourceMesh = null;
                 if (validatedSolidPreview)
                 {
                     var validatedAttemptWarnings = new List<DstvParseWarning>();
@@ -193,6 +194,7 @@ namespace DSTVER.Core.Geometry
                             options,
                             validatedAttemptWarnings,
                             out profileBoundarySourceMesh,
+                            out featureEdgeSourceMesh,
                             out previewAppliedOperationLines);
                         warnings.AddRange(validatedAttemptWarnings);
                     }
@@ -213,6 +215,10 @@ namespace DSTVER.Core.Geometry
                                 UnifiedProfileMeshBuilder.BuildNominal(
                                     part.Header,
                                     options.ArcSegments);
+                            // Feature edges come from the topology that is actually
+                            // displayed. The separate profile-boundary snapshot remains
+                            // nominal stock for validation and dimensional comparisons.
+                            featureEdgeSourceMesh = legacyMesh;
                             previewAppliedOperationLines =
                                 recovery.AppliedHoleLines.ToHashSet();
 
@@ -274,7 +280,8 @@ namespace DSTVER.Core.Geometry
                                         "Suppressed unapplied source contours from the physical " +
                                         $"overlay (AK={part.OuterBorders.Count}, " +
                                         $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
-                                        "Bounded BO entry/exit rings remain eligible for inspection; " +
+                                        "Only BO entry/exit rings whose openings survived into the " +
+                                        "validated solid remain eligible for inspection; " +
                                         "operation accounting distinguishes recovered geometry from " +
                                         "unapplied source intent."
                                 });
@@ -315,7 +322,8 @@ namespace DSTVER.Core.Geometry
                                         "Suppressed unapplied source contours from the physical " +
                                         $"overlay (AK={part.OuterBorders.Count}, " +
                                         $"IK={part.InnerBorders.Count}, SC={part.Cuts.Count}). " +
-                                        "Bounded BO entry/exit rings remain eligible for display."
+                                        "BO entry/exit rings are also suppressed unless their " +
+                                        "openings survived into the validated solid."
                                 });
                             }
 
@@ -323,6 +331,7 @@ namespace DSTVER.Core.Geometry
                                 part.Header,
                                 options.ArcSegments);
                             profileBoundarySourceMesh = CloneMesh(legacyMesh);
+                            featureEdgeSourceMesh = profileBoundarySourceMesh;
                         }
                     }
                 }
@@ -337,6 +346,7 @@ namespace DSTVER.Core.Geometry
                 profileBoundarySourceMesh ??= hasRenderableStock
                     ? CloneMesh(legacyMesh)
                     : null;
+                featureEdgeSourceMesh ??= profileBoundarySourceMesh;
                 if (!hasRenderableStock)
                 {
                     warnings.Add(new DstvParseWarning
@@ -388,8 +398,12 @@ namespace DSTVER.Core.Geometry
                             // physical boundary-source mesh. Unapplied fallback AK/IK/SC paths
                             // must not share that VBO: their offset source coordinates create
                             // false diagonals, bowties, and visible/X-ray classification errors
-                            // on open profiles. Only bounded BO rings are admitted here.
-                            includeManufacturingIntentContours: false)
+                            // on open profiles. In validated mode, bounded BO rings are admitted
+                            // only when operation accounting confirms a physical opening.
+                            includeManufacturingIntentContours: false,
+                            physicallyAppliedHoleLines: validatedSolidPreview
+                                ? previewAppliedOperationLines
+                                : null)
                         : hasRenderableStock
                             ? BuildContourOverlays(
                                 part,
@@ -420,6 +434,7 @@ namespace DSTVER.Core.Geometry
                 {
                     SolidMesh = legacyMesh,
                     ProfileBoundarySourceMesh = profileBoundarySourceMesh,
+                    FeatureEdgeSourceMesh = featureEdgeSourceMesh,
                     Fidelity = hasRenderableStock
                         ? GeometryFidelity.ApproximatePreview
                         : GeometryFidelity.Unsupported,
@@ -509,6 +524,7 @@ namespace DSTVER.Core.Geometry
                 {
                     SolidMesh = mesh,
                     ProfileBoundarySourceMesh = bProfileBoundarySourceMesh,
+                    FeatureEdgeSourceMesh = bProfileBoundarySourceMesh,
                     Fidelity = GeometryFidelity.ApproximatePreview,
                     BuildWarnings = warnings,
                     ContourOverlays = contourOverlays,
@@ -524,6 +540,7 @@ namespace DSTVER.Core.Geometry
                 {
                     SolidMesh = result.SolidMesh,
                     ProfileBoundarySourceMesh = result.ProfileBoundarySourceMesh,
+                    FeatureEdgeSourceMesh = result.FeatureEdgeSourceMesh,
                     Fidelity = result.Fidelity,
                     Diagnostics = previewDiagnostics,
                     OperationAccounting = previewAccounting,
@@ -571,6 +588,7 @@ namespace DSTVER.Core.Geometry
             {
                 SolidMesh = mesh,
                 ProfileBoundarySourceMesh = bProfileBoundarySourceMesh,
+                FeatureEdgeSourceMesh = bProfileBoundarySourceMesh,
                 Fidelity = GeometryFidelity.ApproximatePreview,
                 Diagnostics = fallbackDiagnostics,
                 OperationAccounting = fallbackAccounting,
@@ -598,7 +616,8 @@ namespace DSTVER.Core.Geometry
             HoleCoordinateMode coordinateMode,
             GeometryBuildOptions options,
             List<DstvParseWarning> warnings,
-            bool includeManufacturingIntentContours)
+            bool includeManufacturingIntentContours,
+            IReadOnlySet<int>? physicallyAppliedHoleLines = null)
         {
             options.CancellationToken.ThrowIfCancellationRequested();
 
@@ -612,9 +631,17 @@ namespace DSTVER.Core.Geometry
             List<TriangleFace> triangles = ExtractTriangleSoup(nominalStock);
             int ringSegments = Math.Clamp(options.ArcSegments * 2, 24, 96);
             int boPolylineCount = 0;
+            int suppressedUnappliedHoleCount = 0;
             foreach (DstvHoleOperation hole in part.Holes)
             {
                 options.CancellationToken.ThrowIfCancellationRequested();
+                if (physicallyAppliedHoleLines is not null &&
+                    !physicallyAppliedHoleLines.Contains(hole.LineNumber))
+                {
+                    suppressedUnappliedHoleCount++;
+                    continue;
+                }
+
                 if (!TryCreateHoleCutDescriptor(
                         hole,
                         header,
@@ -648,6 +675,19 @@ namespace DSTVER.Core.Geometry
                 }
 
                 boPolylineCount += overlays.Count - countBeforeHole;
+            }
+
+            if (suppressedUnappliedHoleCount > 0)
+            {
+                warnings.Add(new DstvParseWarning
+                {
+                    LineNumber = 0,
+                    Code = "UNAPPLIED-BO-OVERLAY-SUPPRESSED",
+                    Message =
+                        $"Suppressed {suppressedUnappliedHoleCount} BO source " +
+                        "contour(s) because the corresponding opening was not " +
+                        "recorded as applied in the displayed validated solid."
+                });
             }
 
             if (includeManufacturingIntentContours)
@@ -1200,7 +1240,7 @@ namespace DSTVER.Core.Geometry
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Geometry,
                     $"Operation {operation.SourceFeatureId} was not applied to the solid display mesh; its source definition remains available in the source data and operation disclosure.",
-                    "A beta model export omits this unapplied operation. Any viewport overlay evidence, when a coherent face mapping is available, is diagnostic only and is not part of the exported solid.",
+                    "The beta model export and physical viewport overlay omit this unapplied operation; its source definition remains available in the operation disclosure.",
                     "Review the operation disclosure and compare the display model with the source NC1 program.",
                     operation.SourceSpans[0],
                     operation.SourceFeatureId,
@@ -5378,6 +5418,7 @@ namespace DSTVER.Core.Geometry
             GeometryBuildOptions options,
             List<DstvParseWarning> warnings,
             out Mesh profileBoundarySourceMesh,
+            out Mesh featureEdgeSourceMesh,
             out HashSet<int> previewAppliedOperationLines)
         {
             options.CancellationToken.ThrowIfCancellationRequested();
@@ -5434,6 +5475,9 @@ namespace DSTVER.Core.Geometry
                 previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
                     part,
                     includeOuterContours: true);
+                // The overlay edge source is the validated, feature-integrated
+                // topology—not the nominal I section captured before its openings.
+                featureEdgeSourceMesh = mesh;
                 return mesh;
             }
 
@@ -5456,6 +5500,7 @@ namespace DSTVER.Core.Geometry
                 appliedInnerContours++;
             }
 
+            // Preserve the historical pre-BO stock contract for validation probes.
             profileBoundarySourceMesh = CloneMesh(mesh);
 
             int appliedHoles = 0;
@@ -5513,6 +5558,9 @@ namespace DSTVER.Core.Geometry
             previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
                 part,
                 includeOuterContours: isIProfile);
+            // Preserve only the edges of the solid that passed the final topology
+            // gate. This keeps IK and BO boundaries aligned with the displayed mesh.
+            featureEdgeSourceMesh = mesh;
             return mesh;
         }
 

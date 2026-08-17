@@ -20,19 +20,19 @@
             href: "viewer-and-inspector.html",
             title: "Viewer and Inspector",
             summary: "Move around the model and understand the separate surface, contour-overlay, marking, HUD, orientation, and inspector controls.",
-            keywords: "camera mouse right click context menu remove workspace faces jump snap top bottom left right front back reset view orbit rotate model turn part pan zoom overlay contour x-ray wireframe hud nearest face unclipped render mode source header dstv inspector right panel toggle orientation widget size 1 2 3 4 5 directional arrows x y z six axis face indicator classic cube hole missing text backwards"
+            keywords: "camera mouse right click context menu remove workspace faces jump jumpy snap top bottom left right front back reset view orbit rotate model turn part pan zoom smooth smoothing drift inertia dpi overlay contour x-ray hidden line rear line visible line pink magenta green blue yellow muted shading hole wall cut bevel countersink depth clip wireframe hud nearest face unclipped render mode source header dstv inspector right panel toggle orientation widget size 1 2 3 4 5 directional arrows x y z six axis face indicator classic cube hole missing false ring uncut internal opening text backwards status footer progress working percent cropped button caption hover pressed disabled"
         },
         {
             href: "parts-list.html",
             title: "Parts List",
-            summary: "Scan the configured parts folder, filter and sort columns, reset columns with Best Fit, drag-select row ranges, and import selected parts.",
-            keywords: "parts library folder filter columns sort best fit selection click drag multiple rows import"
+            summary: "Use the independent Parts List window to scan default or aliased folders, filter and sort columns, and import selected parts while continuing to work in the main window.",
+            keywords: "parts library folder alias shortcut use alias checkbox dropdown plus add minus remove delete confirmation yes no default path refresh loading progress bar large folder filter columns sort best fit selection click drag multiple rows import independent taskbar minimize maximize bring front settings priority"
         },
         {
             href: "dstv-content-support.html",
             title: "DSTV Content Support",
             summary: "Supported DSTV sections, diagnostics, processing outcomes, capability levels, and operation disclosure.",
-            keywords: "dstv nc1 header contour hole marking capability diagnostic support processing error"
+            keywords: "dstv nc1 header contour hole marking capability diagnostic support processing error bo ak ik sc physical overlay source intent unapplied rejected disclosure missing false ring uncut"
         },
         {
             href: "settings-and-workspace.html",

@@ -13,7 +13,7 @@ public sealed record CameraControllerOptions(
     double MinimumDistanceRadiusFactor = 0.002d,
     double MaximumFitDistanceFactor = 100d,
     double MaximumRadiusDistanceFactor = 100d,
-    double ClipMarginRadiusFactor = 1.5d,
+    double ClipMarginRadiusFactor = 1.05d,
     double MinimumFarNearRatio = 1.01d,
     double AbsoluteMinimumNearPlane = 1e-4d);
 
@@ -281,8 +281,10 @@ public sealed class CameraController
     }
 
     /// <summary>
-    /// Computes clip planes from the actual scene-center depth. This remains
-    /// correct after panning followed by an orientation change.
+    /// Computes clip planes from the camera-forward projection of the actual
+    /// axis-aligned scene bounds. This remains correct after panning followed
+    /// by an orientation change without sacrificing depth-buffer precision for
+    /// long, narrow parts.
     /// </summary>
     public (double Near, double Far) ComputeClipPlanes(
         SceneBounds bounds,
@@ -310,10 +312,37 @@ public sealed class CameraController
         double minimumNear = Math.Max(
             options.AbsoluteMinimumNearPlane,
             Math.Max(options.GeometryTolerance * 0.1d, bounds.Radius * 1e-6d));
-        double clipRadius = options.ClipMarginRadiusFactor * bounds.Radius;
-        double sceneCenterDepth = distance + Vector3.Dot(bounds.Center - target, orientation.Forward);
-        double near = Math.Max(minimumNear, sceneCenterDepth - clipRadius);
-        double far = Math.Max(sceneCenterDepth + clipRadius, near * options.MinimumFarNearRatio);
+        Vector3 forward = orientation.Forward;
+        double sceneCenterDepth = distance +
+            (((double)bounds.Center.X - target.X) * forward.X) +
+            (((double)bounds.Center.Y - target.Y) * forward.Y) +
+            (((double)bounds.Center.Z - target.Z) * forward.Z);
+        double projectedHalfDepth =
+            (Math.Abs((double)forward.X) * bounds.HalfExtents.X) +
+            (Math.Abs((double)forward.Y) * bounds.HalfExtents.Y) +
+            (Math.Abs((double)forward.Z) * bounds.HalfExtents.Z);
+        double clipPadding = Math.Max(
+            10d * options.GeometryTolerance,
+            bounds.Radius * 1e-6d);
+        double clipHalfDepth =
+            (options.ClipMarginRadiusFactor * projectedHalfDepth) + clipPadding;
+
+        if (!double.IsFinite(sceneCenterDepth) ||
+            !double.IsFinite(projectedHalfDepth) ||
+            !double.IsFinite(clipHalfDepth))
+        {
+            throw new InvalidOperationException(
+                "Camera clip-plane inputs exceeded the finite projection range.");
+        }
+
+        double near = Math.Max(minimumNear, sceneCenterDepth - clipHalfDepth);
+        double far = Math.Max(sceneCenterDepth + clipHalfDepth, near * options.MinimumFarNearRatio);
+        if (!double.IsFinite(near) || !double.IsFinite(far))
+        {
+            throw new InvalidOperationException(
+                "Camera clip planes exceeded the finite projection range.");
+        }
+
         return (near, far);
     }
 

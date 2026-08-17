@@ -56,6 +56,10 @@
 
             <p class="kb-summary">The Parts List is a folder browser, not a second workspace. It reads file names and header values so you can find parts before importing them. Opening, filtering, or selecting a row does not modify its source file.</p>
 
+            <h2>Work Beside the Main Window</h2>
+            <p>The Parts List opens as its own taskbar window, with the DSTVER logo in its title bar and standard minimize and maximize controls. It stays open when you import, so you can immediately view and interact with the imported part in the main window. Choosing <strong>Parts List</strong> again brings the existing window to the front; if it is minimized, DSTVER restores it maximized.</p>
+            <p>Settings still has priority. While Settings is open, the Parts List and any prompt it owns are temporarily unavailable until you close Settings.</p>
+
             <h2>Choose the Folder to Scan</h2>
             <p>The Parts List reads every <span class="kbd">.nc1</span> file in the folder shown in the <strong>Parts folder</strong> bar. Enter a folder or select it with the folder button, then choose <strong>Refresh</strong>. DSTVER saves that location as the Parts Path. Each table row contains the file name, creation date, and commonly used header values such as order, drawing, piece, profile, dimensions, and weight.</p>
 
@@ -95,9 +99,31 @@
                             <th class="kb-row-heading" scope="row">Clear Filters</th>
                             <td>Restores all visible filters to their default placeholder values and shows every row again.</td>
                         </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">Use Alias</th>
+                            <td>When checked, loads from the alias selected in the adjacent dropdown. Uncheck it to reload the default Parts Path.</td>
+                        </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">Alias dropdown</th>
+                            <td>Selects a saved alias name. Choosing a name alone does not change folders while Use Alias is unchecked.</td>
+                        </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">+</th>
+                            <td>Creates a named shortcut to another existing parts folder.</td>
+                        </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">-</th>
+                            <td>Asks for Yes or No confirmation before deleting the selected alias shortcut. It never deletes the folder or source files.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
+
+            <h2>Use Folder Aliases</h2>
+            <p>The alias controls are right aligned in this left-to-right order: <strong>Use Alias</strong>, the alias dropdown, <strong>+</strong>, and <strong>-</strong>. Choose <strong>+</strong>, enter a unique name, and browse to an existing parts folder. The saved name then appears in the dropdown and remains available after restart.</p>
+            <p>Choosing a dropdown entry by itself only selects the alias. Check <strong>Use Alias</strong> to activate it, refresh the table from its folder, and use that folder for imports. It does not replace the default Parts Path. While the checkbox is on, choosing a different alias refreshes to that folder. Uncheck <strong>Use Alias</strong> to reload the default Parts Path.</p>
+            <p>Choose <strong>-</strong> to delete the selected alias. DSTVER asks for <strong>Yes</strong> or <strong>No</strong> confirmation first. <strong>No</strong> leaves the alias unchanged; <strong>Yes</strong> removes only the saved shortcut and never deletes its folder or any source files.</p>
+            <p>Opening or refreshing a folder shows the Parts List loading bar while files are being scanned and the table is populated, so slower or larger folders provide visible progress feedback.</p>
 
             <h2>Find the Rows You Need</h2>
             <div class="kb-article-list">
@@ -120,8 +146,8 @@
             <h2>Select and Import Rows</h2>
             <ul>
                 <li>Press and drag with the left mouse button across rows to select one continuous range. If the pointer reaches the top or bottom edge, the table scrolls and the range follows the visible rows.</li>
-                <li>Double-clicking a row selects it, imports it, and closes the Parts List window.</li>
-                <li>Using <strong>Import Selected</strong> keeps the form open so you can continue importing additional rows.</li>
+                <li>Double-clicking a row selects and imports it while keeping the Parts List open.</li>
+                <li>Using <strong>Import Selected</strong> also keeps the window open so you can continue importing additional rows.</li>
                 <li>If a selected file is already loaded in the main window, DSTVER focuses the existing session entry instead of creating a duplicate.</li>
             </ul>
 
@@ -147,7 +173,7 @@
             </div>
 
             <h2>Persistence and Window State</h2>
-            <p>The Parts List remembers its size, position, sort order, filters, and column layout. When reopening on a system with different monitors, DSTVER restores the window only if the saved bounds are still visible on an attached screen.</p>
+            <p>The Parts List remembers its size, position, sort order, filters, column layout, and saved folder aliases. When reopening on a system with different monitors, DSTVER restores the window only if the saved bounds are still visible on an attached screen.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

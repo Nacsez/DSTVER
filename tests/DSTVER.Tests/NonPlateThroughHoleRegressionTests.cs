@@ -121,9 +121,33 @@ public sealed class NonPlateThroughHoleRegressionTests
                 $"Unsupported BO line {uncutLine} must not be guessed into the recovered solid.");
         }
 
-        // All source rows retain bounded inspection rings, while operation accounting
-        // distinguishes the one physically recovered through-hole from unapplied intent.
-        Assert.Equal(part.Holes.Count * 2, result.ContourOverlays.Count);
+        // Physical overlays must stay in lockstep with operation accounting. The one
+        // recovered BO contributes entry/exit rings; blocked BO rows contribute none.
+        int appliedBoCount = result.OperationAccounting.Count(operation =>
+            string.Equals(operation.SemanticKind, "BO", StringComparison.OrdinalIgnoreCase) &&
+            operation.Status == OperationAccountingStatus.PreviewApplied);
+        Assert.Equal(1, appliedBoCount);
+        Assert.Equal(appliedBoCount * 2, result.ContourOverlays.Count);
+        Assert.Contains(
+            result.BuildWarnings,
+            warning =>
+                warning.Code == "UNAPPLIED-BO-OVERLAY-SUPPRESSED" &&
+                warning.Message.Contains("3 BO", StringComparison.Ordinal));
+
+        double[] stockCrossings = FindIntersections(
+            stock,
+            throughProbe.AxisRayOrigin,
+            throughProbe.InwardDirection,
+            throughProbe.AxisRayLength);
+        Assert.True(stockCrossings.Length >= 2);
+        AssertOverlayRingsPreserved(
+            result.ContourOverlays,
+            throughProbe,
+            throughProbe.AxisRayOrigin.X +
+                throughProbe.InwardDirection.X * (float)stockCrossings[0],
+            throughProbe.AxisRayOrigin.X +
+                throughProbe.InwardDirection.X * (float)stockCrossings[1],
+            throughAccounting.SourceSpans[0].StartLine);
     }
 
     [Fact]
@@ -233,6 +257,88 @@ public sealed class NonPlateThroughHoleRegressionTests
         Assert.NotEmpty(part.Holes);
         Assert.All(part.Holes, hole => Assert.Equal(DstvFace.Front, hole.Face));
         AssertPhysicalSideFaceThroughHoles(part);
+    }
+
+    [Theory]
+    [Trait("FixtureSource", "Local")]
+    [InlineData("Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1")]
+    [InlineData("DSTV_Angle__DNA__L_L38-1-38-1-3-18__L304p8.nc1")]
+    public void AngleFixtures_FrontFaceBoRingsCorrespondToPhysicalThroughHoles(
+        string fixtureName)
+    {
+        DstvPartModel part = DstvPartParser.Parse(TestPaths.Sample(fixtureName));
+
+        Assert.Equal("L", part.Header.StCodeProfile);
+        Assert.NotEmpty(part.Holes);
+        Assert.All(part.Holes, hole => Assert.Equal(DstvFace.Front, hole.Face));
+        AssertPhysicalSideFaceThroughHoles(part);
+    }
+
+    [Fact]
+    public void GeneratedAngleBottomFaceRecovery_AppliesPhysicalOpeningAwayFromHeel()
+    {
+        DstvPartModel part = CreateGeneratedAngleBottomRecoveryPart();
+        DstvHoleOperation hole = Assert.Single(part.Holes);
+        GeometryBuildResult result = BuildValidatedSolid(part);
+        Mesh stock = Assert.IsType<Mesh>(result.ProfileBoundarySourceMesh);
+
+        Assert.Contains(
+            result.BuildWarnings,
+            warning => warning.Code == "VALIDATED-SOLID-PREVIEW-PARTIAL");
+        Assert.Contains(
+            result.BuildWarnings,
+            warning =>
+                warning.Code == "VALIDATED-SOLID-RECOVERY-DETAIL" &&
+                warning.Message.Contains("angle horizontal leg", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            result.BuildWarnings,
+            warning => warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED");
+        AssertAllBoOperationsApplied(part, result);
+        Assert.Equal(2, result.ContourOverlays.Count);
+
+        TubeWallProbe probe = CreateTubeWallProbe(part.Header, stock, hole);
+        double[] stockAxisCrossings = FindIntersections(
+            stock,
+            probe.AxisRayOrigin,
+            probe.InwardDirection,
+            probe.AxisRayLength);
+        Assert.Equal(2, stockAxisCrossings.Length);
+        double entryDistance = stockAxisCrossings[0];
+        double exitDistance = stockAxisCrossings[1];
+
+        Assert.Empty(FindIntersections(
+            result.SolidMesh,
+            probe.AxisRayOrigin,
+            probe.InwardDirection,
+            exitDistance + 0.25d));
+        Assert.True(
+            FindIntersections(
+                result.SolidMesh,
+                probe.AxisRayOrigin + Vector3.UnitX * (probe.Radius + 2f),
+                probe.InwardDirection,
+                exitDistance + 0.25d).Length >= 2,
+            "Bottom-face recovery removed nearby horizontal-leg material.");
+
+        Vector3 holeCenterInWall = probe.AxisRayOrigin +
+            probe.InwardDirection *
+            (float)((entryDistance + exitDistance) * 0.5d);
+        double holeWallDistance = Assert.Single(FindIntersections(
+            result.SolidMesh,
+            holeCenterInWall,
+            Vector3.UnitX,
+            probe.Radius + 1d));
+        Assert.InRange(
+            holeWallDistance,
+            probe.Radius - 0.35d,
+            probe.Radius + 0.35d);
+        AssertTubeOverlayRingsPreserved(
+            result.ContourOverlays,
+            probe,
+            probe.AxisRayOrigin.Y +
+                probe.InwardDirection.Y * (float)entryDistance,
+            probe.AxisRayOrigin.Y +
+                probe.InwardDirection.Y * (float)exitDistance,
+            hole.LineNumber);
     }
 
     private static void AssertPhysicalSideFaceThroughHoles(DstvPartModel part)
@@ -559,6 +665,64 @@ public sealed class NonPlateThroughHoleRegressionTests
                 Diameter = diameter,
                 Depth = 0d
             };
+    }
+
+    private static DstvPartModel CreateGeneratedAngleBottomRecoveryPart()
+    {
+        var hole = new DstvHoleOperation
+        {
+            LineNumber = 31,
+            Face = DstvFace.Bottom,
+            X = 250d,
+            // A source transverse coordinate of 15 mm maps to X=-15 mm on a
+            // 60 mm leg, well clear of the heel at X=+22..+30 mm.
+            Y = 15d,
+            Diameter = 12d,
+            Depth = 0d
+        };
+        var unsupportedInnerContour = new DstvContourBlock
+        {
+            Code = "IK",
+            StartLine = 40,
+            Points =
+            [
+                new DstvContourPoint { LineNumber = 41, Face = DstvFace.Front, X = 100d, Y = 20d },
+                new DstvContourPoint { LineNumber = 42, Face = DstvFace.Front, X = 120d, Y = 20d },
+                new DstvContourPoint { LineNumber = 43, Face = DstvFace.Front, X = 120d, Y = 40d },
+                new DstvContourPoint { LineNumber = 44, Face = DstvFace.Front, X = 100d, Y = 40d },
+                new DstvContourPoint { LineNumber = 45, Face = DstvFace.Front, X = 100d, Y = 20d }
+            ]
+        };
+
+        return new DstvPartModel
+        {
+            Header = new Headerizer
+            {
+                StCodeProfile = "L",
+                NbLength = 500f,
+                NbProfileHeight = 80f,
+                NbFlangeWidth = 60f,
+                NbWebThickness = 8f,
+                NbFlangeThickness = 8f
+            },
+            Holes = [hole],
+            InnerBorders = [unsupportedInnerContour],
+            OperationAccounting =
+            [
+                new OperationAccountingRecord(
+                    "BO-L31",
+                    [SourceSpan.AtLine(31)],
+                    "BO",
+                    geometryResultIds: null,
+                    OperationAccountingStatus.Unaccounted),
+                new OperationAccountingRecord(
+                    "IK-L40",
+                    [SourceSpan.AtLine(40)],
+                    "IK",
+                    geometryResultIds: null,
+                    OperationAccountingStatus.Unaccounted)
+            ]
+        };
     }
 
     private static DstvPartModel CreateMixedISectionPart()

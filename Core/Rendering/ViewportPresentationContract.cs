@@ -29,6 +29,18 @@ public readonly record struct ViewportRenderPlan(
 
 public static class ViewportPresentationContract
 {
+    /// <summary>
+    /// Hidden contours are drawn first as a subordinate through-model reference.
+    /// The opaque strict-depth pass then replaces only genuinely visible fragments.
+    /// </summary>
+    public const float HiddenContourAlpha = 0.68f;
+
+    /// <summary>
+    /// Semantic lines must not be pulled toward the camera in clip space. Surface
+    /// polygon offset provides coplanar separation without promoting rear lines.
+    /// </summary>
+    public const float SemanticLayerClipDepthBias = 0f;
+
     private static readonly Vector3 LightGraySurfaceValue = new(0.78f, 0.80f, 0.86f);
 
     private static readonly IReadOnlyList<ViewportRenderMode> SupportedModeValues =

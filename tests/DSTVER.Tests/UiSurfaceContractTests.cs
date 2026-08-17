@@ -243,6 +243,13 @@ public sealed class UiSurfaceContractTests
         Assert.Contains("CanContinueImport(workspaceGeneration)", source, StringComparison.Ordinal);
         Assert.Contains("Another import entry point may have completed the same path", source, StringComparison.Ordinal);
         Assert.Contains("importWorkspaceGeneration.Invalidate();", source, StringComparison.Ordinal);
+        Assert.Equal(
+            3,
+            source.Split("refreshWorkspacePartView: false", StringSplitOptions.None).Length - 1);
+        Assert.Contains(
+            "[DSTV-WORKSPACE-PARTS-BATCH-VIEW]",
+            source,
+            StringComparison.Ordinal);
     }
 
     [Fact]

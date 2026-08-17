@@ -48,11 +48,40 @@ At minimum, default, and maximized states supported by each surface verify:
   status/progress surfaces use the same effective theme and do not clip or overlap; long text
   wraps or remains reachable by scrolling rather than being cut off. Trigger Clear All, a long
   export confirmation, and View Blockers; every footer button must contain its full caption at
-  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI;
+  8 pt/18 pt, Compact/Comfortable, and 100/150/200% DPI. Exercise normal, hover, pressed,
+  toggled, disabled, then re-enabled states in Light and Dark; captions must retain readable
+  contrast throughout. Open every popup/modal route with a neutral or Cancel action and hover
+  each button; Light-theme Cancel text must not fade into its hover background;
 - Parts List multi-selection, double-click import, sorting, filters, column visibility,
   resize/reorder, and persisted layout behave as before. During a left-button range drag,
   scroll down and back up with the wheel or touchpad while holding the pointer still; the
   highlighted endpoint must stay under the pointer and mouse-up must preserve the full range;
+- open Parts List and confirm its native title bar shows the DSTVER logo and standard minimize,
+  maximize, resize, and taskbar behaviors. Import with the button and by double-click; the same
+  Parts List stays open and the imported part is immediately usable in MainForm. Invoke
+  **Parts List** again while its window is behind another window, then while minimized: the same
+  instance comes forward in the first case and restores maximized in the second, with no duplicate;
+- while Parts List is open, open Settings. Confirm Settings retains modal priority and both
+  MainForm and Parts List reject interaction until Save or Cancel closes it. Repeat after a failed
+  settings write, then confirm Parts List is re-enabled and no live setting was partially applied;
+- use right-aligned alias controls ordered **Use Alias**, dropdown, **+**, and **-**. Add a uniquely
+  named existing folder with **+**, select it in the dropdown, and confirm that selection alone
+  does not reload while the checkbox is off. Check **Use Alias** and confirm the table refreshes
+  and imports from that folder without changing the default Parts Path; uncheck it and confirm the
+  default folder reloads. Confirm the alias persists after restart. Cancel the prompt, try a blank
+  or duplicate name and a missing folder, and simulate a failed atomic write; none may add or
+  partially expose an alias;
+- select an alias and choose **-**. Answer **No** and confirm nothing changes; repeat with **Yes**
+  and confirm only the saved shortcut is removed, never its folder or source files. Repeat for the
+  active alias and after a failed atomic write, preserving the effective folder and live catalog
+  whenever deletion cannot commit;
+- open and refresh a large or deliberately slowed folder, then switch aliases in both directions.
+  Confirm the Parts List loading bar appears while the table is populated, disappears on completion or error,
+  and never permits a stale scan to replace the latest requested folder;
+- at 8-18 pt, Compact/Comfortable density, 100/150/200% DPI, and light/dark/High Contrast themes,
+  confirm Clear Filters remains on the command side while **Use Alias**, the dropdown, **+**, and
+  **-** remain right aligned in that order, readable, keyboard accessible, and horizontally
+  reachable without clipping the table or path controls;
 - Settings keeps its sizable native frame and normal resize grip. Exercise edge/corner resizing
   and Windows snap, then constrain the window and confirm every Appearance, Paths, Export, and
   Options control remains reachable by scrolling. Wheel over the tab background, a checkbox,
@@ -71,11 +100,12 @@ At minimum, default, and maximized states supported by each surface verify:
   **Show legend in viewport** only. The former compact-command, status-hint, and reset-layout
   controls remain absent. Turn the legend off/on and confirm only the upper-left viewport card
   changes; geometry, contour overlays, markings, orientation widget, and footer remain visible;
-- viewport orbit, pan, zoom, reset, geometry colors, and geometry output are unchanged. Render
-  Mode changes only the surface material, Overlays changes only yellow/blue contour highlights,
-  and geometry/text markings remain visible in every combination; every ribbon button's complete
-  icon/text block stays vertically centered and the HUD grows or wraps to keep long selections
-  readable;
+- viewport pan, reset, geometry colors, and geometry output are unchanged. At 100/150/200% DPI,
+  short and continuous orbit/zoom gestures move smoothly, reach the exact requested final camera
+  state, and stop without inertia or drift. Render Mode changes only the surface material,
+  Overlays changes only theme-aware contour highlights, and geometry/text markings remain visible
+  in every combination; every ribbon button's complete icon/text block stays vertically centered
+  and the HUD grows or wraps to keep long selections readable;
 - Faces shows a small measured downward caret in None, Small, and Large modes; it never overlaps
   the caption or uses the former right-pointing arrow at any supported font/density/DPI;
 - Classic remains the default clickable orientation cube. Directional Arrows displays
@@ -112,7 +142,10 @@ failure. Verify:
 
 - the batch never changes the user's tree selection after the initial import selection;
 - the footer continuously reports completed/total progress without obscuring its message or
-  lifecycle state, and orbit, resize, render-mode, and part-selection input remain responsive;
+  lifecycle state, and orbit, resize, render-mode, and part-selection input remain responsive.
+  Narrow the window until lifecycle and progress stack, use a long filename without spaces, and
+  confirm the full stage plus `Working` or the integer percentage remains visible before widening
+  back to the compact arrangement;
 - each tree node independently advances through `PROCESSING` to `PROCESSED` or
   `PROCESSING ERROR`; a non-selected failure does not change the selected document;
 - selecting a queued part promptly displays its nominal preview, while selecting a completed
@@ -154,6 +187,28 @@ fails without usable display geometry, and one with a source feature known not t
 final displayed presentation. Include successful preview-applied/canonical processing evidence
 and an export/certification gate diagnostic on otherwise usable processed parts. Verify:
 
+- with an empty workspace, **Group By**, **Sort By**, and **Ascending/Descending** remain visible
+  and usable. At 8-18 pt, Compact/Comfortable density, 100/150/200% DPI, light/dark/High Contrast,
+  and the narrowest supported pane, their scalable icons remain clear and the controls move to a
+  second header row rather than clipping;
+- a new or invalid workspace layout shows a flat list sorted by Filename descending. Restart
+  after choosing each sort field, both directions, and each group field; the normalized choices
+  restore. Older layouts with no new keys use the same defaults;
+- **Group By** offers None, Order Identification, Drawing Identification, Phase Identification,
+  Piece Identification, Steel Quality, Profile, and Code Profile, with only one checked property.
+  Each choice creates collapsed `Property: Value` headers, including `(Not specified)` for blank
+  metadata; expand and collapse groups independently. The red clear X, None, and choosing the
+  checked property again all restore the flat list without changing its sort;
+- **Sort By** offers Filename, every grouping field, Quantity Of Pieces, Length, Weight By Meter,
+  and Painting Surface By Meter. Confirm case-insensitive alphabetic ordering for text, numeric
+  ordering for quantity and measurement fields, deterministic ties, and correct reversal by the
+  direction toggle in both flat and grouped lists;
+- group headers stay ascending by default while direction reverses parts inside them. Enable the
+  default-off Settings > Options checkbox **Sort Group By Fields**, save, and confirm direction
+  also reverses the headers immediately and after restart. Cancel and a failed settings write
+  leave both the preference and current ordering unchanged;
+- change sort/direction, import, and reprocess while groups are expanded and confirm surviving
+  groups keep their expansion. Changing the grouping property creates newly collapsed groups;
 - rows contain filenames without appended bracketed state labels; the grey outlined square,
   yellow circle, green square, and orange warning triangle remain crisp and distinguishable in
   every theme, including High Contrast. Orange appears only for the no-usable-geometry failure or
@@ -167,8 +222,12 @@ and an export/certification gate diagnostic on otherwise usable processed parts.
   the file, stable code, stage, source line/context when available, effect, and next step, and
   that Close never clips. View Blockers is absent for normal processed rows and action groups;
 - click A normally and note the viewport/inspector. Ctrl-click C and E, Shift-click a range, and
-  Ctrl-drag across several rows. The action group changes, but A remains displayed until a normal
-  unmodified click selects another single row;
+  Ctrl-drag across several rows, first flat and then across expanded property groups. The action
+  group changes, but A remains displayed until a normal unmodified part-row click selects another
+  single row. Property headers never become display selections or command targets;
+- use Up/Down and Shift-click with collapsed and expanded groups. Navigation and ranges follow
+  visible expanded part rows only. Collapse a group containing existing action targets and
+  confirm those targets remain selected and available to commands when the group is reopened;
 - right-click inside the group and confirm it remains intact. Right-click outside it and confirm
   that one row becomes both the action target and displayed part;
 - focus Workspace Parts and open the same menu with both the keyboard Menu key and Shift+F10;
@@ -209,42 +268,75 @@ exercise the complete presentation matrix:
 
 | Surface mode | Overlays off | Overlays on |
 | --- | --- | --- |
-| Translucent Blue | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Light Grey | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Colored Faces | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
-| Metal Material | surface and both marking layers | surface, markings, yellow visible contours, blue hidden contours |
+| Translucent Blue | blue surface and both marking layers | blue surface, markings, theme-aware contours |
+| Light Grey | surface and both marking layers | surface, markings, theme-aware contours |
+| Colored Faces | surface and both marking layers | surface, markings, theme-aware contours |
+| Metal Material | surface and both marking layers | surface, markings, theme-aware contours |
 
-For every transition, confirm the selected part, camera, processing state, and cached result remain
-unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon buttons,
-and overflow copies; checked state and live tooltips must agree.
+Confirm the contour palette separately from the surface palette:
+
+| Application theme | Visible physical contour | Hidden/X-ray contour |
+| --- | --- | --- |
+| Light | high-contrast bright pink | muted green, visually subordinate |
+| Dark | bright yellow | muted blue, visually subordinate |
+
+In both themes, Translucent Blue must remain blue; changing the hidden-contour palette must not
+recolor its triangles. On a long I, U, angle, or hollow-section fixture, establish front and rear
+contours, then zoom from fitted view to the nearest allowed view and back. Unbiased strict depth
+classification and projected-AABB clip planes must keep every rear contour in the hidden style at
+every zoom value. Repeat while orbiting and confirm no line changes to the visible style until its
+geometry actually becomes unoccluded from the camera.
+
+With Overlays both on and off, inspect a through hole, a countersink, a bevel, and an applied cut
+in every surface mode. Walls and prepared faces whose normals differ from adjacent stock must
+separate visibly through lightweight normal-based shading; Colored Faces and Translucent Blue
+must not flatten those surfaces, and changing the contour palette must not change surface
+shading. Judge a coplanar recess floor by its physical depth and boundary rather than expecting a
+semantic inner-face tint.
+
+For every presentation transition, confirm the selected part, camera, processing state, and cached
+result remain unchanged. Exercise `Ctrl+1` through `Ctrl+4`, `Ctrl+M`, `Ctrl+H`, the visible ribbon
+buttons, and overflow copies; checked state and live tooltips must agree. Exercise short and
+continuous left-drag orbit plus wheel zoom at 100/150/200% DPI; motion must be continuous, settle
+promptly at the exact accumulated input, and never coast or drift after release.
 
 Process these local physical-through-hole fixtures:
 
 - `0008-SE0008__DNA__I_S12X31-8__L943p7.nc1` (six front-face holes and twelve entry/exit
-  contour rings); and
+  contour rings);
 - `0008-SE0004__DNA__U_MCP-200__L322p25.nc1` (two front-face holes and four entry/exit
-  contour rings).
+  contour rings);
+- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1` (four front/vertical-leg holes and eight
+  entry/exit contour rings); and
+- `DSTV_Angle__DNA__L_L38-1-38-1-3-18__L304p8.nc1` (every eligible Front/vertical-leg hole
+  has one physical opening and two rings).
 
 With **Overlays** enabled, orbit each part from visible and hidden-face angles and confirm both
 rings stay bounded to the correct local material wall for every hole. Then disable **Overlays**
 and inspect all four surface modes. Every listed hole must remain visibly open through the solid;
-turning contours off must not reveal an uncut web/wall, change the mesh, restart processing, or
-move the text marking. Operation evidence must record each `BO` as preview-applied. If an
+turning contours off must not reveal an uncut web/wall/angle leg, change the mesh, restart
+processing, or move the text marking. Operation evidence must record each `BO` as preview-applied. If an
 unrelated operation is blocked, diagnostics may include
 `VALIDATED-SOLID-PREVIEW-PARTIAL`, but must not include the global
 `VALIDATED-SOLID-PREVIEW-BLOCKED` after a printable recovery succeeds. An overlay ring by itself
-does not pass this check.
+does not pass this check. Repeat the same solid-axis and two-ring contract on a generated or
+available `L` fixture with an eligible Bottom/horizontal-leg through hole; Front and Bottom angle
+recovery must remain within their paired material-wall domains.
 
-Separately orbit the remaining fallback-sanitization fixtures with **Overlays** enabled and
-disabled:
+Separately orbit the remaining fallback and internal-feature fixtures with **Overlays** enabled
+and disabled:
 
-- `Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1` (eight bounded source-intent `BO` rings); and
-- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1` (no `BO` rings).
+- `DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1` (blocked source operations produce no
+  physical `BO` rings or unapplied contour paths); and
+- `DSTV_Beam__DNA__I_UC152-4-152-4-6-35__L304p8.nc1` (the successfully integrated front-face
+  internal cut contributes its rectangular boundary from final solid topology).
 
-Confirm the nominal fallback boundary remains coherent and no unapplied `AK`/`IK`/`SC` source
-path appears as a diagonal, bowtie, or duplicated perimeter. The Frame 34 rings remain
-unapplied source intent under the current capability boundary: they must disappear when
-**Overlays** is disabled and must not be reported as physical holes or applied operations.
+Confirm the nominal fallback boundary remains coherent and no unapplied `BO` ring or
+`AK`/`IK`/`SC` source path appears as a diagonal, bowtie, duplicated perimeter, or false opening.
+For the I-section, confirm the internal opening remains in the solid with Overlays off and its
+complete bounded contour appears when Overlays is on. For every fixture, the normal overlay must
+agree with displayed-solid topology in both directions: no ring/path without a physical feature,
+and no successfully applied internal boundary missing from the overlay.
 
 Read an asymmetric SI/Sn marking from the outward material side on Front, Behind, Top, and
 Bottom where fixtures are available. The characters must read forward and upright without

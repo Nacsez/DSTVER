@@ -21,7 +21,10 @@ public sealed class WorkspacePanelRedesignTests
             RightPaneWidth = 510,
             InspectorTabIndex = 1,
             LeftPaneCollapsed = true,
-            RightPaneCollapsed = true
+            RightPaneCollapsed = true,
+            WorkspacePartGroupBy = "CodeProfile",
+            WorkspacePartSortBy = "Length",
+            WorkspacePartSortDescending = false
         });
 
         WorkspaceLayoutState restored = WorkspaceLayoutSerializer.DeserializeOrDefault(serialized);
@@ -33,6 +36,9 @@ public sealed class WorkspacePanelRedesignTests
         Assert.Equal(1, restored.InspectorTabIndex);
         Assert.True(restored.LeftPaneCollapsed);
         Assert.True(restored.RightPaneCollapsed);
+        Assert.Equal("CodeProfile", restored.WorkspacePartGroupBy);
+        Assert.Equal("Length", restored.WorkspacePartSortBy);
+        Assert.False(restored.WorkspacePartSortDescending);
     }
 
     [Fact]
@@ -44,6 +50,9 @@ public sealed class WorkspacePanelRedesignTests
 
         Assert.Equal(0, legacy.RightPaneWidth);
         Assert.True(legacy.RightPaneCollapsed);
+        Assert.Equal(string.Empty, legacy.WorkspacePartGroupBy);
+        Assert.Equal("Filename", legacy.WorkspacePartSortBy);
+        Assert.True(legacy.WorkspacePartSortDescending);
         Assert.Equal(0, malformed.PaneWidthDpi);
         Assert.False(malformed.LeftPaneCollapsed);
         Assert.False(malformed.RightPaneCollapsed);

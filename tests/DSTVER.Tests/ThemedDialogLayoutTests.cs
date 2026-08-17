@@ -48,8 +48,9 @@ public sealed class ThemedDialogLayoutTests
 
         AssertButtonContainsCaption(accept);
         AssertButtonContainsCaption(cancel);
-        Assert.Equal(AntdUI.TAutoSize.Width, accept.AutoSizeMode);
-        Assert.Equal(AntdUI.TAutoSize.Width, cancel.AutoSizeMode);
+        AssertOutlinedDefaultButtonContrast(cancel);
+        Assert.Equal(AntdUI.TAutoSize.None, accept.AutoSizeMode);
+        Assert.Equal(AntdUI.TAutoSize.None, cancel.AutoSizeMode);
         Assert.True(config.BtnHeight > accept.MinimumSize.Height);
         Assert.True(config.BtnHeight > cancel.MinimumSize.Height);
         Assert.True(config.Width >= config.MinimumSize!.Value.Width);
@@ -90,5 +91,24 @@ public sealed class ThemedDialogLayoutTests
         Assert.True(button.MinimumSize.Width >= measured.Width + 32);
         Assert.True(button.MinimumSize.Height > measured.Height);
         Assert.Equal(button.MinimumSize, button.Size);
+    }
+
+    private static void AssertOutlinedDefaultButtonContrast(AntdUI.Button button)
+    {
+        Assert.Equal(AntdUI.TTypeMini.Default, button.Type);
+        Assert.True(button.BorderWidth > 0f);
+        Color surface = button.DefaultBack.GetValueOrDefault(
+            button.BackColor.GetValueOrDefault());
+        Assert.True(ThemeManager.GetContrastRatio(
+            button.ForeColor.GetValueOrDefault(),
+            surface) >= UiStyler.MinimumButtonTextContrast);
+        // AntdUI's Default/outlined paint path renders these Back* values as
+        // the hover/pressed caption and border colors over the unchanged surface.
+        Assert.True(ThemeManager.GetContrastRatio(
+            button.BackHover.GetValueOrDefault(),
+            surface) >= UiStyler.MinimumButtonTextContrast);
+        Assert.True(ThemeManager.GetContrastRatio(
+            button.BackActive.GetValueOrDefault(),
+            surface) >= UiStyler.MinimumButtonTextContrast);
     }
 }

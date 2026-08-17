@@ -88,7 +88,16 @@ overlays, and `OperationAccounting` must preserve that technical truth.
 Dropdown affordances and modal footer captions are measured layout content. In particular,
 Faces owns a small downward caret in its measured caption; do not restore an unreserved control
 arrow. Confirmation and details buttons must derive their minimum width and height from the
-current font, density, and DPI instead of fixed caption assumptions.
+current font, density, and DPI instead of fixed caption assumptions. Popup/default buttons share
+the application lifecycle palette: verify neutral actions such as Cancel through hover and press
+in both themes rather than adding a one-dialog color exception.
+
+Normal contour overlays are physical-presentation evidence. Preserve the pre-feature
+`ProfileBoundarySourceMesh` for validation/dimensional comparisons and use the
+topology-faithful `FeatureEdgeSourceMesh` to derive rendered feature boundaries. Only operations
+committed to `SolidMesh` may contribute normal `BO`/`AK`/`IK`/`SC` contours. Keep blocked or
+unapplied source intent in the immutable source, operation disclosure, diagnostics, and opt-in
+logs; do not recover it by drawing a viewport ring or path.
 
 ## 4. Diagnose with evidence
 

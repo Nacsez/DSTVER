@@ -11,6 +11,7 @@ namespace DSTVER.Infrastructure.Settings
 
         public string ImportPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string PartsPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Parts");
+        public string PartFolderAliases { get; set; } = string.Empty;
         public string StlPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string StepPath { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public string ScreenshotFormat { get; set; } = ScreenshotExportSettings.DefaultFormat;
@@ -32,6 +33,7 @@ namespace DSTVER.Infrastructure.Settings
         public bool ShowLineNumbers { get; set; } = true;
         public bool ShowStatusHints { get; set; } = true;
         public bool ShowViewportLegend { get; set; } = true;
+        public bool SortGroupByFields { get; set; } = false;
         public string LastWorkspaceLayout { get; set; } = string.Empty;
         public bool UseCompactCommandBar { get; set; } = false;
         public int FeatureArcSegments { get; set; } = 24;

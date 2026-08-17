@@ -25,6 +25,7 @@ public readonly record struct ViewportVisualPalette
         Vector3 orientationX,
         Vector3 orientationY,
         Vector3 orientationZ,
+        Vector3 translucentSurface,
         Vector3 semanticContour,
         Vector3 hiddenContour,
         Vector3 geometryMarking,
@@ -35,6 +36,7 @@ public readonly record struct ViewportVisualPalette
         OrientationX = ValidateColor(orientationX, nameof(orientationX));
         OrientationY = ValidateColor(orientationY, nameof(orientationY));
         OrientationZ = ValidateColor(orientationZ, nameof(orientationZ));
+        TranslucentSurface = ValidateColor(translucentSurface, nameof(translucentSurface));
         SemanticContour = ValidateColor(semanticContour, nameof(semanticContour));
         HiddenContour = ValidateColor(hiddenContour, nameof(hiddenContour));
         GeometryMarking = ValidateColor(geometryMarking, nameof(geometryMarking));
@@ -50,6 +52,13 @@ public readonly record struct ViewportVisualPalette
     public Vector3 OrientationY { get; }
 
     public Vector3 OrientationZ { get; }
+
+    /// <summary>
+    /// Base color for the translucent surface material. This remains independent
+    /// from contour colors so a theme can maximize line contrast without changing
+    /// the selected surface mode.
+    /// </summary>
+    public Vector3 TranslucentSurface { get; }
 
     public Vector3 SemanticContour { get; }
 
@@ -81,16 +90,19 @@ public readonly record struct ViewportVisualPalette
 }
 
 /// <summary>
-/// Pure CPU reference for the inexpensive manufacturing-viewport shader contract.
-/// The methods accept a surface position to mirror a fragment shader's inputs, but
-/// color is intentionally derived only from the surface normal. Moving an otherwise
-/// identical part must therefore never change its appearance.
+/// Pure CPU references for the inexpensive manufacturing-viewport shader contract.
+/// They isolate the shared normal-lighting tone and orientation base color; each GPU
+/// mode then supplies its own material base, alpha, or metal highlight. The methods
+/// accept a surface position to mirror a fragment shader's inputs, but these reference
+/// results derive only from the surface normal. Moving an otherwise identical part
+/// must therefore never change its appearance.
 /// </summary>
 public static class ViewportVisualContract
 {
     public const float InspectionAmbientStrength = 0.34f;
     public const float InspectionKeyStrength = 0.52f;
     public const float InspectionFillStrength = 0.14f;
+    public const float InspectionSurfaceToneFloor = 0.50f;
 
     private static readonly Vector3 InspectionKeyDirectionValue =
         Vector3.Normalize(new Vector3(0.35f, 0.82f, 0.45f));
@@ -104,8 +116,9 @@ public static class ViewportVisualContract
         orientationX: Rgb(69, 103, 127),
         orientationY: Rgb(115, 106, 87),
         orientationZ: Rgb(64, 111, 100),
-        semanticContour: Rgb(23, 73, 106),
-        hiddenContour: Rgb(83, 111, 130),
+        translucentSurface: Rgb(83, 111, 130),
+        semanticContour: Rgb(192, 0, 120),
+        hiddenContour: Rgb(63, 143, 109),
         geometryMarking: Rgb(152, 69, 0),
         textMarking: Rgb(111, 47, 141));
 
@@ -115,8 +128,9 @@ public static class ViewportVisualContract
         orientationX: Rgb(136, 168, 190),
         orientationY: Rgb(183, 170, 143),
         orientationZ: Rgb(131, 171, 158),
+        translucentSurface: Rgb(114, 168, 199),
         semanticContour: Rgb(242, 209, 92),
-        hiddenContour: Rgb(114, 168, 199),
+        hiddenContour: Rgb(102, 149, 176),
         geometryMarking: Rgb(255, 157, 74),
         textMarking: Rgb(220, 145, 237));
 
@@ -159,8 +173,10 @@ public static class ViewportVisualContract
             (InspectionFillStrength * fill),
             0f,
             1f);
+        float surfaceTone = InspectionSurfaceToneFloor +
+            ((1f - InspectionSurfaceToneFloor) * intensity);
 
-        return ClampColor(palette.SurfaceBase * intensity);
+        return ClampColor(palette.SurfaceBase * surfaceTone);
     }
 
     /// <summary>

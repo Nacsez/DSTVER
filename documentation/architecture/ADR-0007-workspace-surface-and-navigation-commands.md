@@ -3,6 +3,7 @@
 - Status: Accepted for public beta
 - Date: 2026-08-11
 - Amended: 2026-08-11 - pane controls retain arrow artwork in every icon mode
+- Amended: 2026-08-16 - orbit and zoom use bounded DPI-aware input smoothing
 
 ## Context
 
@@ -64,6 +65,19 @@ setting: the mirrored arrows remain present in None, Small, and Large, while acc
 dynamic tooltips, and Command Search carry the complete action text. This amendment supersedes
 the earlier caption fallback without changing pane ownership or persistence.
 
+### Amendment: bounded camera-input smoothing
+
+Raw left-drag orbit and mouse-wheel zoom deltas enter one short-lived camera-motion accumulator.
+Orbit input is converted from device pixels to logical pixels before the established sensitivity
+is applied. Each frame consumes a bounded portion of the pending request, then drains the exact
+remainder and stops. This is presentation smoothing, not momentum: there is no inertia, no drift
+after input settles, and no change to the total rotation or exponential zoom requested by the
+input stream. Reset View, a canonical face command, part rebinding, and shutdown cancel pending
+motion before applying their explicit state.
+
+Camera ticks invalidate the viewport without rebuilding geometry. HUD work is coalesced with the
+smoothed update rather than forcing a complete layout pass for every raw pointer packet.
+
 ## Validation contract
 
 Automated regression tests must lock:
@@ -77,11 +91,16 @@ Automated regression tests must lock:
   cross-DPI clamping;
 - Faces placement and exact six-item order;
 - the exact **Remove Part** label and its session-only, source-preserving behavior; and
-- identical command IDs and camera behavior from the ribbon and context-menu entry points.
+- identical command IDs and camera behavior from the ribbon and context-menu entry points;
+- exact orbit/zoom input conservation through the bounded accumulator, with no pending motion
+  after settlement or explicit camera-state replacement; and
+- DPI-equivalent orbit behavior and viewport-only invalidation during smoothed motion.
 
 Manual viewport checks must exercise all four panel-visibility combinations, drag/hide/restore
 both pane widths, reopen with each combination persisted, compare every face command through both
 menus, and repeat at supported font, density, DPI, and theme settings while parts are processing.
+Orbit and zoom through both short and continuous gestures at 100%, 150%, and 200% DPI; movement
+must remain continuous, stop promptly with the input, and never coast or snap through fixed stages.
 
 ## Consequences
 

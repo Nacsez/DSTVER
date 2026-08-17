@@ -59,7 +59,7 @@
             <h2>How To Read Support Information</h2>
             <ul>
                 <li><strong>Recognized</strong> means DSTVER identifies the row and keeps its connection to the original source line.</li>
-                <li><strong>Displayed</strong> means the viewer can represent the operation as physical geometry, a marking, or a source-intent overlay.</li>
+                <li><strong>Displayed</strong> means the viewer can represent the operation as physical geometry or a marking. The normal contour overlay traces geometry present in the displayed solid; it is not a separate source-intent preview.</li>
                 <li><strong>Export eligible</strong> means the processed physical mesh and its operation accounting pass the selected export checks.</li>
             </ul>
             <p>A recognized row is not automatically supported by every profile, face, feature, or output. When DSTVER cannot establish a required meaning or result, it retains the source data and reports a diagnostic instead of silently treating the operation as complete.</p>
@@ -70,7 +70,7 @@
                 <li><strong>Canonical geometry</strong> is physical geometry DSTVER can build from supported source meaning with the required checks and source-operation record.</li>
                 <li><strong>Operation accounting</strong> is the per-source-operation record of what was applied, partially represented, shown only for reference, or left unresolved.</li>
                 <li><strong>Faceted</strong> means a curved or flat surface is represented by connected flat triangles rather than editable analytic curves and features.</li>
-                <li><strong>Overlay</strong> means a visual guide drawn over or through the model, such as a contour line. An overlay is not part of the exported physical mesh.</li>
+                <li><strong>Overlay</strong> means a visual guide drawn over or through the model, such as a contour line. Normal contour overlays trace boundaries in the displayed solid but are line graphics rather than part of the exported mesh.</li>
                 <li><strong>Closed-manifold</strong> means the triangle surface forms one closed, consistently oriented body with no open or branching edges.</li>
                 <li><strong>Preflight</strong> means the checks DSTVER runs before it writes and replaces an export destination.</li>
             </ul>
@@ -187,7 +187,7 @@
             </div>
 
             <h2>What the Viewer Does When Support Is Limited</h2>
-            <p>The interactive viewer begins with nominal stock&mdash;the base profile before detailed source features are applied&mdash;and applies supported planar BO, AK, and IK footprints with polygonal solid construction. Every resulting body must pass closed, consistently wound two-manifold validation. If a feature build is rejected, the diagnostic identifies the fallback and source-intent overlays remain available. Declared I-section root radii are not represented, and depth-lofted AK/IK edge preparations remain display-only beta features. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
+            <p>The interactive viewer begins with nominal stock&mdash;the base profile before detailed source features are applied&mdash;and applies supported planar BO, AK, and IK footprints with polygonal solid construction. Every resulting body must pass closed, consistently wound two-manifold validation. The normal contour overlay then traces boundaries that survived into that displayed solid: a hole ring is shown only when the solid contains the opening, and a successfully applied internal cut contributes its own boundary. If a feature build is rejected, its source row remains available in the DSTV tab, operation disclosure, source-linked diagnostics, and logs instead of appearing as an uncut ring or path. Declared I-section root radii are not represented, and depth-lofted AK/IK edge preparations remain display-only beta features. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
             <p>A processed display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both are faceted models intended for display and visualization; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
 
             <h2>Current Capability Matrix</h2>
@@ -199,7 +199,7 @@
             <h2>Examples</h2>
             <div class="kb-article">
                 <h3>Confirm Whether a Feature Should Be Visible</h3>
-                <p>If a marking or contour is missing, use its source-linked diagnostic and capability cell to determine whether the source is invalid, the semantic is unresolved, or the consumer is preview-only.</p>
+                <p>If a marking is missing, use its source-linked diagnostic and capability cell to determine whether the source is invalid, the semantic is unresolved, or the consumer is preview-only. For a physical contour, compare it with the shaded solid: the normal overlay should neither invent a ring for an uncut wall nor omit the boundary of a successfully applied opening.</p>
             </div>
 
             <div class="kb-article">

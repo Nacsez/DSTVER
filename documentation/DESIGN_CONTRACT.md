@@ -98,6 +98,12 @@ Buttons use measured content and spacing rather than fixed offsets that happen t
 When width is constrained, a whole secondary command moves to the **More** menu in stable order;
 captions are not truncated into ambiguous fragments.
 
+The same final-caption measurement applies to modal footers and remaining AntdUI command rows.
+Normal, hover, pressed, toggled, and disabled states own explicit foreground/background pairs;
+custom accents may change those pairs, but must not make a caption blend into its surface. This
+is a shared popup contract rather than a per-dialog exception: default/neutral actions such as
+**Cancel** retain readable hover contrast in both Light and Dark themes.
+
 Only reviewed repository PNG artwork is authoritative. Light/dark variants and their recorded
 hashes/dimensions are protected by the asset regression gate. The icon setting has three
 choices:
@@ -151,7 +157,9 @@ parts are processed sequentially in the background, later selections are faster,
 take longer, and retained session results consume memory. Settings also preserve independent
 default STL and STEP export folders, workspace pane state, icon size, density, font, theme,
 viewport background, orientation widget choice and size, the optional nearest-face indicator,
-and the screenshot and filename preferences described under Export below.
+the default-off **Sort Group By Fields** preference, and the screenshot and filename preferences
+described under Export below. That preference only allows the Workspace Parts sort direction to
+reverse property-group headers; it does not enable grouping or change part selection.
 
 ## Workspace Parts, side panels, Parts List, and file safety
 
@@ -163,6 +171,34 @@ from the anchor, and Ctrl-drag adds several targets without changing the display
 right-click inside a group preserves it; a right-click outside the group predictably targets and
 displays that one part. The keyboard Menu key and Shift+F10 open the same action menu for the
 current group without changing either selection owner.
+
+Workspace Parts provides compact, theme-safe **Group By**, **Sort By**, and
+**Ascending/Descending** controls beside its heading. They remain usable with an empty workspace
+and wrap onto a second header row when font, DPI, density, or pane width cannot fit them without
+clipping. Group By permits exactly one property at a time: Order Identification, Drawing
+Identification, Phase Identification, Piece Identification, Steel Quality, Profile, or Code
+Profile. **None**, selecting the checked property again, and the white X in the conditional red
+clear control all remove grouping without changing the chosen sort. Each new grouping starts as
+collapsed `Property: Value` headers; each header expands independently, and unavailable values
+use `(Not specified)`.
+
+Sort By offers Filename, every grouping property, Quantity Of Pieces, Length, Weight By Meter,
+and Painting Surface By Meter. Quantity Of Pieces and the three measurement fields compare as
+numbers; all other values compare case-insensitively as text, with deterministic ties. The
+direction toggle reverses parts within the flat list or within each group. Group headers remain
+ascending unless the default-off Options setting **Sort Group By Fields** is enabled, when the
+same direction also applies to them. New and invalid layouts fall back to no grouping, Filename,
+descending. Group field, sort field, and direction persist in the versioned workspace layout;
+sorting, reversing, importing, or reprocessing preserves expansion for surviving groups, while
+choosing another grouping field creates newly collapsed groups.
+
+The loaded-part collection remains canonical and independent of the tree hierarchy. Property
+headers are navigation containers, not display selections or action targets, and rebuilding the
+presentation retains each part row, lifecycle glyph, displayed-part identity, action group, and
+processing state. Up/Down and Shift ranges traverse visible expanded part rows only. Collapsing
+a property group hides its rows without discarding an existing action selection. Ctrl-click,
+Shift-click, Ctrl-drag, right-click, Menu key, Shift+F10, removal, reprocessing, and batch export
+retain their established behavior whether the list is flat or grouped.
 
 **Remove Part**, **Reprocess**, **Export STL**, and **Export STEP** operate on the current action
 group from either the ribbon or Workspace Parts context menu. Removing entries remains
@@ -198,11 +234,40 @@ selection, double-click import, sorting, filters, column visibility/order/width 
 Best Fit remain compatible. Best Fit clears AntdUI's stale manual-width override before it
 remeasures and fails open with opt-in diagnostic evidence if that compatibility seam changes.
 
+Parts List is one ownerless, modeless top-level window per main workspace. Its standard native
+frame shows the application logo beside **Parts List**, participates in the taskbar, and retains
+normal minimize, maximize, resize, and saved-window-layout behavior. Import and double-click
+import leave it open and do not block interaction with MainForm. Invoking **Parts List** while the
+window already exists activates that instance; a minimized instance restores maximized, and an
+obscured instance comes to the front. Settings remains the higher-priority modal workflow:
+MainForm is its owner and any open Parts List is explicitly disabled until Settings closes, with
+Cancel and failed saves retaining their established no-mutation behavior. Closing MainForm closes
+its Parts List window cleanly.
+
+The right side of the Parts List command row contains, from left to right, a **Use Alias**
+checkbox, one persisted-name dropdown, **+**, and **-**, opposite the existing table commands.
+Creating an alias requires a unique nonblank name and an existing normalized folder; settings are
+updated atomically, so a failed write does not add it to the live catalog. Choosing a dropdown
+entry alone selects it without changing folders while **Use Alias** is off. Checking **Use Alias**
+refreshes the table from the selected alias and uses that effective folder for imports without
+changing the default `PartsPath`; changing the selection while enabled refreshes to the new alias.
+Unchecking it reloads the default Parts Path. **-** presents a Yes/No confirmation before removing
+the selected saved shortcut; declining changes nothing, and confirmation never deletes the folder
+or a source file. Alias controls remain theme-safe, keyboard accessible, measured from the active
+font/DPI/density, and horizontally reachable rather than clipped at narrow widths. Folder aliases
+survive restart, but the selected/active alias is a view choice rather than a replacement for the
+default path. Initial and subsequent folder enumeration exposes the Parts List loading bar while
+the table is being populated so long-running scans retain visible activity feedback.
+
 ## Background processing and retained results
 
 Detailed geometry is CPU work performed away from the UI thread. The user can orbit, resize,
 change presentation, and navigate among parts while a batch runs. The footer reports readable
-completed/total progress without obscuring the current message or lifecycle state.
+completed/total progress without obscuring the current message or lifecycle state. Percentage
+text receives at least its measured font height plus rendering safety. At constrained widths the
+lifecycle and progress stage stack into dedicated rows, including character wrapping for a long
+unbroken filename; widening restores the compact arrangement. Indeterminate work says `Working`,
+while determined work shows a complete integer percentage.
 
 Each loaded immutable source/options/pipeline identity owns its work and retained authoritative
 result. Tree selection does not own or cancel that work. Required behavior:
@@ -228,31 +293,44 @@ and
 
 ## Processed solid geometry and operation evidence
 
-The processed solid and its inspection overlays are independent evidence. For every supported,
-unambiguous through `BO` operation on a non-`B` profile:
+The processed solid and normal inspection overlay are separate render buffers but one physical
+claim. The overlay may show only stock and feature boundaries that exist in the displayed solid;
+it is not an alternate source-intent preview. For every supported, unambiguous through `BO`
+operation on a non-`B` profile:
 
 1. the final processed solid contains a through-void across the intended local material wall;
 2. that void remains present in every surface mode with **Overlays** either on or off; and
 3. the operation is recorded as preview-applied only after the physical geometry is committed.
 
-Entry/exit rings are useful inspection contours, but they are never a substitute for material
-removed from the solid and never prove that a `BO` operation was applied.
+Entry/exit rings are useful inspection contours only after their corresponding material removal
+survives into the displayed solid. A ring is never a substitute for material removed from the
+solid and never proves that a `BO` operation was applied by itself.
 
-For the recovery-enabled `I`, `U`, and `M` profile families, if the primary combined feature
+For the recovery-enabled `I`, `U`, `M`, and supported `L` profile families, if the primary combined feature
 build is rejected, the builder must attempt a printable nominal-wall recovery: rebuild coherent
 nominal stock, apply each individually resolvable supported through `BO`, and accept the result
 only when it remains one closed, consistently wound two-manifold component. Every other
 unsupported or unapplied operation stays blocked with source-linked evidence, and the usable
 recovery reports
 `VALIDATED-SOLID-PREVIEW-PARTIAL`; it must not report the whole result as
-`VALIDATED-SOLID-PREVIEW-BLOCKED`. Profile families outside that implemented recovery set retain
-their fail-closed validated fallback.
+`VALIDATED-SOLID-PREVIEW-BLOCKED`. The `L` recovery covers unambiguous through holes on the DSTV
+Front face of the vertical leg and Bottom face of the horizontal leg, within each paired material
+domain. Profile families outside that implemented recovery set retain their fail-closed validated
+fallback.
 
 Only actually committed operations may be counted as applied. An ambiguous, unsupported,
-no-effect, or topology-invalid operation remains unapplied/blocked even when a bounded
-source-intent contour is available for inspection. If no printable recovery can preserve the
-supported physical work, the result fails closed rather than promoting an overlay into solid or
-export geometry.
+no-effect, or topology-invalid operation remains unapplied/blocked. Its source definition stays
+available through the DSTV inspector, operation disclosure, source-linked diagnostics, and logs;
+the normal overlay must not draw it as a ring or path. If no printable recovery can preserve the
+supported physical work, the result fails closed rather than promoting an overlay into solid,
+overlay, or export geometry.
+
+Geometry processing preserves two deliberately different mesh roles. The pre-feature
+`ProfileBoundarySourceMesh` remains stable stock for validation and dimensional comparisons. The
+`FeatureEdgeSourceMesh` is topology-faithful to the displayed solid and is the renderer's source
+for physical feature edges. A successfully integrated I-section `AK`/`IK` opening therefore
+contributes its final-topology boundary to the overlay even though it is absent from the stock
+snapshot. Consumers must not substitute the stock snapshot when a feature-edge source exists.
 
 ## Viewport presentation
 
@@ -265,15 +343,27 @@ Surface material, contour inspection, and fabrication markings are three separat
 3. Colored Faces; and
 4. Metal Material.
 
-**Overlays** independently shows or hides inspection contours. When enabled, visible contours
-are yellow and hidden/X-ray contour evidence is blue. It does not select a translucent mode,
-change surface material, or own the markings.
+**Overlays** independently shows or hides inspection contours. In Light theme, visible contours
+use high-contrast bright pink and hidden/X-ray evidence uses muted green. In Dark theme, visible
+physical edges remain yellow and hidden/X-ray evidence uses muted blue. Color reinforces the
+distinction but does not determine it: the visible pass uses unbiased,
+strict depth testing, and near/far planes derive from the camera-projected scene AABB so changing
+zoom cannot promote rear contours into the visible layer. It does not select a translucent mode,
+change surface material, or own the markings. **Translucent Blue** retains its independent blue
+surface palette; contour-color changes must never recolor that surface mode.
+
+Every surface mode applies bounded, two-sided normal lighting. Light Grey, Colored Faces, and
+Translucent Blue share a low-cost form tone while Metal Material retains its stronger diffuse and
+view-responsive highlight. Surfaces whose normals differ from adjacent stock gain clear form
+separation; this covers typical hole walls, cut walls, countersinks, and bevels without textures,
+shadow maps, extra geometry passes, or semantic face tags. A coplanar prepared face continues to
+rely on its physical depth and boundary contours rather than an invented semantic darkness.
 
 KO/PU geometry markings and SI/Sn text markings remain visible in every one of the eight
 surface/Overlay combinations. Their face, footprint, orientation, and readable handedness do
 not move when presentation changes. Physical-feature contours must agree with coherent
-stock/feature boundaries. A bounded source-intent contour for an unapplied operation must retain
-explicit blocked accounting and must not be presented as proof of physical geometry.
+stock/feature boundaries. An unapplied operation must retain explicit blocked accounting and
+must not be presented in the normal physical overlay.
 Unsupported fallback paths must not create diagonals, bowties, duplicate perimeters, or pretend
 to be applied geometry.
 
@@ -282,6 +372,16 @@ processing state, work queue, cached result, and geometry identity. **Reset View
 command that restores the home orientation and fitted zoom; **Reprocess** preserves the current
 review angle. See
 [`architecture/ADR-0005-orthogonal-render-modes-and-overlays.md`](architecture/ADR-0005-orthogonal-render-modes-and-overlays.md).
+
+## Camera interaction
+
+Orbit and wheel-zoom input uses a short, bounded smoothing window to render intermediate camera
+states without changing the final requested movement. The accumulator drains exactly, stops when
+input settles, and provides no momentum, inertia, or post-input drift. Orbit deltas are normalized
+from device pixels to logical pixels before sensitivity is applied, so the same physical drag has
+consistent behavior across supported DPI settings. Reset, canonical face snaps, part rebinding,
+and shutdown cancel any pending motion before applying their explicit camera state. Camera-only
+input invalidates the viewport and never rebuilds geometry.
 
 ## Orientation widget
 
@@ -365,8 +465,8 @@ expectation and ship project/dependency legal notices.
 | Contract | Automated evidence | Manual evidence |
 | --- | --- | --- |
 | Processing identity/cache | processing coordinator, queue, cache, and integration tests | 12-part responsive batch scenario |
-| Non-plate through holes | solid-axis/topology, operation-accounting, and overlay-independence regressions | I/U holes remain open in all surface modes with Overlays off |
-| Render/Overlay independence | viewport presentation and rendering regression tests | all eight presentation cells on marked geometry |
+| Non-plate through holes | solid-axis/topology, operation-accounting, L/I/U/M recovery, and overlay-parity regressions | I/U holes and L Front/Bottom holes remain open in all surface modes with Overlays off |
+| Render/Overlay independence | viewport presentation, final-topology feature-edge, and rendering regression tests | all eight presentation cells on marked geometry; no ring without a solid opening and no applied internal cut without its boundary |
 | Text/contour geometry | orientation and fixture regression tests | outward-face reading plus hidden/visible orbit checks |
 | Responsive UI/icons | layout metric, asset, settings, and form contract tests | full DPI/font/density/theme matrix, including Settings resize/snap and constrained-size scrolling |
 | Parts List/Workspace Parts selection | view-logic and AntdUI integration tests | folder-table drag while scrolling; Ctrl/Shift/Ctrl-drag action groups stay independent from the viewport |

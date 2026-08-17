@@ -439,6 +439,206 @@ public sealed class ProjectExplorerNavigationTests
     });
 
     [Fact]
+    public void GroupedPresentationPreservesPartIdentitySelectionAndExpansionState() =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(420, 320),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        AntdUI.TreeItem[] parts = Enumerable.Range(0, 4)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem part in parts)
+        {
+            tree.AddPartItem(part);
+        }
+        host.Controls.Add(tree);
+        host.Show();
+        tree.SelectItem = parts[0];
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.ApplyModifierSelection(parts[2], Keys.Control, fromDrag: false);
+        Application.DoEvents();
+
+        tree.RebuildPartView(
+            [parts[3], parts[2], parts[1], parts[0]],
+            [
+                new ProjectExplorerPartGroup("CodeProfile:B", "Code Profile: B", [parts[3], parts[2]]),
+                new ProjectExplorerPartGroup("CodeProfile:M", "Code Profile: M", [parts[1], parts[0]])
+            ],
+            resetGroupExpansion: true);
+
+        AntdUI.TreeItem[] headers = tree.Items.Cast<AntdUI.TreeItem>().ToArray();
+        Assert.Equal(2, headers.Length);
+        Assert.All(headers, header => Assert.IsType<ProjectExplorerGroupTag>(header.Tag));
+        Assert.All(headers, header => Assert.False(header.Expand));
+        Assert.Equal([parts[3], parts[2], parts[1], parts[0]], tree.PartItems);
+        Assert.Equal([parts[2], parts[0]], tree.ActionSelection);
+        Assert.Same(parts[0], tree.SelectItem);
+        Assert.Empty(tree.VisiblePartItems);
+
+        headers[0].Expand = true;
+        tree.RebuildPartView(
+            [parts[1], parts[0], parts[3], parts[2]],
+            [
+                new ProjectExplorerPartGroup("CodeProfile:M", "Code Profile: M", [parts[1], parts[0]]),
+                new ProjectExplorerPartGroup("CodeProfile:B", "Code Profile: B", [parts[3], parts[2]])
+            ],
+            resetGroupExpansion: false);
+
+        headers = tree.Items.Cast<AntdUI.TreeItem>().ToArray();
+        Assert.False(headers[0].Expand);
+        Assert.True(headers[1].Expand);
+        Assert.Equal([parts[3], parts[2]], tree.VisiblePartItems);
+        Assert.Equal([parts[0], parts[2]], tree.ActionSelection);
+        Assert.Same(parts[0], tree.SelectItem);
+        host.Hide();
+    });
+
+    [Fact]
+    public void GroupHeadersToggleWithoutBecomingDisplayOrActionTargets() =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(420, 320),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        var displayed = new AntdUI.TreeItem("Displayed part");
+        var second = new AntdUI.TreeItem("Second part");
+        tree.AddPartItem(displayed);
+        tree.AddPartItem(second);
+        host.Controls.Add(tree);
+        host.Show();
+        tree.SelectItem = displayed;
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.RebuildPartView(
+            [displayed, second],
+            [new ProjectExplorerPartGroup("Profile:I", "Profile: I", [displayed, second])],
+            resetGroupExpansion: true);
+        Application.DoEvents();
+
+        AntdUI.TreeItem header = Assert.Single(tree.Items.Cast<AntdUI.TreeItem>());
+        Assert.False(tree.SetContextTarget(header));
+        tree.ApplyModifierSelection(header, Keys.Control, fromDrag: false);
+        Assert.Equal([displayed], tree.ActionSelection);
+
+        Point headerPoint = FindTreeItemPoint(tree, header);
+        SendMouseMessage(tree, WindowMessageLeftButtonDown, MouseKeyLeftButton, headerPoint);
+        SendMouseMessage(tree, WindowMessageLeftButtonUp, 0, headerPoint);
+        Application.DoEvents();
+
+        Assert.True(header.Expand);
+        Assert.Same(displayed, tree.SelectItem);
+        Assert.Equal([displayed], tree.ActionSelection);
+        Assert.Equal([displayed, second], tree.VisiblePartItems);
+
+        SendMouseMessage(tree, WindowMessageLeftButtonDown, MouseKeyLeftButton, headerPoint);
+        SendMouseMessage(tree, WindowMessageLeftButtonUp, 0, headerPoint);
+        Application.DoEvents();
+
+        Assert.False(header.Expand);
+        Assert.Same(displayed, tree.SelectItem);
+        Assert.Equal([displayed], tree.ActionSelection);
+        Assert.Empty(tree.VisiblePartItems);
+        host.Hide();
+    });
+
+    [Fact]
+    public void GroupedNavigationAndRangesUseOnlyVisiblePartRows() =>
+        RunOnStaThread(() =>
+    {
+        using var tree = new ProjectExplorerTree();
+        AntdUI.TreeItem[] parts = Enumerable.Range(0, 6)
+            .Select(index => new AntdUI.TreeItem($"Part {index}"))
+            .ToArray();
+        foreach (AntdUI.TreeItem part in parts)
+        {
+            tree.AddPartItem(part);
+        }
+        tree.RebuildPartView(
+            parts,
+            [
+                new ProjectExplorerPartGroup("A", "Profile: A", parts[0..2]),
+                new ProjectExplorerPartGroup("B", "Profile: B", parts[2..4]),
+                new ProjectExplorerPartGroup("C", "Profile: C", parts[4..6])
+            ],
+            resetGroupExpansion: true);
+        AntdUI.TreeItem[] groups = tree.Items.Cast<AntdUI.TreeItem>().ToArray();
+        groups[0].Expand = true;
+        groups[2].Expand = true;
+
+        tree.SelectPartItem(parts[0]);
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.ApplyModifierSelection(parts[5], Keys.Shift, fromDrag: false);
+
+        Assert.Equal([parts[0], parts[1], parts[4], parts[5]], tree.VisiblePartItems);
+        Assert.Equal([parts[0], parts[1], parts[4], parts[5]], tree.ActionSelection);
+        Assert.Same(parts[0], tree.SelectItem);
+
+        tree.SelectPartItem(parts[1]);
+        Assert.True(tree.TryMoveSelection(1));
+        Assert.Same(parts[4], tree.SelectItem);
+
+        tree.RemovePartItems([parts[4]]);
+        Assert.DoesNotContain(parts[4], tree.PartItems);
+        Assert.DoesNotContain(parts[4], tree.ActionSelection);
+        Assert.Contains(parts[5], tree.PartItems);
+    });
+
+    [Fact]
+    public void ArrowKeysDoNotSelectGroupHeadersWhenEveryGroupIsCollapsed() =>
+        RunOnStaThread(() =>
+    {
+        using var host = new Form
+        {
+            ClientSize = new Size(360, 260),
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        using var tree = new ProjectExplorerTree { Dock = DockStyle.Fill };
+        var displayed = new AntdUI.TreeItem("Displayed part");
+        var other = new AntdUI.TreeItem("Other part");
+        tree.AddPartItem(displayed);
+        tree.AddPartItem(other);
+        host.Controls.Add(tree);
+        host.Show();
+        tree.SelectPartItem(displayed);
+        tree.SynchronizeSingleSelectionFromDisplayChange();
+        tree.RebuildPartView(
+            [displayed, other],
+            [
+                new ProjectExplorerPartGroup("A", "Profile: A", [displayed]),
+                new ProjectExplorerPartGroup("B", "Profile: B", [other])
+            ],
+            resetGroupExpansion: true);
+        Application.DoEvents();
+
+        MethodInfo processKey = Assert.IsAssignableFrom<MethodInfo>(
+            typeof(ProjectExplorerTree).GetMethod(
+                "ProcessCmdKey",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
+        bool upHandled = Assert.IsType<bool>(processKey.Invoke(
+            tree,
+            [new Message(), Keys.Up]));
+        bool downHandled = Assert.IsType<bool>(processKey.Invoke(
+            tree,
+            [new Message(), Keys.Down]));
+
+        Assert.True(upHandled);
+        Assert.True(downHandled);
+        Assert.Empty(tree.VisiblePartItems);
+        Assert.Same(displayed, tree.SelectItem);
+        Assert.Equal([displayed], tree.ActionSelection);
+        host.Hide();
+    });
+
+    [Fact]
     public void ExistingRemovePartCommandMutatesOnlySessionState()
     {
         string source = File.ReadAllText(Path.Combine(
@@ -457,7 +657,8 @@ public sealed class ProjectExplorerNavigationTests
         Assert.Contains("foreach (FileNode removedFile", command.Value, StringComparison.Ordinal);
         Assert.Contains("RemovePartProcessing(removedFile);", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.ClearItemsAndInvalidate();", command.Value, StringComparison.Ordinal);
-        Assert.Contains("projectTreeView.Items.Remove(selectedNode);", command.Value, StringComparison.Ordinal);
+        Assert.Contains("projectTreeView.RemovePartItems(selectedNodes);", command.Value, StringComparison.Ordinal);
+        Assert.Contains("ApplyWorkspacePartView(resetGroupExpansion: false);", command.Value, StringComparison.Ordinal);
         Assert.Contains("projectTreeView.ResetActionSelectionToDisplayedItem();", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Delete", command.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("File.Move", command.Value, StringComparison.Ordinal);

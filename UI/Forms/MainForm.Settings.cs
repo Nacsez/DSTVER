@@ -27,6 +27,8 @@ namespace DSTVER.UI.Forms
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             mainFormClosing = true;
+            CancelPendingCameraMotion("main form closing");
+            ClosePartsListWindow();
             CancelActivePreviewExport("main form closing");
             importWorkspaceGeneration.Invalidate();
             sourceReloadRequests.InvalidateAll();
@@ -72,13 +74,25 @@ namespace DSTVER.UI.Forms
 
         private async void openSettingsFormButton_Click(object? sender, EventArgs e)
         {
+            CancelPendingCameraMotion("settings opened");
             int previousArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
             string previousOrientationWidgetMode = appSettings.RenderCubeMode;
             int previousOrientationWidgetSize = appSettings.OrientationWidgetSize;
             bool previousShowFace = appSettings.ShowFace;
-            using var settingsForm = new SettingsForm(appSettings, appConfigPath);
-            if (settingsForm.ShowDialog(this) != DialogResult.OK) return;
+            PartsListInteractivityState partsListState = SuspendPartsListWindowForSettings();
+            DialogResult settingsResult;
+            try
+            {
+                using var settingsForm = new SettingsForm(appSettings, appConfigPath);
+                settingsResult = settingsForm.ShowDialog(this);
+            }
+            finally
+            {
+                RestorePartsListWindowAfterSettings(partsListState);
+            }
+
+            if (settingsResult != DialogResult.OK) return;
             SettingsLoadResult loadResult = SettingsManager.LoadSettingsWithDiagnostics(appConfigPath);
             appSettings = loadResult.Settings;
             int currentArcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
@@ -103,6 +117,11 @@ namespace DSTVER.UI.Forms
             ApplyAppTheme();
             ApplyWorkspaceLayout();
             dstvFileReader.SetLineNumbersVisible(appSettings.ShowLineNumbers);
+            await ApplySettingsToPartsListWindowAsync();
+            if (mainFormClosing || IsDisposed || Disposing)
+            {
+                return;
+            }
             if (previousArcSegments != currentArcSegments)
             {
                 await HandleFeatureArcSegmentsChangedAsync(
@@ -217,7 +236,10 @@ namespace DSTVER.UI.Forms
             RightPaneWidth = GetPersistedRightPaneWidth(),
             InspectorTabIndex = inspectorTabControl.SelectedIndex,
             LeftPaneCollapsed = IsLeftWorkspacePaneCollapsed(),
-            RightPaneCollapsed = IsRightInspectorPaneCollapsed()
+            RightPaneCollapsed = IsRightInspectorPaneCollapsed(),
+            WorkspacePartGroupBy = workspacePartGroupBy?.ToString() ?? string.Empty,
+            WorkspacePartSortBy = workspacePartSortBy.ToString(),
+            WorkspacePartSortDescending = workspacePartSortDescending
         };
 
         private void ApplyWorkspaceLayout()
@@ -289,6 +311,7 @@ namespace DSTVER.UI.Forms
             if (layout.InspectorTabIndex >= 0 && inspectorTabControl.Pages.Count > 0)
                 inspectorTabControl.SelectedIndex = Math.Min(layout.InspectorTabIndex, inspectorTabControl.Pages.Count - 1);
 
+            RestoreWorkspacePartViewPreferences(layout);
             RefreshCommandStates();
         }
 
@@ -371,6 +394,7 @@ namespace DSTVER.UI.Forms
             projectLabel.BackColor = Color.Transparent;
             float sectionLabelSize = Math.Max(8f, font.SizeInPoints - 1f);
             projectLabel.Font = new Font(font.FontFamily, sectionLabelSize, FontStyle.Bold);
+            ApplyWorkspacePartViewTheme(theme);
             UpdateViewportHudLayout();
             ApplyViewportLegendVisibility();
 

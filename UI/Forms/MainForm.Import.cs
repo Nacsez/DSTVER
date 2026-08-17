@@ -54,7 +54,8 @@ namespace DSTVER.UI.Forms
                     AntdUI.TreeItem? imported = await ImportFileAsync(
                         filePath,
                         workspaceGeneration,
-                        selectAfterImport: false);
+                        selectAfterImport: false,
+                        refreshWorkspacePartView: false);
                     if (imported is not null) importedNodes.Add(imported);
                 }
             }
@@ -93,18 +94,12 @@ namespace DSTVER.UI.Forms
                 AntdUI.TreeItem? imported = await ImportFileAsync(
                     filePath,
                     workspaceGeneration,
-                    selectAfterImport: false);
+                    selectAfterImport: false,
+                    refreshWorkspacePartView: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
             await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);
-        }
-
-        private void openPartsListFormButton_Click(object? sender, EventArgs e)
-        {
-            using var partsList = new PartsListForm(appSettings, appConfigPath);
-            partsList.FilesImported += HandleFilesImport;
-            partsList.ShowDialog(this);
         }
 
         private void clearPartButton_Click(object? sender, EventArgs e)
@@ -124,7 +119,7 @@ namespace DSTVER.UI.Forms
             AntdUI.TreeItem? displayedNode = projectTreeView.SelectItem;
             bool displayedRemoved = displayedNode is not null &&
                                     selectedNodes.Contains(displayedNode);
-            int removedIndex = selectedNodes.Min(node => node.Index);
+            int removedIndex = selectedNodes.Min(projectTreeView.IndexOfPartItem);
             FileNode[] removedFiles = selectedNodes
                 .Select(node => node.Tag)
                 .OfType<FileNode>()
@@ -136,27 +131,25 @@ namespace DSTVER.UI.Forms
                 RemovePartProcessing(removedFile);
             }
 
-            if (selectedNodes.Length == projectTreeView.Items.Count)
+            if (selectedNodes.Length == projectTreeView.PartCount)
             {
                 projectTreeView.ClearItemsAndInvalidate();
             }
             else
             {
-                foreach (AntdUI.TreeItem selectedNode in selectedNodes)
-                {
-                    projectTreeView.Items.Remove(selectedNode);
-                }
-                projectTreeView.PruneActionSelection();
+                projectTreeView.RemovePartItems(selectedNodes);
+                ApplyWorkspacePartView(resetGroupExpansion: false);
             }
 
-            if (projectTreeView.Items.Count > 0)
+            if (projectTreeView.PartCount > 0)
             {
                 if (displayedRemoved ||
                     displayedNode is null ||
-                    !projectTreeView.Items.Contains(displayedNode))
+                    !projectTreeView.ContainsPartItem(displayedNode))
                 {
-                    projectTreeView.SelectItem =
-                        projectTreeView.Items[Math.Min(removedIndex, projectTreeView.Items.Count - 1)];
+                    IReadOnlyList<AntdUI.TreeItem> remainingParts = projectTreeView.PartItems;
+                    projectTreeView.SelectPartItem(
+                        remainingParts[Math.Min(removedIndex, remainingParts.Count - 1)]);
                 }
                 else
                 {
@@ -200,8 +193,7 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            int loadedPartCount = projectTreeView.Items
-                .Cast<AntdUI.TreeItem>()
+            int loadedPartCount = projectTreeView.PartItems
                 .Select(item => item.Tag)
                 .OfType<FileNode>()
                 .Count();
@@ -227,8 +219,7 @@ namespace DSTVER.UI.Forms
             sourceReloadRequests.InvalidateAll();
             partBatchProgress.Reset();
             statusBar.HideProgress();
-            foreach (FileNode fileNode in projectTreeView.Items
-                         .Cast<AntdUI.TreeItem>()
+            foreach (FileNode fileNode in projectTreeView.PartItems
                          .Select(item => item.Tag)
                          .OfType<FileNode>()
                          .ToArray())
@@ -236,6 +227,7 @@ namespace DSTVER.UI.Forms
                 RemovePartProcessing(fileNode);
             }
             projectTreeView.ClearItemsAndInvalidate();
+            ClearWorkspacePartMetadata();
             ClearLoadedData();
             SetStatus("All parts removed.");
             RefreshCommandStates();
@@ -435,7 +427,7 @@ namespace DSTVER.UI.Forms
                 return false;
             }
 
-            if (!projectTreeView.Items.Cast<AntdUI.TreeItem>()
+            if (!projectTreeView.PartItems
                     .Any(item => ReferenceEquals(item.Tag, candidate.FileNode)))
             {
                 unavailableReason = "the part is no longer in the workspace";
@@ -1211,7 +1203,8 @@ namespace DSTVER.UI.Forms
         private async Task<AntdUI.TreeItem?> ImportFileAsync(
             string filePath,
             long workspaceGeneration,
-            bool selectAfterImport = true)
+            bool selectAfterImport = true,
+            bool refreshWorkspacePartView = true)
         {
             if (!CanContinueImport(workspaceGeneration))
             {
@@ -1224,13 +1217,13 @@ namespace DSTVER.UI.Forms
                 return null;
             }
 
-            var existingNode = projectTreeView.Items.Cast<AntdUI.TreeItem>()
+            var existingNode = projectTreeView.PartItems
                 .FirstOrDefault(n => n.Tag is FileNode fn && string.Equals(fn.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
             if (existingNode != null)
             {
                 if (selectAfterImport)
                 {
-                    projectTreeView.SelectItem = existingNode;
+                    projectTreeView.SelectPartItem(existingNode);
                 }
 
                 SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reprocess to recapture disk changes.", true);
@@ -1264,7 +1257,7 @@ namespace DSTVER.UI.Forms
 
             // Another import entry point may have completed the same path while this
             // snapshot was being captured. Recheck on the UI thread before adding.
-            existingNode = projectTreeView.Items.Cast<AntdUI.TreeItem>()
+            existingNode = projectTreeView.PartItems
                 .FirstOrDefault(n => n.Tag is FileNode fn && string.Equals(
                     fn.FilePath,
                     filePath,
@@ -1273,7 +1266,7 @@ namespace DSTVER.UI.Forms
             {
                 if (selectAfterImport)
                 {
-                    projectTreeView.SelectItem = existingNode;
+                    projectTreeView.SelectPartItem(existingNode);
                 }
 
                 SetStatus($"File already loaded: {Path.GetFileName(filePath)}. Use Reprocess to recapture disk changes.", true);
@@ -1286,10 +1279,14 @@ namespace DSTVER.UI.Forms
             fileNode.FileData["lines"] = snapshot.Text;
 
             AntdUI.TreeItem node = CreateWorkspacePartNode(fileNode);
-            projectTreeView.Items.Add(node);
+            projectTreeView.AddPartItem(node);
+            if (refreshWorkspacePartView)
+            {
+                ApplyWorkspacePartView(resetGroupExpansion: false);
+            }
             if (selectAfterImport)
             {
-                projectTreeView.SelectItem = node;
+                projectTreeView.SelectPartItem(node);
             }
 
             if (!IsImportBatchProgressActive)
@@ -1465,7 +1462,8 @@ namespace DSTVER.UI.Forms
                 AntdUI.TreeItem? imported = await ImportFileAsync(
                     filePath,
                     workspaceGeneration,
-                    selectAfterImport: false);
+                    selectAfterImport: false,
+                    refreshWorkspacePartView: false);
                 if (imported is not null) importedNodes.Add(imported);
             }
 
@@ -1477,6 +1475,8 @@ namespace DSTVER.UI.Forms
             long workspaceGeneration)
         {
             if (!CanContinueImport(workspaceGeneration)) return;
+            FinalizeWorkspacePartImportBatch(importedNodes);
+
             IReadOnlyList<AntdUI.TreeItem> processingOrder = ImportProcessingPlanner.CreateProcessingOrder(
                 importedNodes,
                 appSettings.ProcessAllPartsOnImport);
@@ -1487,7 +1487,7 @@ namespace DSTVER.UI.Forms
             foreach (AntdUI.TreeItem node in processingOrder)
             {
                 if (!CanContinueImport(workspaceGeneration)) return;
-                if (!projectTreeView.Items.Contains(node) || node.Tag is not FileNode fileNode)
+                if (!projectTreeView.ContainsPartItem(node) || node.Tag is not FileNode fileNode)
                 {
                     continue;
                 }
@@ -1504,7 +1504,7 @@ namespace DSTVER.UI.Forms
             // selection. Background processing never drives the tree selection.
             if (projectTreeView.SelectItem is null)
             {
-                projectTreeView.SelectItem = processingOrder[^1];
+                projectTreeView.SelectPartItem(processingOrder[^1]);
             }
 
             await TrackImportBatchAsync(
@@ -1512,6 +1512,24 @@ namespace DSTVER.UI.Forms
                 stage: "Processing imported parts",
                 message: "Background processing",
                 completion: "Import processing");
+        }
+
+        private void FinalizeWorkspacePartImportBatch(
+            IReadOnlyList<AntdUI.TreeItem> importedNodes)
+        {
+            if (importedNodes.Count == 0)
+            {
+                return;
+            }
+
+            // A bulk import can contain hundreds or thousands of parts. Rebuild
+            // the grouped/sorted presentation once after capture instead of once
+            // per file, which avoids quadratic UI-thread work while preserving the
+            // immutable snapshots and geometry-processing order.
+            ApplyWorkspacePartView(resetGroupExpansion: false);
+            Debug.WriteLine(
+                $"[DSTV-WORKSPACE-PARTS-BATCH-VIEW] Imported={importedNodes.Count}; " +
+                $"Loaded={projectTreeView.PartCount}; Rebuilds=1");
         }
 
         private bool CanContinueImport(long workspaceGeneration) =>
@@ -1641,8 +1659,7 @@ namespace DSTVER.UI.Forms
             int previousSegments,
             int currentSegments)
         {
-            AntdUI.TreeItem[] loadedNodes = projectTreeView.Items
-                .Cast<AntdUI.TreeItem>()
+            AntdUI.TreeItem[] loadedNodes = projectTreeView.PartItems
                 .Where(item => item.Tag is FileNode)
                 .ToArray();
             FileNode? selectedFile = projectTreeView.SelectItem?.Tag as FileNode;
@@ -1841,6 +1858,7 @@ namespace DSTVER.UI.Forms
                 RemovePartProcessing(fileNode, invalidateSourceReload: false);
                 fileNode.AttachSourceSnapshot(refreshed);
                 fileNode.FileData["lines"] = refreshed.Text;
+                RefreshWorkspacePartMetadata(fileNode);
                 if (projectTreeView.SelectItem?.Tag is FileNode selectedFile &&
                     ReferenceEquals(selectedFile, fileNode))
                 {
@@ -1902,7 +1920,7 @@ namespace DSTVER.UI.Forms
         private bool CanPublishSourceReload(FileNode fileNode, long generation) =>
             !mainFormClosing &&
             sourceReloadRequests.IsCurrent(fileNode, generation) &&
-            projectTreeView.Items.Cast<AntdUI.TreeItem>()
+            projectTreeView.PartItems
                 .Any(item => ReferenceEquals(item.Tag, fileNode));
     }
 }

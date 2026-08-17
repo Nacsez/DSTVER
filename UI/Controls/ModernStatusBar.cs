@@ -37,11 +37,12 @@ namespace DSTVER.UI.Controls
                 Margin = Padding.Empty,
                 Padding = Padding.Empty,
                 ColumnCount = 2,
-                RowCount = 2
+                RowCount = 3
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
 
             messageLabel = CreateLabel("Ready. Press Ctrl+K for command search.", ContentAlignment.MiddleLeft);
@@ -54,6 +55,8 @@ namespace DSTVER.UI.Controls
                 Dock = DockStyle.Fill,
                 Margin = Padding.Empty,
                 Radius = 3,
+                Text = "Working",
+                UseSystemText = true,
                 Value = 0f,
                 Visible = true
             };
@@ -64,12 +67,13 @@ namespace DSTVER.UI.Controls
                 Margin = Padding.Empty,
                 Padding = Padding.Empty,
                 ColumnCount = 2,
-                RowCount = 1,
+                RowCount = 2,
                 Visible = false
             };
             progressLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160f));
             progressLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            progressLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            progressLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));
+            progressLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
             progressLayout.Controls.Add(progressLabel, 0, 0);
             progressLayout.Controls.Add(progress, 1, 0);
 
@@ -79,7 +83,7 @@ namespace DSTVER.UI.Controls
 
             layout.Controls.Add(messageLabel, 0, 0);
             layout.Controls.Add(lifecycleLabel, 1, 0);
-            layout.Controls.Add(progressLayout, 0, 1);
+            layout.Controls.Add(progressLayout, 0, 2);
             layout.SetColumnSpan(progressLayout, 2);
             Controls.Add(layout);
 
@@ -102,11 +106,23 @@ namespace DSTVER.UI.Controls
 
         public void ShowProgress(string stage, double? fraction = null)
         {
-            progressLabel.Text = stage;
-            toolTip.SetToolTip(progressLabel, stage);
+            string normalizedStage = string.IsNullOrWhiteSpace(stage)
+                ? "Working"
+                : stage.Trim();
+            float normalizedFraction = fraction.HasValue
+                ? Math.Clamp((float)fraction.Value, 0f, 1f)
+                : 0f;
+            string progressText = fraction.HasValue
+                ? $"{Math.Round(normalizedFraction * 100f, MidpointRounding.AwayFromZero):0}%"
+                : "Working";
+
+            progressLabel.Text = normalizedStage;
+            progress.Text = progressText;
+            toolTip.SetToolTip(progressLabel, normalizedStage);
+            toolTip.SetToolTip(progress, $"{normalizedStage}: {progressText}");
             progressLayout.Visible = true;
             progress.Loading = !fraction.HasValue;
-            progress.Value = fraction.HasValue ? Math.Clamp((float)fraction.Value, 0f, 1f) : 0f;
+            progress.Value = normalizedFraction;
             UpdateResponsiveLayout();
         }
 
@@ -157,6 +173,7 @@ namespace DSTVER.UI.Controls
             messageLabel.Font = font;
             progressLabel.Font = font;
             lifecycleLabel.Font = new Font(font.FontFamily, font.SizeInPoints, FontStyle.Bold);
+            progress.Font = font;
             progress.Back = palette.InputSurface;
             progress.Fill = palette.Accent;
             progress.ForeColor = palette.TextPrimary;
@@ -191,68 +208,158 @@ namespace DSTVER.UI.Controls
 
             bool heightChanged = false;
             updatingLayout = true;
+            layout.SuspendLayout();
+            progressLayout.SuspendLayout();
             try
             {
                 int horizontalPadding = ScaleLogical(compactDensity ? 8 : 10);
                 int verticalPadding = ScaleLogical(compactDensity ? 3 : 4);
                 int columnGap = ScaleLogical(compactDensity ? 6 : 8);
-                int rowGap = progressLayout.Visible ? ScaleLogical(compactDensity ? 3 : 5) : 0;
+                int rowGap = ScaleLogical(compactDensity ? 3 : 5);
+                int textSafety = ScaleLogical(4);
                 Padding = new Padding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
 
-                Size lifecycleSize = MeasureSingleLine(lifecycleLabel.Text, lifecycleLabel.Font);
                 int innerWidth = Math.Max(1, ClientSize.Width - Padding.Horizontal);
-                int messageWidth = Math.Max(
-                    ScaleLogical(80),
-                    innerWidth - lifecycleSize.Width - columnGap);
+                Size desiredLifecycleSize = AddTextSafety(
+                    MeasureSingleLine(lifecycleLabel.Text, lifecycleLabel.Font),
+                    textSafety);
+                int minimumMessageWidth = Math.Min(innerWidth, ScaleLogical(160));
+                bool stackLifecycle =
+                    desiredLifecycleSize.Width + columnGap + minimumMessageWidth > innerWidth;
+                int messageWidth = stackLifecycle
+                    ? innerWidth
+                    : Math.Max(1, innerWidth - desiredLifecycleSize.Width - columnGap);
                 Size messageSize = MeasureWrapped(messageLabel.Text, messageLabel.Font, messageWidth);
-                int messageRowHeight = Math.Max(
-                    Math.Max(messageSize.Height, lifecycleSize.Height),
-                    Math.Max(messageLabel.Font.Height, lifecycleLabel.Font.Height));
+                int messageRowHeight = Math.Max(messageLabel.Font.Height, messageSize.Height) + textSafety;
+                int lifecycleRowHeight = 0;
+
+                layout.SetCellPosition(messageLabel, new TableLayoutPanelCellPosition(0, 0));
+                if (stackLifecycle)
+                {
+                    layout.SetColumnSpan(messageLabel, 2);
+                    layout.SetCellPosition(lifecycleLabel, new TableLayoutPanelCellPosition(0, 1));
+                    layout.SetColumnSpan(lifecycleLabel, 2);
+                    Size wrappedLifecycle = MeasureWrapped(
+                        lifecycleLabel.Text,
+                        lifecycleLabel.Font,
+                        innerWidth);
+                    lifecycleRowHeight = Math.Max(lifecycleLabel.Font.Height, wrappedLifecycle.Height) + textSafety;
+                    lifecycleLabel.MinimumSize = new Size(0, lifecycleRowHeight);
+                    lifecycleLabel.MaximumSize = Size.Empty;
+                    lifecycleLabel.Margin = new Padding(0, rowGap, 0, 0);
+                    layout.RowStyles[1].SizeType = SizeType.Absolute;
+                    layout.RowStyles[1].Height = lifecycleRowHeight + rowGap;
+                }
+                else
+                {
+                    layout.SetColumnSpan(messageLabel, 1);
+                    layout.SetCellPosition(lifecycleLabel, new TableLayoutPanelCellPosition(1, 0));
+                    layout.SetColumnSpan(lifecycleLabel, 1);
+                    messageRowHeight = Math.Max(messageRowHeight, desiredLifecycleSize.Height);
+                    lifecycleLabel.MinimumSize = desiredLifecycleSize;
+                    lifecycleLabel.MaximumSize = desiredLifecycleSize;
+                    lifecycleLabel.Margin = new Padding(columnGap, 0, 0, 0);
+                    layout.RowStyles[1].SizeType = SizeType.Absolute;
+                    layout.RowStyles[1].Height = 0;
+                }
 
                 messageLabel.MinimumSize = new Size(0, messageRowHeight);
-                lifecycleLabel.MinimumSize = lifecycleSize;
-                lifecycleLabel.Margin = new Padding(columnGap, 0, 0, 0);
+                messageLabel.MaximumSize = Size.Empty;
                 layout.RowStyles[0].SizeType = SizeType.Absolute;
                 layout.RowStyles[0].Height = messageRowHeight;
 
-                int progressRowHeight = 0;
+                int progressSurfaceHeight = 0;
                 if (progressLayout.Visible)
                 {
                     int progressGap = ScaleLogical(compactDensity ? 6 : 8);
-                    int minimumProgressWidth = ScaleLogical(compactDensity ? 112 : 144);
-                    Size desiredStage = MeasureSingleLine(progressLabel.Text, progressLabel.Font);
-                    int maximumStageWidth = Math.Max(
-                        ScaleLogical(96),
-                        innerWidth - minimumProgressWidth - progressGap);
-                    int stageWidth = Math.Min(desiredStage.Width, maximumStageWidth);
-                    Size wrappedStage = MeasureWrapped(progressLabel.Text, progressLabel.Font, stageWidth);
-                    int progressHeight = Math.Max(ScaleLogical(10), MeasureSingleLine("Ag", progressLabel.Font).Height / 2);
-                    progressRowHeight = Math.Max(
-                        Math.Max(wrappedStage.Height, progressHeight),
-                        progressLabel.Font.Height);
+                    int progressTextHeight = MeasureSingleLine("100%", progress.Font).Height;
+                    int progressHeight = Math.Max(
+                        ScaleLogical(compactDensity ? 18 : 20),
+                        progressTextHeight + textSafety);
+                    int minimumProgressWidth = Math.Max(
+                        ScaleLogical(compactDensity ? 112 : 144),
+                        MeasureSingleLine("Working", progress.Font).Width + ScaleLogical(56));
+                    Size desiredStage = AddTextSafety(
+                        MeasureSingleLine(progressLabel.Text, progressLabel.Font),
+                        textSafety);
+                    bool stackProgress = desiredStage.Width + progressGap + minimumProgressWidth > innerWidth;
 
-                    progressLabel.MinimumSize = new Size(stageWidth, progressRowHeight);
-                    progressLabel.MaximumSize = new Size(stageWidth, progressRowHeight);
-                    progressLabel.Margin = new Padding(0, 0, progressGap, 0);
-                    progress.Margin = new Padding(0, Math.Max(0, (progressRowHeight - progressHeight) / 2), 0,
-                        Math.Max(0, progressRowHeight - progressHeight - ((progressRowHeight - progressHeight) / 2)));
-                    progressLayout.ColumnStyles[0].SizeType = SizeType.Absolute;
-                    progressLayout.ColumnStyles[0].Width = stageWidth + progressGap;
-                    layout.RowStyles[1].SizeType = SizeType.Absolute;
-                    layout.RowStyles[1].Height = progressRowHeight + rowGap;
+                    progress.Padding = new Padding(0, 0, textSafety, 0);
+                    progress.MinimumSize = new Size(0, progressHeight);
+                    progress.MaximumSize = Size.Empty;
+                    progressLayout.SetCellPosition(progressLabel, new TableLayoutPanelCellPosition(0, 0));
+                    progressLayout.SetCellPosition(
+                        progress,
+                        new TableLayoutPanelCellPosition(stackProgress ? 0 : 1, stackProgress ? 1 : 0));
+
+                    if (stackProgress)
+                    {
+                        int stageWidth = innerWidth;
+                        Size wrappedStage = MeasureWrapped(
+                            progressLabel.Text,
+                            progressLabel.Font,
+                            stageWidth);
+                        int stageHeight = Math.Max(progressLabel.Font.Height, wrappedStage.Height) + textSafety;
+                        progressLabel.MinimumSize = new Size(stageWidth, stageHeight);
+                        progressLabel.MaximumSize = new Size(stageWidth, stageHeight);
+                        progressLabel.Margin = Padding.Empty;
+                        progressLabel.TextAlign = ContentAlignment.MiddleLeft;
+                        progressLayout.SetColumnSpan(progressLabel, 2);
+                        progressLayout.SetColumnSpan(progress, 2);
+                        progressLayout.ColumnStyles[0].SizeType = SizeType.Percent;
+                        progressLayout.ColumnStyles[0].Width = 100f;
+                        progressLayout.ColumnStyles[1].SizeType = SizeType.Absolute;
+                        progressLayout.ColumnStyles[1].Width = 0f;
+                        progressLayout.RowStyles[0].SizeType = SizeType.Absolute;
+                        progressLayout.RowStyles[0].Height = stageHeight;
+                        progressLayout.RowStyles[1].SizeType = SizeType.Absolute;
+                        progressLayout.RowStyles[1].Height = progressHeight + progressGap;
+                        progress.Margin = new Padding(0, progressGap, 0, 0);
+                        progressSurfaceHeight = stageHeight + progressGap + progressHeight;
+                    }
+                    else
+                    {
+                        int progressRowHeight = Math.Max(desiredStage.Height, progressHeight);
+                        progressLabel.MinimumSize = new Size(desiredStage.Width, progressRowHeight);
+                        progressLabel.MaximumSize = new Size(desiredStage.Width, progressRowHeight);
+                        progressLabel.Margin = new Padding(0, 0, progressGap, 0);
+                        progressLabel.TextAlign = ContentAlignment.MiddleRight;
+                        progressLayout.SetColumnSpan(progressLabel, 1);
+                        progressLayout.SetColumnSpan(progress, 1);
+                        progressLayout.ColumnStyles[0].SizeType = SizeType.Absolute;
+                        progressLayout.ColumnStyles[0].Width = desiredStage.Width + progressGap;
+                        progressLayout.ColumnStyles[1].SizeType = SizeType.Percent;
+                        progressLayout.ColumnStyles[1].Width = 100f;
+                        progressLayout.RowStyles[0].SizeType = SizeType.Absolute;
+                        progressLayout.RowStyles[0].Height = progressRowHeight;
+                        progressLayout.RowStyles[1].SizeType = SizeType.Absolute;
+                        progressLayout.RowStyles[1].Height = 0f;
+                        int top = Math.Max(0, (progressRowHeight - progressHeight) / 2);
+                        progress.Margin = new Padding(
+                            0,
+                            top,
+                            0,
+                            Math.Max(0, progressRowHeight - progressHeight - top));
+                        progressSurfaceHeight = progressRowHeight;
+                    }
+
+                    layout.RowStyles[2].SizeType = SizeType.Absolute;
+                    layout.RowStyles[2].Height = progressSurfaceHeight + rowGap;
                     progressLayout.Padding = new Padding(0, rowGap, 0, 0);
                 }
                 else
                 {
-                    layout.RowStyles[1].SizeType = SizeType.Absolute;
-                    layout.RowStyles[1].Height = 0;
+                    layout.RowStyles[2].SizeType = SizeType.Absolute;
+                    layout.RowStyles[2].Height = 0;
                     progressLayout.Padding = Padding.Empty;
                 }
 
                 int minimumHeight = ScaleLogical(compactDensity ? 28 : 32);
+                int primaryRowsHeight = messageRowHeight +
+                    (stackLifecycle ? rowGap + lifecycleRowHeight : 0);
                 int targetHeight = UiLayoutMetrics.CalculateStatusSurfaceHeight(
-                    messageRowHeight,
-                    progressRowHeight,
+                    primaryRowsHeight,
+                    progressSurfaceHeight,
                     progressLayout.Visible,
                     verticalPadding,
                     rowGap,
@@ -267,10 +374,16 @@ namespace DSTVER.UI.Controls
             }
             finally
             {
+                progressLayout.ResumeLayout(false);
+                layout.ResumeLayout(false);
                 updatingLayout = false;
             }
 
-            if (heightChanged) Parent?.PerformLayout();
+            if (heightChanged)
+            {
+                Parent?.PerformLayout();
+            }
+            PerformLayout();
         }
 
         private Size MeasureSingleLine(string text, Font font) => TextRenderer.MeasureText(
@@ -283,7 +396,16 @@ namespace DSTVER.UI.Controls
             string.IsNullOrEmpty(text) ? " " : text,
             font,
             new Size(Math.Max(1, width), int.MaxValue),
-            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            // TextBoxControl permits a character break when a filename or diagnostic
+            // token contains no whitespace. WordBreak alone returns the full unbroken
+            // width and lets the status text disappear beyond the footer boundary.
+            TextFormatFlags.WordBreak |
+            TextFormatFlags.TextBoxControl |
+            TextFormatFlags.NoPadding);
+
+        private static Size AddTextSafety(Size measured, int safety) => new(
+            measured.Width + Math.Max(0, safety),
+            measured.Height + Math.Max(0, safety));
 
         private int ScaleLogical(int value) => Math.Max(
             1,

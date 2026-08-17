@@ -11,6 +11,22 @@ are added under `RELEASE_POLICY.md`.
 
 ### Added
 
+- Parts List is now a separate, modeless taskbar window with the DSTVER logo and standard
+  minimize/maximize controls. It remains open after imports so the main workspace stays
+  interactive; choosing **Parts List** again restores a minimized window maximized or brings the
+  existing window forward. Settings retains modal priority while it is open.
+- Parts List now supports persisted, named folder aliases through a compact right-aligned
+  **Use Alias** checkbox, alias dropdown, **+**, and **-** controls. The dropdown selects an
+  alias, the checkbox switches between it and the unchanged default Parts Path, and removing an
+  alias requires confirmation and never deletes its folder or source files. A Parts List loading
+  bar provides visible feedback while initial or refreshed folders are being populated.
+- Workspace Parts now offers compact **Group By**, **Sort By**, and
+  **Ascending/Descending** controls. One DSTV header property can form expandable groups while
+  parts sort by filename or selected text/numeric metadata; the defaults are no grouping and
+  Filename descending. Choices persist with the workspace layout, a red X clears grouping, and
+  the default-off **Sort Group By Fields** option lets sort direction also reverse group headers.
+  Group headers never become display or action targets, and existing selection gestures,
+  context commands, and lifecycle glyphs remain intact.
 - Workspace Parts now separates the displayed part from a Ctrl/Shift/Ctrl-drag action group.
   Remove Part, Reprocess, STL, and STEP share that group across ribbon and context-menu routes;
   retained-payload batch exports choose one folder, preserve the viewport selection, preflight
@@ -68,8 +84,8 @@ are added under `RELEASE_POLICY.md`.
 - Conservative capability registry and persistent document status presentation.
 - Central export preflight, deterministic ASCII/binary STL candidate serialization, internal
   read-back, cancellation/progress, atomic replacement, and reports/hashes.
-- Bounds-aware camera controller/integration, DPI-aware cube interaction, atomic versioned
-  settings, and cancellable generation/cache foundations.
+- Bounds-aware camera controller/integration with projected-AABB clip planes, DPI-aware cube and
+  orbit interaction, atomic versioned settings, and cancellable generation/cache foundations.
 - Responsive safe-preview policy, explicit reload/reprocess command, per-node processing labels,
   orthogonal surface/contour presentation controls, and capability-registry-generated help table.
 - Topology-gated Validated STL (Beta) and shading-capable Faceted STEP (Beta) display and
@@ -94,6 +110,13 @@ are added under `RELEASE_POLICY.md`.
 
 ### Changed
 
+- Multi-file Open, drag/drop, and Parts List imports now cache immutable DSTV header metadata and
+  rebuild the grouped/sorted Workspace Parts presentation once per completed batch instead of
+  reparsing and rebuilding every loaded row after every file. This removes quadratic UI-thread
+  presentation work without changing source snapshots, processing order, selection, or geometry.
+- Opt-in diagnostic logging now records Parts List folder-load generations, worker completion,
+  stale-result suppression, UI publication, cancellation, and exact I/O failures so asynchronous
+  scan problems can be reconstructed without relying on screenshots or manual error capture.
 - The active contributor direction now treats stale branches, old screenshots, and dated audits as
   historical evidence rather than a current UI specification. Protected surfaces are refined
   incrementally against the checked-in design contract and regression suite instead of being
@@ -138,12 +161,22 @@ are added under `RELEASE_POLICY.md`.
   camera path as drags on the render surface, while stationary presses still open the context
   menu. A Classic-cube press that crosses the DPI-aware click threshold promotes smoothly to
   orbit without applying the accumulated press distance as a camera jump.
+- Orbit and wheel-zoom input now use short bounded smoothing instead of visible event-sized
+  stages. Device-pixel orbit deltas normalize to logical pixels, the exact requested movement is
+  conserved, and pending motion drains without inertia or post-input drift.
 - Parts List Best Fit now clears AntdUI's stale manual-width override cache before recalculating
   columns and fails open with opt-in diagnostic evidence if that private compatibility seam
   changes. The DSTV inspector's designer font is converted through DPI-aware device units.
 - Alerts, Parts List banners/footer/filters, the main status/progress area, Settings, Command
   Search, the DSTV inspector, export descriptions, and viewport HUD now derive their occupied
   sizes from measured text and wrap or scroll constrained content instead of clipping it.
+- Main footer lifecycle, stage, and percentage content now reflow into measured rows at narrow
+  widths, including long unbroken part names; indeterminate work says `Working`, and determined
+  work exposes a complete integer percentage. Modal, ribbon, Settings, Parts List, alias, and
+  Workspace Parts header buttons use final-caption bounds plus explicit normal/hover/pressed/
+  disabled contrast so labels cannot be shaved or disappear during theme interactions. Popup
+  and modal default buttons now receive that palette globally, so neutral actions such as Cancel
+  remain readable on Light-theme hover instead of fading into the background.
 - Ribbon buttons and separators are vertically centered as a complete icon/text block and can
   shrink again after a larger font pass; the dedicated compact-command-bar setting now affects
   ribbon metrics.
@@ -158,9 +191,12 @@ are added under `RELEASE_POLICY.md`.
   table's real content coordinate system and follows a stationary pointer while the table scrolls
   in either direction, without collapsing the committed range on mouse-up.
 - Render Mode now cycles exactly four surface presentations—Translucent Blue, Light Grey,
-  Colored Faces, and Metal Material—while Overlays independently toggles yellow visible and blue hidden
-  stock/feature contours. Geometry and text markings remain visible in all eight combinations;
-  persisted beta.4 render settings migrate deterministically.
+  Colored Faces, and Metal Material—while Overlays independently toggles theme-aware
+  stock/feature contours. Light theme uses bright pink visible edges and muted green hidden/X-ray
+  evidence; Dark theme keeps yellow visible physical edges and muted blue hidden/X-ray evidence.
+  Geometry and text markings remain visible in all eight combinations; persisted beta.4 render
+  settings migrate deterministically. All four surface modes use inexpensive normal-based form
+  shading so hole walls, cut faces, countersinks, and bevels remain readable.
 - Appearance settings again offer black, white, gray, and blue viewport backgrounds independently
   of System/Light/Dark application chrome, with legacy color migration.
 - Project-tree, HUD, status-bar, dialog, and help presentation now use the direct processing
@@ -194,24 +230,32 @@ are added under `RELEASE_POLICY.md`.
 - B-profile preview accounting records only individually committed AK/IK/BO/SC operations;
   secondary, unsupported, invalid, outside-domain, no-effect, and fallback operations stay
   blocked with source-line diagnostics.
-- The translucent surface mode and contour overlay no longer depend on leaked GL state or mutate
-  one another. Hidden contours retain a distinct muted style. Front-face KO marking coordinates
-  share the positive face-local Y mapping used by hole placement.
+- The translucent surface mode and contour overlay no longer depend on leaked GL state, share a
+  palette role, or mutate one another. Translucent Blue remains blue while hidden contours retain
+  a distinct subordinate style. Front-face KO marking coordinates share the positive face-local
+  Y mapping used by hole placement.
 - Validated non-plate fallback no longer merges unapplied AK/IK/SC source paths into the
   physical feature-edge overlay. This removes floating I/U contour diagonals, winding-sensitive
-  channel bowties, and duplicated angle perimeters while preserving bounded BO entry/exit
-  rings, successful solid geometry, countersinks, markings, and source-linked diagnostics.
-  Operation disclosure no longer claims that a deliberately suppressed fallback path is visible.
-- Validated `I`, `U`, and `M` recovery now reapplies every individually resolvable through `BO`
+  channel bowties, and duplicated angle perimeters. Unapplied BO rings are now suppressed too:
+  normal rings and feature paths are published only when their geometry survived into the
+  displayed solid, while source-linked diagnostics and operation disclosure retain rejected
+  intent without claiming that it is visible.
+- Validated `I`, `U`, `M`, and supported `L` recovery now reapplies every individually resolvable through `BO`
   to a coherent nominal wall when the primary combined feature build is rejected. Accepted
   recovery remains printable, preserves independent entry/exit overlays, records only committed
   holes as applied, and reports a partial result instead of silently replacing physical holes
-  with overlay rings. Other unsupported or unapplied work stays blocked. Other profile families
-  retain the existing fail-closed fallback until equivalent recovery support is implemented and
-  verified.
+  with overlay rings. Angle recovery covers Front/vertical-leg and Bottom/horizontal-leg holes
+  inside their paired material-wall domains. Other unsupported or unapplied work stays blocked;
+  profile families without recovery retain the fail-closed fallback.
+- Geometry results now preserve a stable pre-feature `ProfileBoundarySourceMesh` for validation
+  and dimensional checks plus a topology-faithful `FeatureEdgeSourceMesh` for rendering. The
+  latter carries successful integrated I-section internal-cut boundaries into the overlay, so
+  the physical overlay cannot omit a feature that is already present in the displayed solid.
 - Semantic contours, KO/PU geometry markings, and SI/Sn text markings now render in three
-  distinct high-contrast colors. Their visible passes use a small clip-depth bias and their
-  diagnostic hidden passes do not write depth, improving grazing-angle readability.
+  distinct high-contrast colors. Visible contour and marking passes use unbiased strict depth
+  testing, hidden diagnostic passes do not write depth, and camera clip planes follow the
+  projected scene AABB. Rear contours therefore remain classified as hidden while zooming,
+  including on long I, U, angle, and hollow-section members.
 - The former position-radial Colorful shader is now the translation-invariant **Colored Faces**
   view. **Light Grey**, **Metal Material**, and **Translucent Blue** use inexpensive normal-based lighting
   without textures, shadows, or extra render
