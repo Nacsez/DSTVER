@@ -201,7 +201,7 @@ public sealed class ValidatedSolidPreviewTests
     }
 
     [Fact]
-    public void ISection_FallbackDisplaysOnlyBoundedBoIntentEvidence()
+    public void ISection_FallbackSuppressesAllUnappliedPhysicalOverlayEvidence()
     {
         DstvPartModel part = CreateFallbackEvidencePart(
             cutPointX: 500);
@@ -267,19 +267,13 @@ public sealed class ValidatedSolidPreviewTests
             3,
             result.OperationAccounting.Count(operation =>
                 operation.Diagnostic?.Code == "DSTV-PREVIEW-OPERATION-NOT-APPLIED"));
-
-        Assert.Equal(2, result.ContourOverlays.Count);
-        Assert.All(
-            result.ContourOverlays,
-            overlay =>
-            {
-                Assert.True(overlay.Closed);
-                Assert.True(overlay.Points.Count >= 24);
-                Vector3 minimum = overlay.Points.Aggregate(Vector3.Min);
-                Vector3 maximum = overlay.Points.Aggregate(Vector3.Max);
-                Vector3 span = maximum - minimum;
-                Assert.InRange(Math.Max(span.X, Math.Max(span.Y, span.Z)), 19.5f, 20.5f);
-            });
+        Assert.Contains(
+            result.BuildWarnings,
+            warning =>
+                warning.Code == "UNAPPLIED-BO-OVERLAY-SUPPRESSED" &&
+                warning.Message.Contains("1 BO", StringComparison.Ordinal));
+        Assert.Empty(result.ContourOverlays);
+        Assert.Empty(result.DisplayedOverlaySourceLines);
     }
 
     [Fact]
@@ -327,7 +321,10 @@ public sealed class ValidatedSolidPreviewTests
                 Assert.DoesNotContain(
                     result.BuildWarnings,
                     warning => warning.Code == "SC-OVERLAY-OMITTED");
-                Assert.Equal(2, result.ContourOverlays.Count);
+                Assert.Contains(
+                    result.BuildWarnings,
+                    warning => warning.Code == "UNAPPLIED-BO-OVERLAY-SUPPRESSED");
+                Assert.Empty(result.ContourOverlays);
             });
 
         Assert.Equal(

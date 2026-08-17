@@ -43,6 +43,7 @@ internal static class ValidatedProfileThroughHoleBuilder
             Mesh? mesh = (part.Header.StCodeProfile?.Trim().ToUpperInvariant()) switch
             {
                 "I" => BuildISection(context),
+                "L" => BuildAngle(context),
                 "U" => BuildChannel(context),
                 "M" => BuildRectangularTube(context),
                 _ => null
@@ -138,6 +139,76 @@ internal static class ValidatedProfileThroughHoleBuilder
             secondMaximumTransverse: webMaximumY,
             materialThickness: webThickness,
             description: "I-section web");
+        return stock;
+    }
+
+    private static Mesh BuildAngle(BuildContext context)
+    {
+        RecordUnsupportedHoleFaces(
+            context,
+            [DstvFace.Front, DstvFace.Bottom]);
+        Headerizer header = context.Part.Header;
+        float length = RequirePositive(header.NbLength, "angle length");
+        float height = RequirePositive(header.NbProfileHeight, "angle height");
+        float width = RequirePositive(header.NbFlangeWidth, "angle width");
+        float thickness = RequirePositive(
+            header.NbFlangeThickness > 0
+                ? header.NbFlangeThickness
+                : header.NbWebThickness,
+            "angle thickness");
+        if (thickness >= MathF.Min(height, width))
+        {
+            throw new InvalidDataException("Angle thickness does not fit the stated leg dimensions.");
+        }
+
+        float halfHeight = height * 0.5f;
+        float halfWidth = width * 0.5f;
+        float insideVerticalPlane = halfWidth - thickness;
+        float insideHorizontalPlane = -halfHeight + thickness;
+        Mesh stock = UnifiedProfileMeshBuilder.BuildNominal(
+            header,
+            context.ArcSegments);
+
+        // DSTV front (v) addresses the vertical leg. The inside face begins above
+        // the horizontal leg, so only the shared material domain is eligible for
+        // an unambiguous paired-surface through opening.
+        ApplyThroughWallPatch(
+            context,
+            stock,
+            [DstvFace.Front],
+            length,
+            height,
+            UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX,
+            firstPlane: halfWidth,
+            firstNormalSign: 1,
+            firstMinimumTransverse: -halfHeight,
+            firstMaximumTransverse: halfHeight,
+            secondPlane: insideVerticalPlane,
+            secondNormalSign: -1,
+            secondMinimumTransverse: insideHorizontalPlane,
+            secondMaximumTransverse: halfHeight,
+            materialThickness: thickness,
+            description: "angle vertical leg");
+
+        // DSTV bottom (u) addresses the horizontal leg. Its inside face stops at
+        // the vertical leg for the same paired-domain reason.
+        ApplyThroughWallPatch(
+            context,
+            stock,
+            [DstvFace.Bottom],
+            length,
+            width,
+            UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY,
+            firstPlane: -halfHeight,
+            firstNormalSign: -1,
+            firstMinimumTransverse: -halfWidth,
+            firstMaximumTransverse: halfWidth,
+            secondPlane: insideHorizontalPlane,
+            secondNormalSign: 1,
+            secondMinimumTransverse: -halfWidth,
+            secondMaximumTransverse: insideVerticalPlane,
+            materialThickness: thickness,
+            description: "angle horizontal leg");
         return stock;
     }
 

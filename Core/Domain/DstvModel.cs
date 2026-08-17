@@ -214,7 +214,16 @@ namespace DSTVER.Core.Domain
     public sealed class GeometryBuildResult
     {
         public Mesh SolidMesh { get; init; } = new();
+        /// <summary>
+        /// Stable pre-feature stock used by validation and dimensional regression checks.
+        /// It is intentionally not required to contain every edge in <see cref="SolidMesh"/>.
+        /// </summary>
         public Mesh? ProfileBoundarySourceMesh { get; init; }
+        /// <summary>
+        /// Topology-faithful source used to derive viewport feature edges. When present,
+        /// this mesh contains only geometry that survived into the displayed solid.
+        /// </summary>
+        public Mesh? FeatureEdgeSourceMesh { get; init; }
         public GeometryFidelity Fidelity { get; init; } = GeometryFidelity.ApproximatePreview;
         public ImmutableArray<Diagnostic> Diagnostics { get; init; } = ImmutableArray<Diagnostic>.Empty;
         public ImmutableArray<OperationAccountingRecord> OperationAccounting { get; init; } =

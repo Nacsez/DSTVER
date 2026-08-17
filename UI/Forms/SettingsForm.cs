@@ -1497,14 +1497,11 @@ namespace DSTVER.UI.Forms
         {
             button.Radius = compact ? 4 : 6;
             button.Type = primary ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default;
-            button.BackColor = primary ? palette.Accent : palette.Card;
-            button.BackHover = primary ? palette.Hover : palette.Hover;
-            button.BackActive = primary ? palette.Pressed : palette.Pressed;
-            button.ForeColor = primary ? ThemeManager.GetReadableTextColor(palette.Accent) : palette.TextPrimary;
-            button.ForeHover = palette.TextPrimary;
-            button.ForeActive = palette.TextPrimary;
+            UiStyler.ApplyAntdButtonTheme(
+                button,
+                palette,
+                primary ? UiButtonEmphasis.Primary : UiButtonEmphasis.Neutral);
             button.BorderWidth = 1f;
-            button.DefaultBorderColor = palette.Border;
         }
 
         private sealed class SettingsMouseWheelRouter : IMessageFilter

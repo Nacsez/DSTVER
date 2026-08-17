@@ -30,6 +30,9 @@ for display and visualization.
   or parametric manufacturing models. Display overlays and unapplied operations are excluded.
   STL coordinates use the millimetre convention; STEP carries an explicit millimetre
   representation context.
+- The normal contour overlay is derived from displayed-solid topology. It does not draw rejected
+  `BO`/`AK`/`IK`/`SC` source intent as a hole or cut; those rows remain available in the DSTV
+  inspector, operation disclosure, source-linked diagnostics, and logs.
 - Export reports reconcile every source row into canonically applied,
   preview-applied/partial, or unapplied/unresolved operation categories; preview-applied
   records make beta representation limits visible instead of silently implying exact feature
@@ -92,7 +95,9 @@ are normalized at render time without modifying the reviewed source files. The r
 uses the reviewed reset/refresh PNG until dedicated project artwork is approved. New installations follow
 the Windows app theme; an explicit Light or Dark choice remains fixed. Accent interaction colors
 are derived automatically. Windows High Contrast uses system colors. The live preview is
-isolated until **Save**, so Cancel leaves the owning workspace unchanged.
+isolated until **Save**, so Cancel leaves the owning workspace unchanged. Popup and modal
+buttons keep readable captions through hover and press in both themes, including neutral Cancel
+actions.
 
 Open **Settings → Options** to opt into pre-rendering every part in a multi-file import or to
 show/hide the default-on viewport legend. Options also contains reverse viewport zoom and DSTV

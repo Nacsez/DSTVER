@@ -570,13 +570,32 @@ public sealed class PartsListAliasIntegrationTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
+            string isolatedIniRoot = Path.Combine(
+                Path.GetTempPath(),
+                $"dstver-parts-alias-ini-{Guid.NewGuid():N}");
             try
             {
+                using IDisposable iniScope = SettingsManager.UseIniDirectoryForTests(
+                    isolatedIniRoot);
                 action();
             }
             catch (Exception exception)
             {
                 failure = exception;
+            }
+            finally
+            {
+                try
+                {
+                    if (Directory.Exists(isolatedIniRoot))
+                    {
+                        Directory.Delete(isolatedIniRoot, recursive: true);
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    failure ??= cleanupException;
+                }
             }
         })
         {

@@ -55,7 +55,7 @@ namespace DSTVER.UI.Controls
                 Radius = 6,
                 BorderWidth = 1F,
                 Visible = false,
-                AutoSizeMode = AntdUI.TAutoSize.Auto
+                AutoSizeMode = AntdUI.TAutoSize.None
             };
             moreButton.Click += (_, _) =>
             {
@@ -281,6 +281,7 @@ namespace DSTVER.UI.Controls
                 BorderWidth = 1F,
                 WaveSize = 0,
                 AutoEllipsis = false,
+                AutoSizeMode = AntdUI.TAutoSize.None,
                 Enabled = command.IsEnabled,
                 Toggle = toggleState?.Invoke(command.Id) == true,
                 Margin = new Padding(3, 0, 3, 0),
@@ -393,6 +394,10 @@ namespace DSTVER.UI.Controls
         {
             ThemePalette palette = context.Palette;
             bool primary = command.Presentation == CommandPresentation.Primary;
+            int dpi = Math.Max(96, DeviceDpi);
+            int Scale(int logicalPixels) => Math.Max(
+                1,
+                (int)Math.Ceiling(logicalPixels * dpi / 96d));
             Size measuredText = TextRenderer.MeasureText(
                 button.Text,
                 button.Font,
@@ -408,25 +413,28 @@ namespace DSTVER.UI.Controls
                     : 0;
                 int utilityTextHeight = hasVisibleUtilityCaption ? textHeight : 0;
                 int contentHeight = utilityTextHeight + utilityIconHeight + utilityIconGap;
-                int baseSide = context.Compact ? 38 : 44;
+                int baseSide = Scale(context.Compact ? 38 : 44);
                 int side = Math.Max(
                     baseSide,
                     Math.Max(
-                        measuredText.Width + (context.Compact ? 14 : 18),
-                        contentHeight + (context.Compact ? 12 : 16)));
+                        measuredText.Width + Scale(context.Compact ? 14 : 18),
+                        contentHeight + Scale(context.Compact ? 12 : 16)));
                 Size utilitySize = new(side, side);
                 button.MinimumSize = Size.Empty;
                 button.Size = utilitySize;
                 button.MinimumSize = utilitySize;
-                button.BackColor = palette.Card;
-                button.BackHover = palette.Hover;
-                button.BackActive = palette.Pressed;
-                button.ForeColor = button.Enabled ? palette.TextPrimary : palette.DisabledText;
-                button.ForeHover = palette.TextPrimary;
-                button.ForeActive = palette.TextPrimary;
-                button.DefaultBorderColor = palette.SoftBorder;
+                UiStyler.ApplyAntdButtonStateColors(
+                    button,
+                    palette.Card,
+                    palette.TextPrimary,
+                    palette.Hover,
+                    palette.Pressed,
+                    palette.SoftBorder,
+                    palette.DisabledText);
                 button.ToggleBack = palette.Selection;
-                button.ToggleFore = palette.TextPrimary;
+                button.ToggleFore = UiStyler.EnsureTextContrast(
+                    palette.TextPrimary,
+                    palette.Selection);
                 return;
             }
 
@@ -435,25 +443,31 @@ namespace DSTVER.UI.Controls
             int iconGap = iconSlotPixels > 0
                 ? Math.Max(3, (int)Math.Ceiling(textHeight * 0.25f))
                 : 0;
-            int baseHeight = context.Compact ? 54 : 64;
+            int baseHeight = Scale(context.Compact ? 54 : 64);
             int height = Math.Max(
                 baseHeight,
-                textHeight + iconSlotPixels + iconGap + (context.Compact ? 16 : 20));
-            int baseWidth = primary ? (context.Compact ? 84 : 96) : (context.Compact ? 80 : 88);
-            int width = Math.Max(baseWidth, Math.Max(measuredText.Width, renderedIconWidth) + 32);
+                textHeight + iconSlotPixels + iconGap + Scale(context.Compact ? 16 : 20));
+            int baseWidth = Scale(
+                primary ? (context.Compact ? 84 : 96) : (context.Compact ? 80 : 88));
+            int width = Math.Max(
+                baseWidth,
+                Math.Max(measuredText.Width, renderedIconWidth) + Scale(32));
             Size targetSize = new(width, height);
             button.MinimumSize = Size.Empty;
             button.Size = targetSize;
             button.MinimumSize = targetSize;
-            button.BackColor = primary ? palette.Card : palette.Chrome;
-            button.BackHover = palette.Hover;
-            button.BackActive = palette.Pressed;
-            button.ForeColor = button.Enabled ? palette.TextPrimary : palette.DisabledText;
-            button.ForeHover = palette.TextPrimary;
-            button.ForeActive = palette.TextPrimary;
-            button.DefaultBorderColor = primary ? palette.SoftBorder : palette.Separator;
+            UiStyler.ApplyAntdButtonStateColors(
+                button,
+                primary ? palette.Card : palette.Chrome,
+                palette.TextPrimary,
+                palette.Hover,
+                palette.Pressed,
+                primary ? palette.SoftBorder : palette.Separator,
+                palette.DisabledText);
             button.ToggleBack = palette.Selection;
-            button.ToggleFore = palette.TextPrimary;
+            button.ToggleFore = UiStyler.EnsureTextContrast(
+                palette.TextPrimary,
+                palette.Selection);
         }
 
         private void CenterRibbonContent()

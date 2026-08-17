@@ -452,10 +452,18 @@ namespace DSTVER.UI.Forms
             aliasPathInput.BorderActive = palette.Focus;
             validationLabel.ForeColor = palette.Danger;
             introductionLabel.ForeColor = palette.TextMuted;
-            browseButton.BackColor = palette.Card;
-            browseButton.ForeColor = palette.TextPrimary;
-            cancelButton.BackColor = palette.Card;
-            cancelButton.ForeColor = palette.TextPrimary;
+            UiStyler.ApplyAntdButtonTheme(
+                browseButton,
+                palette,
+                UiButtonEmphasis.Neutral);
+            UiStyler.ApplyAntdButtonTheme(
+                addButton,
+                palette,
+                UiButtonEmphasis.Primary);
+            UiStyler.ApplyAntdButtonTheme(
+                cancelButton,
+                palette,
+                UiButtonEmphasis.Neutral);
 
             UpdateResponsiveMetrics(theme);
             Invalidate(true);

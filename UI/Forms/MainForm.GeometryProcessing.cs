@@ -614,13 +614,16 @@ namespace DSTVER.UI.Forms
             DstvPartModel part,
             CancellationToken cancellationToken)
         {
+            Mesh? featureEdgeSource =
+                geometry.FeatureEdgeSourceMesh ??
+                geometry.ProfileBoundarySourceMesh;
             return RenderMesh.PrepareMeshBuffers(
                 geometry.SolidMesh,
                 geometry.ContourOverlays,
                 geometry.MarkingOverlays,
                 part.Header.StCodeProfile,
-                deriveFeatureEdges: geometry.ProfileBoundarySourceMesh is not null,
-                featureEdgeSourceMesh: geometry.ProfileBoundarySourceMesh,
+                deriveFeatureEdges: featureEdgeSource is not null,
+                featureEdgeSourceMesh: featureEdgeSource,
                 cancellationToken: cancellationToken);
         }
 
@@ -1064,6 +1067,14 @@ namespace DSTVER.UI.Forms
             long estimated =
                 MeshWeight(result.SolidMesh) +
                 MeshWeight(result.ProfileBoundarySourceMesh) +
+                (ReferenceEquals(
+                    result.FeatureEdgeSourceMesh,
+                    result.ProfileBoundarySourceMesh) ||
+                 ReferenceEquals(
+                    result.FeatureEdgeSourceMesh,
+                    result.SolidMesh)
+                        ? 0L
+                        : MeshWeight(result.FeatureEdgeSourceMesh)) +
                 PolylineWeight(result.ContourOverlays) +
                 PolylineWeight(result.MarkingOverlays) +
                 (long)result.DisplayedOverlaySourceLines.Count * 16L +

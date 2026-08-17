@@ -9,16 +9,25 @@ namespace DSTVER.Tests;
 [Trait("FixtureSource", "Local")]
 public sealed class FallbackOverlayRegressionTests
 {
-    public static TheoryData<string, int> RemainingFallbackProfileFixtures => new()
+    public static TheoryData<string, string, int> FallbackAndRecoveryProfileFixtures => new()
     {
-        { "Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1", 8 },
-        { "DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1", 0 }
+        {
+            "Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1",
+            "VALIDATED-SOLID-PREVIEW-PARTIAL",
+            8
+        },
+        {
+            "DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1",
+            "VALIDATED-SOLID-PREVIEW-BLOCKED",
+            0
+        }
     };
 
     [Theory]
-    [MemberData(nameof(RemainingFallbackProfileFixtures))]
-    public void ValidatedFallback_DoesNotPublishUnappliedAkIkOrScAsPhysicalEdges(
+    [MemberData(nameof(FallbackAndRecoveryProfileFixtures))]
+    public void ValidatedFallbackOrRecovery_PublishesOnlyAppliedPhysicalEdges(
         string fixtureName,
+        string expectedPreviewWarningCode,
         int expectedBoRingCount)
     {
         DstvPartModel part = DstvPartParser.Parse(TestPaths.Sample(fixtureName));
@@ -33,7 +42,7 @@ public sealed class FallbackOverlayRegressionTests
 
         Assert.Contains(
             geometry.BuildWarnings,
-            warning => warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED");
+            warning => warning.Code == expectedPreviewWarningCode);
         DstvParseWarning suppression = Assert.Single(
             geometry.BuildWarnings,
             warning => warning.Code == "FALLBACK-SOURCE-OVERLAY-SUPPRESSED");
@@ -44,6 +53,10 @@ public sealed class FallbackOverlayRegressionTests
             geometry.BuildWarnings,
             warning => warning.Code == "SOURCE-INTENT-OVERLAY-EVIDENCE");
 
+        int appliedBoCount = geometry.OperationAccounting.Count(operation =>
+            string.Equals(operation.SemanticKind, "BO", StringComparison.OrdinalIgnoreCase) &&
+            operation.Status == OperationAccountingStatus.PreviewApplied);
+        Assert.Equal(appliedBoCount * 2, geometry.ContourOverlays.Count);
         Assert.Equal(expectedBoRingCount, geometry.ContourOverlays.Count);
         Assert.All(
             geometry.ContourOverlays,
@@ -62,7 +75,7 @@ public sealed class FallbackOverlayRegressionTests
             });
 
         Mesh featureEdgeSource = Assert.IsType<Mesh>(
-            geometry.ProfileBoundarySourceMesh);
+            geometry.FeatureEdgeSourceMesh);
         PreparedRenderMeshBuffers prepared = RenderMesh.PrepareMeshBuffers(
             geometry.SolidMesh,
             geometry.ContourOverlays,

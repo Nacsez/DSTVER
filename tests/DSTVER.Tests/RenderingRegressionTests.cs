@@ -29,7 +29,7 @@ public sealed class RenderingRegressionTests
     }
 
     [Fact]
-    public void ViewportShader_UsesFaceOrientationAndBiasedSemanticLayers()
+    public void ViewportShader_UsesFaceOrientationAndUnbiasedStrictDepthSemanticLayers()
     {
         string source = File.ReadAllText(Path.Combine(
             TestPaths.RepoRoot,
@@ -39,7 +39,10 @@ public sealed class RenderingRegressionTests
 
         Assert.DoesNotContain("normalize(abs(vPosition)", source, StringComparison.Ordinal);
         Assert.Contains("vec3 weights = n * n;", source, StringComparison.Ordinal);
-        Assert.Contains("lightGraySurfaceColor * neutralTone", source, StringComparison.Ordinal);
+        Assert.Contains("float surfaceTone = 0.50 + 0.50 * inspection;", source, StringComparison.Ordinal);
+        Assert.Contains("lightGraySurfaceColor * surfaceTone", source, StringComparison.Ordinal);
+        Assert.Contains("orientationColor * surfaceTone", source, StringComparison.Ordinal);
+        Assert.Contains("translucentSurfaceColor *", source, StringComparison.Ordinal);
         Assert.Contains("diffuseMetal + coolHighlight", source, StringComparison.Ordinal);
         Assert.Contains("halfLengthSquared > 0.000001", source, StringComparison.Ordinal);
         Assert.Contains("translucentSurfaceColor", source, StringComparison.Ordinal);
@@ -50,6 +53,53 @@ public sealed class RenderingRegressionTests
             StringComparison.Ordinal);
         Assert.Contains("GL.DepthMask(false);", source, StringComparison.Ordinal);
         Assert.Contains("DepthFunction.Lequal", source, StringComparison.Ordinal);
+
+        string overlayPass = ExtractMethod(source, "private void DrawOverlayPasses", "internal static DepthFunction");
+        string markingPass = ExtractMethod(source, "private void DrawMarkingPass", "private static RenderModeVisualProfile");
+        Assert.DoesNotContain("0.000010f", overlayPass, StringComparison.Ordinal);
+        Assert.DoesNotContain("0.000020f", markingPass, StringComparison.Ordinal);
+        Assert.DoesNotContain("0.000030f", markingPass, StringComparison.Ordinal);
+        Assert.Contains("GL.DepthFunc(DepthFunction.Less);", overlayPass, StringComparison.Ordinal);
+        Assert.Contains("GL.DepthFunc(DepthFunction.Less);", markingPass, StringComparison.Ordinal);
+        Assert.Contains(
+            "viewportVisualPalette.TranslucentSurface",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ViewportCameraInput_QueuesDpiNormalizedBoundedMotion()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot,
+            "UI",
+            "Forms",
+            "MainForm.Rendering.cs"));
+
+        Assert.Contains(
+            "GetViewportDpiScale().DeviceDeltaToLogical(delta)",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "dpiScale.DeviceDeltaToLogical(pointerMove.OrbitDeviceDelta)",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "QueueCameraMotion(NumericsVector2.Zero, effectiveWheelDelta);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "CameraMotionStep step = cameraMotion.Consume(elapsedSeconds);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if (!cameraMotion.HasPending)",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "ApplyCameraUpdate(cameraNavigation.Zoom(\n                cameraState",
+            source,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -95,5 +145,14 @@ public sealed class RenderingRegressionTests
         Assert.Equal(
             (18L + 12L + 12L + 12L) * sizeof(float) + 3L * sizeof(int),
             prepared.EstimatedByteWeight);
+    }
+
+    private static string ExtractMethod(string source, string startToken, string endToken)
+    {
+        int start = source.IndexOf(startToken, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Missing source token: {startToken}");
+        int end = source.IndexOf(endToken, start, StringComparison.Ordinal);
+        Assert.True(end > start, $"Missing source token after {startToken}: {endToken}");
+        return source[start..end];
     }
 }

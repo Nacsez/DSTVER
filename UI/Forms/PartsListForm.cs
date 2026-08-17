@@ -2095,17 +2095,14 @@ namespace DSTVER.UI.Forms
             bool primary = button.Type == AntdUI.TTypeMini.Primary;
             bool danger = button.Type == AntdUI.TTypeMini.Error;
             button.Radius = theme.Compact ? 4 : 6;
-            Color background = danger ? palette.Danger : primary ? palette.Accent : palette.Card;
-            button.BackColor = background;
-            button.DefaultBack = background;
-            button.BackHover = danger ? ControlPaint.Light(background) : palette.Hover;
-            button.BackActive = danger ? ControlPaint.Dark(background) : palette.Pressed;
-            button.ForeColor = danger || primary
-                ? ThemeManager.GetReadableTextColor(background)
-                : palette.TextPrimary;
-            button.ForeHover = danger ? Color.White : button.ForeColor;
-            button.ForeActive = danger ? Color.White : button.ForeColor;
-            button.DefaultBorderColor = palette.Border;
+            UiStyler.ApplyAntdButtonTheme(
+                button,
+                palette,
+                danger
+                    ? UiButtonEmphasis.Danger
+                    : primary
+                        ? UiButtonEmphasis.Primary
+                        : UiButtonEmphasis.Neutral);
             button.BorderWidth = 1f;
         }
 

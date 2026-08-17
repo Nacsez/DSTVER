@@ -88,18 +88,13 @@ public sealed class CameraControllerTests
 
     [Theory]
     [MemberData(nameof(ScaleAndAspectCases))]
-    public void DynamicClipPlanes_ContainFittedSceneSphere(double scale, double aspect)
+    public void DynamicClipPlanes_ContainFittedSceneBounds(double scale, double aspect)
     {
         CameraController controller = new();
         SceneBounds bounds = CreateOffsetBounds(scale);
         CameraState state = controller.CreateFitted(bounds, aspect);
 
-        double nearestSceneDepth = state.Distance - bounds.Radius;
-        double farthestSceneDepth = state.Distance + bounds.Radius;
-
-        Assert.True(nearestSceneDepth > 0d);
-        Assert.True(state.Projection.NearPlane <= nearestSceneDepth);
-        Assert.True(state.Projection.FarPlane >= farthestSceneDepth);
+        AssertCornersInsideClipPlanes(state);
         Assert.True(state.Projection.FarPlane > state.Projection.NearPlane);
     }
 
@@ -114,11 +109,52 @@ public sealed class CameraControllerTests
             CameraOrientation.ForCanonicalView(CanonicalCameraView.Front));
         CameraState panned = controller.PanByPixels(initial, new Vector2(300f, 0f), 900d);
         CameraState right = controller.OrientPreservingTargetAndDistance(panned, CanonicalCameraView.Right);
-        double sceneCenterDepth = right.Distance +
-            Vector3.Dot(bounds.Center - right.TargetWorld, right.Orientation.Forward);
+        AssertCornersInsideClipPlanes(right);
+    }
 
-        Assert.True(right.Projection.NearPlane <= sceneCenterDepth - bounds.Radius);
-        Assert.True(right.Projection.FarPlane >= sceneCenterDepth + bounds.Radius);
+    [Fact]
+    public void DynamicClipPlanes_RemainPreciseAcrossFormerSphereRadiusCliff()
+    {
+        CameraController controller = new();
+        SceneBounds bounds = SceneBounds.Create(
+            new Vector3(-1000f, -100f, -50f),
+            new Vector3(1000f, 100f, 50f));
+        CameraOrientation orientation = CameraController.DefaultOrientation;
+        double fartherDistance = 1.51d * bounds.Radius;
+        double nearerDistance = 1.49d * bounds.Radius;
+
+        (double fartherNear, double fartherFar) = controller.ComputeClipPlanes(
+            bounds,
+            bounds.Center,
+            orientation,
+            fartherDistance);
+        (double nearerNear, double nearerFar) = controller.ComputeClipPlanes(
+            bounds,
+            bounds.Center,
+            orientation,
+            nearerDistance);
+
+        Assert.True(fartherNear > bounds.Radius * 0.25d);
+        Assert.True(nearerNear > bounds.Radius * 0.25d);
+        AssertRelativeEqual(
+            fartherDistance - nearerDistance,
+            fartherNear - nearerNear,
+            1e-10d);
+        Assert.True(nearerFar / nearerNear < 4d);
+        AssertClipPlanesContainCorners(
+            bounds,
+            bounds.Center,
+            orientation,
+            fartherDistance,
+            fartherNear,
+            fartherFar);
+        AssertClipPlanesContainCorners(
+            bounds,
+            bounds.Center,
+            orientation,
+            nearerDistance,
+            nearerNear,
+            nearerFar);
     }
 
     [Theory]
@@ -263,6 +299,38 @@ public sealed class CameraControllerTests
         Vector3 center = new(321.25f, -87.5f, 42.75f);
         Vector3 halfExtents = new((float)(scale * 0.5d), (float)(scale * 0.125d), (float)(scale * 0.05d));
         return SceneBounds.Create(center - halfExtents, center + halfExtents);
+    }
+
+    private static void AssertCornersInsideClipPlanes(CameraState state)
+    {
+        AssertClipPlanesContainCorners(
+            state.SceneBounds,
+            state.TargetWorld,
+            state.Orientation,
+            state.Distance,
+            state.Projection.NearPlane,
+            state.Projection.FarPlane);
+    }
+
+    private static void AssertClipPlanesContainCorners(
+        SceneBounds bounds,
+        Vector3 target,
+        CameraOrientation orientation,
+        double distance,
+        double near,
+        double far)
+    {
+        foreach (Vector3 corner in bounds.GetCorners())
+        {
+            double depth = distance +
+                (((double)corner.X - target.X) * orientation.Forward.X) +
+                (((double)corner.Y - target.Y) * orientation.Forward.Y) +
+                (((double)corner.Z - target.Z) * orientation.Forward.Z);
+
+            Assert.True(depth > 0d, $"Corner {corner} is behind the camera.");
+            Assert.True(near <= depth, $"Near plane {near:R} clips corner {corner} at depth {depth:R}.");
+            Assert.True(far >= depth, $"Far plane {far:R} clips corner {corner} at depth {depth:R}.");
+        }
     }
 
     private static void AssertRelativeEqual(double expected, double actual, double tolerance)

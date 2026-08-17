@@ -78,6 +78,45 @@ public sealed class CameraIntegrationTests
     }
 
     [Fact]
+    public void BoundedMotionSmoothing_PreservesFinalZoomAndDpiNormalizedOrbit()
+    {
+        CameraController controller = new();
+        CameraNavigationAdapter adapter = new(controller);
+        CameraState initial = CreateState(controller);
+        Vector2 deviceDeltaAtTwoHundredPercent = new(24f, -12f);
+        Vector2 logicalDelta = DpiScale.FromDpi(192f, 192f)
+            .DeviceDeltaToLogical(deviceDeltaAtTwoHundredPercent);
+        const double wheelDelta = 120d;
+
+        CameraState direct = adapter.Zoom(
+            adapter.Orbit(initial, logicalDelta).State,
+            wheelDelta,
+            reverseDirection: false).State;
+        CameraState smoothed = initial;
+        var accumulator = new CameraMotionAccumulator();
+        accumulator.Queue(logicalDelta, wheelDelta);
+        int ticks = 0;
+        while (accumulator.HasPending)
+        {
+            CameraMotionStep step = accumulator.Consume(0.016d);
+            smoothed = adapter.Orbit(smoothed, step.OrbitLogicalPixels).State;
+            smoothed = adapter.Zoom(
+                smoothed,
+                step.WheelDelta,
+                reverseDirection: false).State;
+            ticks++;
+            Assert.True(ticks <= 9);
+        }
+
+        Assert.Equal(direct.Distance, smoothed.Distance, precision: 8);
+        AssertVectorNear(direct.Orientation.Forward, smoothed.Orientation.Forward, 2e-6f);
+        AssertVectorNear(direct.Orientation.Up, smoothed.Orientation.Up, 2e-6f);
+        Assert.Equal(
+            new Vector2(12f, -6f),
+            logicalDelta);
+    }
+
+    [Fact]
     public void NavigationAdapter_OrbitRemainsFiniteAndPoleSafe()
     {
         CameraController controller = new();
@@ -257,6 +296,13 @@ public sealed class CameraIntegrationTests
             new Vector3(-500f, -100f, -50f),
             new Vector3(1500f, 100f, 50f));
         return controller.CreateFitted(bounds, 1.78d);
+    }
+
+    private static void AssertVectorNear(Vector3 expected, Vector3 actual, float tolerance)
+    {
+        Assert.True(
+            Vector3.Distance(expected, actual) <= tolerance,
+            $"Expected {expected}, actual {actual}, tolerance {tolerance}.");
     }
 
     private static void AssertMatrixFinite(Matrix4x4 matrix)

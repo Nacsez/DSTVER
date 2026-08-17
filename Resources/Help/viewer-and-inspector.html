@@ -80,7 +80,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">Orbit camera</th>
                             <td>Left mouse drag</td>
-                            <td>Rotates around the selected part so you can inspect its faces and ends.</td>
+                            <td>Smoothly rotates around the selected part so you can inspect its faces and ends. Movement settles promptly when the drag ends; there is no inertia or camera coasting.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Pan target</th>
@@ -95,7 +95,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">Zoom</th>
                             <td>Mouse wheel</td>
-                            <td>Moves closer or farther from the model. Direction can be reversed in Settings.</td>
+                            <td>Smoothly moves closer or farther from the model without post-scroll drift. Direction can be reversed in Settings.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Snap to a major face</th>
@@ -133,7 +133,7 @@
             <p>These controls have separate jobs:</p>
             <ul>
                 <li><strong>Surface render mode</strong> changes the color, shading, or transparency of the part's faces.</li>
-                <li><strong>Overlays</strong> show or hide contour and feature outlines. Yellow lines are visible from the current camera; softer blue lines show contours through the model.</li>
+                <li><strong>Overlays</strong> show or hide contour and feature outlines derived from the displayed solid. Light theme uses bright pink for visible contours and muted green for hidden/X-ray contours. Dark theme uses bright yellow for visible contours and muted blue for hidden/X-ray contours. Hidden lines remain visually softer, and zooming does not change which contours are in front of the model.</li>
                 <li><strong>Geometry and text markings</strong> represent marking operations from the source file. They remain visible in every surface mode and do not depend on the Overlays setting.</li>
             </ul>
 
@@ -152,7 +152,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">Translucent Blue</th>
                             <td><span class="kbd">Ctrl+1</span></td>
-                            <td>A see-through blue surface that helps you relate features on near and far faces.</td>
+                            <td>A see-through blue surface with form shading that helps you relate features on near and far faces.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Light Grey</th>
@@ -162,7 +162,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row">Colored Faces</th>
                             <td><span class="kbd">Ctrl+3</span></td>
-                            <td>Different colors based on face direction. Orbiting the camera does not change those colors.</td>
+                            <td>Different colors based on face direction, with added form shading for hole walls, cuts, and bevels.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Metal Material</th>
@@ -175,12 +175,12 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. Geometry and text markings remain available with overlays either on or off. Both the render mode and overlay choice persist across restarts.</p>
+                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. A physical ring or cut boundary appears only when the corresponding feature is present in the displayed solid; rejected source operations stay in the DSTV tab and diagnostics instead of being drawn as geometry. In particular, the blue surface in Translucent Blue is separate from the green or blue hidden-contour palette and remains blue. Geometry and text markings remain available with overlays either on or off. Both the render mode and overlay choice persist across restarts.</p>
             </div>
 
             <div class="kb-callout">
                 <strong>Detailed geometry processing</strong>
-                <p>A nominal shape&mdash;the base profile shown while detailed holes, cuts, and contours are still being built&mdash;appears promptly during processing. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. Export remains disabled until a targeted detailed result is ready. Returning to a processed part reuses its retained result; <strong>Reprocess</strong> intentionally rebuilds the current Workspace Parts action group without cycling the viewport.</p>
+                <p>A nominal shape&mdash;the base profile shown while detailed holes, cuts, and contours are still being built&mdash;appears promptly during processing. Multi-part processing does not change your selection, the status bar reports batch progress, and the workspace stays usable. At narrow widths the footer stacks its full lifecycle, stage, and <strong>Working</strong> or percentage text instead of clipping them. Export remains disabled until a targeted detailed result is ready. Returning to a processed part reuses its retained result; <strong>Reprocess</strong> intentionally rebuilds the current Workspace Parts action group without cycling the viewport.</p>
             </div>
 
             <h2 id="inspector-tabs">Use the Inspector Tabs</h2>
@@ -209,7 +209,7 @@
             <h2>Common Review Tasks</h2>
             <div class="kb-article">
                 <h3>Check Hole Placement</h3>
-                <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line.</p>
+                <p>Turn Overlays on and use the DSTV tab to trace suspect hole rows back to their source line. A normal overlay ring should surround an opening in the shaded solid; if a source hole could not be applied, its diagnostic remains available without an uncut ring.</p>
             </div>
 
             <div class="kb-article">

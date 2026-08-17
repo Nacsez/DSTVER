@@ -62,6 +62,9 @@ namespace DSTVER.UI.Forms
         private bool preserveCameraOnNextGeometryBuild;
         private readonly CameraController cameraController;
         private readonly CameraNavigationAdapter cameraNavigation;
+        private readonly CameraMotionAccumulator cameraMotion = new();
+        private System.Windows.Forms.Timer? cameraMotionTimer;
+        private long cameraMotionLastTimestamp;
         private CameraState cameraState;
         private Point lastPointerPosition;
         private OrientationCubePointerPress? orientationCubePress;
@@ -114,6 +117,11 @@ namespace DSTVER.UI.Forms
                     new System.Numerics.Vector3(0.5f)),
                 aspectRatio: 1d);
             InitializeComponent();
+            cameraMotionTimer = new System.Windows.Forms.Timer(components!)
+            {
+                Interval = 16
+            };
+            cameraMotionTimer.Tick += CameraMotionTimer_Tick;
             BrandIconProvider.ApplyWindowIcon(this);
             headerizer = new Headerizer();
             InitializeCommands();

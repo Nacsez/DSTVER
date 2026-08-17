@@ -1,3 +1,5 @@
+using DSTVER.Infrastructure.Settings;
+
 namespace DSTVER.UI.Controls
 {
     internal static class ThemedDialog
@@ -61,14 +63,24 @@ namespace DSTVER.UI.Controls
             int maximumDialogWidth = Math.Max(
                 Scale(320),
                 Math.Min(Scale(760), workingArea.Width - Scale(48)));
-            Size acceptButtonSize = CalculateButtonMinimumSize(
-                MeasureSingleLine(acceptText, owner.Font),
-                dpi);
+            Size acceptButtonSize = UiStyler.CalculateButtonMinimumSize(
+                acceptText,
+                owner.Font,
+                dpi,
+                horizontalPadding: 40,
+                verticalPadding: 14,
+                minimumWidth: 72,
+                minimumHeight: 34);
             Size cancelButtonSize = cancelText is null
                 ? Size.Empty
-                : CalculateButtonMinimumSize(
-                    MeasureSingleLine(cancelText, owner.Font),
-                    dpi);
+                : UiStyler.CalculateButtonMinimumSize(
+                    cancelText,
+                    owner.Font,
+                    dpi,
+                    horizontalPadding: 40,
+                    verticalPadding: 14,
+                    minimumWidth: 72,
+                    minimumHeight: 34);
             int buttonGap = cancelText is null ? 0 : Scale(8);
             int buttonRowWidth =
                 acceptButtonSize.Width + cancelButtonSize.Width + buttonGap;
@@ -144,18 +156,33 @@ namespace DSTVER.UI.Controls
             config.MaskClosable = false;
             config.Draggable = true;
             config.Resizable = true;
-            config.OnButtonStyle = (_, button) =>
+            config.OnButtonStyle = (buttonId, button) =>
             {
-                Size minimumButtonSize = CalculateButtonMinimumSize(
-                    MeasureSingleLine(button.Text, owner.Font),
-                    dpi);
+                string caption = string.Equals(buttonId, "ok", StringComparison.OrdinalIgnoreCase)
+                    ? acceptText
+                    : cancelText ?? button.Text ?? string.Empty;
+                Size minimumButtonSize = UiStyler.CalculateButtonMinimumSize(
+                    caption,
+                    owner.Font,
+                    dpi,
+                    horizontalPadding: 40,
+                    verticalPadding: 14,
+                    minimumWidth: 72,
+                    minimumHeight: 34);
+                button.Text = caption;
                 button.Font = owner.Font;
                 button.AutoEllipsis = false;
                 button.TextAlign = ContentAlignment.MiddleCenter;
-                button.AutoSizeMode = AntdUI.TAutoSize.Width;
-                button.Padding = new Padding(Scale(20), 0, Scale(20), 0);
+                // Width-only AntdUI auto sizing can run again after the modal footer
+                // has measured its cells and shave the final caption/border at large
+                // fonts. The caption is already measured with DPI-scaled padding, so
+                // keep this as a fixed two-dimensional minimum instead.
+                button.AutoSizeMode = AntdUI.TAutoSize.None;
+                button.Padding = Padding.Empty;
                 button.MinimumSize = minimumButtonSize;
                 button.Size = button.MinimumSize;
+                button.BorderWidth = 1f;
+                ApplyDialogButtonStateTheme(button);
             };
             return config;
         }
@@ -216,5 +243,53 @@ namespace DSTVER.UI.Controls
             font,
             Size.Empty,
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+
+        private static void ApplyDialogButtonStateTheme(AntdUI.Button button)
+        {
+            Color normalBackground;
+            Color preferredForeground;
+            Color hoverBackground;
+            Color activeBackground;
+            Color borderColor;
+            switch (button.Type)
+            {
+                case AntdUI.TTypeMini.Primary:
+                    normalBackground = AntdUI.Style.Get(AntdUI.Colour.Primary, nameof(AntdUI.Button));
+                    preferredForeground = AntdUI.Style.Get(AntdUI.Colour.PrimaryColor, nameof(AntdUI.Button));
+                    hoverBackground = AntdUI.Style.Get(AntdUI.Colour.PrimaryHover, nameof(AntdUI.Button));
+                    activeBackground = AntdUI.Style.Get(AntdUI.Colour.PrimaryActive, nameof(AntdUI.Button));
+                    borderColor = AntdUI.Style.Get(AntdUI.Colour.PrimaryBorder, nameof(AntdUI.Button));
+                    break;
+
+                case AntdUI.TTypeMini.Error:
+                    normalBackground = AntdUI.Style.Get(AntdUI.Colour.Error, nameof(AntdUI.Button));
+                    preferredForeground = AntdUI.Style.Get(AntdUI.Colour.ErrorColor, nameof(AntdUI.Button));
+                    hoverBackground = AntdUI.Style.Get(AntdUI.Colour.ErrorHover, nameof(AntdUI.Button));
+                    activeBackground = AntdUI.Style.Get(AntdUI.Colour.ErrorActive, nameof(AntdUI.Button));
+                    borderColor = AntdUI.Style.Get(AntdUI.Colour.ErrorBorder, nameof(AntdUI.Button));
+                    break;
+
+                default:
+                    normalBackground = AntdUI.Style.Get(AntdUI.Colour.DefaultBg, nameof(AntdUI.Button));
+                    preferredForeground = AntdUI.Style.Get(AntdUI.Colour.DefaultColor, nameof(AntdUI.Button));
+                    // AntdUI's outlined Default paint branch treats BackHover and
+                    // BackActive as border/caption colors, not background fills.
+                    // Use its semantic outlined-button tokens; UiStyler then verifies
+                    // them against the actual modal surface before assignment.
+                    hoverBackground = AntdUI.Style.Get(AntdUI.Colour.PrimaryHover, nameof(AntdUI.Button));
+                    activeBackground = AntdUI.Style.Get(AntdUI.Colour.PrimaryActive, nameof(AntdUI.Button));
+                    borderColor = AntdUI.Style.Get(AntdUI.Colour.DefaultBorder, nameof(AntdUI.Button));
+                    break;
+            }
+
+            UiStyler.ApplyAntdButtonStateColors(
+                button,
+                normalBackground,
+                preferredForeground,
+                hoverBackground,
+                activeBackground,
+                borderColor,
+                AntdUI.Style.Get(AntdUI.Colour.TextTertiary, nameof(AntdUI.Button)));
+        }
     }
 }

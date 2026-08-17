@@ -11,6 +11,7 @@ namespace DSTVER.UI.Forms
             if (disposing)
             {
                 mainFormClosing = true;
+                CancelPendingCameraMotion("main form disposing");
                 ClosePartsListWindow();
                 CancelActivePreviewExport("main form disposing");
                 importWorkspaceGeneration.Invalidate();
