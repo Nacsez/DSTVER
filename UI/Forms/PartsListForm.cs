@@ -1434,31 +1434,22 @@ namespace DSTVER.UI.Forms
 
         private void UpdateFooter()
         {
-            int selectedCount = partsGridView.SelectedIndexsReal()
-                .Where(index => index > 0 && index <= visibleRows.Count)
-                .Distinct()
-                .Count();
+            int selectedCount = partsGridView.SelectedsReal().OfType<PartRow>().Count();
             footerSummaryLabel.Text = $"Total parts: {allRows.Count:N0}    Showing: {visibleRows.Count:N0}";
             footerSelectionLabel.Text = $"Selected: {selectedCount:N0}";
         }
 
         private void ImportSelectedFile(object? sender, EventArgs e)
         {
-            int[] selectedRealRows = partsGridView.SelectedIndexsReal();
-            if (selectedRealRows.Length == 0)
+            // Resolve bound records so sorting and filtering cannot change which files are imported.
+            var selectedRows = partsGridView.SelectedsReal().OfType<PartRow>().ToArray();
+            if (selectedRows.Length == 0)
             {
                 ShowBanner("Select one or more rows to import.", true);
                 return;
             }
 
             string partsPath = loadedPartsPath;
-            IReadOnlyList<PartRow> selectedRows = PartsListViewLogic.ResolveSelectedRows(visibleRows, selectedRealRows);
-            if (selectedRows.Count == 0)
-            {
-                ShowBanner("Select one or more rows to import.", true);
-                return;
-            }
-
             var selectedPaths = selectedRows
                 .Select(row => Path.Combine(partsPath, row.FileName))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -2140,7 +2131,10 @@ namespace DSTVER.UI.Forms
 
         private sealed class RangeSelectableTable : AntdUI.Table
         {
+            [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
             public bool RangeSelectionActive { get; set; }
+
+            [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
             public bool RangeSelectionCommitted { get; set; }
 
             protected override bool OnTouchMove(int x, int y) =>

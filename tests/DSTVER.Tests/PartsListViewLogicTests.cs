@@ -42,16 +42,6 @@ public sealed class PartsListViewLogicTests
             PartsListViewLogic.OrderBySavedDisplayIndex(columns, key => key, saved));
     }
 
-    [Fact]
-    public void OneBasedRealIndicesMapMultiSelectionAfterTableSorting()
-    {
-        string[] originalRows = ["A.nc1", "B.nc1", "C.nc1"];
-
-        IReadOnlyList<string> selected = PartsListViewLogic.ResolveSelectedRows(originalRows, [3, 1, 3, 0, 99]);
-
-        Assert.Equal(["C.nc1", "A.nc1"], selected);
-    }
-
     [Theory]
     [InlineData(2, 5, 6, new[] { 2, 3, 4, 5 })]
     [InlineData(5, 2, 6, new[] { 2, 3, 4, 5 })]

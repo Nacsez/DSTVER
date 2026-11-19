@@ -1,4 +1,4 @@
-﻿using OpenTK.Graphics.OpenGL;
+﻿using OpenTK.Graphics.OpenGL4;
 using System.Drawing;
 using System.Diagnostics;
 using DSTVER.Core.Geometry;

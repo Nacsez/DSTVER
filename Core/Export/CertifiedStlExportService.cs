@@ -3,10 +3,10 @@ using DSTVER.Core.Domain;
 namespace DSTVER.Core.Export;
 
 /// <summary>
-/// Public fail-closed certified STL pipeline: preflight, deterministic serialization,
+/// Legacy canonical STL pipeline: preflight, deterministic serialization,
 /// independent read-back against source topology, then atomic destination replacement.
 /// </summary>
-public sealed class CertifiedStlExportService
+internal sealed class CertifiedStlExportService
 {
     public async Task<CertifiedStlExportReport> ExportAsync(
         ExportRequest request,
@@ -166,8 +166,7 @@ public sealed class CertifiedStlExportService
                                 activeStageStarted,
                                 DateTimeOffset.UtcNow,
                                 "Independent in-project STL triangle, bounds, dimensions, and volume checks passed; " +
-                                "millimetres assumed. Release certification remains blocked: third-party reader and per-feature " +
-                                "dimension validation are pending."));
+                                "millimetres assumed. Manufacturing certification is outside the product scope."));
                             activeStage = ExportStage.AtomicCommit;
                             activeStageStarted = DateTimeOffset.UtcNow;
                         }
@@ -228,7 +227,7 @@ public sealed class CertifiedStlExportService
                 CertifiedStlProgressStage.Completed,
                 triangleCount,
                 triangleCount,
-                "Internally validated STL export completed; millimetres assumed; release certification gates remain pending."));
+                "Internally validated STL export completed; millimetres assumed."));
             return new CertifiedStlExportReport(successfulPipeline, readBackValidation);
         }
         catch (OperationCanceledException)

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace DSTVER.UI.Controls
 {
     /// <summary>
@@ -45,6 +47,7 @@ namespace DSTVER.UI.Controls
         internal bool SuppressDisplaySelectionChange =>
             transientDisplaySelectionSuppression || protectedPointerGestureActive;
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Color GroupSelectionBackColor
         {
             get => groupSelectionBackColor;

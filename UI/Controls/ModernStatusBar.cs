@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Settings;
 
@@ -93,6 +94,7 @@ namespace DSTVER.UI.Controls
             FontChanged += (_, _) => UpdateResponsiveLayout();
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Message
         {
             get => messageLabel.Text;

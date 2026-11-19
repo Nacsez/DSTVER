@@ -9,6 +9,7 @@ param(
     [ValidateRange(1, 86400)]
     [int]$AppStartSeconds = 5,
     [string]$TestFilter = "",
+    [switch]$VerifyOpenGl,
     [switch]$SkipNuGetAudit,
     [switch]$SkipTests,
     [switch]$SkipRun
@@ -20,40 +21,8 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $solutionPath = "DSTVER.sln"
 $testsProjectPath = "tests\DSTVER.Tests\DSTVER.Tests.csproj"
-$appExePath = Join-Path $repoRoot ("bin\{0}\net8.0-windows\DSTVER.exe" -f $Configuration)
 $startedUtc = [DateTime]::UtcNow
 $deadlineUtc = $startedUtc.AddSeconds($TotalTimeoutSeconds)
-
-function Resolve-DotNetPath {
-    if (-not [string]::IsNullOrWhiteSpace($env:DSTVER_DOTNET_PATH)) {
-        $resolvedOverride = (Resolve-Path -LiteralPath $env:DSTVER_DOTNET_PATH -ErrorAction Stop).Path
-        if (-not (Test-Path -LiteralPath $resolvedOverride -PathType Leaf)) {
-            throw "DSTVER_DOTNET_PATH resolved to '$resolvedOverride', which is not a file."
-        }
-        return [pscustomobject]@{
-            Path   = $resolvedOverride
-            Source = "DSTVER_DOTNET_PATH"
-        }
-    }
-
-    $userDotNet = Join-Path $HOME ".dotnet\dotnet.exe"
-    if (Test-Path -LiteralPath $userDotNet) {
-        return [pscustomobject]@{
-            Path   = $userDotNet
-            Source = "user-local SDK host"
-        }
-    }
-
-    $command = Get-Command dotnet -ErrorAction Stop
-    if ([string]::IsNullOrWhiteSpace($command.Source) -or
-        -not (Test-Path -LiteralPath $command.Source -PathType Leaf)) {
-        throw "The dotnet command resolved without a usable executable file."
-    }
-    return [pscustomobject]@{
-        Path   = $command.Source
-        Source = "PATH"
-    }
-}
 
 $resolvedLogRoot = if ([IO.Path]::IsPathRooted($LogRoot)) {
     [IO.Path]::GetFullPath($LogRoot)
@@ -81,6 +50,7 @@ $summary = [ordered]@{
     dotnetPath         = $null
     dotnetPathSource   = $null
     nuGetAuditEnabled  = -not $SkipNuGetAudit
+    verifyOpenGl       = [bool]$VerifyOpenGl
     testCount          = $null
     totalTimeoutSeconds = $TotalTimeoutSeconds
     steps              = @()
@@ -145,7 +115,7 @@ function Initialize-SdkEnvironment {
         New-Item -ItemType Directory -Force -Path $env:DOTNET_CLI_HOME -ErrorAction Stop |
             Out-Null
 
-        $resolution = Resolve-DotNetPath
+        $resolution = & (Join-Path $repoRoot "tools\Resolve-DotNetHost.ps1")
         $summary.dotnetPath = $resolution.Path
         $summary.dotnetPathSource = $resolution.Source
         $duration = ((Get-Date) - $start).TotalSeconds
@@ -389,7 +359,11 @@ $dotnetPath = $null
 $env:DSTVER_OVERLAY_DEBUG = "0"
 
 try {
+    if ($VerifyOpenGl -and $SkipRun) {
+        throw "-VerifyOpenGl requires the application startup step."
+    }
     $dotnetPath = Initialize-SdkEnvironment
+    $env:DOTNET_ROOT_X64 = Split-Path -Parent $dotnetPath
     Invoke-ExternalStep "dotnet-info" "dotnet-info.log" $dotnetPath @("--info") $StepTimeoutSeconds
     $restoreArguments = @("restore", $solutionPath, "--locked-mode", "--nologo", "-v", "minimal")
     if ($SkipNuGetAudit) {
@@ -458,6 +432,9 @@ try {
     else {
         $runLog = Join-Path $runDir "app-smoke.log"
         $start = Get-Date
+        [xml]$buildProps = Get-Content -Raw -LiteralPath (Join-Path $repoRoot "Directory.Build.props")
+        $framework = $buildProps.SelectSingleNode("/Project/PropertyGroup/TargetFramework").InnerText
+        $appExePath = Join-Path $repoRoot ("bin\{0}\{1}\DSTVER.exe" -f $Configuration, $framework)
         if (-not (Test-Path -LiteralPath $appExePath)) {
             $message = "Built app executable not found at '$appExePath'."
             $message | Set-Content -LiteralPath $runLog -Encoding UTF8
@@ -484,6 +461,11 @@ try {
         }
 
         try {
+            if ($VerifyOpenGl) {
+                $graphicsLog = Join-Path $runDir "opengl.log"
+                $env:DSTVER_OVERLAY_DEBUG = "1"
+                $env:DSTVER_OVERLAY_DEBUG_LOG_PATH = $graphicsLog
+            }
             $process = Start-Process `
                 -FilePath $appExePath `
                 -WorkingDirectory $repoRoot `
@@ -516,6 +498,19 @@ try {
                 $message =
                     "Process remained alive for $effectiveSmokeSeconds seconds and verified " +
                     "termination completed intentionally."
+                if ($VerifyOpenGl) {
+                    $capabilities = Select-String -LiteralPath $graphicsLog -SimpleMatch "[DSTV-OPENGL-CAPABILITIES]" -ErrorAction SilentlyContinue | Select-Object -First 1
+                    $firstFrame = Select-String -LiteralPath $graphicsLog -SimpleMatch "[DSTV-OPENGL-FIRST-FRAME]" -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if (-not $capabilities -or $capabilities.Line -notmatch 'ProfileMask=1;' -or
+                        $capabilities.Line -notmatch 'DepthBits=[1-9]\d*;' -or -not $firstFrame -or
+                        $firstFrame.Line -notmatch 'Width=[1-9]\d*; Height=[1-9]\d*; GlError=NoError') {
+                        $message = "The application did not present a verified OpenGL core frame. See '$graphicsLog'."
+                        $message | Set-Content -LiteralPath $runLog -Encoding UTF8
+                        Add-StepResult "run-smoke" "failed" $runLog 126 $duration $message
+                        throw $message
+                    }
+                    $message += [Environment]::NewLine + $capabilities.Line + [Environment]::NewLine + $firstFrame.Line
+                }
                 $message | Set-Content -LiteralPath $runLog -Encoding UTF8
                 Add-StepResult "run-smoke" "passed" $runLog 0 $duration $message
             }

@@ -22,6 +22,10 @@ Dated audits are not the current product specification. Do not restore an old la
 or visual treatment merely because it appears in historical evidence. If the current contract
 and implementation disagree, stop, document the discrepancy, and resolve it explicitly.
 
+DSTVER's product goal is visual inspection, organization, and exchange of a reasonably
+accurate processed model. Apply that same standard to STL and faceted STEP. The maintainer
+retired manufacturing-grade output for the product in [ADR-0009](documentation/architecture/ADR-0009-visual-exchange-and-platform.md).
+
 ## Stabilization notice
 
 Recent regressions came from treating stale branches, older screenshots and audits, and broad UI

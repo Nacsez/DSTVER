@@ -21,6 +21,7 @@ public sealed class HelpExportContentTests
             "writes a tessellated shell",
             "Use STEP when the recipient expects",
             "Requests certified STL export",
+            "A later analytic representation",
             "STEP remains disabled in normal builds",
             "STEP is also disabled in normal builds",
             "do not treat the preview as completed manufacturing geometry or export it",

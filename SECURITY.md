@@ -2,9 +2,10 @@
 
 ## Supported versions
 
-DSTVER does not currently advertise a production-certified release. The active audit
-integration branch is development software, and its export routes remain fail-closed.
-When public versions exist, this section will list supported release lines and end dates.
+The development line targets .NET 10 LTS on supported Windows x64 releases. It bundles the
+runtime and native libraries in offline packages. A runtime fix reaches an installed copy
+through a rebuilt DSTVER package. The maintainer will record supported public release lines
+and end dates here at publication. [Microsoft's supported platforms](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)
 
 ## Reporting a vulnerability
 
@@ -28,8 +29,7 @@ maintained public release exists.
 ## Security boundaries
 
 - Treat NC1, STL, STEP, settings, and support-bundle inputs as untrusted.
-- Export uses explicit eligibility, bounded validation, temporary files, and atomic commit;
-  bypass APIs are not manufacturing-safe.
+- Public exchange commands require preflight, bounded validation, temporary files and atomic commit.
 - Diagnostic/support artifacts may contain proprietary geometry, paths, user names, and file
   content. Collect them only with consent and redact before sharing.
 - Dependency advisory verification and SBOM generation are release gates, not optional notes.

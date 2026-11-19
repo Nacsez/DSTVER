@@ -14,19 +14,8 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $repositoryRoot 'DSTVER.csproj'
 $packageLockPath = Join-Path $repositoryRoot 'packages.lock.json'
 $assetsPath = Join-Path $repositoryRoot 'obj\project.assets.json'
-$localDotnet = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
-
-if (Test-Path -LiteralPath $localDotnet) {
-    $dotnet = $localDotnet
-}
-else {
-    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
-    if ($null -eq $dotnetCommand) {
-        throw 'The .NET SDK was not found. Install the pinned SDK from global.json or place dotnet.exe under %USERPROFILE%\.dotnet.'
-    }
-
-    $dotnet = $dotnetCommand.Source
-}
+$dotnet = (& (Join-Path $PSScriptRoot 'Resolve-DotNetHost.ps1')).Path
+$env:DOTNET_ROOT_X64 = Split-Path -Parent $dotnet
 
 if (-not (Test-Path -LiteralPath $projectPath)) {
     throw "DSTVER application project not found at '$projectPath'."
@@ -37,7 +26,8 @@ $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 
 Push-Location $repositoryRoot
 try {
-    $restoreInputs = @($projectPath, $packageLockPath) |
+    $restoreInputs = @($projectPath, $packageLockPath,
+        (Join-Path $repositoryRoot 'global.json'), (Join-Path $repositoryRoot 'Directory.Build.props')) |
         Where-Object { Test-Path -LiteralPath $_ }
     $needsRestore = -not (Test-Path -LiteralPath $assetsPath)
     if (-not $needsRestore) {

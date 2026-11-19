@@ -2,7 +2,8 @@
 
 DSTVER is a Windows DSTV/NC1 source inspector, parser, and 3D visualizer. It helps engineers,
 operators, and technicians open a part program, understand its source and diagnostics, inspect a
-processed 3D model, and create faceted exchange files for review.
+processed 3D model, organize parts, and create STL and faceted STEP files for visual review.
+Reasonable visual fidelity to the source is the accuracy target for both display and exchange.
 
 The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
 `PROCESSING ERROR` document-lifecycle states while recording detailed source-operation and
@@ -20,7 +21,7 @@ for display and visualization.
   spans. Unsupported standard semantics produce source-linked blocking diagnostics.
 - Every manufacturing data row has exactly one operation-accounting record.
 - Canonical topology is immutable, double precision, source-owned, and validated with a
-  recorded 0.05 mm dimensional tolerance distinct from display chord tolerance.
+  recorded 0.05 mm internal topology tolerance. Product accuracy is assessed on representative visual features.
 - UI export routes are centralized. The public-beta `Validated STL` and `Faceted STEP`
   routes capture one immutable mesh and write only after coordinate-welded
   preflight proves one closed, consistently oriented, two-manifold component with positive
@@ -45,9 +46,8 @@ for display and visualization.
   Preview STL and Experimental Wire STEP serializers remain covered as compatibility paths,
   while the topology-gated beta routes are the normal exchange path.
 - Deterministic ASCII/binary STL serialization, internal read-back, cancellation,
-  progress, atomic replacement, and output hashing are implemented as a candidate
-  pipeline. Independent consumer and per-feature dimensional evidence remain documented
-  release-quality signals.
+  progress, atomic replacement, and output hashing are exercised by the internal canonical STL tests.
+  The public exchange routes are verified with independent CAD and mesh readers.
 
 `PROCESSED` means processing completed successfully and produced a usable review model.
 Source-linked diagnostics and export reports still disclose faceted, partial, overlay-only,
@@ -125,7 +125,7 @@ theme, DPI, density, font-size, keyboard, and lifecycle-state review matrix.
 Requirements:
 
 - Windows x64;
-- the .NET 8 SDK version pinned by `global.json`;
+- the .NET 10 LTS SDK pinned by `global.json` and an OpenGL 3.3 Core-capable driver for the viewport;
 - PowerShell for the bounded validation runner.
 
 ```powershell
@@ -143,13 +143,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invok
 
 See [`documentation/BUILD_VALIDATION.md`](documentation/BUILD_VALIDATION.md) for evidence
 locations, filters, timeout policy, and diagnostic logging controls.
-The latest real-profile interoperability record is the
-[`HEB400 validated-solid consumer check`](documentation/validation/2026-07-23-heb400-consumer-validation.md).
+The [platform validation record](documentation/validation/2026-11-19-net10-graphics.md) covers the desktop runtime, graphics and independent STL/STEP read-back.
 
 ## Offline installer and release packages
 
 The release pipeline produces a self-contained Windows x64 Inno Setup installer. The installer
-includes the .NET 8 desktop runtime and application dependencies, so target computers do not
+includes the .NET 10 desktop runtime and application dependencies, so target computers do not
 download application prerequisites. Build and verification instructions are in
 [`documentation/RELEASE_PACKAGING.md`](documentation/RELEASE_PACKAGING.md).
 

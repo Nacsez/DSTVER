@@ -9,6 +9,16 @@ are added under `RELEASE_POLICY.md`.
 
 ## Unreleased
 
+### Platform and exchange
+
+- Moved Windows Forms and offline packages to .NET 10 LTS. The viewport requests OpenGL 4.6 Core
+  with a 3.3 Core fallback. Opt-in diagnostics record the driver, runtime and first rendered frame.
+- Updated AntdUI, native GLFW and test dependencies, refreshed locked packages and CI action pins,
+  pinned the portable Inno Setup compiler by SHA-256, and added a package gate for the bundled
+  desktop and core runtime servicing versions.
+- Adopted the processed visual model as the long-term fidelity target for display, STL and faceted
+  STEP. Manufacturing-grade outputs and machine control are outside product scope.
+
 ### Added
 
 - Parts List is now a separate, modeless taskbar window with the DSTVER logo and standard

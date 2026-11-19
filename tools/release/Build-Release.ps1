@@ -32,16 +32,6 @@ $releaseLog = Join-Path $releaseDirectory "build-release.log"
 New-Item -ItemType Directory -Force -Path $publishDirectory, $validationDirectory | Out-Null
 Start-Transcript -LiteralPath $releaseLog -Force | Out-Null
 
-function Resolve-DotNetHost {
-    $userLocal = Join-Path $env:USERPROFILE ".dotnet\dotnet.exe"
-    if (Test-Path -LiteralPath $userLocal -PathType Leaf) {
-        return $userLocal
-    }
-
-    $command = Get-Command dotnet -ErrorAction Stop
-    return $command.Source
-}
-
 function Resolve-InnoCompiler([string]$RequestedPath) {
     if (-not [string]::IsNullOrWhiteSpace($RequestedPath)) {
         return (Resolve-Path -LiteralPath $RequestedPath -ErrorAction Stop).Path
@@ -118,11 +108,16 @@ try {
 
         $commitSha = (git rev-parse --verify HEAD).Trim()
         $branch = (git rev-parse --abbrev-ref HEAD).Trim()
-        $dotnet = Resolve-DotNetHost
+        $dotnet = (& (Join-Path $repoRoot "tools\Resolve-DotNetHost.ps1")).Path
         $iscc = Resolve-InnoCompiler $InnoCompilerPath
         $sdkVersion = (& $dotnet --version).Trim()
         if ($LASTEXITCODE -ne 0) {
             throw "The selected .NET host cannot resolve the pinned SDK."
+        }
+
+        $runtimeVersion = (& $dotnet msbuild .\DSTVER.csproj -nologo -getProperty:BundledNETCoreAppPackageVersion).Trim()
+        if ($LASTEXITCODE -ne 0 -or $runtimeVersion -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Cannot determine the servicing runtime for SDK $sdkVersion."
         }
 
         $versionCore = $Version.Split([char[]]@('-', '+'), [StringSplitOptions]::RemoveEmptyEntries)[0].Split('.')
@@ -134,6 +129,7 @@ try {
         Write-Host "  Branch: $branch"
         Write-Host "  Dirty: $isDirty"
         Write-Host "  SDK: $sdkVersion ($dotnet)"
+        Write-Host "  Bundled runtime: $runtimeVersion"
         Write-Host "  Inno: $iscc"
         Write-Host "  Output: $releaseDirectory"
 
@@ -159,7 +155,6 @@ try {
             "-p:Version=$Version",
             "-p:FileVersion=$numericVersion",
             "-p:ContinuousIntegrationBuild=true",
-            "-p:NuGetAudit=false",
             "--output", $publishDirectory
         )
         Invoke-LoggedCommand -FilePath $dotnet -Arguments $publishArgs -LogPath (Join-Path $releaseDirectory "publish.log")
@@ -185,6 +180,7 @@ try {
         & (Join-Path $repoRoot "tools\release\Test-ReleaseLayout.ps1") `
             -PublishDirectory $publishDirectory `
             -ExpectedVersion $Version `
+            -ExpectedRuntimeVersion $runtimeVersion `
             -ResultPath (Join-Path $releaseDirectory "layout-validation.json")
         Test-PublishedApplication -ExecutablePath (Join-Path $publishDirectory "DSTVER.exe") -Seconds 5
 
@@ -240,6 +236,7 @@ try {
             sourceBranch        = $branch
             dirtyWorktree       = $isDirty
             dotnetSdk           = $sdkVersion
+            bundledRuntime      = $runtimeVersion
             installerCompiler   = $iscc
             installer           = [ordered]@{
                 fileName = [IO.Path]::GetFileName($installerPath)

@@ -40,7 +40,7 @@ namespace DSTVER.UI.Forms
             projectTreeView = new ProjectExplorerTree();
             splitCenterRight = new AntdUI.Splitter();
             viewportHostPanel = new Panel();
-            glControl = new OpenTK.GLControl.GLControl();
+            glControl = new ViewportGlControl();
             viewportHudPanel = new Panel();
             hudViewLabel = new Label();
             hudZoomLabel = new Label();
@@ -200,7 +200,6 @@ namespace DSTVER.UI.Forms
             // 
             glControl.AllowDrop = true;
             glControl.API = OpenTK.Windowing.Common.ContextAPI.OpenGL;
-            glControl.APIVersion = new Version(3, 3, 0, 0);
             glControl.Dock = DockStyle.Fill;
             glControl.Flags = OpenTK.Windowing.Common.ContextFlags.Default;
             glControl.IsEventDriven = true;
@@ -386,7 +385,7 @@ namespace DSTVER.UI.Forms
         private ProjectExplorerTree projectTreeView;
         private AntdUI.Splitter splitCenterRight;
         private Panel viewportHostPanel;
-        private OpenTK.GLControl.GLControl glControl;
+        private ViewportGlControl glControl;
         private Panel viewportHudPanel;
         private Label hudViewLabel;
         private Label hudZoomLabel;

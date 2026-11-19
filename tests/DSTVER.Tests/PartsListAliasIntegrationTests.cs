@@ -120,6 +120,36 @@ public sealed class PartsListAliasIntegrationTests
         Assert.False(form.IsDisposed);
     });
 
+    [Fact]
+    public void ImportUsesTheSelectedRecordsAfterTheTableIsSorted() => RunOnStaThread(() =>
+    {
+        using TempPartsFolders folders = TempPartsFolders.Create();
+        string[] files = ["alpha.nc1", "middle.nc1", "zulu.nc1"];
+        foreach (string file in files)
+        {
+            File.Copy(Path.Combine(folders.AliasFolder, "alias-part.nc1"), Path.Combine(folders.DefaultFolder, file));
+        }
+        using PartsListForm form = ShowHiddenForm(CreateSettingsWithAlias(folders), folders.SettingsPath);
+        AntdUI.Table table = GetField<AntdUI.Table>(form, "partsGridView");
+        object[] sortedRecords = ((IEnumerable)table.DataSource!).Cast<object>()
+            .OrderByDescending(row => row.GetType().GetProperty("FileName")!.GetValue(row) as string,
+                StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        table.SetSortList(sortedRecords);
+        table.SelectedIndexs = [1, 4];
+        Application.DoEvents();
+        IReadOnlyList<string>? imported = null;
+        form.FilesImported += paths => imported = paths;
+
+        InvokePrivate(form, "ImportSelectedFile", table, EventArgs.Empty);
+
+        Assert.NotNull(imported);
+        Assert.Equal(
+            [Path.Combine(folders.DefaultFolder, "zulu.nc1"), Path.Combine(folders.DefaultFolder, "alpha.nc1")],
+            imported, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("Selected: 2", GetField<Label>(form, "footerSelectionLabel").Text);
+    });
+
     [Theory]
     [InlineData(8, "Compact")]
     [InlineData(18, "Compact")]

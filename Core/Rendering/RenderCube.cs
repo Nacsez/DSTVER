@@ -1,4 +1,4 @@
-using OpenTK.Graphics.OpenGL;
+using OpenTK.Graphics.OpenGL4;
 using NumericsVector3 = System.Numerics.Vector3;
 
 namespace DSTVER.Core.Rendering

@@ -1,6 +1,6 @@
 # Build and validation pipeline
 
-Last updated: 2026-08-05
+Last updated: 2026-11-19
 
 The canonical repository-local validation entry point is:
 
@@ -8,7 +8,8 @@ The canonical repository-local validation entry point is:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release
 ```
 
-The runner resolves the SDK pinned by `global.json`, restores locked dependencies, builds with
+The runner checks PATH and the user-local host for the SDK pinned by `global.json`. An explicit
+`DSTVER_DOTNET_PATH` takes priority. It restores locked dependencies, builds with
 warnings as errors, runs bounded tests with hang evidence, starts the application briefly, and
 verifies process cleanup. It retains logs and a machine-readable result even for many early
 tool-resolution or native-process-start failures.
@@ -22,6 +23,9 @@ counts, commits, hashes, machine details, and results belong in immutable dated 
 ```powershell
 # Complete local Release gate
 .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release
+
+# On a workstation with a supported driver, require a real core context and first swapped frame
+.\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release -VerifyOpenGl -AppStartSeconds 8
 
 # Redistributable tests only (no local-provenance fixtures)
 .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release -TestFilter "FixtureSource!=Local"
@@ -57,6 +61,10 @@ The bounded runner requires all enabled steps to succeed:
 5. the application remains alive for the startup interval rather than exiting early; and
 6. the smoke process and descendants are gone before success is reported.
 
+With `-VerifyOpenGl` the startup step also writes `opengl.log`. It requires a core profile,
+a depth buffer and a nonempty viewport presenting its first frame with a clean GL error state.
+The log captures the actual driver version, renderer, runtime, GLSL version and context fallback.
+
 A timeout is a failure, not a pass. A zero-test filter, missing/empty TRX, nonempty export alone,
 or plausible screenshot alone is not evidence of the corresponding behavior contract.
 
@@ -77,7 +85,9 @@ checks, and unresolved gates without committing raw customer data or logs.
 
 ## Dependency advisory policy
 
-NuGet vulnerability auditing is enabled by default. Use `-SkipNuGetAudit` only when network
+NuGet audits direct and transitive packages. Connected restore treats a reported vulnerability
+or an unavailable advisory source as an error. For an independent advisory inventory run
+`dotnet package list --project DSTVER.sln --vulnerable --include-transitive --format json`. Use `-SkipNuGetAudit` only when network
 policy or an unavailable advisory feed blocks the query. The summary records
 `nuGetAuditEnabled: false`; the remaining locked restore/build/test/startup evidence is still
 useful for development, but that run does not satisfy the connected advisory requirement for a

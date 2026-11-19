@@ -1,6 +1,6 @@
 # Current project status
 
-Last updated: 2026-08-11
+Last updated: 2026-11-19
 
 This page is the short current-state entry point. Dated records under `validation/` preserve the
 evidence for individual runs, while `audits/2026-07-09/` is historical planning input.
@@ -14,7 +14,18 @@ audits, older screenshots, and remote variants are evidence to review selectivel
 implementation instructions. Port useful changes incrementally and prove that protected behavior
 still passes before integration.
 
+The maintainer selected visualization, organization, and faceted visual exchange as the full
+release scope. The platform migration precedes feature/workflow lock-in. Manufacturing
+certification and analytic STEP have been removed from the roadmap.
+[Accepted decision](architecture/ADR-0009-visual-exchange-and-platform.md)
+
 ## Current source baseline
+
+- The platform work starts at the August 17 PR #17 merge, `b812abf`. It includes folder aliases,
+  grouping, and the contour and camera fixes. The November maintenance branch moves that tree to
+  .NET 10 LTS with an OpenGL 4.6 Core preference and a 3.3 Core fallback.
+  [PR #17](https://github.com/Nacsez/DSTVER/pull/17)
+- The following commits identify the earlier beta.7 consolidation and installer lineage.
 
 - The beta.7 consolidation was merged to `main` through PR
   [#15](https://github.com/Nacsez/DSTVER/pull/15) as merge commit
@@ -39,7 +50,12 @@ still passes before integration.
 - Project code is Apache-2.0. Dependency notices and release-payload legal files remain governed
   by `THIRD_PARTY_NOTICES.md` and `ASSET_PROVENANCE.md`.
 
-## Latest verified source candidate
+## Current platform validation
+
+The .NET 10 migration, GPU smoke, independent read-back and packaging results are recorded
+in the [November platform validation](validation/2026-11-19-net10-graphics.md).
+
+## August stabilization evidence
 
 The beta.7 stabilization candidate passed the connected canonical Release
 pipeline with the .NET 8.0.422 SDK, locked restore, NuGet vulnerability audit, zero-warning build,
@@ -132,9 +148,9 @@ The detailed Workspace Parts review remains in
   unambiguous `L` Front/vertical-leg and Bottom/horizontal-leg through holes. Unsupported work
   remains blocked and source-linked without entering the normal physical overlay.
 
-## Latest verified installer
+## August installer reference
 
-The latest verified installer is the self-contained/offline beta.7 development/test package built
+The August verified installer is the self-contained/offline beta.7 development/test package built
 from clean commit `e55688fb028b68c39d165493a49af6a041090548`. The complete Release gate passed
 **902/902** tests; the package pipeline passed **819/819** redistributable tests, published-layout,
 legal, icon, Help, and hash validation, published startup, and disposable Inno
@@ -146,6 +162,11 @@ Its exact evidence is in
 It is not a signed publication release candidate under [`../RELEASE_POLICY.md`](../RELEASE_POLICY.md).
 
 ## Open gates
+
+The next product decision is the maintainer's full feature and workflow review. Set the claimed
+profiles, visible features, known omissions and target viewers then. Qualify that scope on a clean
+offline Windows machine and representative GPUs, finish the interactive checks below, and tie
+the release notes, support policy, SBOM, signing and provenance to the exact public candidate.
 
 - Exercise the new orientation-widget sizes, nearest-face HUD, viewport context menu, overlay
   right-drag, cube click/orbit threshold, Settings resize/snap, and 18 pt to 8 pt transition on
@@ -183,7 +204,7 @@ It is not a signed publication release candidate under [`../RELEASE_POLICY.md`](
   be absent from the overlay. Exercise short and continuous orbit/zoom at 100/150/200% DPI and
   verify smooth exact settlement without drift. The automated mesh/overlay/camera tests remain authoritative for
   code-level behavior, but no framebuffer golden-image harness exists.
-- Install beta.7 on a separate offline target computer and repeat launch, OpenGL-driver behavior,
+- Install the selected candidate on a separate offline target computer and repeat launch, OpenGL-driver behavior,
   file-association, upgrade/repair, and uninstall checks outside the build machine.
 - Continue independent STL/STEP consumer checks after any geometry, topology, serializer, or
   exchange-metadata change.

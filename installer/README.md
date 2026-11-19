@@ -22,7 +22,7 @@ Inno Setup's `/CURRENTUSER` or `/ALLUSERS` switch.
 
 ## Graphics prerequisite
 
-DSTVER requests an OpenGL 3.3 Core context. Setup displays `OPENGL_PREREQUISITE.txt` before it
+DSTVER requests OpenGL 4.6 Core and retries 3.3 Core on older drivers. Setup displays `OPENGL_PREREQUISITE.txt` before it
 copies files and offers an unchecked option to open Windows Update afterward. Setup does not try
 to identify, download, or silently replace display drivers.
 

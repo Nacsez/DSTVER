@@ -4,7 +4,7 @@ using DSTVER.Core.Geometry;
 using DSTVER.Core.Rendering;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Forms;
-using OpenTK.Graphics.OpenGL;
+using OpenTK.Graphics.OpenGL4;
 
 namespace DSTVER.Tests;
 

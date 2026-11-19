@@ -1,24 +1,27 @@
 # Release Packaging and Offline Installation
 
-Last updated: 2026-08-05
+Last updated: 2026-11-19
 
 ## Supported package
 
-The supported beta package is a Windows x64 Inno Setup executable containing a .NET 8
+The supported beta package is a Windows x64 Inno Setup executable containing a .NET 10 LTS
 self-contained folder publish. The target computer does not need a separately installed .NET
 runtime and Setup performs no application download.
 
 DSTVER requires Windows x64 and an OpenGL 3.3 Core-capable display driver. Setup presents that
-requirement before installation and offers an unchecked shortcut to Windows Update. Display
+minimum before installation. The renderer first requests 4.6 Core, with 3.3 Core as the fallback.
+Setup displays the graphics guidance and offers an unchecked shortcut to Windows Update. Display
 driver installation is outside the application payload and must follow the target organization's
 normal Windows or GPU-vendor update policy.
 
 ## Local development/test package
 
-Install the .NET SDK pinned by `global.json` and Inno Setup 6.7.0 or later, then run:
+Install the SDK pinned in `global.json`. Local builds and CI can provision the same
+portable Inno Setup compiler, pinned by installer SHA-256, and pass its path explicitly:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.7
+$compiler = .\tools\release\Get-InnoCompiler.ps1
+.\tools\release\Build-Release.ps1 -Version 0.1.0-beta.7 -InnoCompilerPath $compiler
 ```
 
 The package orchestrator fails closed when the Git worktree is dirty. For a local integration
@@ -38,7 +41,7 @@ The orchestrator performs:
 2. locked restore, warnings-as-errors Release build, redistributable tests, and source startup
    smoke through the canonical validation runner;
 3. `win-x64` self-contained publish using the checked-in publish profile;
-4. payload required-content, native-library, self-contained-runtime, legal-notice, and SHA-256 validation;
+4. required-content, native-library, legal-notice and hash validation, including both bundled Microsoft runtime versions against the servicing level supplied by the pinned SDK;
 5. five-second published-application startup smoke;
 6. portable ZIP and Inno Setup compilation;
 7. silent disposable install, installed-application startup, and silent uninstall smoke;

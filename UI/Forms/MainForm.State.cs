@@ -1,8 +1,9 @@
-﻿using OpenTK.Graphics.OpenGL;
+﻿using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
+using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Execution;
 using DSTVER.Core.Export;
@@ -58,6 +59,7 @@ namespace DSTVER.UI.Forms
         private string activePartBatchMessage = "Background processing";
         private string activePartBatchCompletion = "Import processing";
         private bool glInitialized;
+        private bool traceFirstViewportFrame;
         private bool cameraFitPending = true;
         private bool preserveCameraOnNextGeometryBuild;
         private readonly CameraController cameraController;

@@ -144,8 +144,8 @@ public sealed class CertifiedStlExportReport
     public const string ExternalValidationMessage =
         "Pending: a separately pinned third-party STL reader is unavailable in the offline build environment.";
     public const string FeatureDimensionValidationMessage =
-        "Pending: internal read-back validates triangle count, bounds, overall dimensions, and signed/absolute volume; " +
-        "individual manufacturing-feature dimensions are not yet independently measured from the STL.";
+        "Internal read-back validates triangle count, bounds, overall dimensions, and signed/absolute volume; " +
+        "individual manufacturing-feature dimensions are outside the product scope.";
 
     public CertifiedStlExportReport(
         ExportReport pipelineReport,
@@ -160,7 +160,7 @@ public sealed class CertifiedStlExportReport
             .Add("thirdPartyValidation", ThirdPartyValidation.ToString())
             .Add("thirdPartyValidationMessage", ExternalValidationMessage)
             .Add("featureDimensionValidation", FeatureDimensionValidationMessage)
-            .Add("releaseCertification", "blocked: third-party and per-feature validation gates remain pending");
+            .Add("releaseCertification", "blocked: manufacturing certification is outside the product scope");
 
         if (pipelineReport.Outcome == ExportOutcome.Succeeded && readBackValidation?.IsValid != true)
         {
@@ -189,8 +189,7 @@ public sealed class CertifiedStlExportReport
     public bool IsThirdPartyValidationComplete => false;
 
     /// <summary>
-    /// Release certification remains false until separately pinned third-party read-back
-    /// and independent per-feature dimension validation are available and passing.
+    /// DSTVER supports visual exchange. Manufacturing certification is outside its scope.
     /// </summary>
     public bool IsReleaseCertified => false;
 

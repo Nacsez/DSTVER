@@ -2,21 +2,14 @@
 
 ## Product intent
 
-DSTVER is a DSTV/NC1 parser and visualizer undergoing a gated canonical-geometry
-migration. The target pipeline is:
-
-1. Capture the exact `.nc1` bytes once as an immutable, SHA-256-addressed `SourceSnapshot`.
-2. Losslessly lex and parse the header plus manufacturing blocks into explicit semantics and diagnostics.
-3. Account for every source operation and build immutable canonical topology.
-4. Validate topology, dimensions, semantic ownership, and source identity.
-5. Derive display and authoritative exchange outputs from validated topology.
-
-During the canonical migration, a separately gated beta exchange route writes the currently
-processed display mesh as validated STL or faceted STEP. That route requires one coherent,
-closed, consistently wound component and identifies the result as a faceted model for display
-and visualization. It preserves operation disclosure and is intentionally distinct
-from the stricter authoritative canonical export path described by
-`documentation/architecture/ADR-0001-canonical-solid-engine.md`.
+DSTVER organizes, inspects and visualizes DSTV/NC1 source. Its pipeline captures one
+immutable source snapshot, parses and accounts for the source operations, and builds a
+processed model with source-linked diagnostics. That model is the fidelity baseline for both
+the viewport and the supported STL and faceted STEP exports. Before writing either format,
+preflight requires a single closed, consistently wound component with positive volume.
+The exchange report retains unapplied operations. The application uses .NET 10 Windows Forms,
+OpenTK's core-profile bindings and the managed geometry engine.
+[Architecture and product decision](architecture/ADR-0009-visual-exchange-and-platform.md)
 
 The core rule is:
 `header values + profile code + matrix blocks + matrix row values = resulting geometry`.
@@ -38,13 +31,10 @@ The core rule is:
 `Core/Geometry/DstvGeometryBuilder.cs`.
 7. Legacy profile renderer:
 `Core/Rendering/ProfileRender.cs`.
-8. Fail-closed export contracts/preflight and deterministic STL candidate pipeline:
-`Core/Export/ExportContracts.cs`, `ExportEligibilityEvaluator.cs`, and
-`CertifiedStlExportService.cs`. The candidate service is internally validated, but its
-release-certification flag remains false pending the independent external-reader and
-per-feature dimension gates.
-9. Legacy export implementation (not a certified route):
-`Core/Export/MeshIO.cs`.
+8. Public STL and faceted STEP paths capture a single immutable display mesh, validate its
+topology and disclose source coverage. See the [exchange design](architecture/ADR-0002-topology-gated-beta-mesh-exchange.md).
+9. Internal canonical preflight, STL serializer, and legacy characterization paths remain in
+`Core/Export/` for geometry and regression evidence. Fabrication certification is outside scope.
 10. Responsive, selection-independent presentation coordination and session reuse:
 `UI/Forms/MainForm.GeometryProcessing.cs`, `Core/Execution/KeyedBackgroundWorkQueue.cs`,
 and `Core/Execution/BoundedLruCache.cs`. A keyed entry retains the authoritative result for

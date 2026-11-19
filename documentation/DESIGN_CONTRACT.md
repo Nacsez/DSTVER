@@ -1,6 +1,6 @@
 # Product and UI design contract
 
-Last updated: 2026-08-11
+Last updated: 2026-11-19
 
 This document is the current non-regression contract for DSTVER's public-beta experience. It
 turns design intent into reviewable behavior so a future contributor can improve one area
@@ -14,10 +14,11 @@ create faceted exchange models for communication. It must distinguish source tru
 state, visible presentation, diagnostics, and export eligibility instead of blending those
 concepts together.
 
-The application is a public beta. A usable processed model is not a fabrication certification.
-Validated STL (Beta) and Faceted STEP (Beta) are faceted display/visualization outputs governed
-by preflight and operation-disclosure gates. The UI must explain a concrete limitation or
-processing failure without vague status hedging.
+The accuracy target for viewing, organizing, and exchanging a part is a reasonably faithful
+visual representation. Validated STL (Beta) and Faceted STEP (Beta) use the same processed mesh
+and disclose omitted source operations. Fabrication certification, machine control, and analytic
+STEP are outside the product scope. Feature and workflow selection belongs to the next review.
+[Architecture decision](architecture/ADR-0009-visual-exchange-and-platform.md)
 
 ## Language and lifecycle states
 

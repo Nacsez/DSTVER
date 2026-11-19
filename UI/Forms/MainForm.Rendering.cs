@@ -1,8 +1,9 @@
-﻿using OpenTK.Graphics.OpenGL;
+﻿using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Export;
 using DSTVER.Core.Geometry;
@@ -20,6 +21,9 @@ namespace DSTVER.UI.Forms
     {
         private void glControl_Load(object sender, EventArgs e)
         {
+            glControl.MakeCurrent();
+            LogOpenGlDiagnostics();
+            traceFirstViewportFrame = OverlayDebugLogger.IsEnabled;
             var bg = palette.ViewportBackground;
             GL.ClearColor(bg.R / 255f, bg.G / 255f, bg.B / 255f, 1f);
             GL.Enable(EnableCap.DepthTest);
@@ -136,7 +140,6 @@ namespace DSTVER.UI.Forms
             meshRenderer = new RenderMesh();
             renderCube = new RenderCube();
             GL.Enable(EnableCap.LineSmooth);
-            LogOpenGlDiagnostics();
             glInitialized = true;
         }
 
@@ -369,6 +372,13 @@ namespace DSTVER.UI.Forms
                 GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
             }
             glControl.SwapBuffers();
+            if (traceFirstViewportFrame)
+            {
+                traceFirstViewportFrame = false;
+                OverlayDebugLogger.Write(
+                    $"[DSTV-OPENGL-FIRST-FRAME] Width={glControl.Width}; Height={glControl.Height}; " +
+                    $"GlError={GL.GetError()}");
+            }
         }
 
         private void DrawOverlayPasses(RenderMesh renderer)
@@ -570,7 +580,7 @@ namespace DSTVER.UI.Forms
                 GL.ReadBuffer(ReadBufferMode.Front);
 
                 byte[] pixelData = new byte[width * height * 4];
-                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL4.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
 
                 byte[] flipped = new byte[pixelData.Length];
                 int stride = width * 4;
@@ -965,26 +975,33 @@ namespace DSTVER.UI.Forms
             currentGeometryResult = null;
         }
 
-        private static void LogOpenGlDiagnostics()
+        private void LogOpenGlDiagnostics()
         {
             try
             {
                 var lineWidthRange = new float[2];
                 GL.GetFloat(GetPName.AliasedLineWidthRange, lineWidthRange);
-                GL.GetInteger(GetPName.DepthBits, out int depthBits);
-                Debug.WriteLine(
+                GL.GetFramebufferAttachmentParameter(FramebufferTarget.DrawFramebuffer,
+                    FramebufferAttachment.Depth, FramebufferParameterName.FramebufferAttachmentDepthSize, out int depthBits);
+                GL.GetInteger(GetPName.ContextProfileMask, out int profileMask);
+                string message =
                     "[DSTV-OPENGL-CAPABILITIES] " +
+                    $"Runtime={Environment.Version}; Requested={glControl.APIVersion.ToString(2)} {glControl.Profile}; " +
+                    $"ProfileMask={profileMask}; " +
                     $"Vendor={GL.GetString(StringName.Vendor)}; " +
                     $"Renderer={GL.GetString(StringName.Renderer)}; " +
                     $"Version={GL.GetString(StringName.Version)}; " +
                     $"GLSL={GL.GetString(StringName.ShadingLanguageVersion)}; " +
                     $"DepthBits={depthBits}; " +
-                    $"AliasedLineWidth={lineWidthRange[0]:0.##}..{lineWidthRange[1]:0.##}");
+                    $"AliasedLineWidth={lineWidthRange[0]:0.##}..{lineWidthRange[1]:0.##}";
+                Debug.WriteLine(message);
+                OverlayDebugLogger.Write(message);
             }
             catch (Exception exception)
             {
-                Debug.WriteLine(
-                    $"[DSTV-OPENGL-CAPABILITIES-UNAVAILABLE] {exception.Message}");
+                string message = $"[DSTV-OPENGL-CAPABILITIES-UNAVAILABLE] {exception.Message}";
+                Debug.WriteLine(message);
+                OverlayDebugLogger.Write(message);
             }
         }
 

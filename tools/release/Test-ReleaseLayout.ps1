@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)]
     [string]$PublishDirectory,
     [string]$ExpectedVersion = "",
-    [string]$ResultPath = ""
+    [string]$ResultPath = "",
+    [string]$ExpectedRuntimeVersion = ""
 )
 
 Set-StrictMode -Version Latest
@@ -65,6 +66,28 @@ Write-Host "Validating self-contained release layout: $publishRoot"
     "Resources\BrandIcons\light\open-file.png",
     "Resources\BrandIcons\dark\open-file.png"
 ) | ForEach-Object { Confirm-File $_ }
+
+$runtimeVersions = [ordered]@{}
+$runtimeConfigPath = Join-Path $publishRoot "DSTVER.runtimeconfig.json"
+if (Test-Path -LiteralPath $runtimeConfigPath -PathType Leaf) {
+    try {
+        $config = Get-Content -LiteralPath $runtimeConfigPath -Raw | ConvertFrom-Json
+        foreach ($framework in $config.runtimeOptions.includedFrameworks) {
+            $runtimeVersions.Add($framework.name, $framework.version)
+        }
+        foreach ($name in @("Microsoft.NETCore.App", "Microsoft.WindowsDesktop.App")) {
+            if (-not $runtimeVersions.Contains($name)) {
+                Add-Failure "Self-contained payload omits the required $name runtime."
+            }
+            elseif ($ExpectedRuntimeVersion -and $runtimeVersions[$name] -ne $ExpectedRuntimeVersion) {
+                Add-Failure "$name runtime '$($runtimeVersions[$name])' does not match the SDK servicing version '$ExpectedRuntimeVersion'."
+            }
+        }
+    }
+    catch {
+        Add-Failure "Unable to verify bundled frameworks in DSTVER.runtimeconfig.json. $($_.Exception.Message)"
+    }
+}
 
 $brandIconRoot = Join-Path $publishRoot "Resources\BrandIcons"
 $brandIconManifestPath = Join-Path $brandIconRoot "ASSET_MANIFEST.sha256"
@@ -210,6 +233,8 @@ $result = [ordered]@{
     publishDirectory   = $publishRoot
     expectedVersion    = $ExpectedVersion
     executableVersion  = $executableVersion
+    expectedRuntime    = $ExpectedRuntimeVersion
+    bundledFrameworks  = $runtimeVersions
     fileCount          = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File).Count
     totalBytes         = (Get-ChildItem -LiteralPath $publishRoot -Recurse -File | Measure-Object Length -Sum).Sum
     failures           = $failures.ToArray()

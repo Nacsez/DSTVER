@@ -40,17 +40,6 @@ namespace DSTVER.UI.Forms
                 .ToArray();
         }
 
-        public static IReadOnlyList<T> ResolveSelectedRows<T>(
-            IReadOnlyList<T> rows,
-            IEnumerable<int> oneBasedRealRowIndices)
-        {
-            return oneBasedRealRowIndices
-                .Where(index => index > 0 && index <= rows.Count)
-                .Distinct()
-                .Select(index => rows[index - 1])
-                .ToArray();
-        }
-
         public static int[] BuildOneBasedDragRange(
             int anchorRow,
             int currentRow,

@@ -16,8 +16,8 @@ public static class CapabilityMatrixHtmlRenderer
 
         var html = new StringBuilder(96 * 1024);
         html.AppendLine("<div class=\"kb-callout kb-callout-warning\">");
-        html.AppendLine("<strong>Certification is cell-specific</strong>");
-        html.AppendLine("<p>Preview geometry may be inspected, but only cells marked Certified may feed the named consumer. Export also requires document-level source, accounting, topology, and independent format-validation gates.</p>");
+        html.AppendLine("<strong>Reading the capability table</strong>");
+        html.AppendLine("<p>These entries describe internal canonical feature coverage. The public STL and faceted STEP commands use the processed display mesh. Their preflight checks topology and their report lists partial and omitted operations.</p>");
         html.AppendLine("</div>");
 
         foreach (string profileCode in registry.KnownProfileCodes)

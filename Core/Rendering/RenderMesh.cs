@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OpenTK.Graphics.OpenGL;
+using OpenTK.Graphics.OpenGL4;
 using DSTVER.Core.Diagnostics;
 using DSTVER.Core.Domain;
 using DSTVER.Core.Geometry;
