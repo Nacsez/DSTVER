@@ -52,8 +52,21 @@ certification and analytic STEP have been removed from the roadmap.
 
 ## Current platform validation
 
-The .NET 10 migration, GPU smoke, independent read-back and packaging results are recorded
-in the [November platform validation](validation/2026-11-19-net10-graphics.md).
+The local platform build at `a1307be` passed 1,115 full tests and 1,029 redistributable
+tests. The Debug and Release builds were warning-free. An RTX 4060 Ti rendered the 15,606-face
+HEB400 on both the preferred 4.6 Core and fallback 3.3 Core paths. FreeCAD independently read the
+beam and plate STL and STEP files. Both bundled Microsoft runtime frameworks resolve to 10.0.15.
+The clean beta.7 development installer and portable archive passed the local packaging checks.
+[November validation record and hashes](validation/2026-11-19-net10-graphics.md)
+
+## Proposed sequence to public release
+
+| Stage | Work and completion evidence |
+| --- | --- |
+| Platform migration | Local build, driver, export, dependency and packaging checks passed. Review the maintenance branch and run the hosted Windows workflow on the proposed integration commit. |
+| Feature and workflow lock-in | The maintainer selects supported profiles and visual features, source and parts organization workflows, export expectations, and named receiving viewers. Record a representative fixture and expected visible result or disclosed omission for each claim. |
+| Release-candidate qualification | Exercise the agreed workflows at target DPI and on representative Intel, AMD and NVIDIA drivers. Open exports in the named viewers, verify clean offline install, upgrade and uninstall, and close release-blocking defects. |
+| Public distribution | Select the supported version, release channel, signing and support arrangements. Build and sign the exact release artifacts, generate the SBOM, checksums and provenance, verify download and installation, then obtain maintainer approval to publish. |
 
 ## August stabilization evidence
 

@@ -128,6 +128,9 @@ Requirements:
 - the .NET 10 LTS SDK pinned by `global.json` and an OpenGL 3.3 Core-capable driver for the viewport;
 - PowerShell for the bounded validation runner.
 
+The repository scripts find the pinned SDK on PATH or under `%USERPROFILE%\.dotnet`.
+The following manual commands assume that SDK is on PATH.
+
 ```powershell
 dotnet restore DSTVER.sln --locked-mode
 dotnet build DSTVER.sln -c Release --no-restore -warnaserror
