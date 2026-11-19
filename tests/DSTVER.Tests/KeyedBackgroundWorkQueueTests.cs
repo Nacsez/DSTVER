@@ -225,6 +225,46 @@ public sealed class KeyedBackgroundWorkQueueTests
     }
 
     [Fact]
+    public async Task Clear_RunsRollbackWhenDetachedWorkerFinishesBeforeItsCancellationIsSignalled()
+    {
+        using var queue = new KeyedBackgroundWorkQueue<string, object>(2);
+        using var cache = new BoundedLruCache<string, object>(2, 100);
+        using var releaseWorker = new ManualResetEventSlim();
+        var firstReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(10);
+        Task? secondCompletion = null;
+        var first = queue.Enqueue("first", "first", context =>
+        {
+            context.CancellationToken.Register(() =>
+            {
+                releaseWorker.Set();
+                Assert.True(secondCompletion!.Wait(timeout));
+            });
+            firstReady.SetResult();
+            Assert.True(context.CancellationToken.WaitHandle.WaitOne(timeout));
+            return new object();
+        });
+        var second = queue.Enqueue("second", "second", context =>
+        {
+            var value = new object();
+            cache.Set("second", value, 10);
+            context.CancellationToken.Register(() => cache.RemoveIfSameReference("second", value));
+            secondReady.SetResult();
+            Assert.True(releaseWorker.Wait(timeout));
+            return value;
+        });
+        secondCompletion = second.Completion;
+        await Task.WhenAll(firstReady.Task, secondReady.Task).WaitAsync(timeout);
+
+        queue.Clear();
+
+        Assert.Equal(KeyedBackgroundWorkState.Cancelled, (await first.Completion).State);
+        Assert.Equal(KeyedBackgroundWorkState.Cancelled, (await second.Completion).State);
+        Assert.False(cache.Contains("second"));
+    }
+
+    [Fact]
     public async Task LoadedNodeScope_RetainsMoreThanLegacyEightEntryCacheLimit()
     {
         using var queue = new KeyedBackgroundWorkQueue<int, object>(1);

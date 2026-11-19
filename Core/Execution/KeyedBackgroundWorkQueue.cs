@@ -54,7 +54,6 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
     private readonly object gate = new();
     private readonly Dictionary<TKey, Entry> entries;
     private readonly SemaphoreSlim concurrency;
-    private readonly CancellationTokenSource shutdown = new();
     private long nextRevision;
     private bool disposed;
 
@@ -112,7 +111,7 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
             }
 
             long revision = checked(++nextRevision);
-            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+            var cancellation = new CancellationTokenSource();
             entry = new Entry(normalizedIdentity, revision, cancellation);
             entries[key] = entry;
             queuedSnapshot = CreateSnapshot(key, entry);
@@ -255,7 +254,6 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
             entries.Clear();
         }
 
-        shutdown.Cancel();
         foreach (Entry entry in removed)
         {
             entry.RequestCancellation();
@@ -265,7 +263,6 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
         _ = allWorkers.ContinueWith(
             _ =>
             {
-                shutdown.Dispose();
                 concurrency.Dispose();
             },
             CancellationToken.None,
@@ -348,7 +345,12 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
                 }
             }
 
-            entry.Cancellation.Dispose();
+            // A detached active entry cannot publish a terminal state. Its remover owns
+            // cancellation and disposal so rollback callbacks survive worker completion.
+            if (!entry.IsActive)
+            {
+                entry.Cancellation.Dispose();
+            }
         }
     }
 
@@ -446,6 +448,8 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
 
         public KeyedBackgroundWorkState State { get; set; }
 
+        public bool IsActive => State is KeyedBackgroundWorkState.Queued or KeyedBackgroundWorkState.Running;
+
         public TValue? Value { get; set; }
 
         public Exception? Exception { get; set; }
@@ -459,13 +463,23 @@ public sealed class KeyedBackgroundWorkQueue<TKey, TValue> : IDisposable
 
         public void RequestCancellation()
         {
+            // Called after detachment under the queue lock. State can no longer change.
+            if (!IsActive)
+            {
+                return;
+            }
+
             try
             {
                 Cancellation.Cancel();
             }
-            catch (ObjectDisposedException)
+            finally
             {
-                // Work completed between replacement/removal and cancellation.
+                _ = Completion.ContinueWith(
+                    _ => Cancellation.Dispose(),
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
             }
         }
     }
