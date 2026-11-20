@@ -2228,24 +2228,8 @@ public sealed class GeometryTests
         Mesh mesh,
         IReadOnlyList<Polyline3> contourOverlays)
     {
-        MethodInfo? method = typeof(RenderMesh).GetMethod(
-            "BuildFeatureEdgeOverlayBuffer",
-            BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(method);
-
         IReadOnlyList<int> sourceIndices = mesh.Triangles.Count > 0 ? mesh.Triangles : mesh.Indices;
-        object? result = method!.Invoke(
-            null,
-            new object?[]
-            {
-                mesh,
-                sourceIndices,
-                contourOverlays,
-                null,
-                CancellationToken.None
-            });
-        Assert.IsType<float[]>(result);
-        return (float[])result!;
+        return RenderMesh.BuildFeatureEdgeOverlayBuffer(mesh, sourceIndices, contourOverlays, []);
     }
 
     private static List<Vector3> ExtractLinePoints(float[] lineBuffer)

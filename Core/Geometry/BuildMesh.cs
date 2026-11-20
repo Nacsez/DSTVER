@@ -11,6 +11,10 @@ namespace DSTVER.Core.Geometry
     /// </summary>
     public class Mesh
     {
+        // World-space boundary pairs emitted by the developed cylindrical surface builder.
+        internal Dictionary<int, Vector3[]> DevelopedContourEdges { get; } = new();
+        // Source inspection must reconstruct AK/IK arcs at the detail actually accepted by the mesh validator.
+        internal int? ContourArcSegments { get; set; }
         public List<Vector3> Vertices { get; set; }
         public List<int> Indices { get; set; }
                 /// <summary>Triangle index list (3 indices per triangle).</summary>

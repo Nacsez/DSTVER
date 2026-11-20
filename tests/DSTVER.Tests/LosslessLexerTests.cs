@@ -45,6 +45,15 @@ public sealed class LosslessLexerTests
     }
 
     [Fact]
+    public void BoreAxisReferenceAndCountersinkCodeArePositionDependent()
+    {
+        var doc = DstvSourceLexer.Lex(SyntheticDstvSource.Create(false, "BO", "v 76.20s 19.05s 12.70 3.00", "EN"));
+        var fields = doc.Rows.Single(r => r.Kind == DstvSourceRowKind.BlockData).Lexemes;
+        Assert.Equal("s", fields[1].CoordinateQualifier);
+        Assert.Equal("s", fields[2].FabricationCode);
+    }
+
+    [Fact]
     public void Lex_ClassifiesMalformedNumericWithoutDiscardingRawField()
     {
         SourceSnapshot snapshot = SyntheticDstvSource.Create(false, "BO", "v NaN 20 Infinity 0", "EN");

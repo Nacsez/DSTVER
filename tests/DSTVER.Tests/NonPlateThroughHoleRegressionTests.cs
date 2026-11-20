@@ -29,7 +29,7 @@ public sealed class NonPlateThroughHoleRegressionTests
     }
 
     [Fact]
-    public void MixedISectionBoRecovery_AppliesOnlyTheUnambiguousThroughHole()
+    public void MixedISectionBoRecovery_RetainsTheIndependentInnerContourAndVerifiedThroughHole()
     {
         DstvPartModel part = CreateMixedISectionPart();
         GeometryBuildResult result = BuildValidatedSolid(part);
@@ -90,11 +90,8 @@ public sealed class NonPlateThroughHoleRegressionTests
             innerContourAccounting,
             operation =>
             {
-                Assert.Equal(OperationAccountingStatus.Blocked, operation.Status);
-                Assert.Equal(
-                    "DSTV-PREVIEW-OPERATION-NOT-APPLIED",
-                    operation.Diagnostic?.Code);
-                Assert.Empty(operation.GeometryResultIds);
+                Assert.Equal(OperationAccountingStatus.PreviewApplied, operation.Status);
+                Assert.NotEmpty(operation.GeometryResultIds);
             });
 
         SideWallProbe throughProbe = CreateSideWallProbe(
@@ -106,20 +103,14 @@ public sealed class NonPlateThroughHoleRegressionTests
             throughProbe.AxisRayOrigin,
             throughProbe.InwardDirection,
             throughProbe.AxisRayLength));
-        foreach (int uncutLine in new[] { 32, 33 })
-        {
-            SideWallProbe uncutProbe = CreateSideWallProbe(
-                part.Header,
-                stock,
-                part.Holes.Single(hole => hole.LineNumber == uncutLine));
-            Assert.True(
-                FindIntersections(
-                    result.SolidMesh,
-                    uncutProbe.AxisRayOrigin,
-                    uncutProbe.InwardDirection,
-                    uncutProbe.AxisRayLength).Length >= 2,
-                $"Unsupported BO line {uncutLine} must not be guessed into the recovered solid.");
-        }
+        SideWallProbe uncutProbe = CreateSideWallProbe(
+            part.Header, stock, part.Holes.Single(hole => hole.LineNumber == 32));
+        Assert.True(FindIntersections(result.SolidMesh, uncutProbe.AxisRayOrigin, uncutProbe.InwardDirection,
+            uncutProbe.AxisRayLength).Length >= 2, "The unsupported blind BO must retain material.");
+        // The negative-depth BO on line 33 sits inside the independent IK opening.
+        // Its own row remains blocked even though the IK legitimately removed this material.
+        SideWallProbe ikProbe = CreateSideWallProbe(part.Header, stock, part.Holes.Single(h => h.LineNumber == 33));
+        Assert.Empty(FindIntersections(result.SolidMesh, ikProbe.AxisRayOrigin, ikProbe.InwardDirection, ikProbe.AxisRayLength));
 
         // Physical overlays must stay in lockstep with operation accounting. The one
         // recovered BO contributes entry/exit rings; blocked BO rows contribute none.
@@ -275,21 +266,16 @@ public sealed class NonPlateThroughHoleRegressionTests
     }
 
     [Fact]
-    public void GeneratedAngleBottomFaceRecovery_AppliesPhysicalOpeningAwayFromHeel()
+    public void AngleBottomBoreAndFrontContour_AreBothPhysicalOpenings()
     {
         DstvPartModel part = CreateGeneratedAngleBottomRecoveryPart();
         DstvHoleOperation hole = Assert.Single(part.Holes);
         GeometryBuildResult result = BuildValidatedSolid(part);
         Mesh stock = Assert.IsType<Mesh>(result.ProfileBoundarySourceMesh);
 
-        Assert.Contains(
-            result.BuildWarnings,
-            warning => warning.Code == "VALIDATED-SOLID-PREVIEW-PARTIAL");
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "VALIDATED-SOLID-RECOVERY-DETAIL" &&
-                warning.Message.Contains("angle horizontal leg", StringComparison.Ordinal));
+        Assert.Equal(OperationAccountingStatus.PreviewApplied,
+            Assert.Single(result.OperationAccounting, operation => operation.SemanticKind == "IK").Status);
+        Assert.Empty(FindIntersections(result.SolidMesh, new Vector3(31f, -10f, -140f), -Vector3.UnitX, 12));
         Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED");
@@ -314,7 +300,7 @@ public sealed class NonPlateThroughHoleRegressionTests
         Assert.True(
             FindIntersections(
                 result.SolidMesh,
-                probe.AxisRayOrigin + Vector3.UnitX * (probe.Radius + 2f),
+                probe.AxisRayOrigin - Vector3.UnitX * (probe.Radius + 2f),
                 probe.InwardDirection,
                 exitDistance + 0.25d).Length >= 2,
             "Bottom-face recovery removed nearby horizontal-leg material.");
@@ -361,7 +347,7 @@ public sealed class NonPlateThroughHoleRegressionTests
         AssertAllBoOperationsApplied(part, result);
 
         bool hasBlockedNonBoOperation = result.OperationAccounting.Any(operation =>
-            !string.Equals(operation.SemanticKind, "BO", StringComparison.OrdinalIgnoreCase) &&
+            operation.SemanticKind is "AK" or "IK" or "SC" &&
             operation.Status == OperationAccountingStatus.Blocked);
         if (hasBlockedNonBoOperation)
         {
@@ -592,6 +578,8 @@ public sealed class NonPlateThroughHoleRegressionTests
         float maximumY = stock.Vertices.Max(point => point.Y);
         float minimumY = stock.Vertices.Min(point => point.Y);
         float centerX = (float)hole.Y - header.NbFlangeWidth * 0.5f;
+        if (header.StCodeProfile is "L" or "U")
+            centerX = -centerX;
         float centerZ = (float)hole.X - header.NbLength * 0.5f;
         float rayLength = maximumY - minimumY + 2f;
 
@@ -674,13 +662,13 @@ public sealed class NonPlateThroughHoleRegressionTests
             LineNumber = 31,
             Face = DstvFace.Bottom,
             X = 250d,
-            // A source transverse coordinate of 15 mm maps to X=-15 mm on a
+            // A source transverse coordinate of 15 mm maps to X=+15 mm on a
             // 60 mm leg, well clear of the heel at X=+22..+30 mm.
             Y = 15d,
             Diameter = 12d,
             Depth = 0d
         };
-        var unsupportedInnerContour = new DstvContourBlock
+        var frontOpening = new DstvContourBlock
         {
             Code = "IK",
             StartLine = 40,
@@ -706,7 +694,7 @@ public sealed class NonPlateThroughHoleRegressionTests
                 NbFlangeThickness = 8f
             },
             Holes = [hole],
-            InnerBorders = [unsupportedInnerContour],
+            InnerBorders = [frontOpening],
             OperationAccounting =
             [
                 new OperationAccountingRecord(

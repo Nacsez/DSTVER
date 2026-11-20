@@ -13,6 +13,8 @@ Sources are listed in `documentation/SOURCES.md`.
 | `R` | Round profile (generic in older standard) | NEM 2006 standard, FICEP |
 | `RU` | Round bar (common modern usage) | FICEP, Tekla `profile_type` |
 | `RO` | Round tube (common modern usage) | FICEP, Tekla `profile_type` |
+| `C` | Lipped channel | DSTV seventh edition, p. 6 |
+| `SO` | User-defined section | DSTV seventh edition, pp. 6, 19 |
 | `T` | Tee profile | FICEP, NEM 2006 standard |
 | `B` | Plate / flat profile | FICEP, Tekla |
 
@@ -23,11 +25,13 @@ The release UI selects `DstvGeometryBuilder`'s topology-validated solid-preview 
 
 | Header code in file | Geometry path used | Matrix feature behavior | Notes |
 | --- | --- | --- | --- |
-| `B` (case-insensitive) | `DstvGeometryBuilder.BuildBProfileMesh` | `AK`, `IK`, `BO`, and `SC` affect the solid; marking blocks generate overlays | Full contour-driven feature path. |
-| `I` (case-insensitive) | Coherent I-section plus face-specific validated feature construction, with printable nominal-wall recovery | Supported face `AK` boundaries and unambiguous through `BO`/`IK` openings are applied before a final topology gate. If the primary combined build is rejected, every individually resolvable through `BO` is reapplied physically to coherent nominal stock. | A usable partial recovery keeps other unsupported or unapplied operations blocked and emits `VALIDATED-SOLID-PREVIEW-PARTIAL`; it does not reduce valid through holes to overlays. Root-radius and edge-preparation fidelity remain public-beta validation gates. |
-| `U`, `M` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder`, with printable nominal-wall recovery | Resolvable through `BO` cutters are applied through the polygonal Boolean path. If the primary combined build is rejected, individually resolvable through `BO` operations are reapplied physically to coherent nominal stock. | A valid recovery must remain one closed, consistently wound two-manifold component. Unsupported or unapplied operations remain blocked with source-linked diagnostics and do not enter the normal overlay. |
-| `L` (case-insensitive) | Coherent angle volume from `UnifiedProfileMeshBuilder`, with printable nominal-wall recovery | Resolvable through `BO` cutters use the normal path first. If the combined build is rejected, unambiguous through holes on Front (vertical leg) and Bottom (horizontal leg) are reapplied to their paired material-wall domains. | A valid recovery remains one closed, consistently wound two-manifold component. Only physically committed holes receive overlay rings; rejected rows remain in disclosure and diagnostics. |
-| `T`, `RU`, `RO` (case-insensitive) | Coherent nominal volume from `UnifiedProfileMeshBuilder` | Resolvable through `BO` cutters may be applied through the normal polygonal Boolean path, but these families do not yet use nominal-wall recovery after another feature blocks the combined build. | A rejected build fails closed to coherent nominal stock. Unapplied source intent remains in disclosure and diagnostics rather than the normal physical overlay. |
+| `B` | Extruded plate or a partitioned plate for multiple or prepared face contours | AK and IK use the broad faces or narrow edges. Overlapping AK loops on one view form a union. BO and SC retain their plate-specific processing. | Signed prepared openings have distinct edge locations at the upper and lower surfaces. If the contour assembly leaves disjoint solids, source-linked warnings accompany the nominal plate. |
+| `I` | Rolled section with separate web, top-flange and bottom-flange face coordinates | AK material boundaries, IK openings and verified through BO cut the addressed wall. Contours continue through root fillets. Signed Phi/Y pairs describe bevels through the wall thickness. | A blind, ambiguous or invalid BO can remain blocked while independent contours are displayed. If the section mesh fails validation, the builder attempts the older web/flange assembly and through-BO recovery, disclosing any omissions. |
+| `L`, `U`, `M`, `T` | Closed nominal section partitioned at the source contour boundaries | The AK footprint retains material on its addressed wall. IK and through BO remove material across that wall. Per-face coordinates and header end cuts meet in a single solid. | Opposing hollow-section walls keep separate openings. The angle uses the outside heel as its bottom-face datum and includes a declared inside root fillet. |
+| `C` | Lipped section with matching C height × width × return × thickness designation | The long web and two flanges accept wall contours. | The return needs an explicit dimension. |
+| `SO` | Extrusion of the signed, closed PR cross-section in section Y/Z coordinates | Wall contours use the section and its internal voids to determine the material thickness. | Requires a usable exterior PR ring and a resolvable wall. |
+| `RO`, `RU` | Cylindrical volume with a developed face-v contour chart | RO cuts traverse the tube wall. RU end contours close the bar. Congruent opposite IK boundaries can form a through-passage. | The chart spans the outside circumference. Closing the chart introduces no physical longitudinal seam. |
+| `R` | Uses the developed cylindrical path when the stock designation identifies a tube or solid round | Examples include `CHS 20x2`, `PIPE`, `RO20x2`, `SOLID ROUND BAR 20` and `RU20`. Any stated metric dimensions must agree with the header. | Tubes require a valid wall thickness. Generic or contradictory stock descriptions and nominal pipe schedule designations have a source-linked warning and no display solid. |
 | Any other code | No validated nominal generator | Feature processing has no usable base mesh | The result is marked unsupported. |
 
 The old "legacy profile" label refers to retained compatibility modes and should not be used
@@ -38,18 +42,18 @@ entry/exit ring is emitted only for a through-void that survived in the processe
 applied-operation accounting must agree. Unapplied source intent remains inspectable in the
 source, disclosure, and diagnostics instead of being drawn as normal overlay geometry.
 
-## RU/RO mapping conflict
+The current M and T nominal sections use sharp section corners. A declared section radius alone does not distinguish an inside from an outside rectangular-tube corner. This affects the stock outline at those corners. The AK and IK footprints still follow their source coordinates.
 
-There is a documented inconsistency across references and current code:
+## Round profiles
 
-1. Tekla `profile_type` and FICEP commonly map `RU = round bar`, `RO = round tube`.
-2. Some Tekla DSTV description text revisions show reversed wording.
-3. Current DSTVER mapping is:
-`RU -> DrawRoundTube`, `RO -> DrawRoundBar`
-(`Core/Rendering/ProfileRender.cs`).
-
-Recommended documentation baseline for future code alignment:
-`RU = round bar`, `RO = round tube`.
+The seventh-edition DSTV profile table on page 6 assigns RU to the solid round and RO to the tube.
+Pages 13–14 define the face-v contour plate for both as the development of the outside cylindrical surface.
+DSTVER maps longitudinal X along the bar and transverse Q around the outside circumference.
+RO requires a positive wall thickness. A through-wall IK therefore has known entry and exit surfaces.
+An isolated IK loop on a solid RU gives an entry boundary with no cut depth or opposite exit. DSTVER
+keeps the affected material and reports that ambiguity. Matching opposite loops with mirrored
+transverse coordinates define a visual through-passage. The current round preview uses the planar
+footprint of edge-prepared contours and reports a source-linked preparation warning.
 
 ## Profile codes in local sample set
 
@@ -63,4 +67,4 @@ Inventory from `testdata/dstv-samples` (84 files):
 | `M` | 14 |
 | `U` | 3 |
 
-No `RU`, `RO`, or `T` files are currently present in local samples, so these paths are not covered by sample-driven regression checks.
+The table records the original 84-file inventory. Synthetic regression fixtures exercise the round, tee, lipped-channel and custom-section cases. See the [contour validation record](validation/2026-11-20-profile-contours.md).

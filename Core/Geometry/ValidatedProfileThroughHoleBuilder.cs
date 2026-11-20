@@ -163,8 +163,10 @@ internal static class ValidatedProfileThroughHoleBuilder
 
         float halfHeight = height * 0.5f;
         float halfWidth = width * 0.5f;
-        float insideVerticalPlane = halfWidth - thickness;
+        float webThickness = header.NbWebThickness > 0 ? header.NbWebThickness : thickness;
+        float insideVerticalPlane = halfWidth - webThickness;
         float insideHorizontalPlane = -halfHeight + thickness;
+        float radius = Math.Clamp(header.NbRadius, 0, Math.Max(0, Math.Min(width-webThickness, height-thickness)));
         Mesh stock = UnifiedProfileMeshBuilder.BuildNominal(
             header,
             context.ArcSegments);
@@ -185,9 +187,9 @@ internal static class ValidatedProfileThroughHoleBuilder
             firstMaximumTransverse: halfHeight,
             secondPlane: insideVerticalPlane,
             secondNormalSign: -1,
-            secondMinimumTransverse: insideHorizontalPlane,
+            secondMinimumTransverse: insideHorizontalPlane + radius,
             secondMaximumTransverse: halfHeight,
-            materialThickness: thickness,
+            materialThickness: webThickness,
             description: "angle vertical leg");
 
         // DSTV bottom (u) addresses the horizontal leg. Its inside face stops at
@@ -206,7 +208,7 @@ internal static class ValidatedProfileThroughHoleBuilder
             secondPlane: insideHorizontalPlane,
             secondNormalSign: 1,
             secondMinimumTransverse: -halfWidth,
-            secondMaximumTransverse: insideVerticalPlane,
+            secondMaximumTransverse: insideVerticalPlane - radius,
             materialThickness: thickness,
             description: "angle horizontal leg");
         return stock;
@@ -214,77 +216,26 @@ internal static class ValidatedProfileThroughHoleBuilder
 
     private static Mesh BuildChannel(BuildContext context)
     {
-        RecordUnsupportedHoleFaces(
-            context,
-            [DstvFace.Front, DstvFace.Behind, DstvFace.Bottom]);
+        RecordUnsupportedHoleFaces(context, [DstvFace.Front, DstvFace.Behind, DstvFace.Top, DstvFace.Bottom]);
         Headerizer header = context.Part.Header;
         float length = RequirePositive(header.NbLength, "channel length");
         float height = RequirePositive(header.NbProfileHeight, "channel height");
         float width = RequirePositive(header.NbFlangeWidth, "channel width");
-        float webThickness = RequirePositive(header.NbWebThickness, "channel web thickness");
-        float flangeThickness = RequirePositive(header.NbFlangeThickness, "channel flange thickness");
-        if (flangeThickness * 2f >= width || webThickness >= height)
-        {
-            throw new InvalidDataException("Channel thicknesses do not fit the stated section dimensions.");
-        }
-
-        float halfHeight = height * 0.5f;
-        float halfWidth = width * 0.5f;
-        float innerBottomY = -halfHeight + webThickness;
-        Mesh stock = UnifiedProfileMeshBuilder.BuildNominal(
-            header,
-            context.ArcSegments);
-        ApplyThroughWallPatch(
-            context,
-            stock,
-            [DstvFace.Front],
-            length,
-            height,
+        float web = RequirePositive(header.NbWebThickness, "channel web thickness");
+        float flange = RequirePositive(header.NbFlangeThickness, "channel flange thickness");
+        var stock = UnifiedProfileMeshBuilder.BuildNominal(header, context.ArcSegments);
+        float outerX = width / 2, outerY = height / 2;
+        float innerX = outerX - web, innerY = outerY - flange;
+        float radius = Math.Clamp(header.NbRadius, 0, Math.Min(width - web, innerY));
+        ApplyThroughWallPatch(context, stock, [DstvFace.Front, DstvFace.Behind], length, height,
             UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX,
-            firstPlane: halfWidth,
-            firstNormalSign: 1,
-            firstMinimumTransverse: -halfHeight,
-            firstMaximumTransverse: halfHeight,
-            secondPlane: halfWidth - flangeThickness,
-            secondNormalSign: -1,
-            secondMinimumTransverse: innerBottomY,
-            secondMaximumTransverse: halfHeight,
-            materialThickness: flangeThickness,
-            description: "channel front flange");
-        ApplyThroughWallPatch(
-            context,
-            stock,
-            [DstvFace.Behind],
-            length,
-            height,
-            UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZyAlongX,
-            firstPlane: -halfWidth,
-            firstNormalSign: -1,
-            firstMinimumTransverse: -halfHeight,
-            firstMaximumTransverse: halfHeight,
-            secondPlane: -halfWidth + flangeThickness,
-            secondNormalSign: 1,
-            secondMinimumTransverse: innerBottomY,
-            secondMaximumTransverse: halfHeight,
-            materialThickness: flangeThickness,
-            description: "channel behind flange");
-        ApplyThroughWallPatch(
-            context,
-            stock,
-            [DstvFace.Bottom],
-            length,
-            width,
+            outerX, 1, -outerY, outerY, innerX, -1, -innerY + radius, innerY - radius, web, "channel web");
+        ApplyThroughWallPatch(context, stock, [DstvFace.Top], length, width,
             UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY,
-            firstPlane: -halfHeight,
-            firstNormalSign: -1,
-            firstMinimumTransverse: -halfWidth,
-            firstMaximumTransverse: halfWidth,
-            secondPlane: innerBottomY,
-            secondNormalSign: 1,
-            secondMinimumTransverse: -halfWidth + flangeThickness,
-            secondMaximumTransverse: halfWidth - flangeThickness,
-            materialThickness: webThickness,
-            description: "channel web");
+            outerY, 1, -outerX, outerX, innerY, -1, -outerX, innerX - radius, flange, "channel top flange");
+        ApplyThroughWallPatch(context, stock, [DstvFace.Bottom], length, width,
+            UnifiedProfileMeshBuilder.ExtrusionMapping.LongitudinalZxAlongY,
+            -outerY, -1, -outerX, outerX, -innerY, 1, -outerX, innerX - radius, flange, "channel bottom flange");
         return stock;
     }
 
@@ -436,6 +387,10 @@ internal static class ValidatedProfileThroughHoleBuilder
                     $"BO line {hole.LineNumber} on {hole.Face} was not recovered: {rejectedReason}");
                 continue;
             }
+
+            if ((context.Part.Header.StCodeProfile.ToUpperInvariant() is "L" or "U") &&
+                hole.Face is DstvFace.Bottom or DstvFace.Top)
+                ring = ring.Select(p => new Vector2(p.X, -p.Y)).ToList();
 
             const float boundaryTolerance = 0.001f;
             bool isInsideFace = commonMaximumTransverse > commonMinimumTransverse &&

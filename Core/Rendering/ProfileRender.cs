@@ -72,10 +72,10 @@ namespace DSTVER.Core.Rendering
                     case "B":
                         (float[] PlateGeometry, int PlateVertexCount) = DrawPlate(NbLength, NbProfileHeight, NbWebThickness);
                         return (PlateGeometry, PlateVertexCount);
-                    case "RU":
+                    case "RO":
                         (float[] RoundTubeGeometry, int RoundTubeVertexCount) = DrawRoundTube(NbLength, NbProfileHeight, NbFlangeThickness);
                         return (RoundTubeGeometry, RoundTubeVertexCount);
-                    case "RO":
+                    case "RU":
                         (float[] RoundBarGeometry, int RoundBarVertexCount) = DrawRoundBar(NbLength, NbProfileHeight);
                         return (RoundBarGeometry, RoundBarVertexCount);
                     case "M":

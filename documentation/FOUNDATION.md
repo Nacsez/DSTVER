@@ -78,10 +78,11 @@ supports `NumericAnnotation` tokens, but this path is not the geometry pipeline 
 1. Profile `B` uses the full contour-driven solid-feature path.
 2. For `B`, block-derived solid features currently applied are:
 `AK` outer contour, `IK` inner contours, `BO` holes/slots/countersinks, and `SC` cut planes.
-3. The release UI selects `ValidatedSolidPreview` for non-`B` profiles. It starts from a coherent
-profile volume, applies supported through `BO` features with polygonal Boolean/planar-region
-construction, applies supported face-specific `AK`/`IK` contours on I sections, and rejects a
-result unless the final mesh is one closed, consistently wound two-manifold component.
+3. The release viewer applies AK and IK to material walls on planar profiles and to the developed
+outside surface for cylindrical stock. The mesher intersects the outer outlines and subtracts
+inner openings and supported bores. It validates one closed, consistently wound solid before
+publishing the processed non-plate mesh. The [profile matrix](DSTV_PROFILE_CODES.md) records
+the supported stock definitions, face datums, and limits for each family.
 4. For `I`, `U`, `M`, and supported `L` cases, if the primary combined feature build is rejected, the release path
 attempts a printable nominal-wall recovery. It rebuilds coherent nominal stock, physically
 applies every individually resolvable supported through `BO`, and accepts only a printable final

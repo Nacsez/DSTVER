@@ -16,13 +16,15 @@ public sealed class BProfilePreviewAccountingTests
             (10, DstvFace.Front, 0d, 0d),
             (11, DstvFace.Front, 100d, 0d),
             (12, DstvFace.Front, 100d, 80d),
-            (13, DstvFace.Front, 0d, 80d)));
+            (13, DstvFace.Front, 0d, 80d),
+            (14, DstvFace.Front, 0d, 0d)));
         part.InnerBorders.Add(Contour(
             "IK",
             (20, DstvFace.Front, 20d, 20d),
             (21, DstvFace.Front, 35d, 20d),
             (22, DstvFace.Front, 35d, 35d),
-            (23, DstvFace.Front, 20d, 35d)));
+            (23, DstvFace.Front, 20d, 35d),
+            (24, DstvFace.Front, 20d, 20d)));
         part.Holes.Add(new DstvHoleOperation
         {
             LineNumber = 30,
@@ -40,8 +42,8 @@ public sealed class BProfilePreviewAccountingTests
             NormalX = 1d
         });
         part = WithAccounting(part, Enumerable
-            .Range(10, 4).Select(line => ("AK", line))
-            .Concat(Enumerable.Range(20, 4).Select(line => ("IK", line)))
+            .Range(10, 5).Select(line => ("AK", line))
+            .Concat(Enumerable.Range(20, 5).Select(line => ("IK", line)))
             .Concat([("BO", 30), ("SC", 40)]));
 
         GeometryBuildResult result = DstvGeometryBuilder.Build(
@@ -49,7 +51,7 @@ public sealed class BProfilePreviewAccountingTests
             new GeometryBuildOptions { ArcSegments = 24 });
 
         Assert.NotEmpty(result.SolidMesh.Triangles);
-        Assert.Equal(10, result.OperationAccounting.Length);
+        Assert.Equal(12, result.OperationAccounting.Length);
         Assert.All(result.OperationAccounting, operation =>
         {
             Assert.Equal(OperationAccountingStatus.PreviewApplied, operation.Status);
@@ -128,7 +130,9 @@ public sealed class BProfilePreviewAccountingTests
             (60, DstvFace.Front, 0d, 0d),
             (61, DstvFace.Front, 100d, 0d),
             (62, DstvFace.Front, 100d, 80d),
-            (63, DstvFace.Front, 0d, 80d)));
+            (63, DstvFace.Front, 0d, 80d),
+            (64, DstvFace.Front, 0d, 0d)));
+        // The second AK has no closing coordinate. Independent valid geometry stays usable.
         part.OuterBorders.Add(Contour(
             "AK",
             (70, DstvFace.Front, 0d, 0d),
@@ -144,7 +148,8 @@ public sealed class BProfilePreviewAccountingTests
             "IK",
             (83, DstvFace.Front, 200d, 20d),
             (84, DstvFace.Front, 215d, 20d),
-            (85, DstvFace.Front, 200d, 35d)));
+            (85, DstvFace.Front, 200d, 35d),
+            (86, DstvFace.Front, 200d, 20d)));
         part.Holes.Add(new DstvHoleOperation
         {
             LineNumber = 92,
@@ -169,10 +174,10 @@ public sealed class BProfilePreviewAccountingTests
             NormalX = 1d
         });
         part = WithAccounting(part, Enumerable
-            .Range(60, 4).Select(line => ("AK", line))
+            .Range(60, 5).Select(line => ("AK", line))
             .Concat(Enumerable.Range(70, 4).Select(line => ("AK", line)))
             .Concat(Enumerable.Range(80, 3).Select(line => ("IK", line)))
-            .Concat(Enumerable.Range(83, 3).Select(line => ("IK", line)))
+            .Concat(Enumerable.Range(83, 4).Select(line => ("IK", line)))
             .Concat([("SC", 90), ("SC", 91), ("BO", 92)]));
 
         GeometryBuildResult result = DstvGeometryBuilder.Build(
@@ -180,7 +185,7 @@ public sealed class BProfilePreviewAccountingTests
             new GeometryBuildOptions { ArcSegments = 24 });
 
         Assert.All(
-            Enumerable.Range(60, 4),
+            Enumerable.Range(60, 5),
             line => Assert.Equal(
                 OperationAccountingStatus.PreviewApplied,
                 FindOperation(result, $"AK-L{line}").Status));
@@ -195,7 +200,7 @@ public sealed class BProfilePreviewAccountingTests
                 OperationAccountingStatus.Blocked,
                 FindOperation(result, $"IK-L{line}").Status));
         Assert.All(
-            Enumerable.Range(83, 3),
+            Enumerable.Range(83, 4),
             line => Assert.Equal(
                 OperationAccountingStatus.Blocked,
                 FindOperation(result, $"IK-L{line}").Status));
@@ -210,16 +215,10 @@ public sealed class BProfilePreviewAccountingTests
             FindOperation(result, "BO-L92").Status);
         Assert.Contains(
             result.BuildWarnings,
-            warning => warning.LineNumber == 83 &&
-                       warning.Message.Contains(
-                           "bounded opening",
-                           StringComparison.OrdinalIgnoreCase));
+            warning => warning.LineNumber == 83 && warning.Code == "CONTOUR-OUTSIDE-MATERIAL");
         Assert.Contains(
             result.BuildWarnings,
-            warning => warning.LineNumber == 92 &&
-                       warning.Message.Contains(
-                           "material domain",
-                           StringComparison.OrdinalIgnoreCase));
+            warning => warning.LineNumber == 92 && warning.Code == "CONTOUR-OUTSIDE-MATERIAL");
     }
 
     [Fact]

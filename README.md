@@ -31,6 +31,9 @@ for display and visualization.
   or parametric manufacturing models. Display overlays and unapplied operations are excluded.
   STL coordinates use the millimetre convention; STEP carries an explicit millimetre
   representation context.
+- AK outer contours and IK openings shape the processed part across the supported section families.
+  Select a contour block to highlight its outline or a coordinate row to locate its point or edge.
+  See [profile and face support](documentation/DSTV_PROFILE_CODES.md) for stock definitions and limits.
 - The normal contour overlay is derived from displayed-solid topology. It does not draw rejected
   `BO`/`AK`/`IK`/`SC` source intent as a hole or cut; those rows remain available in the DSTV
   inspector, operation disclosure, source-linked diagnostics, and logs.

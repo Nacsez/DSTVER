@@ -144,10 +144,10 @@ public sealed record CapabilityLookupResult(
 public sealed class CapabilityRegistry
 {
     private static readonly ImmutableArray<string> InitialKnownProfiles =
-        ["B", "I", "L", "U", "M", "T", "R", "RU", "RO"];
+        ["B", "I", "L", "U", "M", "T", "R", "RU", "RO", "C", "SO"];
 
     private static readonly ImmutableHashSet<string> InitialNotImplementedProfiles =
-        ImmutableHashSet.Create(StringComparer.Ordinal, "B", "I", "L", "R");
+        ImmutableHashSet.Create(StringComparer.Ordinal, "B", "I", "L");
 
     private readonly ImmutableArray<string> knownProfileCodes;
     private readonly ImmutableHashSet<string> knownProfileSet;
@@ -187,11 +187,8 @@ public sealed class CapabilityRegistry
             string message = state == CapabilityState.NotYetImplemented
                 ? $"Canonical {profileCode} capability is not yet implemented and cannot be certified."
                 : $"Profile {profileCode} is available only through preview geometry and cannot be certified.";
-            if (profileCode is "RU" or "RO")
-            {
-                diagnosticCode = CapabilityDiagnosticCodes.RoundMappingUnresolved;
-                message = $"Profile {profileCode} is preview-only while the normative RU/RO round bar versus round tube mapping remains unresolved.";
-            }
+            if (profileCode == "R")
+                message = "Generic R preview requires a solid-round or tube designation consistent with the header dimensions.";
 
             foreach (DstvFace face in faces)
             foreach (CapabilityFeature feature in Enum.GetValues<CapabilityFeature>())

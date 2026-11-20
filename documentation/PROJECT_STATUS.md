@@ -160,6 +160,9 @@ The detailed Workspace Parts review remains in
   by the documented closed-manifold preflight. Their required beta filename disclosures are
   enforced after Save-dialog edits, and any redirected existing target requires an explicit
   replacement confirmation.
+- The viewer now applies AK and IK on planar profile walls, lipped and PR-defined sections,
+  and developed RO/RU sections. The geometry, line inspector and exchange checks are documented
+  in the [contour validation record](validation/2026-11-20-profile-contours.md).
 - Validated `I`, `U`, and `M` fallback recovery keeps individually resolvable through holes in the
   physical solid independently of Overlay visibility. The same nominal-wall recovery now covers
   unambiguous `L` Front/vertical-leg and Bottom/horizontal-leg through holes. Unsupported work

@@ -22,10 +22,12 @@ namespace DSTVER.Core.Rendering
         float[] TextMarkingLineData)
     {
         internal SourceInspectionIndex? Inspection { get; init; }
-        internal int PhysicalEdgeFloatCount { get; init; }
+        // Source inspection needs real cut edges even when their size or proximity
+        // to a bore suppresses them in the normal viewport overlay.
+        internal (Vector3 A, Vector3 B)[] PhysicalInspectionEdges { get; init; } = [];
 
         public long EstimatedByteWeight =>
-            (Inspection?.EstimatedByteWeight ?? 0) +
+            (Inspection?.EstimatedByteWeight ?? 0) + PhysicalInspectionEdges.LongLength * 6 * sizeof(float) +
             ((long)TriangleVertexData.Length +
              ContourLineData.Length +
              GeometryMarkingLineData.Length +
@@ -146,6 +148,7 @@ namespace DSTVER.Core.Rendering
             int vertexCount = triangleBuffer.Count / 6;
             int[] indices = Enumerable.Range(0, vertexCount).ToArray();
 
+            var inspectionEdges = new List<(Vector3 A, Vector3 B)>();
             float[] featureEdges = deriveFeatureEdges
                 ? BuildFeatureEdgeOverlayBuffer(
                     featureEdgeSourceMesh ?? mesh,
@@ -153,6 +156,7 @@ namespace DSTVER.Core.Rendering
                         ? featureEdgeSourceMesh!.Triangles
                         : featureEdgeSourceMesh?.Indices ?? sourceIndices,
                     contourOverlays,
+                    inspectionEdges,
                     debugProfileCode,
                     cancellationToken)
                 : Array.Empty<float>();
@@ -189,7 +193,7 @@ namespace DSTVER.Core.Rendering
                 indices,
                 lineData,
                 geometryMarkingData,
-                textMarkingData) { PhysicalEdgeFloatCount = featureEdges.Length };
+                textMarkingData) { PhysicalInspectionEdges = inspectionEdges.ToArray() };
         }
 
         /// <summary>
@@ -435,10 +439,11 @@ namespace DSTVER.Core.Rendering
             return merged;
         }
 
-        private static float[] BuildFeatureEdgeOverlayBuffer(
+        internal static float[] BuildFeatureEdgeOverlayBuffer(
             Mesh mesh,
             IReadOnlyList<int> sourceIndices,
             IReadOnlyList<Polyline3>? contourOverlays,
+            List<(Vector3 A, Vector3 B)> inspectionEdges,
             string? debugProfileCode = null,
             CancellationToken cancellationToken = default)
         {
@@ -552,6 +557,7 @@ namespace DSTVER.Core.Rendering
                     continue;
                 }
 
+                inspectionEdges.Add((edge.A, edge.B));
                 bool isBoundaryEnvelopeEdge = boundaryPlaneCount >= 1;
                 float minEdgeLength = isBoundaryEnvelopeEdge ? minBoundaryEdgeLength : minFeatureEdgeLength;
                 float edgeLength = (edge.B - edge.A).Length();

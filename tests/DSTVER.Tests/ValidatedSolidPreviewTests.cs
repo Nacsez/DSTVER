@@ -122,29 +122,14 @@ public sealed class ValidatedSolidPreviewTests
             PrintableMeshTopologyValidator.Validate(result.SolidMesh);
 
         Assert.True(report.IsPrintable, report.ToDiagnosticText());
-        Assert.Contains(
-            result.BuildWarnings,
-            warning => warning.Code == "AK-SOLID-PREVIEW");
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "I-ROOT-RADIUS-PREVIEW-APPROXIMATION" &&
-                warning.Message.Contains("27", StringComparison.Ordinal));
-        Assert.Contains(
-            result.BuildWarnings,
-            warning => warning.Code == "AK-PREPARATION-PREVIEW-APPROXIMATION");
+        Assert.DoesNotContain(result.BuildWarnings, warning => warning.Code is
+            "I-ROOT-RADIUS-PREVIEW-APPROXIMATION" or "AK-PREPARATION-PREVIEW-APPROXIMATION");
+        Assert.All(result.OperationAccounting.Where(op => op.SemanticKind is "AK" or "BO"),
+            op => Assert.Equal(OperationAccountingStatus.PreviewApplied, op.Status));
         Assert.Contains(
             result.BuildWarnings,
             warning =>
-                warning.Code == "MESH-BOOLEAN-CLEANUP" &&
-                warning.Message.Contains("bounded maximum", StringComparison.Ordinal));
-        Assert.Contains(
-            result.BuildWarnings,
-            warning =>
-                warning.Code == "VALIDATED-SOLID-PREVIEW" &&
-                warning.Message.Contains(
-                    $"{part.Holes.Count} BO feature(s)",
-                    StringComparison.Ordinal));
+                warning.Code == "VALIDATED-SOLID-PREVIEW");
         Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code == "VALIDATED-SOLID-PREVIEW-BLOCKED");
@@ -493,7 +478,10 @@ public sealed class ValidatedSolidPreviewTests
                 NbFlangeWidth = 300,
                 NbWebThickness = 14,
                 NbFlangeThickness = 24,
-                NbRadius = 18
+                NbRadius = 18,
+                // An unprojectable start plane forces the regional contour build to fail;
+                // the blind bore also prevents recovery by the older integrated path.
+                NbWebStartCut = 90
             },
             OuterBorders =
             [

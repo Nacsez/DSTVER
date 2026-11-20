@@ -42,7 +42,7 @@ internal static class UnifiedProfileMeshBuilder
             header.NbFlangeThickness,
             flangeThickness);
 
-        return header.StCodeProfile?.Trim().ToUpperInvariant() switch
+        return RoundProfileDesignation.Resolve(header) switch
         {
             "B" => BuildPlate(
                 length,
@@ -60,13 +60,18 @@ internal static class UnifiedProfileMeshBuilder
                 length,
                 height,
                 RequirePositive(width, "leg width"),
-                flangeThickness),
+                flangeThickness,
+                webThickness,
+                header.NbRadius,
+                segments),
             "U" => BuildUSection(
                 length,
                 height,
                 RequirePositive(width, "channel width"),
                 flangeThickness,
-                webThickness),
+                webThickness,
+                header.NbRadius,
+                segments),
             "T" => BuildTSection(
                 length,
                 height,
@@ -79,8 +84,10 @@ internal static class UnifiedProfileMeshBuilder
                 RequirePositive(width, "tube width"),
                 flangeThickness,
                 webThickness),
-            "RU" => BuildRoundTube(length, height, flangeThickness, segments),
-            "RO" => BuildRoundBar(length, height, segments),
+            "RO" => BuildRoundTube(length, height,
+                RequirePositive(header.NbFlangeThickness > 0 ? header.NbFlangeThickness : header.NbWebThickness, "tube wall thickness"),
+                segments),
+            "RU" => BuildRoundBar(length, height, segments),
             _ => new Mesh()
         };
     }
@@ -340,7 +347,10 @@ internal static class UnifiedProfileMeshBuilder
         float length,
         float height,
         float width,
-        float thickness)
+        float thickness,
+        float webThickness,
+        float rootRadius,
+        int segments)
     {
         if (thickness <= 0 || thickness >= Math.Min(height, width))
         {
@@ -354,10 +364,15 @@ internal static class UnifiedProfileMeshBuilder
             new(-halfWidth, -halfHeight),
             new(halfWidth, -halfHeight),
             new(halfWidth, halfHeight),
-            new(halfWidth - thickness, halfHeight),
-            new(halfWidth - thickness, -halfHeight + thickness),
-            new(-halfWidth, -halfHeight + thickness)
+            new(halfWidth - webThickness, halfHeight)
         ];
+        float radius = Math.Clamp(rootRadius, 0, Math.Max(0, Math.Min(width - webThickness, height - thickness)));
+        float insideX = halfWidth - webThickness;
+        float insideY = -halfHeight + thickness;
+        ring.Add(new(insideX, insideY + radius));
+        if (radius > 1e-5f)
+            AddArc(ring, new(insideX - radius, insideY + radius), radius, 0, -MathF.PI / 2, Math.Max(2, segments / 4));
+        ring.Add(new(-halfWidth, insideY));
         return BuildPlanarRegion(
             ring,
             null,
@@ -371,12 +386,14 @@ internal static class UnifiedProfileMeshBuilder
         float height,
         float width,
         float flangeThickness,
-        float webThickness)
+        float webThickness,
+        float rootRadius,
+        int segments)
     {
         if (flangeThickness <= 0 ||
             webThickness <= 0 ||
-            flangeThickness * 2 >= width ||
-            webThickness >= height)
+            flangeThickness * 2 >= height ||
+            webThickness >= width)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(flangeThickness),
@@ -385,17 +402,25 @@ internal static class UnifiedProfileMeshBuilder
 
         float halfWidth = width * 0.5f;
         float halfHeight = height * 0.5f;
+        float insideX = halfWidth - webThickness;
+        float top = halfHeight - flangeThickness;
+        float bottom = -top;
+        float radius = Math.Clamp(rootRadius, 0, Math.Min(width - webThickness, top));
         List<Vector2> ring =
         [
             new(-halfWidth, -halfHeight),
             new(halfWidth, -halfHeight),
             new(halfWidth, halfHeight),
-            new(halfWidth - flangeThickness, halfHeight),
-            new(halfWidth - flangeThickness, -halfHeight + webThickness),
-            new(-halfWidth + flangeThickness, -halfHeight + webThickness),
-            new(-halfWidth + flangeThickness, halfHeight),
-            new(-halfWidth, halfHeight)
+            new(-halfWidth, halfHeight),
+            new(-halfWidth, top),
+            new(insideX - radius, top)
         ];
+        if (radius > 1e-5f)
+            AddArc(ring, new(insideX - radius, top - radius), radius, MathF.PI / 2, 0, Math.Max(2, segments / 4));
+        ring.Add(new(insideX, bottom + radius));
+        if (radius > 1e-5f)
+            AddArc(ring, new(insideX - radius, bottom + radius), radius, 0, -MathF.PI / 2, Math.Max(2, segments / 4));
+        ring.Add(new(-halfWidth, bottom));
         return BuildPlanarRegion(
             ring,
             null,

@@ -30,7 +30,8 @@ public sealed class CapabilityMatrixHtmlRendererTests
 
         Assert.DoesNotContain(">Certified</td>", html, StringComparison.Ordinal);
         Assert.Contains("data-diagnostic=\"DSTV-CAP-NOT-YET-IMPLEMENTED\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-diagnostic=\"DSTV-CAP-ROUND-MAPPING-UNRESOLVED\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-diagnostic=\"DSTV-CAP-PREVIEW-ONLY\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("DSTV-CAP-ROUND-MAPPING-UNRESOLVED", html, StringComparison.Ordinal);
         Assert.Contains("public STL and faceted STEP commands use the processed display mesh", html, StringComparison.Ordinal);
     }
 

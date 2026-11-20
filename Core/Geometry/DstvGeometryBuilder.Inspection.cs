@@ -14,30 +14,51 @@ public static partial class DstvGeometryBuilder
         bool canonical, HashSet<int> applied, int arcSegments,
         Action<int, string, IEnumerable<Vector3>, Vector3> add, CancellationToken token)
     {
-        var data = buffers.ContourLineData;
-        int count = canonical ? data.Length : buffers.PhysicalEdgeFloatCount;
-        if (count == 0 || applied.Count == 0) return;
+        if (applied.Count == 0) return;
         bool plate = string.Equals(part.Header.StCodeProfile, "B", StringComparison.OrdinalIgnoreCase);
         var mode = plate ? HoleCoordinateMode.BProfile : HoleCoordinateMode.LegacyProfile;
-        var edges = new List<(Vector3 A, Vector3 B)>(count / 12);
-        for (int i = 0; i + 11 < count; i += 12)
+        var edges = buffers.PhysicalInspectionEdges;
+        if (canonical)
         {
-            edges.Add((new(data[i], data[i + 1], data[i + 2]), new(data[i + 6], data[i + 7], data[i + 8])));
+            var data = buffers.ContourLineData;
+            edges = new (Vector3, Vector3)[data.Length / 12];
+            for (int i = 0; i + 11 < data.Length; i += 12)
+            {
+                edges[i / 12] = (new(data[i], data[i + 1], data[i + 2]), new(data[i + 6], data[i + 7], data[i + 8]));
+            }
         }
+        if (edges.Length == 0) return;
 
-        bool beam = string.Equals(part.Header.StCodeProfile, "I", StringComparison.OrdinalIgnoreCase);
+        string profile = RoundProfileDesignation.Resolve(part.Header);
+        bool beam = profile == "I";
+        var projectedWalls = new Dictionary<(DstvFace, PlanarContourFrame?), List<ProjectedInspectionEdge>>();
+        var frames = new Dictionary<(DstvFace, (float, float)?), PlanarContourFrame?>();
         foreach (var block in part.OuterBorders.Concat(part.InnerBorders))
         foreach (var faceRows in block.Points.GroupBy(point => point.Face))
         {
             var points = faceRows.ToList();
-            if (block.ReferencePlane is not null || !points.Any(p => applied.Contains(p.LineNumber))) continue;
+            // Developed contours own actual three-dimensional edges on the mesh.
+            // A flat projection would incorrectly connect opposite sides of the cylinder.
+            if (profile is "RO" or "RU" || block.ReferencePlane is not null ||
+                !points.Any(p => applied.Contains(p.LineNumber))) continue;
             var face = points[0].Face;
             if (!TryResolveHoleMapping(new DstvHoleOperation { Face = face }, part.Header, mode,
                 out var axis, out _, out float u, out float v)) continue;
             var offset = new Vector2(u, v);
             var normal = SourceInspectionIndex.FaceNormal(plate, face);
             string label = $"{block.Code} contour · Face {SourceInspectionIndex.FaceCode(face)}";
-            // Preproject once per contour. Reject disjoint projected boxes before doing line math.
+            var span = SectionOpeningSpan(profile, block, arcSegments);
+            if (!frames.TryGetValue((face, span), out var frame))
+            {
+                frame = profile is "C" or "SO" ? TryCustomSectionFrame(part, face, arcSegments, span) :
+                    TryPlanarContourFrame(part.Header, face, out var planar) ? planar : null;
+                frames.Add((face, span), frame);
+            }
+            if (profile is "C" or "SO" && frame == null) continue;
+            Vector2 Project(Vector3 p) => frame is { } wall
+                ? new Vector2(p.Z + part.Header.NbLength / 2, wall.Q(wall.Vertical ? p.Y : p.X))
+                : GetFootprintCoordinates(p, mode, axis) - offset;
+            // Preproject once per face. Reject disjoint projected boxes before doing line math.
             bool BelongsToComponent(Vector3 p)
             {
                 if (!beam) return true;
@@ -49,15 +70,24 @@ public static partial class DstvGeometryBuilder
                     _ => Math.Abs(p.X) <= part.Header.NbWebThickness / 2 + InspectionEdgeTolerance
                 };
             }
-            var projected = edges.Where(e => BelongsToComponent(e.A) && BelongsToComponent(e.B))
-                .Select(e => (e.A, e.B, P: GetFootprintCoordinates(e.A, mode, axis),
-                    Q: GetFootprintCoordinates(e.B, mode, axis))).ToArray();
+            if (!projectedWalls.TryGetValue((face, frame), out var projected))
+            {
+                projected = [];
+                foreach (var edge in edges)
+                {
+                    var (a, b) = edge;
+                    if (!BelongsToComponent(a) || !BelongsToComponent(b)) continue;
+                    if (frame is { } wall && !ClipEdgeToWall(ref a, ref b, wall.Vertical, wall.Low, wall.High)) continue;
+                    projected.Add(new(a, b, Project(a), Project(b)));
+                }
+                projectedWalls.Add((face, frame), projected);
+            }
             for (int i = 0; i < points.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var point = points[i];
                 if (!applied.Contains(point.LineNumber) || point.Face != face) continue;
-                var end = new Vector2((float)point.X, (float)point.Y) + offset;
+                var end = new Vector2((float)point.X, (float)point.Y);
                 var vertices = new List<Vector3>();
                 if (i == 0)
                 {
@@ -67,13 +97,26 @@ public static partial class DstvGeometryBuilder
                         if (Vector2.DistanceSquared(uv, end) <= InspectionEdgeTolerance * InspectionEdgeTolerance &&
                             (locator is null || Vector3.Dot(world - locator.Value, normal) > 0)) locator = world;
                     }
-                    foreach (var edge in projected) { Consider(edge.P, edge.A); Consider(edge.Q, edge.B); }
+                    foreach (var edge in projected)
+                    {
+                        // The start may lie on the interior of a longer, merged physical edge.
+                        Vector2 direction = edge.Q - edge.P;
+                        float lengthSquared = direction.LengthSquared();
+                        if (lengthSquared <= Epsilon * Epsilon)
+                        {
+                            Consider(edge.P, edge.A);
+                            Consider(edge.Q, edge.B);
+                            continue;
+                        }
+                        float t = Math.Clamp(Vector2.Dot(end - edge.P, direction) / lengthSquared, 0f, 1f);
+                        Consider(Vector2.Lerp(edge.P, edge.Q, t), Vector3.Lerp(edge.A, edge.B, t));
+                    }
                     if (locator.HasValue) { vertices.Add(locator.Value); vertices.Add(locator.Value); }
                     add(point.LineNumber, $"{label} · Start point", vertices, normal);
                     continue;
                 }
                 var previous = points[i - 1];
-                var start = new Vector2((float)previous.X, (float)previous.Y) + offset;
+                var start = new Vector2((float)previous.X, (float)previous.Y);
                 List<Vector2> steps = [end];
                 if (Math.Abs(previous.Radius) > 1e-6 &&
                     TryBuildArcSegment(start, end, previous.Radius, arcSegments, out var arc) && arc is not null)
@@ -104,7 +147,7 @@ public static partial class DstvGeometryBuilder
                 }
                 if (vertices.Count > 0)
                 {
-                    var endpoint = vertices.Where(p => Vector2.DistanceSquared(GetFootprintCoordinates(p, mode, axis), end) <=
+                    var endpoint = vertices.Where(p => Vector2.DistanceSquared(Project(p), end) <=
                         InspectionEdgeTolerance * InspectionEdgeTolerance).OrderByDescending(p => Vector3.Dot(p, normal)).Take(1).ToArray();
                     if (endpoint.Length > 0) { vertices.Add(endpoint[0]); vertices.Add(endpoint[0]); }
                 }
@@ -125,5 +168,27 @@ public static partial class DstvGeometryBuilder
                 { vertices.Add(e.A); vertices.Add(e.B); }
             add(cut.LineNumber, "SC cut · Displayed cut boundary", vertices, normal);
         }
+    }
+
+    private readonly record struct ProjectedInspectionEdge(Vector3 A, Vector3 B, Vector2 P, Vector2 Q);
+
+    // A merged physical edge can run across a wall junction. Keep its actual
+    // portion within this wall, including a shorter edge that starts at the joint.
+    private static bool ClipEdgeToWall(ref Vector3 a, ref Vector3 b, bool vertical, float low, float high)
+    {
+        float start = vertical ? a.X : a.Y;
+        float end = vertical ? b.X : b.Y;
+        if (Math.Min(start, end) > high + InspectionEdgeTolerance ||
+            Math.Max(start, end) < low - InspectionEdgeTolerance) return false;
+        float delta = end - start;
+        if (Math.Abs(delta) <= InspectionEdgeTolerance) return true;
+        float t1 = (low - start) / delta;
+        float t2 = (high - start) / delta;
+        float from = Math.Clamp(Math.Min(t1, t2), 0, 1);
+        float to = Math.Clamp(Math.Max(t1, t2), 0, 1);
+        Vector3 direction = b - a;
+        b = a + direction * to;
+        a += direction * from;
+        return true;
     }
 }

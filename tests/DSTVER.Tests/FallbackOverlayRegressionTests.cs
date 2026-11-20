@@ -9,25 +9,22 @@ namespace DSTVER.Tests;
 [Trait("FixtureSource", "Local")]
 public sealed class FallbackOverlayRegressionTests
 {
-    public static TheoryData<string, string, int> FallbackAndRecoveryProfileFixtures => new()
+    public static TheoryData<string, int> PreviouslyBlockedProfileFixtures => new()
     {
         {
             "Frame_34__DNA__L_L50-50-7-8__L4301p89.nc1",
-            "VALIDATED-SOLID-PREVIEW-PARTIAL",
             8
         },
         {
             "DSTV_Channel__DNA__U_PFC76-2-38-1-6-35__L304p8.nc1",
-            "VALIDATED-SOLID-PREVIEW-BLOCKED",
             0
         }
     };
 
     [Theory]
-    [MemberData(nameof(FallbackAndRecoveryProfileFixtures))]
-    public void ValidatedFallbackOrRecovery_PublishesOnlyAppliedPhysicalEdges(
+    [MemberData(nameof(PreviouslyBlockedProfileFixtures))]
+    public void ValidatedFaceContours_PublishOnlyAppliedPhysicalEdges(
         string fixtureName,
-        string expectedPreviewWarningCode,
         int expectedBoRingCount)
     {
         DstvPartModel part = DstvPartParser.Parse(TestPaths.Sample(fixtureName));
@@ -42,13 +39,12 @@ public sealed class FallbackOverlayRegressionTests
 
         Assert.Contains(
             geometry.BuildWarnings,
-            warning => warning.Code == expectedPreviewWarningCode);
-        DstvParseWarning suppression = Assert.Single(
+            warning => warning.Code == "VALIDATED-SOLID-PREVIEW");
+        Assert.DoesNotContain(
             geometry.BuildWarnings,
             warning => warning.Code == "FALLBACK-SOURCE-OVERLAY-SUPPRESSED");
-        Assert.Contains($"AK={part.OuterBorders.Count}", suppression.Message);
-        Assert.Contains($"IK={part.InnerBorders.Count}", suppression.Message);
-        Assert.Contains($"SC={part.Cuts.Count}", suppression.Message);
+        Assert.All(geometry.OperationAccounting.Where(operation => operation.SemanticKind is "AK" or "IK"),
+            operation => Assert.Equal(OperationAccountingStatus.PreviewApplied, operation.Status));
         Assert.DoesNotContain(
             geometry.BuildWarnings,
             warning => warning.Code == "SOURCE-INTENT-OVERLAY-EVIDENCE");

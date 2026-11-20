@@ -313,6 +313,13 @@ Entry/exit rings are useful inspection contours only after their corresponding m
 survives into the displayed solid. A ring is never a substitute for material removed from the
 solid and never proves that a `BO` operation was applied by itself.
 
+A closed `AK` defines the retained outline on its referenced material wall. A closed `IK`
+defines a void in that wall. Hollow sections must preserve a separately addressed opposing wall.
+Round profiles use the developed external circumference, with periodic coordinates at the seam.
+A custom `SO` uses its signed `PR` cross-section. If the source does not establish a section,
+wall or exit for a cut, the viewer must identify the affected source rows. Source inspection,
+STL and faceted STEP all use the accepted physical result.
+
 For the recovery-enabled `I`, `U`, `M`, and supported `L` profile families, if the primary combined feature
 build is rejected, the builder must attempt a printable nominal-wall recovery: rebuild coherent
 nominal stock, apply each individually resolvable supported through `BO`, and accept the result

@@ -172,6 +172,7 @@ namespace DSTVER.Core.Domain
             ImmutableArray<OperationAccountingRecord>.Empty;
         public PartLifecycleStatus? LifecycleStatus { get; init; }
         public Headerizer Header { get; init; } = new();
+        public List<DstvContourBlock> ProfileSections { get; init; } = new();
         public List<DstvContourBlock> OuterBorders { get; init; } = new();
         public List<DstvContourBlock> InnerBorders { get; init; } = new();
         public List<DstvHoleOperation> Holes { get; init; } = new();
@@ -207,7 +208,8 @@ namespace DSTVER.Core.Domain
 
     public sealed class GeometryBuildOptions
     {
-        public int ArcSegments { get; init; } = 24;
+        public const int DefaultArcSegments = 24;
+        public int ArcSegments { get; init; } = DefaultArcSegments;
         public LegacyPreviewOperationMode LegacyPreviewOperationMode { get; init; } =
             LegacyPreviewOperationMode.ApproximateTriangleCuts;
         public CancellationToken CancellationToken { get; init; }

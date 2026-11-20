@@ -8,9 +8,9 @@ This document tracks matrix/block behavior implemented in DSTVER code today.
 | --- | --- | --- | --- |
 | `ST` | File/header start | Header is positional (first 26 lines) | Header values feed base dimensions/profile |
 | `EN` | File end | Recognized case-insensitively as terminator | Stops block scanning |
-| `AK` | Outer contour | Supported | Used for `B` profile outer ring (front/behind faces only) |
-| `IK` | Inner contour | Supported | Used for `B` profile inner rings (front/behind faces only) |
-| `BO` | Hole/drill operations | Supported | Used for `B` profile holes/slots (front/behind faces only) |
+| `AK` | Outer contour | Supported | Retains the material inside a supported face contour, including developed cylindrical contours; see the profile matrix |
+| `IK` | Inner contour | Supported | Cuts openings through the addressed material wall or a resolved solid-bar passage |
+| `BO` | Hole/drill operations | Supported | Bores and slots on supported material walls; supported depth and countersink semantics vary by profile |
 | `SC` | Saw/cut-plane operations | Supported | Applied as mesh plane cuts in `B` feature path |
 | `SI` | Marking/inscription | Supported | Becomes single-stroke text overlay on mapped face plane |
 | `KO` | Marking/contour mark | Supported | Becomes contour-style overlay geometry on the mapped face plane |
@@ -22,7 +22,7 @@ This document tracks matrix/block behavior implemented in DSTVER code today.
 | `KA` | Camber data | Unsupported | Warning + rows skipped |
 | `TO` | Top contour offset style block | Unsupported | Warning + rows skipped |
 | `UE` | Bottom contour offset style block | Unsupported | Warning + rows skipped |
-| `PR` | Rear contour offset style block | Unsupported | Warning + rows skipped |
+| `PR` | Cross-section of an `SO` member | Signed, closed exterior and interior rings | Builds the custom stock section used by AK and IK |
 | Any other `^[A-Z][A-Z0-9]$` | Varies | Unsupported | Warning + rows skipped |
 
 Implementation references:
@@ -158,19 +158,16 @@ Reference:
 
 ## Geometry-stage caveats for supported blocks
 
-1. `AK`: if multiple usable front/behind `AK` blocks exist, only the first is applied.
-2. `AK`: profile `B` uses parsed welding-prep pairs to generate top/bottom contour offsets for plate-edge bevel visualization.
-3. `IK`: only front/behind faces are applied in `B` path; others warn and skip.
-4. `BO`: top/bottom faces warn and skip in `B` path.
+1. `AK` and `IK` use the reference face and its coordinate datum. Every applied footprint contributes physical faces to the processed mesh.
+2. Plate AK and IK accept the broad front/behind faces and the narrow top/bottom edges. In a narrow view, the transverse coordinate spans the stated plate thickness. Overlapping AK loops in one view describe a material union. The preview discloses disconnected material where a single part cannot be produced.
+3. Prepared edges use the source Phi/Y pairs. Intersecting web/flange contour regions on an I-section continue through the declared root fillets. Unresolvable preparations have a source-linked approximation warning.
+4. Plate BO on a top or bottom edge uses the directional, depth-aware bore path.
 5. `BO`: blind holes (`depth < thickness`) are rendered through directional, depth-aware faceted BO cutting.
 6. `BO`: countersink rows on profile `B` are rendered as conical directional cuts when countersink angle data is present.
 7. `SC`: zero normals are skipped; cuts that would delete the full mesh are skipped.
 8. `SI`/`S0`-`S9`: represented as single-stroke text overlay polylines (not engraved geometry), scaled by SI text height and anchored from SI insertion coordinates on the active face plane or referenced plane.
 9. `KO`/`PU`/`K0`-`K9`/`P0`-`P9`: represented as closed contour-style overlay polylines (not engraved geometry) on the active face plane or referenced plane.
-10. The release UI's validated non-`B` path applies resolvable through `BO` features to coherent
-profile volumes and requires closed, consistently oriented manifold topology afterward. I sections additionally apply
-supported face-specific `AK` and through `IK` contours. Ambiguous/unsupported features fall
-back to nominal stock plus overlays with an explicit blocking warning.
+10. The release viewer validates closed, consistently oriented topology before accepting contour geometry. Face coordinates, through-wall behavior and special-section requirements are documented in the [profile matrix](DSTV_PROFILE_CODES.md). Omitted cuts are source-linked. A displayed overlay or a highlighted row traces geometry committed to the processed solid.
 11. Adaptive sampled directional cutting remains a compatibility/characterization mode and is
 not the release UI default.
 

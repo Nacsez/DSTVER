@@ -11,23 +11,26 @@ namespace DSTVER.Core.Rendering;
 /// <summary>Selection geometry is independent of both the normal overlay switch and the export mesh.</summary>
 internal sealed class InspectionTarget
 {
-    internal InspectionTarget(string text, IEnumerable<Vector3> vertices, Vector3 normal = default)
+    internal InspectionTarget(string text, IEnumerable<Vector3> vertices, Vector3 normal = default, bool sharedOutline = false)
     {
         Text = text;
         Vertices = vertices.ToImmutableArray();
         Normal = normal;
+        SharedOutline = sharedOutline;
         if (Vertices.Length > 0) Bounds = SceneBounds.FromPoints(Vertices);
     }
 
     internal string Text { get; }
     internal ImmutableArray<Vector3> Vertices { get; }
     internal Vector3 Normal { get; }
+    internal bool SharedOutline { get; }
     internal SceneBounds? Bounds { get; }
 }
 
 internal sealed class SourceInspectionIndex
 {
     private readonly Dictionary<int, InspectionTarget> targets = new();
+    private readonly Dictionary<int, string> displayNotices = new();
     private readonly DstvSourceDocument source;
     internal string SourceHash => source.ContentHash;
     internal long EstimatedByteWeight { get; private set; }
@@ -38,7 +41,9 @@ internal sealed class SourceInspectionIndex
 
     internal string Describe(int line)
     {
-        if (Find(line) is { } target) return target.Text;
+        if (Find(line) is { } target)
+            return displayNotices.TryGetValue(line, out var detail) ? $"{target.Text} · {detail}" : target.Text;
+        if (displayNotices.TryGetValue(line, out var explanation)) return $"No displayed feature · {explanation}";
         if (line < 1 || line > source.Rows.Length) return "Source row unavailable";
         var row = source.Rows[line - 1];
         if (row.RawText.TrimStart().StartsWith("**", StringComparison.Ordinal)) return "Comment";
@@ -97,11 +102,26 @@ internal sealed class SourceInspectionIndex
                 index.targets[point.LineNumber] = target;
         }
 
-        DstvGeometryBuilder.IndexPhysicalContours(part, buffers, geometry.Fidelity == GeometryFidelity.ExactValidated, solid, arcSegments, index.Add, token);
+        int contourSegments = geometry.SolidMesh.ContourArcSegments ?? arcSegments;
+        DstvGeometryBuilder.IndexPhysicalContours(part, buffers, geometry.Fidelity == GeometryFidelity.ExactValidated, solid, contourSegments, index.Add, token);
+        index.IndexContourOwnership(part, geometry.SolidMesh, solid, token);
         foreach (int line in ambiguous) index.targets[line] = new("Ambiguous mapping", []);
         index.IndexBlockHeaders(token);
+        foreach (var notice in ContourDisplayNotice.Read(parsed.SourceDocument, geometry))
+        {
+            if (notice.Span is not { } span) continue;
+            for (int line = span.StartLine; line <= span.EndLine; line++)
+            {
+                var row = parsed.SourceDocument.Rows[line - 1];
+                if (row.Kind == DstvSourceRowKind.Blank || row.RawText.TrimStart().StartsWith("**", StringComparison.Ordinal)) continue;
+                if (index.displayNotices.TryGetValue(line, out string? previous))
+                    index.displayNotices[line] = previous + " " + notice.Message;
+                else index.displayNotices[line] = notice.Message;
+            }
+        }
         index.EstimatedByteWeight = index.targets.Count * 48L +
-            index.targets.Values.Distinct().Sum(t => t.Vertices.Length * 12L + t.Text.Length * 2L + 96);
+            index.targets.Values.Distinct().Sum(t => t.Vertices.Length * 12L + t.Text.Length * 2L + 96) +
+            index.displayNotices.Count * 32L + index.displayNotices.Values.Distinct().Sum(s => s.Length * 2L);
         return index;
     }
 
@@ -109,6 +129,41 @@ internal sealed class SourceInspectionIndex
     {
         var target = new InspectionTarget(text, vertices, normal);
         if (line > 0 && target.Bounds.HasValue) targets[line] = target;
+    }
+
+    private void IndexContourOwnership(DstvPartModel part, Mesh mesh, HashSet<int> applied, CancellationToken token)
+    {
+        foreach (var contour in part.OuterBorders.Concat(part.InnerBorders))
+        foreach (var face in contour.Points.GroupBy(p => p.Face))
+        {
+            token.ThrowIfCancellationRequested();
+            var rows = face.Where(p => applied.Contains(p.LineNumber)).ToList();
+            if (rows.Count == 0) continue;
+            string label = $"{contour.Code} contour · Face {FaceCode(face.Key)}";
+            foreach (var point in rows)
+            {
+                if (!mesh.DevelopedContourEdges.TryGetValue(point.LineNumber, out var edges) || edges.Length < 2) continue;
+                Vector3 radial = Vector3.Zero;
+                foreach (var p in edges) radial += new Vector3(p.X, p.Y, 0);
+                radial /= edges.Length;
+                // A complete circumference has no single facing direction.
+                float radius = new Vector2(edges[0].X, edges[0].Y).Length();
+                Vector3 normal = radial.Length() > radius * .05f ? Vector3.Normalize(radial) : Vector3.Zero;
+                bool start = point.LineNumber == face.First().LineNumber;
+                Add(point.LineNumber, $"{label} · {(start ? "Start point" : "Incoming segment")}", edges, normal);
+            }
+
+            var missing = rows.Where(p => !targets.ContainsKey(p.LineNumber)).ToList();
+            if (missing.Count == 0) continue;
+            // A shared stock boundary or a periodic seam may have no distinct edge.
+            // Each such applied row can frame the proven remainder of its own loop.
+            // Blocked rows never enter this group, even when nominal stock coincides.
+            var confirmed = rows.Select(p => Find(p.LineNumber)).OfType<InspectionTarget>().ToList();
+            if (!confirmed.Any(t => t.Vertices.Length > 1 && t.Vertices.Distinct().Skip(1).Any())) continue;
+            var whole = new InspectionTarget($"{label} · Whole displayed outline",
+                confirmed.SelectMany(t => t.Vertices), sharedOutline: true);
+            foreach (var point in missing) targets[point.LineNumber] = whole;
+        }
     }
 
     private void IndexBlockHeaders(CancellationToken token)
@@ -125,13 +180,21 @@ internal sealed class SourceInspectionIndex
                 var child = source.Rows[j];
                 if (child.Kind is DstvSourceRowKind.BlockHeader or DstvSourceRowKind.EndMarker) break;
                 if (child.Kind != DstvSourceRowKind.BlockData || child.RawText.TrimStart().StartsWith("**", StringComparison.Ordinal)) continue;
-                if (Find(child.LineNumber) is { Bounds: not null } member) members.Add(member);
+                if (Find(child.LineNumber) is { Bounds: not null } member)
+                {
+                    if (!member.SharedOutline) members.Add(member);
+                }
                 else missing++;
             }
             if (members.Count == 0) continue;
             string noun = row.BlockCode == "BO" && members.All(m => m.Text.StartsWith("Bore", StringComparison.Ordinal)) ? "bore" :
                 row.BlockCode == "BO" && members.All(m => m.Text.StartsWith("Slot", StringComparison.Ordinal)) ? "slot" : "displayed feature";
-            string label = $"{row.BlockCode} block · {members.Count} {noun}{(members.Count == 1 ? "" : "s")}";
+            string label = row.BlockCode switch
+            {
+                "AK" => "AK block · Displayed outer contour",
+                "IK" => "IK block · Displayed inner contour",
+                _ => $"{row.BlockCode} block · {members.Count} {noun}{(members.Count == 1 ? "" : "s")}"
+            };
             if (missing > 0) label += $" · {missing} unmapped row(s)";
             Add(row.LineNumber, label, members.SelectMany(m => m.Vertices), default);
         }

@@ -182,7 +182,7 @@ namespace DSTVER.Core.Parsing
                     : rawNumeric.StartsWith("+", StringComparison.Ordinal)
                         ? DstvNumericSign.Positive
                         : DstvNumericSign.None;
-                (DstvSuffixRole role, string? qualifier, string? fabricationCode) = ClassifySuffix(suffix);
+                (DstvSuffixRole role, string? qualifier, string? fabricationCode) = ClassifySuffix(suffix, blockCode, fieldIndex);
                 return new DstvLexeme(
                     suffix is null ? DstvLexemeKind.Number : DstvLexemeKind.NumberWithSuffix,
                     rawField,
@@ -239,7 +239,7 @@ namespace DSTVER.Core.Parsing
                 DstvNumericSign.None);
         }
 
-        private static (DstvSuffixRole, string?, string?) ClassifySuffix(string? suffix)
+        private static (DstvSuffixRole, string?, string?) ClassifySuffix(string? suffix, string? blockCode, int fieldIndex)
         {
             if (suffix is null)
             {
@@ -247,6 +247,11 @@ namespace DSTVER.Core.Parsing
             }
 
             string normalized = suffix.ToLowerInvariant();
+            if (blockCode == "BO" && fieldIndex == 1 && normalized is "s" or "o" or "u")
+            {
+                return (DstvSuffixRole.CoordinateQualifier, suffix, null);
+            }
+
             if (normalized is "l" or "s")
             {
                 return (DstvSuffixRole.FabricationCode, null, normalized);

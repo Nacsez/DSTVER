@@ -11,7 +11,7 @@ public sealed class CapabilityRegistryTests
     {
         CapabilityRegistry registry = CapabilityRegistry.CreateInitialBetaPolicy();
 
-        Assert.Equal(9 * 4 * 8 * 4, registry.Cells.Length);
+        Assert.Equal(11 * 4 * 8 * 4, registry.Cells.Length);
         Assert.DoesNotContain(registry.Cells, cell => cell.IsCertified);
         Assert.All(
             registry.Cells.Where(cell => cell.Key.ProfileCode is "B" or "I" or "L"),
@@ -26,6 +26,8 @@ public sealed class CapabilityRegistryTests
     [InlineData("U")]
     [InlineData("M")]
     [InlineData("T")]
+    [InlineData("C")]
+    [InlineData("SO")]
     [InlineData("RU")]
     [InlineData("RO")]
     public void InitialPolicy_OtherKnownProfilesArePreviewOnly(string profileCode)
@@ -40,16 +42,12 @@ public sealed class CapabilityRegistryTests
 
         Assert.Equal(ProfileCodeResolutionKind.ExactKnown, lookup.ProfileResolution.Kind);
         Assert.Equal(CapabilityState.PreviewOnly, lookup.Cell.State);
-        Assert.Equal(
-            profileCode is "RU" or "RO"
-                ? CapabilityDiagnosticCodes.RoundMappingUnresolved
-                : CapabilityDiagnosticCodes.PreviewOnly,
-            lookup.Cell.DiagnosticCode);
+        Assert.Equal(CapabilityDiagnosticCodes.PreviewOnly, lookup.Cell.DiagnosticCode);
         Assert.False(lookup.Cell.IsCertified);
     }
 
     [Fact]
-    public void InitialPolicy_GenericRoundIsNotImplementedAndRuRoAmbiguityIsVisible()
+    public void InitialPolicy_DistinguishesGenericRoundFromTheStandardRoundBarCode()
     {
         CapabilityRegistry registry = CapabilityRegistry.InitialBetaPolicy;
 
@@ -64,11 +62,11 @@ public sealed class CapabilityRegistryTests
             CapabilityFeature.ProfileGeometry,
             CapabilityConsumer.Display);
 
-        Assert.Equal(CapabilityState.NotYetImplemented, genericRound.Cell.State);
-        Assert.Equal(CapabilityDiagnosticCodes.NotYetImplemented, genericRound.Cell.DiagnosticCode);
+        Assert.Equal(CapabilityState.PreviewOnly, genericRound.Cell.State);
+        Assert.Equal(CapabilityDiagnosticCodes.PreviewOnly, genericRound.Cell.DiagnosticCode);
+        Assert.Contains("designation", genericRound.Cell.Message);
         Assert.Equal(CapabilityState.PreviewOnly, roundBarOrTube.Cell.State);
-        Assert.Equal(CapabilityDiagnosticCodes.RoundMappingUnresolved, roundBarOrTube.Cell.DiagnosticCode);
-        Assert.Contains("mapping remains unresolved", roundBarOrTube.Cell.Message, StringComparison.Ordinal);
+        Assert.Equal(CapabilityDiagnosticCodes.PreviewOnly, roundBarOrTube.Cell.DiagnosticCode);
     }
 
     [Theory]

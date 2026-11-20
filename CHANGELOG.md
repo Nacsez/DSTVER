@@ -11,6 +11,8 @@ are added under `RELEASE_POLICY.md`.
 
 ### Viewer and workflow
 
+- Cut AK outer boundaries and IK openings into the displayed section, including angle legs, channel and tee walls, rectangular and developed round sections, and explicitly dimensioned custom sections. STL and faceted STEP preserve the processed cuts. An NC1 contour coordinate selects its physical point or incoming edge.
+- Correct the round profile mapping to RU solid bar and RO tube. An unpaired interior loop on a solid bar reports its source line when its exit or depth is unknown.
 - Select NC1 rows to inspect displayed bores, slots, contour segments, cuts and markings. Frame or clear a selection from the inspector. Saved pictures can explicitly include the outline.
 - Unified import extensions and saved import paths. Improved folder aliases, library sizing, import feedback, lifecycle labels, diagnostics, theme contrast and keyboard behavior in Settings.
 - Made model-export counts consistent between single and batch workflows. Added disclosure of the final filename suffix and a compact receipt with technical details.

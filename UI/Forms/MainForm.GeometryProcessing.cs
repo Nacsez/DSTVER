@@ -599,6 +599,9 @@ namespace DSTVER.UI.Forms
                 part,
                 CreateGeometryBuildOptions(arcSegments, cancellationToken));
             cancellationToken.ThrowIfCancellationRequested();
+            foreach (var notice in ContourDisplayNotice.Read(parseResult.SourceDocument, geometry))
+                WriteGeometryDiagnostic($"[DSTV-CONTOUR-DISPLAY] File={part.FilePath}; Profile={part.Header.StCodeProfile}; " +
+                    $"Code={notice.Code}; Lines={notice.Span?.StartLine}-{notice.Span?.EndLine}; Detail={notice.Message}");
             PreparedRenderMeshBuffers preparedBuffers =
                 PrepareDetailedRenderBuffers(geometry, parseResult, arcSegments, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -628,7 +631,8 @@ namespace DSTVER.UI.Forms
                 deriveFeatureEdges: featureEdgeSource is not null,
                 featureEdgeSourceMesh: featureEdgeSource,
                 cancellationToken: cancellationToken);
-            return buffers with { Inspection = SourceInspectionIndex.Build(parsed, geometry, buffers, arcSegments, cancellationToken) };
+            var inspection = SourceInspectionIndex.Build(parsed, geometry, buffers, arcSegments, cancellationToken);
+            return buffers with { Inspection = inspection, PhysicalInspectionEdges = [] };
         }
 
         private Mesh CreateNominalPreviewMesh(DstvPartModel part, int arcSegments)

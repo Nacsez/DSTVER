@@ -7,7 +7,7 @@ using DSTVER.Core.Semantics;
 
 namespace DSTVER.Core.Parsing
 {
-    public static class DstvPartParser
+    public static partial class DstvPartParser
     {
         private static readonly Regex BlockHeaderRegex = new(
             @"^\s*([A-Z][A-Z0-9])\s*$",
@@ -65,6 +65,7 @@ namespace DSTVER.Core.Parsing
                 header.LoadHeader(headerLines);
             }
 
+            var profileSections = new List<DstvContourBlock>();
             var outerBorders = new List<DstvContourBlock>();
             var innerBorders = new List<DstvContourBlock>();
             var holes = new List<DstvHoleOperation>();
@@ -131,6 +132,12 @@ namespace DSTVER.Core.Parsing
                     i++;
                 }
 
+                if (code == "PR" && string.Equals(header.StCodeProfile, "SO", StringComparison.OrdinalIgnoreCase))
+                {
+                    ParseProfileSection(startLine, blockRows, profileSections, warnings);
+                    continue;
+                }
+
                 ParseBlock(
                     code,
                     startLine,
@@ -165,6 +172,7 @@ namespace DSTVER.Core.Parsing
                 Diagnostics = allDiagnostics,
                 OperationAccounting = operationAccounting,
                 Header = header,
+                ProfileSections = profileSections,
                 OuterBorders = outerBorders,
                 InnerBorders = innerBorders,
                 Holes = holes,

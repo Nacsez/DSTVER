@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Geometry;
 using DSTVER.Core.Geometry.Canonical;
 using DSTVER.Core.Parsing;
 using DSTVER.Core.Status;
@@ -111,7 +112,8 @@ namespace DSTVER.UI.Forms
                     .Concat(geometry.Diagnostics),
                 hasUsableGeometry,
                 geometry.OperationAccounting,
-                geometry.DisplayedOverlaySourceLines);
+                geometry.DisplayedOverlaySourceLines,
+                ContourDisplayNotice.Read(parseResult.SourceDocument, geometry).ToArray());
 
             int retainedBlockingDiagnostics = parseResult.Diagnostics
                 .Concat(parseResult.Part.Diagnostics)
@@ -136,18 +138,35 @@ namespace DSTVER.UI.Forms
             IEnumerable<Diagnostic> diagnostics,
             bool hasUsableGeometry,
             IEnumerable<OperationAccountingRecord>? operationAccounting = null,
-            IReadOnlySet<int>? displayedOverlaySourceLines = null)
+            IReadOnlySet<int>? displayedOverlaySourceLines = null,
+            IReadOnlyList<ContourDisplayNotice>? contourNotices = null)
         {
             ArgumentNullException.ThrowIfNull(snapshot);
             ArgumentNullException.ThrowIfNull(diagnostics);
             ImmutableArray<WorkspacePartIssue> blockers = hasUsableGeometry
                 ? ImmutableArray<WorkspacePartIssue>.Empty
                 : BuildDocumentVisualIssues(snapshot, diagnostics);
-            if (operationAccounting is not null)
+            var explainedRows = new HashSet<int>();
+            bool stockUnavailable = false;
+            foreach (var notice in contourNotices ?? [])
+            {
+                bool stock = notice.Code == "SECTION-STOCK-UNAVAILABLE";
+                stockUnavailable |= stock;
+                if (!notice.Partial && notice.Span is { } span)
+                    for (int line = span.StartLine; line <= span.EndLine; line++) explainedRows.Add(line);
+                string effect = stock ? "The part has no solid to display or export." : notice.Partial
+                    ? "The viewport and model exports use the displayed contour approximation."
+                    : "The viewport and model exports omit the affected feature.";
+                blockers = blockers.Add(new WorkspacePartIssue(notice.Code, "Visual model", notice.Message, effect,
+                    "Review the section definition and indicated source geometry, then reprocess the part.",
+                    notice.Span, ResolveSourceText(snapshot, notice.Span, null, notice.Code), null));
+            }
+            if (operationAccounting is not null && !stockUnavailable)
             {
                 blockers = blockers.AddRange(BuildDisplayAccountingIssues(
                     snapshot,
-                    operationAccounting,
+                    operationAccounting.Where(record => record.Status != OperationAccountingStatus.Blocked ||
+                        !record.SourceSpans.All(span => explainedRows.Contains(span.StartLine) && explainedRows.Contains(span.EndLine))),
                     displayedOverlaySourceLines));
             }
 

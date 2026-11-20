@@ -283,11 +283,9 @@ public sealed class WorkspacePartStatusTests
 
     [Theory]
     [Trait("FixtureSource", "Local")]
-    [InlineData("0008-SE0004__DNA__U_MCP-200__L322p25.nc1", "AK")]
-    [InlineData("0008-SE0008__DNA__I_S12X31-8__L943p7.nc1", "AK,IK")]
-    public void ReferenceFixtures_CollapseOnlyActuallyOmittedDisplayFeatures(
-        string fixtureName,
-        string expectedOmittedKindsCsv)
+    [InlineData("0008-SE0004__DNA__U_MCP-200__L322p25.nc1")]
+    [InlineData("0008-SE0008__DNA__I_S12X31-8__L943p7.nc1")]
+    public void ReferenceFixturesWithPhysicalContoursAndDisplayedMarkingsAreProcessed(string fixtureName)
     {
         SourceSnapshot snapshot = SourceSnapshot.Load(TestPaths.Sample(fixtureName));
         DstvParseResult parseResult = DstvPartParser.Parse(snapshot);
@@ -312,32 +310,16 @@ public sealed class WorkspacePartStatusTests
                 OperationAccountingStatus.Applied or
                 OperationAccountingStatus.PreviewApplied))
             .ToArray();
-        string[] expectedOmittedKinds = expectedOmittedKindsCsv.Split(',');
         Assert.NotEmpty(omitted);
-        string[] exportOmittedKinds = omitted
-            .Select(operation => operation.SemanticKind)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(kind => kind, StringComparer.Ordinal)
-            .ToArray();
-        Assert.All(expectedOmittedKinds, kind => Assert.Contains(kind, exportOmittedKinds));
-        Assert.Contains("SI", exportOmittedKinds);
+        Assert.All(omitted, operation => Assert.Equal("SI", operation.SemanticKind));
         Assert.NotEmpty(geometry.DisplayedOverlaySourceLines);
         Assert.All(
-            omitted.Where(operation => operation.SemanticKind == "SI"),
+            omitted,
             operation => Assert.Contains(
                 operation.SourceSpans,
                 span => geometry.DisplayedOverlaySourceLines.Any(line =>
                     line >= span.StartLine && line <= span.EndLine)));
-        Assert.Equal(expectedOmittedKinds.Length, status.Blockers.Length);
-        Assert.Equal(WorkspacePartVisualState.BlockingIssue, status.State);
-        Assert.All(status.Blockers, issue =>
-        {
-            Assert.Contains(
-                expectedOmittedKinds,
-                kind => issue.Message.Contains(kind, StringComparison.Ordinal));
-            Assert.DoesNotContain("certif", issue.Message, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("approx", issue.Message, StringComparison.OrdinalIgnoreCase);
-        });
+        Assert.True(status.State == WorkspacePartVisualState.Processed, string.Join(" ", status.Blockers.Select(i => i.Code + " " + i.Message)));
     }
 
     [Fact]
