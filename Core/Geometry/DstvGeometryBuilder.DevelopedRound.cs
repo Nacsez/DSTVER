@@ -201,7 +201,7 @@ public static partial class DstvGeometryBuilder
             mesh = result.Mesh;
             applied.Add(hole.LineNumber);
         }
-        AddUnappliedCutPlaneWarning(part, warnings);
+
         warnings.Add(new DstvParseWarning
         {
             Code = "VALIDATED-SOLID-PREVIEW",

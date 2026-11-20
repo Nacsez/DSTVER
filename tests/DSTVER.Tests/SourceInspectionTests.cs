@@ -129,8 +129,8 @@ public sealed class SourceInspectionTests
         var (slots, _) = Build(Source("BO", "v 100 65 12 0l 50 12 0", "EN"));
         var slot = Assert.IsType<InspectionTarget>(slots.Find(28));
         Assert.Contains("Slot", slot.Text);
-        Assert.Equal(25, slot.Bounds!.Value.HalfExtents.X, 1);
-        Assert.Equal(6, slot.Bounds.Value.HalfExtents.Y, 1);
+        Assert.Equal(31, slot.Bounds!.Value.HalfExtents.X, 1);
+        Assert.Equal(12, slot.Bounds.Value.HalfExtents.Y, 1);
         var (cuts, _) = Build(Source("SC", "290 0 0 1 0 0", "EN"));
         var cut = Assert.IsType<InspectionTarget>(cuts.Find(28));
         Assert.True(cut.Vertices.Length >= 8);

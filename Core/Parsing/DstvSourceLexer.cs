@@ -50,6 +50,8 @@ namespace DSTVER.Core.Parsing
                     SourceSpan.AtLine(1)));
             }
 
+            int legacyComment = DstvInputFields.LegacyCommentLine(snapshot);
+            int headerEnd = DstvInputFields.HeaderEnd(snapshot);
             foreach (SourceLineInfo lineInfo in snapshot.LineIndex)
             {
                 string rawText = snapshot.GetLineText(lineInfo.LineNumber);
@@ -57,7 +59,12 @@ namespace DSTVER.Core.Parsing
                 DstvSourceRowKind rowKind;
                 string? rowBlock;
 
-                if (lineInfo.LineNumber <= 26)
+                if (lineInfo.LineNumber == legacyComment || DstvInputFields.IsComment(rawText))
+                {
+                    rowKind = DstvSourceRowKind.Comment;
+                    rowBlock = activeBlock;
+                }
+                else if (lineInfo.LineNumber <= headerEnd)
                 {
                     rowKind = DstvSourceRowKind.Header;
                     rowBlock = "HEADER";
@@ -146,8 +153,32 @@ namespace DSTVER.Core.Parsing
                 }
 
                 string rawField = rawText[start..index];
-                SourceSpan span = new(lineNumber, start + 1, lineNumber, index + 1);
-                lexemes.Add(Classify(rawField, span, rowKind, blockCode, lexemes.Count));
+                bool expand = rowKind == DstvSourceRowKind.BlockData &&
+                    !(blockCode?.StartsWith("S") == true && blockCode != "SC" && lexemes.Count >= (blockCode == "SI" ? 5 : 4));
+                foreach (var field in DstvInputFields.Fields(rawField, expand))
+                {
+                    int column = start + field.Offset + 1;
+                    // Letters may be separated from either neighboring numeric field.
+                    // Preserve the full physical span, including the intervening whitespace.
+                    int offset = lexemes.Count>0 && lexemes[0].Kind == DstvLexemeKind.FaceCode ? 1 : 0;
+                    int position = lexemes.Count-1-offset;
+                    string letter = field.Value.ToLowerInvariant();
+                    bool bore = blockCode == "BO" || blockCode is { Length:2 } && blockCode[0]=='B' && char.IsDigit(blockCode[1]);
+                    bool coordinateRow = bore || blockCode is "AK" or "IK" or "KO" or "PU" or "SI" ||
+                        blockCode is { Length:2 } && char.IsDigit(blockCode[1]) && "AIKPS".Contains(blockCode[0]);
+                    if (expand && coordinateRow && lexemes.Count>0 && lexemes[^1].Kind==DstvLexemeKind.Number &&
+                        (position==0 && letter is "o" or "s" or "u" || position==1 &&
+                            (bore && letter is "g" or "l" or "m" or "s" || !bore && letter is "w" or "t")))
+                    {
+                        var number=lexemes[^1];
+                        var span=new SourceSpan(lineNumber,number.SourceSpan.StartColumn,lineNumber,column+1);
+                        lexemes[^1]=Classify(number.RawField+letter,span,rowKind,blockCode,lexemes.Count-1)
+                            with {RawField=rawText[(span.StartColumn-1)..(span.EndColumn-1)]};
+                        continue;
+                    }
+                    lexemes.Add(Classify(field.Value, new SourceSpan(lineNumber, column, lineNumber, column + field.Value.Length),
+                        rowKind, blockCode, lexemes.Count));
+                }
             }
 
             return lexemes.ToImmutable();

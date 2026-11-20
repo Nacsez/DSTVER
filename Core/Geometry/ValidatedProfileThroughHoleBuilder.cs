@@ -836,7 +836,7 @@ internal static class ValidatedProfileThroughHoleBuilder
         }
 
         if (hole.SlotLength is double slotLength &&
-            (!double.IsFinite(slotLength) || slotLength <= Epsilon))
+            (!double.IsFinite(slotLength) || slotLength < 0 || slotLength <= Epsilon && !(hole.SlotWidth > Epsilon)))
         {
             failure = "the declared slot length is non-finite/non-positive";
             return false;
@@ -928,36 +928,7 @@ internal static class ValidatedProfileThroughHoleBuilder
         float angleDegrees,
         int segments)
     {
-        float minor = slotWidth > Epsilon ? slotWidth : diameter;
-        minor = Math.Max(diameter, minor);
-        float major = slotLength > Epsilon ? slotLength : minor;
-        major = Math.Max(major, minor);
-        float radius = minor * 0.5f;
-        float straightHalf = (major - minor) * 0.5f;
-        int arcSegments = Math.Max(6, segments / 2);
-        var local = new List<Vector2>((arcSegments + 1) * 2);
-        for (int index = 0; index <= arcSegments; index++)
-        {
-            float angle = -MathF.PI * 0.5f + index * MathF.PI / arcSegments;
-            local.Add(new Vector2(
-                straightHalf + MathF.Cos(angle) * radius,
-                MathF.Sin(angle) * radius));
-        }
-
-        for (int index = 0; index <= arcSegments; index++)
-        {
-            float angle = MathF.PI * 0.5f + index * MathF.PI / arcSegments;
-            local.Add(new Vector2(
-                -straightHalf + MathF.Cos(angle) * radius,
-                MathF.Sin(angle) * radius));
-        }
-
-        float rotation = angleDegrees * MathF.PI / 180f;
-        float cosine = MathF.Cos(rotation);
-        float sine = MathF.Sin(rotation);
-        return local.Select(point => new Vector2(
-            centerX + point.X * cosine - point.Y * sine,
-            centerY + point.X * sine + point.Y * cosine)).ToList();
+        return DstvGeometryBuilder.BuildSlotRing(centerX, centerY, diameter, slotLength, slotWidth, angleDegrees, segments);
     }
 
     private static float RequirePositive(float value, string name)

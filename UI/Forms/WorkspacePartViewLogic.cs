@@ -1,5 +1,6 @@
 using System.Globalization;
 using DSTVER.Core.Domain;
+using DSTVER.Core.Parsing;
 
 namespace DSTVER.UI.Forms
 {
@@ -58,20 +59,25 @@ namespace DSTVER.UI.Forms
         {
             ArgumentNullException.ThrowIfNull(snapshot);
 
+            // Incomplete legacy lists can contain only a few header slots with no profile
+            // or quantity to disambiguate the old unmarked second line.
+            var fields = snapshot.LineIndex.Length<25 && !snapshot.LineIndex.Any(r=>DstvInputFields.IsComment(snapshot.GetLineText(r.LineNumber)))
+                ? snapshot.LineIndex.Select(r=>snapshot.GetLineText(r.LineNumber)).ToArray() : DstvInputFields.HeaderValues(snapshot);
+            string Field(int slot) => fields.ElementAtOrDefault(slot-1)?.Trim() ?? string.Empty;
             return new WorkspacePartMetadata(
                 snapshot.CanonicalPath,
                 snapshot.FileName,
-                ReadTrimmedHeaderLine(snapshot, 3),
-                ReadTrimmedHeaderLine(snapshot, 4),
-                ReadTrimmedHeaderLine(snapshot, 5),
-                ReadTrimmedHeaderLine(snapshot, 6),
-                ReadTrimmedHeaderLine(snapshot, 7),
-                ReadTrimmedHeaderLine(snapshot, 8),
-                ReadTrimmedHeaderLine(snapshot, 9),
-                ReadTrimmedHeaderLine(snapshot, 10),
-                ReadTrimmedHeaderLine(snapshot, 11),
-                ReadTrimmedHeaderLine(snapshot, 17),
-                ReadTrimmedHeaderLine(snapshot, 18));
+                Field(3),
+                Field(4),
+                Field(5),
+                Field(6),
+                Field(7),
+                Field(8),
+                Field(9),
+                Field(10),
+                Field(11).Split(',')[0].Trim(),
+                Field(17),
+                Field(18));
         }
 
         public string GetRawValue(WorkspacePartField field) => field switch
@@ -113,12 +119,7 @@ namespace DSTVER.UI.Forms
                    double.IsFinite(value);
         }
 
-        private static string ReadTrimmedHeaderLine(SourceSnapshot snapshot, int lineNumber)
-        {
-            return lineNumber <= snapshot.LineIndex.Length
-                ? snapshot.GetLineText(lineNumber).Trim()
-                : string.Empty;
-        }
+
     }
 
     internal sealed record WorkspacePartGroup<T>(

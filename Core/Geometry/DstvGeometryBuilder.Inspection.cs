@@ -11,7 +11,7 @@ public static partial class DstvGeometryBuilder
     private const float InspectionEdgeTolerance = 0.025f;
 
     internal static void IndexPhysicalContours(DstvPartModel part, PreparedRenderMeshBuffers buffers,
-        bool canonical, HashSet<int> applied, int arcSegments,
+        bool canonical, HashSet<int> applied, int arcSegments, IReadOnlyDictionary<int, int> boreDetail,
         Action<int, string, IEnumerable<Vector3>, Vector3> add, CancellationToken token)
     {
         if (applied.Count == 0) return;
@@ -34,59 +34,84 @@ public static partial class DstvGeometryBuilder
         var projectedWalls = new Dictionary<(DstvFace, PlanarContourFrame?), List<ProjectedInspectionEdge>>();
         var frames = new Dictionary<(DstvFace, (float, float)?), PlanarContourFrame?>();
         foreach (var block in part.OuterBorders.Concat(part.InnerBorders))
-        foreach (var faceRows in block.Points.GroupBy(point => point.Face))
-        {
-            var points = faceRows.ToList();
-            // Developed contours own actual three-dimensional edges on the mesh.
-            // A flat projection would incorrectly connect opposite sides of the cylinder.
-            if (profile is "RO" or "RU" || block.ReferencePlane is not null ||
-                !points.Any(p => applied.Contains(p.LineNumber))) continue;
-            var face = points[0].Face;
-            if (!TryResolveHoleMapping(new DstvHoleOperation { Face = face }, part.Header, mode,
-                out var axis, out _, out float u, out float v)) continue;
-            var offset = new Vector2(u, v);
-            var normal = SourceInspectionIndex.FaceNormal(plate, face);
-            string label = $"{block.Code} contour · Face {SourceInspectionIndex.FaceCode(face)}";
-            var span = SectionOpeningSpan(profile, block, arcSegments);
-            if (!frames.TryGetValue((face, span), out var frame))
+            foreach (var faceRows in block.Points.GroupBy(point => point.Face))
             {
-                frame = profile is "C" or "SO" ? TryCustomSectionFrame(part, face, arcSegments, span) :
-                    TryPlanarContourFrame(part.Header, face, out var planar) ? planar : null;
-                frames.Add((face, span), frame);
-            }
-            if (profile is "C" or "SO" && frame == null) continue;
-            Vector2 Project(Vector3 p) => frame is { } wall
-                ? new Vector2(p.Z + part.Header.NbLength / 2, wall.Q(wall.Vertical ? p.Y : p.X))
-                : GetFootprintCoordinates(p, mode, axis) - offset;
-            // Preproject once per face. Reject disjoint projected boxes before doing line math.
-            bool BelongsToComponent(Vector3 p)
-            {
-                if (!beam) return true;
-                float flangeInner = part.Header.NbProfileHeight / 2 - part.Header.NbFlangeThickness;
-                return face switch
+                var points = faceRows.ToList();
+                // Developed contours own actual three-dimensional edges on the mesh.
+                // A flat projection would incorrectly connect opposite sides of the cylinder.
+                if (profile is "RO" or "RU" || block.ReferencePlane is not null ||
+                    !points.Any(p => applied.Contains(p.LineNumber))) continue;
+                var face = points[0].Face;
+                if (!TryResolveHoleMapping(new DstvHoleOperation { Face = face }, part.Header, mode,
+                    out var axis, out _, out float u, out float v)) continue;
+                var offset = new Vector2(u, v);
+                var normal = SourceInspectionIndex.FaceNormal(plate, face);
+                string label = $"{block.Code} contour · Face {SourceInspectionIndex.FaceCode(face)}";
+                var span = SectionOpeningSpan(profile, block, arcSegments);
+                if (!frames.TryGetValue((face, span), out var frame))
                 {
-                    DstvFace.Top => p.Y >= flangeInner - InspectionEdgeTolerance,
-                    DstvFace.Bottom => p.Y <= -flangeInner + InspectionEdgeTolerance,
-                    _ => Math.Abs(p.X) <= part.Header.NbWebThickness / 2 + InspectionEdgeTolerance
-                };
-            }
-            if (!projectedWalls.TryGetValue((face, frame), out var projected))
-            {
-                projected = [];
-                foreach (var edge in edges)
-                {
-                    var (a, b) = edge;
-                    if (!BelongsToComponent(a) || !BelongsToComponent(b)) continue;
-                    if (frame is { } wall && !ClipEdgeToWall(ref a, ref b, wall.Vertical, wall.Low, wall.High)) continue;
-                    projected.Add(new(a, b, Project(a), Project(b)));
+                    frame = profile is "C" or "SO" ? TryCustomSectionFrame(part, face, arcSegments, span) :
+                        TryPlanarContourFrame(part.Header, face, out var planar) ? planar : null;
+                    frames.Add((face, span), frame);
                 }
-                projectedWalls.Add((face, frame), projected);
+                if (profile is "C" or "SO" && frame == null) continue;
+                Vector2 Project(Vector3 p) => frame is { } wall
+                    ? new Vector2(p.Z + part.Header.NbLength / 2, wall.Q(wall.Vertical ? p.Y : p.X))
+                    : GetFootprintCoordinates(p, mode, axis) - offset;
+                // Preproject once per face. Reject disjoint projected boxes before doing line math.
+                bool BelongsToComponent(Vector3 p)
+                {
+                    if (!beam) return true;
+                    float flangeInner = part.Header.NbProfileHeight / 2 - part.Header.NbFlangeThickness;
+                    return face switch
+                    {
+                        DstvFace.Top => p.Y >= flangeInner - InspectionEdgeTolerance,
+                        DstvFace.Bottom => p.Y <= -flangeInner + InspectionEdgeTolerance,
+                        _ => Math.Abs(p.X) <= part.Header.NbWebThickness / 2 + InspectionEdgeTolerance
+                    };
+                }
+                if (!projectedWalls.TryGetValue((face, frame), out var projected))
+                {
+                    projected = [];
+                    foreach (var edge in edges)
+                    {
+                        var (a, b) = edge;
+                        if (!BelongsToComponent(a) || !BelongsToComponent(b)) continue;
+                        if (frame is { } wall && !ClipEdgeToWall(ref a, ref b, wall.Vertical, wall.Low, wall.High)) continue;
+                        projected.Add(new(a, b, Project(a), Project(b)));
+                    }
+                    projectedWalls.Add((face, frame), projected);
+                }
+                IndexRing(points, projected, label, normal, Project);
             }
+        foreach (var plane in part.ReferencePlanes)
+        {
+            var origin = MapPiecePointToWorld(plane.Origin, part.Header, mode);
+            var axisX = Vector3.Normalize(MapPiecePointToWorld(plane.XAxisPoint, part.Header, mode) - origin);
+            var axisY = Vector3.Normalize(MapPiecePointToWorld(plane.YAxisPoint, part.Header, mode) - origin);
+            var normal = Vector3.Normalize(Vector3.Cross(axisX, axisY));
+            Vector2 Project(Vector3 p) => new(Vector3.Dot(p - origin, axisX), Vector3.Dot(p - origin, axisY));
+            var projected = edges.Select(e => new ProjectedInspectionEdge(e.Item1, e.Item2, Project(e.Item1), Project(e.Item2))).ToList();
+            foreach (var block in part.PlaneContours.Where(b => ReferenceEquals(b.ReferencePlane, plane)))
+                IndexRing(block.Points, projected, $"{block.Code} contour ? Plane E{plane.PlaneNumber}", normal, Project);
+            foreach (var item in part.PlaneHoles.Where(h => ReferenceEquals(h.Plane, plane) && applied.Contains(h.Hole.LineNumber)))
+            {
+                var hole = item.Hole;
+                var ring = PlaneHoleRing(hole, boreDetail.GetValueOrDefault(hole.LineNumber, arcSegments));
+                var boundary = new List<Vector3>();
+                for (int i = 0; i < ring.Count; i++)
+                    AppendSegment(ring[i], ring[(i + 1) % ring.Count], projected, boundary);
+                add(hole.LineNumber, $"{(hole.SlotLength.HasValue ? "Slot" : "Bore")} ? Plane E{plane.PlaneNumber}", boundary, normal);
+            }
+        }
+        void IndexRing(List<DstvContourPoint> points, List<ProjectedInspectionEdge> projected, string label,
+            Vector3 normal, Func<Vector3, Vector2> Project)
+        {
             for (int i = 0; i < points.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var point = points[i];
-                if (!applied.Contains(point.LineNumber) || point.Face != face) continue;
+                if (!applied.Contains(point.LineNumber)) continue;
                 var end = new Vector2((float)point.X, (float)point.Y);
                 var vertices = new List<Vector3>();
                 if (i == 0)
@@ -123,26 +148,7 @@ public static partial class DstvGeometryBuilder
                     steps = arc;
                 foreach (var step in steps)
                 {
-                    var delta = step - start;
-                    float length = delta.Length();
-                    if (length <= Epsilon) continue;
-                    var unit = delta / length;
-                    var low = Vector2.Min(start, step) - new Vector2(InspectionEdgeTolerance);
-                    var high = Vector2.Max(start, step) + new Vector2(InspectionEdgeTolerance);
-                    foreach (var e in projected)
-                    {
-                        if (Math.Max(e.P.X, e.Q.X) < low.X || Math.Min(e.P.X, e.Q.X) > high.X ||
-                            Math.Max(e.P.Y, e.Q.Y) < low.Y || Math.Min(e.P.Y, e.Q.Y) > high.Y) continue;
-                        var p = e.P - start;
-                        var q = e.Q - start;
-                        if (Math.Abs(p.X * unit.Y - p.Y * unit.X) > InspectionEdgeTolerance ||
-                            Math.Abs(q.X * unit.Y - q.Y * unit.X) > InspectionEdgeTolerance) continue;
-                        float a = Vector2.Dot(p, unit), b = Vector2.Dot(q, unit);
-                        float from = Math.Max(0, Math.Min(a, b)), to = Math.Min(length, Math.Max(a, b));
-                        if (to - from <= Epsilon) continue;
-                        vertices.Add(Vector3.Lerp(e.A, e.B, (from - a) / (b - a)));
-                        vertices.Add(Vector3.Lerp(e.A, e.B, (to - a) / (b - a)));
-                    }
+                    AppendSegment(start, step, projected, vertices);
                     start = step;
                 }
                 if (vertices.Count > 0)
@@ -160,13 +166,37 @@ public static partial class DstvGeometryBuilder
             var origin = MapPiecePointToWorld(new((float)cut.PointX, (float)cut.PointY, (float)cut.PointZ), part.Header, mode);
             var raw = new Vector3((float)cut.NormalX, (float)cut.NormalY, (float)cut.NormalZ);
             if (raw.LengthSquared() < Epsilon * Epsilon) continue;
-            var normal = Vector3.Normalize(plate ? raw : new Vector3(raw.Y, raw.Z, raw.X));
+            var normal = Vector3.Normalize(MapPiecePointToWorld(raw, part.Header, mode) - MapPiecePointToWorld(Vector3.Zero, part.Header, mode));
             var vertices = new List<Vector3>();
             foreach (var e in edges)
                 if (Math.Abs(Vector3.Dot(e.A - origin, normal)) <= InspectionEdgeTolerance &&
                     Math.Abs(Vector3.Dot(e.B - origin, normal)) <= InspectionEdgeTolerance)
                 { vertices.Add(e.A); vertices.Add(e.B); }
             add(cut.LineNumber, "SC cut · Displayed cut boundary", vertices, normal);
+        }
+    }
+
+    private static void AppendSegment(Vector2 start, Vector2 step, List<ProjectedInspectionEdge> projected, List<Vector3> vertices)
+    {
+        var delta = step - start;
+        float length = delta.Length();
+        if (length <= Epsilon) return;
+        var unit = delta / length;
+        var low = Vector2.Min(start, step) - new Vector2(InspectionEdgeTolerance);
+        var high = Vector2.Max(start, step) + new Vector2(InspectionEdgeTolerance);
+        foreach (var e in projected)
+        {
+            if (Math.Max(e.P.X, e.Q.X) < low.X || Math.Min(e.P.X, e.Q.X) > high.X ||
+                Math.Max(e.P.Y, e.Q.Y) < low.Y || Math.Min(e.P.Y, e.Q.Y) > high.Y) continue;
+            var p = e.P - start;
+            var q = e.Q - start;
+            if (Math.Abs(p.X * unit.Y - p.Y * unit.X) > InspectionEdgeTolerance ||
+                Math.Abs(q.X * unit.Y - q.Y * unit.X) > InspectionEdgeTolerance) continue;
+            float a = Vector2.Dot(p, unit), b = Vector2.Dot(q, unit);
+            float from = Math.Max(0, Math.Min(a, b)), to = Math.Min(length, Math.Max(a, b));
+            if (to - from <= Epsilon) continue;
+            vertices.Add(Vector3.Lerp(e.A, e.B, (from - a) / (b - a)));
+            vertices.Add(Vector3.Lerp(e.A, e.B, (to - a) / (b - a)));
         }
     }
 

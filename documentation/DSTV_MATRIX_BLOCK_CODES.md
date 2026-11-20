@@ -6,22 +6,24 @@ This document tracks matrix/block behavior implemented in DSTVER code today.
 
 | Code | Industry meaning (typical) | Parser status | Geometry effect in DSTVER |
 | --- | --- | --- | --- |
-| `ST` | File/header start | Header is positional (first 26 lines) | Header values feed base dimensions/profile |
+| `ST` | File/header start | ST followed by 24 positional fields, with comments anywhere | Header values feed base dimensions/profile |
 | `EN` | File end | Recognized case-insensitively as terminator | Stops block scanning |
 | `AK` | Outer contour | Supported | Retains the material inside a supported face contour, including developed cylindrical contours; see the profile matrix |
 | `IK` | Inner contour | Supported | Cuts openings through the addressed material wall or a resolved solid-bar passage |
 | `BO` | Hole/drill operations | Supported | Bores and slots on supported material walls; supported depth and countersink semantics vary by profile |
-| `SC` | Saw/cut-plane operations | Supported | Applied as mesh plane cuts in `B` feature path |
+| `SC` | Saw/cut-plane operations | Supported | Retains the material behind the outward normal and caps the cut in the final solid |
 | `SI` | Marking/inscription | Supported | Becomes single-stroke text overlay on mapped face plane |
-| `KO` | Marking/contour mark | Supported | Becomes contour-style overlay geometry on the mapped face plane |
-| `PU` | Punch/powder contour mark | Supported | Becomes contour-style overlay geometry on the mapped face plane |
-| `E0`-`E9` | Additional/reference plane definition | Supported | Defines the active local plane used by plane-scoped marking blocks |
+| `KO` | Punch contour mark | Supported | Becomes contour-style overlay geometry on the mapped face plane |
+| `PU` | Powder contour mark | Supported | Becomes contour-style overlay geometry on the mapped face plane |
+| `E0`-`E9` | Additional/reference plane definition | Supported | Binds subsequent numbered operations until the next definition of that number |
+| `B0`?`B9` | Numbered-plane bore or slot | Local X/Y coordinates | Cuts the addressed wall along the plane normal |
+| `A0`?`A9`, `I0`?`I9` | Numbered-plane external and internal contour | Closed local loops | Retains or removes material on the addressed wall, including resolvable edge preparations |
 | `S0`-`S9` | Plane-scoped marking/inscription | Supported | Becomes single-stroke text overlay on the referenced plane |
 | `K0`-`K9` | Plane-scoped contour mark | Supported | Becomes contour-style overlay geometry on the referenced plane |
 | `P0`-`P9` | Plane-scoped punch/powder mark | Supported | Becomes contour-style overlay geometry on the referenced plane |
-| `KA` | Camber data | Unsupported | Warning + rows skipped |
-| `TO` | Top contour offset style block | Unsupported | Warning + rows skipped |
-| `UE` | Bottom contour offset style block | Unsupported | Warning + rows skipped |
+| `KA` | Bend line, angle and radius | Unsupported | Warning + rows skipped |
+| `TO` | Longitudinal tolerance range | Unsupported | Warning + rows skipped |
+| `UE` | Camber / preform data | Unsupported | Warning + rows skipped |
 | `PR` | Cross-section of an `SO` member | Signed, closed exterior and interior rings | Builds the custom stock section used by AK and IK |
 | Any other `^[A-Z][A-Z0-9]$` | Varies | Unsupported | Warning + rows skipped |
 
@@ -42,12 +44,12 @@ Implementation references:
 Reference:
 `Core/Domain/DstvModel.cs`.
 
-Plane-scoped blocks (`S0`-`S9`, `K0`-`K9`, `P0`-`P9`) do not carry face tokens in their row data.
+Numbered operation blocks do not carry face tokens in their row data.
 They use the currently active `E0`-`E9` plane definition instead.
 
 ## Row parsing rules in `DstvPartParser`
 
-Rows are split on whitespace. These are parser contracts (not full standard grammar).
+Numeric and letter transitions can also delimit fields. The source retains each physical line, including comments and text markings. These are parser contracts (not full standard grammar).
 
 ### `AK` and `IK` contour rows
 
@@ -77,11 +79,9 @@ Behavior:
 2. `x`, `y`, `diameter` are required numeric values.
 3. `depth` defaults to `0` when absent.
 4. Slot values are parsed only when the slot fabrication code `l` is present (attached to depth, e.g. `0.00l`, or as a separated code token).
-5. Slot dimensions are interpreted as final overall dimensions:
-- `slotLength` = overall major dimension.
-- `slotWidth` = overall minor dimension (falls back to `diameter` when zero/missing).
+5. The two spacings run between corner-radius centers. X/Y locates the first center and the footprint rotates about it. Before rotation the outside spans equal each spacing plus the tool diameter. One zero spacing gives a capsule. A diameter of 24 mm with spacings of 100 and 60 mm occupies 124 by 84 mm.
 6. Countersink rows are recognized for non-slot holes when `depth > 0` and either:
-- fabrication code `s` is attached to depth / separated, or
+- fabrication code `s` follows the Y coordinate, is attached to depth, or appears separately, or
 - an explicit non-zero trailing angle is present in the `slotLength slotWidth angle` positions.
 7. For recognized countersinks, `angle` is captured as `CountersinkAngleDeg` and used by the geometry stage to taper radius by depth.
 
@@ -133,7 +133,7 @@ Behavior:
 2. Standard `KO`/`PU` rows may omit the face token after the first point of the same contour.
 3. Plane-scoped `K0`-`K9` / `P0`-`P9` rows omit face tokens and use the active `E0`-`E9` reference plane.
 4. Parsed welding-prep pairs and extra numeric values follow the same contracts as `AK`/`IK`.
-5. A contour marking block needs at least 3 valid points or it is discarded with warning.
+5. A contour marking block needs at least 2 valid points or it is discarded with warning.
 
 ### `SI` source-of-truth semantics (DSTV standard)
 
@@ -153,8 +153,9 @@ Example: `62.18s` and `0.00u` are accepted as numeric values `62.18` and `0.00`.
 
 `TextParser.Arrayer` still exposes `NumericAnnotation` where annotation details are needed.
 
-Reference:
-`Core/Parsing/DstvPartParser.cs`, `Core/Parsing/TextParser.cs`.
+Rolling datum letters o, s and u retain their original meaning in the source. The nominal coordinate is unchanged. The postprocessor applies any compensation for measured rolling tolerances. A t or w on a contour corner refers to the relief described by the neighboring points and signed radii. Selecting the instruction highlights its associated displayed boundary.
+
+Reference pages 5, 8?10, 13?17 and 23 of the [DSTV seventh edition](https://support.tekla.com/dist/sxf/document/dstv_nc_eng.pdf).
 
 ## Geometry-stage caveats for supported blocks
 
@@ -166,7 +167,7 @@ Reference:
 6. `BO`: countersink rows on profile `B` are rendered as conical directional cuts when countersink angle data is present.
 7. `SC`: zero normals are skipped; cuts that would delete the full mesh are skipped.
 8. `SI`/`S0`-`S9`: represented as single-stroke text overlay polylines (not engraved geometry), scaled by SI text height and anchored from SI insertion coordinates on the active face plane or referenced plane.
-9. `KO`/`PU`/`K0`-`K9`/`P0`-`P9`: represented as closed contour-style overlay polylines (not engraved geometry) on the active face plane or referenced plane.
+9. `KO`/`PU`/`K0`-`K9`/`P0`-`P9`: represented as open or closed contour-style overlay polylines (not engraved geometry) on the active face plane or referenced plane.
 10. The release viewer validates closed, consistently oriented topology before accepting contour geometry. Face coordinates, through-wall behavior and special-section requirements are documented in the [profile matrix](DSTV_PROFILE_CODES.md). Omitted cuts are source-linked. A displayed overlay or a highlighted row traces geometry committed to the processed solid.
 11. Adaptive sampled directional cutting remains a compatibility/characterization mode and is
 not the release UI default.

@@ -1335,17 +1335,17 @@ namespace DSTVER.UI.Forms
             // another part continues and may populate its retained session result.
             CancelGeometryProcessing();
             selectedFilePath = fileNode.FilePath;
+            SourceSnapshot snapshot = fileNode.SourceSnapshot ??
+                throw new InvalidOperationException("Imported files require an immutable source snapshot.");
             string[] lines = GetSourceLines(fileNode);
             BindInspectionSource(fileNode);
             dstvFileReader.SetLines(lines);
             dstvFileReader.FocusSourceRow(inspectionLine, scroll: false);
-            PopulateHeaderInspector(lines);
+            PopulateHeaderInspector(DstvInputFields.HeaderValues(snapshot));
             ResetHeaderizer();
             InvalidateGeometryCache(fitCameraOnNextBuild: !preserveCamera);
             currentDocumentStatus = null;
 
-            SourceSnapshot snapshot = fileNode.SourceSnapshot ??
-                throw new InvalidOperationException("Imported files require an immutable source snapshot.");
             int arcSegments = GeometryTessellationLimits.ClampSegmentsPerCurve(
                 appSettings.FeatureArcSegments);
             string identity = PartProcessingIdentity.Create(snapshot.Sha256, arcSegments);

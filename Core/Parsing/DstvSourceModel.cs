@@ -10,7 +10,8 @@ namespace DSTVER.Core.Parsing
         BlockData,
         EndMarker,
         Blank,
-        Unexpected
+        Unexpected,
+        Comment
     }
 
     public enum DstvLexemeKind

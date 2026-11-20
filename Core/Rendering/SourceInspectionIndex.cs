@@ -103,8 +103,12 @@ internal sealed class SourceInspectionIndex
         }
 
         int contourSegments = geometry.SolidMesh.ContourArcSegments ?? arcSegments;
-        DstvGeometryBuilder.IndexPhysicalContours(part, buffers, geometry.Fidelity == GeometryFidelity.ExactValidated, solid, contourSegments, index.Add, token);
+        DstvGeometryBuilder.IndexPhysicalContours(part, buffers, geometry.Fidelity == GeometryFidelity.ExactValidated, solid, contourSegments, geometry.SolidMesh.PlaneBoreSegments, index.Add, token);
         index.IndexContourOwnership(part, geometry.SolidMesh, solid, token);
+        foreach (var block in part.OuterBorders.Concat(part.InnerBorders).Concat(part.PlaneContours))
+            foreach (var (marker, boundary) in block.ReliefBoundaryLines)
+                if (solid.Contains(marker) && index.Find(boundary) is { } edge)
+                    index.Add(marker, "Notch instruction ? Relief boundary", edge.Vertices, edge.Normal);
         foreach (int line in ambiguous) index.targets[line] = new("Ambiguous mapping", []);
         index.IndexBlockHeaders(token);
         foreach (var notice in ContourDisplayNotice.Read(parsed.SourceDocument, geometry))

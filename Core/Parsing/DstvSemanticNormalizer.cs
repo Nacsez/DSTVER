@@ -139,6 +139,14 @@ namespace DSTVER.Core.Parsing
                 return;
             }
 
+            string? treatment=row.Lexemes[2].Suffix?.ToLowerInvariant();
+            if (treatment=="m" && diameter==0)
+            {
+                AddUnresolved(row,featureId,"DSTV-BO-POINT-MARK","This zero-diameter point mark is retained in the source.",diagnostics,unresolved);
+                return;
+            }
+            if (treatment is "l" or "g")
+                AddUnresolved(row,featureId,"DSTV-BO-THREAD-VISUAL","The nominal bore is available for display. Thread form is source metadata.",diagnostics,unresolved);
             if (diameter <= 0)
             {
                 AddUnresolved(
@@ -165,7 +173,7 @@ namespace DSTVER.Core.Parsing
             }
 
             double depth = 0;
-            string? fabricationCode = null;
+            string? fabricationCode = treatment=="s" ? "s" : null;
             int optionalStart = 5;
             if (row.Lexemes.Length > 4)
             {
@@ -182,7 +190,7 @@ namespace DSTVER.Core.Parsing
                     return;
                 }
 
-                fabricationCode = row.Lexemes[4].FabricationCode;
+                fabricationCode = row.Lexemes[4].FabricationCode ?? fabricationCode;
                 if (row.Lexemes[4].Suffix is not null && fabricationCode is null)
                 {
                     AddUnresolved(
@@ -284,18 +292,13 @@ namespace DSTVER.Core.Parsing
             ImmutableArray<UnresolvedSemanticOperation>.Builder unresolved)
         {
             string featureId = $"{row.BlockCode}-L{row.LineNumber}";
-            DstvLexeme? notch = row.Lexemes.FirstOrDefault(lexeme => lexeme.Kind == DstvLexemeKind.NotchMarker);
+            DstvLexeme? notch = row.Lexemes.FirstOrDefault(lexeme => lexeme.Kind == DstvLexemeKind.NotchMarker || lexeme.Suffix?.ToLowerInvariant() is "w" or "t");
             if (notch is not null)
             {
-                notches.Add(new DstvNotchInformation(row.BlockCode!, notch.RawField, row));
-                AddUnresolved(
-                    row,
-                    featureId,
-                    "DSTV-CONTOUR-NOTCH-NOT-YET-IMPLEMENTED",
-                    $"Notch information marker '{notch.RawField}' is retained as metadata and is not emitted as a contour point.",
-                    diagnostics,
-                    unresolved,
-                    notch);
+                notches.Add(new DstvNotchInformation(row.BlockCode!, notch.Suffix ?? notch.RawField, row));
+                AddUnresolved(row, featureId, "DSTV-RELIEF-BOUNDARY-REQUIRES-GEOMETRY",
+                    "The notch instruction refers to the neighboring contour relief. Its display depends on the accepted boundary.",
+                    diagnostics, unresolved, notch);
                 return;
             }
 
@@ -597,7 +600,7 @@ namespace DSTVER.Core.Parsing
             IEnumerable<DstvDialectAttribution> dialects)
         {
             Diagnostic[] diagnosticArray = diagnostics.ToArray();
-            if (document.Rows.Count(row => row.Kind == DstvSourceRowKind.Header) < 26 ||
+            if (document.Rows.Count(row => row.Kind == DstvSourceRowKind.Header) < 25 ||
                 diagnosticArray.Any(diagnostic => diagnostic.Code is
                     "DSTV-SOURCE-DECODING-ERROR" or
                     "DSTV-HEADER-START-MARKER" or
@@ -661,8 +664,9 @@ namespace DSTVER.Core.Parsing
             int[] numericHeaderLines = [8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
             foreach (int lineNumber in numericHeaderLines)
             {
-                DstvSourceRow? row = headerRows.FirstOrDefault(candidate => candidate.LineNumber == lineNumber);
+                DstvSourceRow? row = headerRows.ElementAtOrDefault(lineNumber - 2);
                 string raw = row?.RawText.Trim() ?? string.Empty;
+                if (lineNumber == 11) raw = raw.Split(',')[0].Trim();
                 if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
                     !double.IsFinite(value))
                 {

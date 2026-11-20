@@ -92,6 +92,7 @@ namespace DSTVER.Core.Domain
         public string Code { get; init; } = string.Empty;
         public int StartLine { get; init; }
         public DstvReferencePlaneDefinition? ReferencePlane { get; init; }
+        public Dictionary<int, int> ReliefBoundaryLines { get; init; } = new();
         public List<DstvContourPoint> Points { get; init; } = new();
     }
 
@@ -172,6 +173,8 @@ namespace DSTVER.Core.Domain
             ImmutableArray<OperationAccountingRecord>.Empty;
         public PartLifecycleStatus? LifecycleStatus { get; init; }
         public Headerizer Header { get; init; } = new();
+        public List<DstvContourBlock> PlaneContours { get; init; } = new();
+        public List<(DstvReferencePlaneDefinition Plane, DstvHoleOperation Hole)> PlaneHoles { get; init; } = new();
         public List<DstvContourBlock> ProfileSections { get; init; } = new();
         public List<DstvContourBlock> OuterBorders { get; init; } = new();
         public List<DstvContourBlock> InnerBorders { get; init; } = new();

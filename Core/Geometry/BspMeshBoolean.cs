@@ -208,6 +208,20 @@ public sealed class MeshBooleanResult
 /// </summary>
 public static class BspMeshBoolean
 {
+    // A tessellated planar patch may merge collinear boundary segments. Reuse
+    // the boolean mesher's edge conformance before accepting the patched shell.
+    internal static Mesh? TryConformEdges(Mesh source, CancellationToken token)
+    {
+        var options = new MeshBooleanOptions();
+        var context = new OperationContext(options, ResolveEpsilon(source,source,options),token);
+        try
+        {
+            var mesh = BuildCleanMesh(ConvertToPolygons(source,context),context);
+            return PrintableMeshTopologyValidator.Validate(mesh,cancellationToken:token).IsPrintable ? mesh : null;
+        }
+        catch (MeshBooleanInternalException) { return null; }
+    }
+
     public static MeshBooleanResult Union(
         Mesh left,
         Mesh right,

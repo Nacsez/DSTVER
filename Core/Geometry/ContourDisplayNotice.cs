@@ -14,7 +14,7 @@ internal sealed record ContourDisplayNotice(string Code, string Message, SourceS
             bool partial = warning.Code is "ROUND-PREPARATION-OMITTED" or "AK-PREPARATION-PREVIEW-APPROXIMATION"
                 or "IK-PREPARATION-PREVIEW-APPROXIMATION" or "CONTOUR-ARC";
             if (!partial && warning.Code is not ("CONTOUR-UNRESOLVED" or "CONTOUR-WALL-UNRESOLVED" or "CONTOUR-INVALID"
-                or "CONTOUR-OUTSIDE-MATERIAL" or "ROUND-CONTOUR-DISPLAY" or "BO-WALL-UNRESOLVED" or "SECTION-STOCK-UNAVAILABLE"))
+                or "CONTOUR-OUTSIDE-MATERIAL" or "ROUND-CONTOUR-DISPLAY" or "BO-WALL-UNRESOLVED" or "SECTION-STOCK-UNAVAILABLE" or "PLANE-CUT" or "SC" or "CUT-REMOVED-BORE"))
                 continue;
 
             int first = warning.LineNumber - 1, last = first;
@@ -23,7 +23,8 @@ internal sealed record ContourDisplayNotice(string Code, string Message, SourceS
             {
                 var row = source.Rows[first];
                 if ((row.BlockCode is "AK" or "IK" && warning.Code != "CONTOUR-ARC") ||
-                    (row.BlockCode == "PR" && warning.Code == "SECTION-STOCK-UNAVAILABLE"))
+                    (row.BlockCode == "PR" && warning.Code == "SECTION-STOCK-UNAVAILABLE") ||
+                    (row.Kind == DstvSourceRowKind.BlockHeader && row.BlockCode is { Length: 2 } && char.IsDigit(row.BlockCode[1])))
                 {
                     while (first > 0 && source.Rows[first].Kind != DstvSourceRowKind.BlockHeader) first--;
                     while (last + 1 < source.Rows.Length && source.Rows[last + 1].Kind is not

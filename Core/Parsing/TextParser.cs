@@ -54,7 +54,6 @@ namespace DSTVER.Core.Parsing
 
     public class TextParser
     {
-        private static readonly Regex MatrixCodeRegex = new(@"^\s*([A-Z]{2})\s*$", RegexOptions.Compiled);
 
         public List<string> ParseFile(string filePath)
         {
@@ -81,64 +80,26 @@ namespace DSTVER.Core.Parsing
 
         public void Arrayer(string filePath, out string[] array1, out Dictionary<string, List<List<NumericAnnotation>>> matrices)
         {
-            var lines = ParseFile(filePath);
-            var list1 = new List<string>();
-            var codeCounts = new Dictionary<string, int>();
-            matrices = new Dictionary<string, List<List<NumericAnnotation>>>();
-            List<List<NumericAnnotation>>? currentMatrix = null;
-            string? currentCode = null;
-
-            int lineCounter = 0;
-            foreach (var line in lines)
+            var snapshot = SourceSnapshot.Load(filePath);
+            var source = DstvSourceLexer.Lex(snapshot);
+            array1 = DstvInputFields.HeaderValues(snapshot);
+            matrices = new Dictionary<string,List<List<NumericAnnotation>>>();
+            var counts = new Dictionary<string,int>();
+            List<List<NumericAnnotation>>? block = null;
+            foreach (var row in source.Rows)
             {
-                if (lineCounter < 26)  // First 26 lines go to array1
+                if (row.Kind == DstvSourceRowKind.EndMarker) break;
+                if (row.Kind == DstvSourceRowKind.BlockHeader)
                 {
-                    list1.Add(line);
-                    lineCounter++;
+                    var code = row.BlockCode!;
+                    int ordinal = counts.GetValueOrDefault(code);
+                    counts[code] = ordinal+1;
+                    block = new();
+                    matrices[$"{code}{ordinal:D2}"] = block;
                 }
-                else if (!string.IsNullOrWhiteSpace(line))  // Process lines for matrices
-                {
-                    Match codeMatch = MatrixCodeRegex.Match(line);
-                    if (codeMatch.Success)  // Start new matrix block
-                    {
-                        if (currentMatrix != null && currentMatrix.Count > 0 && currentCode != null)
-                        {
-                            string matrixName = $"{currentCode}{codeCounts[currentCode]:D2}";
-                            matrices[matrixName] = currentMatrix;
-                        }
-
-                        currentCode = codeMatch.Groups[1].Value;
-                        if (!codeCounts.ContainsKey(currentCode))
-                        {
-                            codeCounts[currentCode] = 0;
-                        }
-                        else
-                        {
-                            codeCounts[currentCode]++;
-                        }
-
-                        currentMatrix = new List<List<NumericAnnotation>>();
-                    }
-                    else if (currentMatrix != null)  // Add numbers to the current matrix
-                    {
-                        var numbers = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                                           .Select(NumericAnnotation.Parse)
-                                           .Where(x => x is not null)
-                                           .Select(x => x!)
-                                           .ToList();
-                        currentMatrix.Add(numbers);
-                    }
-                }
+                else if (row.Kind == DstvSourceRowKind.BlockData)
+                    block?.Add(row.Lexemes.Select(l => NumericAnnotation.Parse(l.RawField)).OfType<NumericAnnotation>().ToList());
             }
-
-            // Add the last matrix if not already added
-            if (currentMatrix != null && currentMatrix.Count > 0 && currentCode != null)
-            {
-                string matrixName = $"{currentCode}{codeCounts[currentCode]:D2}";
-                matrices[matrixName] = currentMatrix;
-            }
-
-            array1 = list1.ToArray();
 
             // DEBUG FEATURE: Write matrix data to file
             // Comment out the block below when not needed
@@ -209,6 +170,7 @@ namespace DSTVER.Core.Parsing
 
         public string StLength { get; set; } = string.Empty;
         public float NbLength { get; set; }
+        public float? SawLength { get; private set; }
 
         public string StProfileHeight { get; set; } = string.Empty;
         public float NbProfileHeight { get; set; }
@@ -288,7 +250,9 @@ namespace DSTVER.Core.Parsing
             // Parse and Assign Floats
             NbQuantityOfPieces = ParseFloat(array1[7], "NbQuantityOfPieces");
             // dimensions
-            NbLength = ParseFloat(array1[10], "NbLength");
+            var lengths = array1[10].Split(',', 2);
+            NbLength = ParseFloat(lengths[0], "NbLength");
+            SawLength = lengths.Length == 2 ? ParseFloat(lengths[1], "SawLength") : null;
             NbProfileHeight = ParseFloat(array1[11], "NbProfileHeight");
             NbFlangeWidth = ParseFloat(array1[12], "NbFlangeWidth");
             NbFlangeThickness = ParseFloat(array1[13], "NbFlangeThickness");

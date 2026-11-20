@@ -156,28 +156,7 @@ public static partial class DstvGeometryBuilder
                 continue;
             }
             bool inner = block.Code == "IK";
-            var ring = new List<Vector2>();
-            var edges = new List<DstvContourPoint>();
-            for (int i = 0; i < points.Count - 1; i++)
-            {
-                var point = points[i];
-                Vector2 from = new((float)point.X, (float)point.Y);
-                Vector2 to = new((float)points[i + 1].X, (float)points[i + 1].Y);
-                if (Vector2.DistanceSquared(from, to) <= 1e-10f)
-                    continue;
-                ring.Add(from);
-                edges.Add(point);
-                if (Math.Abs(point.Radius) > 1e-6)
-                {
-                    if (TryBuildArcSegment(from, to, point.Radius, options.ArcSegments, out var arc) && arc is not null)
-                    {
-                        ring.AddRange(arc.Take(arc.Count - 1));
-                        edges.AddRange(Enumerable.Repeat(point, arc.Count - 1));
-                    }
-                    else
-                        Warn(point.LineNumber, "CONTOUR-ARC", "The arc radius cannot span its chord. A straight segment is shown.");
-                }
-            }
+            ExpandPreparedRing(points, options.ArcSegments, Warn, out var ring, out var edges);
             if (ring.Count < 3 || Math.Abs(SignedArea(ring)) < 1e-8 || HasRingSelfIntersection(ring))
             {
                 Warn(block.StartLine, "CONTOUR-INVALID", "Contour is degenerate or self-intersects.");
@@ -193,74 +172,9 @@ public static partial class DstvGeometryBuilder
             // DSTV Phi/Y describes the outgoing edge in cross section. Y is the
             // distance from the lower surface. The bevel affects only material on
             // its side of Y. IK removes material outside the nominal opening.
-            float thickness = frame.High - frame.Low;
             bool lowerAtHigh = face is DstvFace.Bottom or DstvFace.Behind ||
                 (h.StCodeProfile.Equals("L", StringComparison.OrdinalIgnoreCase) && face == DstvFace.Front);
-            var depths = new SortedSet<float> { 0, thickness };
-            bool valid = true;
-            foreach (var point in edges)
-            {
-                Register(point.BevelPrimaryAngleDeg, point.BevelPrimaryDepth);
-                Register(point.BevelSecondaryAngleDeg, point.BevelSecondaryDepth);
-            }
-            void Register(double angle, double depth)
-            {
-                // Some producers write (0,T),(-90,0) for a square cut. Its
-                // second preparation has zero depth everywhere in the wall.
-                if (angle == 0 || (angle == -90 && depth == 0) || (angle == 90 && Math.Abs(depth - thickness) < 1e-5))
-                    return;
-                if (!double.IsFinite(angle) || Math.Abs(angle) >= 89.99 || !double.IsFinite(depth) ||
-                    depth < -.05 || depth > thickness + .05)
-                    valid = false;
-                else if (depth > .0001 && depth < thickness - .0001)
-                    depths.Add((float)depth);
-            }
-            static double Inset(double phi, double y, double depth)
-            {
-                double height = Math.Max(0, phi > 0 ? depth - y : y - depth);
-                return phi == 0 || height < 1e-6 ? 0 : height * Math.Tan(Math.Abs(phi) * Math.PI / 180);
-            }
-            // A double bevel can switch the limiting edge inside a depth interval.
-            var breaks = depths.ToArray();
-            foreach (var p in edges.Where(p => p.BevelPrimaryAngleDeg != 0 && p.BevelSecondaryAngleDeg != 0))
-                for (int i = 1; i < breaks.Length; i++)
-                {
-                    double Difference(float depth) => Inset(p.BevelPrimaryAngleDeg, p.BevelPrimaryDepth, depth)
-                        - Inset(p.BevelSecondaryAngleDeg, p.BevelSecondaryDepth, depth);
-                    double a = Difference(breaks[i - 1]), b = Difference(breaks[i]);
-                    if (a * b < -1e-8)
-                        depths.Add((float)(breaks[i - 1] + (breaks[i] - breaks[i - 1]) * a / (a - b)));
-                }
-            var slices = new SortedList<float, List<Vector2>>();
-            var preparationBreaks = new bool[ring.Count];
-            for (int i = 0; i < ring.Count; i++)
-            {
-                int previous = (i + ring.Count - 1) % ring.Count;
-                var before = edges[previous];
-                var after = edges[i];
-                if ((before.BevelPrimaryAngleDeg, before.BevelPrimaryDepth, before.BevelSecondaryAngleDeg, before.BevelSecondaryDepth)
-                    == (after.BevelPrimaryAngleDeg, after.BevelPrimaryDepth, after.BevelSecondaryAngleDeg, after.BevelSecondaryDepth))
-                    continue;
-                var a = Vector2.Normalize(ring[i] - ring[previous]);
-                var b = Vector2.Normalize(ring[(i + 1) % ring.Count] - ring[i]);
-                preparationBreaks[i] = Math.Abs(a.X * b.Y - a.Y * b.X) < 1e-6 && Vector2.Dot(a, b) > 0;
-            }
-            foreach (float d in depths)
-            {
-                if (!valid)
-                    break;
-                float[] insets = edges.Select(p => (float)Math.Max(
-                    Inset(p.BevelPrimaryAngleDeg, p.BevelPrimaryDepth, d),
-                    Inset(p.BevelSecondaryAngleDeg, p.BevelSecondaryDepth, d))).ToArray();
-                if (!TryBuildOffsetRingByEdgeInsets(ring, insets, out var shifted, inner, preparationBreaks))
-                {
-                    valid = false;
-                    break;
-                }
-                float world = lowerAtHigh ? frame.High - d : frame.Low + d;
-                slices[world] = shifted;
-            }
-            if (!valid)
+            if (!TryPreparationSlices(ring, edges, inner, frame.Low, frame.High, lowerAtHigh, out var slices))
             {
                 Warn(block.StartLine, block.Code + "-PREPARATION-PREVIEW-APPROXIMATION",
                     "Applied the nominal contour. The preparation depth, angle or offset boundary could not form a valid loft.");
@@ -329,8 +243,106 @@ public static partial class DstvGeometryBuilder
         profileBoundarySourceMesh = stock;
         featureEdgeSourceMesh = mesh;
         mesh.ContourArcSegments = options.ArcSegments;
-        AddUnappliedCutPlaneWarning(part, warnings);
+
         Warn(0, "VALIDATED-SOLID-PREVIEW", $"Built closed {h.StCodeProfile} face-contour stock with {report.AcceptedTriangleCount} triangles.");
         return mesh;
     }
+    private static void ExpandPreparedRing(List<DstvContourPoint> points, int segments, Action<int,string,string> Warn,
+        out List<Vector2> ring, out List<DstvContourPoint> edges)
+    {
+        ring = [];
+        edges = [];
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            var point = points[i];
+            Vector2 from = new((float)point.X, (float)point.Y);
+            Vector2 to = new((float)points[i + 1].X, (float)points[i + 1].Y);
+            if (Vector2.DistanceSquared(from, to) <= 1e-10f)
+                continue;
+            ring.Add(from);
+            edges.Add(point);
+            if (Math.Abs(point.Radius) > 1e-6)
+            {
+                if (TryBuildArcSegment(from, to, point.Radius, segments, out var arc) && arc is not null)
+                {
+                    ring.AddRange(arc.Take(arc.Count - 1));
+                    edges.AddRange(Enumerable.Repeat(point, arc.Count - 1));
+                }
+                else
+                    Warn(point.LineNumber, "CONTOUR-ARC", "The arc radius cannot span its chord. A straight segment is shown.");
+            }
+        }
+    }
+
+    private static bool TryPreparationSlices(List<Vector2> ring, List<DstvContourPoint> edges, bool inner,
+        float low, float high, bool lowerAtHigh, out SortedList<float,List<Vector2>> slices)
+    {
+        float thickness = high - low;
+        var depths = new SortedSet<float> { 0, thickness };
+        bool valid = true;
+        foreach (var point in edges)
+        {
+            Register(point.BevelPrimaryAngleDeg, point.BevelPrimaryDepth);
+            Register(point.BevelSecondaryAngleDeg, point.BevelSecondaryDepth);
+        }
+        void Register(double angle, double depth)
+        {
+            // Some producers write (0,T),(-90,0) for a square cut. Its
+            // second preparation has zero depth everywhere in the wall.
+            if (angle == 0 || (angle == -90 && depth == 0) || (angle == 90 && Math.Abs(depth - thickness) < 1e-5))
+                return;
+            if (!double.IsFinite(angle) || Math.Abs(angle) >= 89.99 || !double.IsFinite(depth) ||
+                depth < -.05 || depth > thickness + .05)
+                valid = false;
+            else if (depth > .0001 && depth < thickness - .0001)
+                depths.Add((float)depth);
+        }
+        static double Inset(double phi, double y, double depth)
+        {
+            double height = Math.Max(0, phi > 0 ? depth - y : y - depth);
+            return phi == 0 || height < 1e-6 ? 0 : height * Math.Tan(Math.Abs(phi) * Math.PI / 180);
+        }
+        // A double bevel can switch the limiting edge inside a depth interval.
+        var breaks = depths.ToArray();
+        foreach (var p in edges.Where(p => p.BevelPrimaryAngleDeg != 0 && p.BevelSecondaryAngleDeg != 0))
+            for (int i = 1; i < breaks.Length; i++)
+            {
+                double Difference(float depth) => Inset(p.BevelPrimaryAngleDeg, p.BevelPrimaryDepth, depth)
+                    - Inset(p.BevelSecondaryAngleDeg, p.BevelSecondaryDepth, depth);
+                double a = Difference(breaks[i - 1]), b = Difference(breaks[i]);
+                if (a * b < -1e-8)
+                    depths.Add((float)(breaks[i - 1] + (breaks[i] - breaks[i - 1]) * a / (a - b)));
+            }
+        slices = new();
+        var preparationBreaks = new bool[ring.Count];
+        for (int i = 0; i < ring.Count; i++)
+        {
+            int previous = (i + ring.Count - 1) % ring.Count;
+            var before = edges[previous];
+            var after = edges[i];
+            if ((before.BevelPrimaryAngleDeg, before.BevelPrimaryDepth, before.BevelSecondaryAngleDeg, before.BevelSecondaryDepth)
+                == (after.BevelPrimaryAngleDeg, after.BevelPrimaryDepth, after.BevelSecondaryAngleDeg, after.BevelSecondaryDepth))
+                continue;
+            var a = Vector2.Normalize(ring[i] - ring[previous]);
+            var b = Vector2.Normalize(ring[(i + 1) % ring.Count] - ring[i]);
+            preparationBreaks[i] = Math.Abs(a.X * b.Y - a.Y * b.X) < 1e-6 && Vector2.Dot(a, b) > 0;
+        }
+        foreach (float d in depths)
+        {
+            if (!valid)
+                break;
+            float[] insets = edges.Select(p => (float)Math.Max(
+                Inset(p.BevelPrimaryAngleDeg, p.BevelPrimaryDepth, d),
+                Inset(p.BevelSecondaryAngleDeg, p.BevelSecondaryDepth, d))).ToArray();
+            if (!TryBuildOffsetRingByEdgeInsets(ring, insets, out var shifted, inner, preparationBreaks))
+            {
+                valid = false;
+                break;
+            }
+            float world = lowerAtHigh ? high - d : low + d;
+            slices[world] = shifted;
+        }
+        return valid;
+    }
+
 }

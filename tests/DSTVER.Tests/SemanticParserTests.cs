@@ -294,7 +294,7 @@ public sealed class SemanticParserTests
         Assert.Contains(result.SemanticPart.Diagnostics, diagnostic =>
             diagnostic.Code == "DSTV-CONTOUR-PREPARATION-NOT-YET-IMPLEMENTED");
         Assert.Contains(result.SemanticPart.Diagnostics, diagnostic =>
-            diagnostic.Code == "DSTV-CONTOUR-NOTCH-NOT-YET-IMPLEMENTED");
+            diagnostic.Code == "DSTV-RELIEF-BOUNDARY-REQUIRES-GEOMETRY");
         Assert.Equal(SemanticCompleteness.Incomplete, result.SemanticPart.Completeness);
     }
 

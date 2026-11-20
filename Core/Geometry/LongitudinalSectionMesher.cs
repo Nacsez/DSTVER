@@ -99,7 +99,7 @@ internal static class LongitudinalSectionMesher
         return patches.Values.ToList();
     }
 
-    internal static Mesh Build(Mesh stock, IReadOnlyList<Operand> masks, Plane start, Plane end, CancellationToken token)
+    internal static Mesh Build(Mesh stock, IReadOnlyList<Operand> masks, Plane start, Plane end, CancellationToken token, bool surfaceWall = false)
     {
         var stockOp = new Operand(stock, -1, false);
         var members = masks.Prepend(stockOp).Select(o => (Op: o, Patches: Project(o.Mesh))).ToArray();
@@ -166,6 +166,22 @@ internal static class LongitudinalSectionMesher
                 .Select(m => new Interval(m.Op, m.Patches.Where(patch => patch.Covers(p)).Select(patch => patch.Plane).ToArray())).ToList();
             if (regions[0].Ends.Length == 0)
                 continue;
+            // In reference-plane coordinates the addressed surface is z=0. Pick the
+            // single stock interval nearest that surface, independently for each cell.
+            double wallLow = double.NegativeInfinity, wallHigh = double.PositiveInfinity;
+            if (surfaceWall)
+            {
+                double nearest = double.PositiveInfinity;
+                var heights = regions[0].Ends.Select(e => e.At(p)).Order().ToArray();
+                for (int j = 0; j + 1 < heights.Length; j += 2)
+                {
+                    double distance = Math.Max(0, Math.Max(heights[j], -heights[j + 1]));
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    wallLow = heights[j];
+                    wallHigh = heights[j + 1];
+                }
+            }
             var planes = regions.SelectMany(r => r.Ends).Append(start).Append(end).OrderBy(z => z.At(p)).ToList();
             var column = new Column { Points = polygon };
             var required = regions.Where(r => r.Operand.Group >= 0 && !r.Operand.Opening).GroupBy(r => r.Operand.Group).ToArray();
@@ -178,8 +194,9 @@ internal static class LongitudinalSectionMesher
                 bool inStock = regions[0].Inside(p, z) && z >= start.At(p) && z <= end.At(p);
                 // AKs on one face are additive islands. Independently specified faces
                 // all constrain their shared stock, then IKs and BOs remove their union.
-                bool inside = inStock && required.All(group => group.Any(r => r.Inside(p, z)));
-                if (inside)
+                bool addressed = z >= wallLow && z <= wallHigh;
+                bool inside = inStock && (!addressed || required.All(group => group.Any(r => r.Inside(p, z))));
+                if (inside && addressed)
                 {
                     foreach (var region in regions.Where(r => r.Operand.Group >= 0 && r.Inside(p, z)))
                     {

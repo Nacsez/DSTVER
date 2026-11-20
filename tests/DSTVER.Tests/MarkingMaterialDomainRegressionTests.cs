@@ -108,7 +108,8 @@ public sealed class MarkingMaterialDomainRegressionTests
             }
         }
 
-        Assert.Contains(
+        // The marked tool corners are outside the path. Its actual relief arcs fit the face.
+        Assert.DoesNotContain(
             result.BuildWarnings,
             warning => warning.Code == "MARKING-CLIPPED-TO-MATERIAL");
     }

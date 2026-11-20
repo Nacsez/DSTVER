@@ -1,19 +1,19 @@
-# DSTV 26-Line Header Map
+# DSTV header field map
 
-This document maps the first 26 lines of a DSTV/NC1 file to the fields loaded by:
+This table uses the common layout with one comment immediately after ST. Its slot numbers refer to the normalized values loaded by
 `Core/Parsing/TextParser.cs` (`Headerizer.LoadHeader`).
 
 ## Parser contract
 
-1. `DstvPartParser.Parse` always reads the first 26 lines as header data.
-2. If the file has fewer than 26 lines, parsing throws `InvalidDataException`.
+1. `DstvPartParser.Parse` reads ST and 24 positional fields. It skips ** comments at any position and keeps their original line numbers.
+2. An incomplete header produces a source diagnostic. A legacy unmarked second-line comment is recognized from the quantity and profile positions.
 3. Most header strings are trimmed before assignment.
 4. Numeric fields are parsed using invariant culture first, then current culture.
 5. If numeric parsing fails, the numeric field is set to `0.0f` (no exception).
 
 ## Line mapping
 
-| Line (1-based) | Array index | Raw string field | Parsed numeric field |
+| Normalized slot (1-based) | Array index | Raw string field | Parsed numeric field |
 | --- | --- | --- | --- |
 | 1 | `0` | `StStartFile` | - |
 | 2 | `1` | `StCommentLine` (not trimmed) | - |
@@ -25,7 +25,7 @@ This document maps the first 26 lines of a DSTV/NC1 file to the fields loaded by
 | 8 | `7` | `StQuantityOfPieces` | `NbQuantityOfPieces` |
 | 9 | `8` | `StProfile` | - |
 | 10 | `9` | `StCodeProfile` | - |
-| 11 | `10` | `StLength` | `NbLength` |
+| 11 | `10` | `StLength` | `NbLength`, optional `SawLength` |
 | 12 | `11` | `StProfileHeight` | `NbProfileHeight` |
 | 13 | `12` | `StFlangeWidth` | `NbFlangeWidth` |
 | 14 | `13` | `StFlangeThickness` | `NbFlangeThickness` |
@@ -46,4 +46,4 @@ This document maps the first 26 lines of a DSTV/NC1 file to the fields loaded by
 
 1. Header line order is a hard requirement; field names are positional.
 2. Files with locale-style decimals can parse correctly because current culture is used as fallback.
-3. Bad numeric tokens do not fail parsing, but they silently become `0`, which can affect geometry defaults.
+3. The semantic parser diagnoses malformed required numeric fields. The length slot can include a comma followed by the saw length. Nominal length sets the stock envelope.

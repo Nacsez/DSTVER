@@ -33,7 +33,8 @@ namespace DSTVER.Core.Parsing
             DstvSemanticNormalizationResult normalization = DstvSemanticNormalizer.Normalize(sourceDocument, options);
             ManufacturingPart semanticPart = normalization.Part;
             string[] lines = sourceDocument.Rows.Select(row => row.RawText).ToArray();
-            string[] headerLines = lines.Take(26).ToArray();
+            var fields = sourceDocument.Rows.Where(row => row.Kind == DstvSourceRowKind.Header).ToList();
+            string[] headerLines = DstvInputFields.HeaderValues(snapshot);
             var structuredDiagnostics = semanticPart.Diagnostics.ToBuilder();
             var warnings = new List<DstvParseWarning>();
             var header = new Headerizer();
@@ -43,9 +44,9 @@ namespace DSTVER.Core.Parsing
                     "DSTV-HEADER-INCOMPLETE",
                     DiagnosticSeverity.BlockingError,
                     DiagnosticStage.Parsing,
-                    $"DSTV header contains {headerLines.Length} rows; 26 are required.",
+                    $"DSTV header contains {fields.Count} data rows. ST and 24 header fields are required.",
                     "The part is invalid and certified geometry/export are blocked.",
-                    "Correct or re-export the source with a complete 26-row DSTV header.",
+                    "Correct or re-export the source with all 24 DSTV header fields after ST.",
                     SourceSpan.AtLine(Math.Max(1, headerLines.Length)));
                 structuredDiagnostics.Add(headerDiagnostic);
                 warnings.Add(new DstvParseWarning
@@ -65,6 +66,8 @@ namespace DSTVER.Core.Parsing
                 header.LoadHeader(headerLines);
             }
 
+            var planeHoles = new List<(DstvReferencePlaneDefinition, DstvHoleOperation)>();
+            var planeContours = new List<DstvContourBlock>();
             var profileSections = new List<DstvContourBlock>();
             var outerBorders = new List<DstvContourBlock>();
             var innerBorders = new List<DstvContourBlock>();
@@ -75,13 +78,13 @@ namespace DSTVER.Core.Parsing
             var referencePlanes = new List<DstvReferencePlaneDefinition>();
             var activeReferencePlanes = new Dictionary<int, DstvReferencePlaneDefinition>();
 
-            int i = 26;
+            int i = fields.LastOrDefault()?.LineNumber ?? lines.Length;
             while (i < lines.Length)
             {
                 string line = lines[i];
                 string trimmed = line.Trim();
 
-                if (string.IsNullOrWhiteSpace(trimmed))
+                if (DstvInputFields.IsComment(line) || string.IsNullOrWhiteSpace(trimmed))
                 {
                     i++;
                     continue;
@@ -124,9 +127,9 @@ namespace DSTVER.Core.Parsing
                         break;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(bodyTrimmed))
+                    if (!DstvInputFields.IsComment(bodyLine) && !string.IsNullOrWhiteSpace(bodyTrimmed))
                     {
-                        blockRows.Add((i + 1, bodyLine));
+                        blockRows.Add((i + 1, string.Join(" ", sourceDocument.Rows[i].Lexemes.Select(l => l.Suffix is null ? l.RawField : l.RawNumericText+l.Suffix))));
                     }
 
                     i++;
@@ -138,6 +141,20 @@ namespace DSTVER.Core.Parsing
                     continue;
                 }
 
+                if (code[0] is 'A' or 'I' or 'B' && char.IsDigit(code[1]))
+                {
+                    if (!activeReferencePlanes.TryGetValue(code[1] - '0', out var plane))
+                        warnings.Add(new DstvParseWarning { Code = "PLANE-CUT", LineNumber = startLine, Message = $"{code} references an undefined E{code[1]} plane." });
+                    else if (code[0] == 'B')
+                    {
+                        foreach (var row in blockRows)
+                            if (ParseHole(row.lineNumber, "v " + row.line, warnings) is { } hole)
+                                planeHoles.Add((plane, hole));
+                    }
+                    else if (ParseContourBlock(code, startLine, blockRows, warnings, plane) is { } border)
+                        planeContours.Add(border);
+                    continue;
+                }
                 ParseBlock(
                     code,
                     startLine,
@@ -172,6 +189,8 @@ namespace DSTVER.Core.Parsing
                 Diagnostics = allDiagnostics,
                 OperationAccounting = operationAccounting,
                 Header = header,
+                PlaneContours = planeContours,
+                PlaneHoles = planeHoles,
                 ProfileSections = profileSections,
                 OuterBorders = outerBorders,
                 InnerBorders = innerBorders,
@@ -210,6 +229,7 @@ namespace DSTVER.Core.Parsing
             {
                 case string planeCode when TryGetPlaneScopedCode(planeCode, 'E', out int planeNumber):
                 {
+                    activeReferencePlanes.Remove(planeNumber);
                     DstvReferencePlaneDefinition? plane = ParseReferencePlaneDefinition(planeNumber, startLine, rows, warnings);
                     if (plane is not null)
                     {
@@ -370,6 +390,8 @@ namespace DSTVER.Core.Parsing
             }
 
             var points = new List<DstvContourPoint>();
+            var reliefLines = new Dictionary<int, int>();
+            var pendingRelief = new List<int>();
             DstvFace currentFace = referencePlane is null ? DstvFace.Front : DstvFace.Unknown;
 
             foreach ((int lineNumber, string line) in rows)
@@ -397,6 +419,16 @@ namespace DSTVER.Core.Parsing
                 else if (referencePlane is not null)
                 {
                     rowFace = DstvFace.Unknown;
+                }
+
+                // The marked corner is tool information. The neighboring points
+                // and signed radii already trace the actual relief (DSTV p.14).
+                if (tokens.Any(t => t.Equals("w", StringComparison.OrdinalIgnoreCase) || t.Equals("t", StringComparison.OrdinalIgnoreCase)) ||
+                    tokens.Length > tokenOffset + 1 && (tokens[tokenOffset + 1].EndsWith("w", StringComparison.OrdinalIgnoreCase) ||
+                    tokens[tokenOffset + 1].EndsWith("t", StringComparison.OrdinalIgnoreCase)))
+                {
+                    pendingRelief.Add(lineNumber);
+                    continue;
                 }
 
                 if (!TryGetDouble(tokens, tokenOffset, out double x) ||
@@ -431,6 +463,8 @@ namespace DSTVER.Core.Parsing
                     }
                 }
 
+                foreach (int marker in pendingRelief) reliefLines[marker] = lineNumber;
+                pendingRelief.Clear();
                 points.Add(new DstvContourPoint
                 {
                     Face = rowFace,
@@ -466,6 +500,7 @@ namespace DSTVER.Core.Parsing
                 Code = code,
                 StartLine = startLine,
                 ReferencePlane = referencePlane,
+                ReliefBoundaryLines = reliefLines,
                 Points = points
             };
         }
@@ -508,6 +543,11 @@ namespace DSTVER.Core.Parsing
                 return null;
             }
 
+            if (TokenContainsFabricationCode(tokens[2], 'm') && diameter == 0)
+            {
+                warnings.Add(new(){LineNumber=lineNumber,Code="BO-MARK",Message="The source specifies a punch mark at this point. It has no bore diameter."});
+                return null;
+            }
             double depth = 0;
             TryGetDouble(tokens, 4, out depth);
 
@@ -550,7 +590,7 @@ namespace DSTVER.Core.Parsing
                                            Math.Abs(countersinkAngleValue) > 1e-6;
                 bool inferredCountersink = depth > 1e-6 && hasCountersinkAngle;
 
-                isCountersink = depth > 1e-6 && (hasCountersinkCode || inferredCountersink);
+                isCountersink = depth > 1e-6 && (hasCountersinkCode || TokenContainsFabricationCode(tokens[2], 's') || inferredCountersink);
                 if (isCountersink && hasCountersinkAngle)
                 {
                     countersinkAngleDeg = countersinkAngleValue;

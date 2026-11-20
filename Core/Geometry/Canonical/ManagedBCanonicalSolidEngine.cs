@@ -13,7 +13,7 @@ namespace DSTVER.Core.Geometry.Canonical;
 /// </summary>
 public sealed class ManagedBCanonicalSolidEngine : ICanonicalSolidEngine
 {
-    public const string CurrentAlgorithmVersion = "managed-b-rectangular-prism-v1";
+    public const string CurrentAlgorithmVersion = "managed-b-rectangular-prism-v2";
     public const string CurrentSemanticModelVersion = "dstv-semantic-v1";
 
     public string AlgorithmVersion => CurrentAlgorithmVersion;
@@ -86,6 +86,15 @@ public sealed class ManagedBCanonicalSolidEngine : ICanonicalSolidEngine
                 GeometryFidelity.Unsupported,
                 [diagnostic],
                 parseResult.Part.OperationAccounting);
+        }
+
+        var header = parseResult.Part.Header;
+        if (header.NbWebStartCut != 0 || header.NbWebEndCut != 0 || header.NbFlangeStartCut != 0 || header.NbFlangeEndCut != 0)
+        {
+            var diagnostic = CreateDiagnostic("DSTV-CANONICAL-SKEW-USES-PREVIEW",
+                "The source specifies an angled end.", "The rectangular plate engine cannot certify this geometry.",
+                "Use the cut visual model for display and faceted export.");
+            return CreateNoTopologyResult(parseResult, cacheKey, GeometryFidelity.Unsupported, [diagnostic], parseResult.Part.OperationAccounting);
         }
 
         if (!TryReadPlateDimensions(parseResult.SourceDocument, out PlateDefinition nominalPlate, out Diagnostic? dimensionDiagnostic))
@@ -357,9 +366,9 @@ public sealed class ManagedBCanonicalSolidEngine : ICanonicalSolidEngine
     private static bool TryReadHeaderDouble(DstvSourceDocument document, int lineNumber, out double value)
     {
         value = 0;
-        DstvSourceRow? row = document.Rows.FirstOrDefault(candidate => candidate.LineNumber == lineNumber);
+        DstvSourceRow? row = document.Rows.Where(r => r.Kind == DstvSourceRowKind.Header).ElementAtOrDefault(lineNumber - 2);
         return row is not null &&
-               double.TryParse(row.RawText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+               double.TryParse(lineNumber == 11 ? row.RawText.Split(',')[0].Trim() : row.RawText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
                double.IsFinite(value);
     }
 

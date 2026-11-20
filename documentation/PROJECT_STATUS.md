@@ -5,6 +5,10 @@ Last updated: 2026-11-20
 This page is the short current-state entry point. Dated records under `validation/` preserve the
 evidence for individual runs, while `audits/2026-07-09/` is historical planning input.
 
+## Visual cut geometry and intake
+
+The viewer accepts compact numeric/letter records, .nc files and variable comment placement. It models rounded slots from their corner centers and tool diameter, applies signed-radius notch paths, and processes SC end cuts and numbered-plane holes and contours. Geometry tests exercise inclined cuts, hollow-wall selection, plane reuse, preparation depth and bore volume. KA bending and UE camber remain future work. See the [block matrix](DSTV_MATRIX_BLOCK_CODES.md) for the current display behavior.
+
 ## Source inspection and review fixes
 
 The development build links NC1 rows to features in the displayed model. Open Files, drag-and-drop and Parts List accept NC1, DSTV and TXT. The STL and STEP dialogs distinguish preview-applied operations from omitted operations. Workspace failures distinguish nominal stock from an empty viewport. The next product review can evaluate these workflows in the running viewer.

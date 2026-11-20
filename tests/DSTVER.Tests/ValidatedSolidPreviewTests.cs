@@ -222,11 +222,10 @@ public sealed class ValidatedSolidPreviewTests
                 "-OVERLAY-OMITTED",
                 StringComparison.Ordinal));
         Assert.Equal(4, result.OperationAccounting.Length);
-        Assert.DoesNotContain(
-            result.OperationAccounting,
-            operation => operation.Status == OperationAccountingStatus.PreviewApplied);
+        var cut = Assert.Single(result.OperationAccounting, operation => operation.SemanticKind == "SC");
+        Assert.Equal(OperationAccountingStatus.PreviewApplied, cut.Status);
         Assert.All(
-            result.OperationAccounting,
+            result.OperationAccounting.Where(operation => operation != cut),
             operation =>
             {
                 Assert.Equal(OperationAccountingStatus.Blocked, operation.Status);
@@ -249,7 +248,7 @@ public sealed class ValidatedSolidPreviewTests
                 }
             });
         Assert.Equal(
-            3,
+            2,
             result.OperationAccounting.Count(operation =>
                 operation.Diagnostic?.Code == "DSTV-PREVIEW-OPERATION-NOT-APPLIED"));
         Assert.Contains(
@@ -650,14 +649,9 @@ public sealed class ValidatedSolidPreviewTests
                 -frame.SourceXDirection * MathF.Sin(angleRadians) +
                 frame.SourceYDirection * MathF.Cos(angleRadians));
 
-            double expectedMinorRadius = hole.SlotLength.HasValue
-                ? Math.Max(
-                    hole.Diameter,
-                    hole.SlotWidth.GetValueOrDefault(hole.Diameter)) * 0.5d
-                : hole.Diameter * 0.5d;
-            double expectedMajorRadius = hole.SlotLength.HasValue
-                ? Math.Max(hole.SlotLength.Value, expectedMinorRadius * 2d) * 0.5d
-                : expectedMinorRadius;
+            // Rays originate at the first radius centre and run along the two slot axes.
+            double expectedMinorRadius = hole.Diameter/2 + (hole.SlotWidth ?? 0);
+            double expectedMajorRadius = hole.Diameter/2 + (hole.SlotLength ?? 0);
             double measuredMajorRadius = FindNearestIntersection(
                 geometry.SolidMesh,
                 frame.Center,

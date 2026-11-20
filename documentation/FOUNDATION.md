@@ -45,12 +45,12 @@ preview preparation runs independently, and OpenGL upload remains on the UI/GL t
 ## Code-backed parsing contract
 
 1. Header precondition:
-`DstvPartParser.Parse` requires at least 26 lines, otherwise it throws `InvalidDataException`.
+The header contains ST and 24 data fields. An incomplete header produces a diagnostic.
 2. Header mapping:
-line positions are fixed and loaded by `Headerizer.LoadHeader`.
+Logical field positions are fixed. Comments can move the physical rows.
 See `documentation/DSTV_HEADER_26_LINE_MAP.md`.
 3. Block scan start:
-matrix parsing starts at line 27 (index `26`).
+Matrix parsing starts after the fourth information field.
 4. Block header recognition:
 uppercase two-character codes matching `^[A-Z][A-Z0-9]$` are treated as block headers.
 5. Terminator:

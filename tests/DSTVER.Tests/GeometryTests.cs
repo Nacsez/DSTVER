@@ -14,7 +14,7 @@ public sealed class GeometryTests
     public void ValidatedDisplayGeometry_HasExplicitCacheInvalidationVersion()
     {
         Assert.Equal(
-            "validated-solid-preview-2026.08.17.1",
+            "validated-solid-preview-2026.11.20.1",
             DstvGeometryBuilder.AlgorithmVersion);
     }
 
@@ -818,7 +818,7 @@ public sealed class GeometryTests
     }
 
     [Fact]
-    public void Build_SlotRing_UsesOverallMajorAndMinorDimensions()
+    public void Build_SlotRing_UsesCornerCenterSpacingsAndToolDiameter()
     {
         MethodInfo? buildSlotRing = typeof(DstvGeometryBuilder).GetMethod("BuildSlotRing", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(buildSlotRing);
@@ -827,14 +827,15 @@ public sealed class GeometryTests
         float explicitMajor = explicitWidth.Max(p => p.X) - explicitWidth.Min(p => p.X);
         float explicitMinor = explicitWidth.Max(p => p.Y) - explicitWidth.Min(p => p.Y);
 
-        Assert.InRange(Math.Abs(explicitMajor - 100f), 0f, 0.6f);
-        Assert.InRange(Math.Abs(explicitMinor - 60f), 0f, 0.6f);
+        Assert.InRange(Math.Abs(explicitMajor - 124f), 0f, 0.6f);
+        Assert.InRange(Math.Abs(explicitMinor - 84f), 0f, 0.6f);
 
         var diameterFallback = (List<Vector2>)buildSlotRing.Invoke(null, new object[] { 0f, 0f, 24f, 70f, 0f, 0f, 48 })!;
         float fallbackMajor = diameterFallback.Max(p => p.X) - diameterFallback.Min(p => p.X);
+        Assert.Equal(-12f, diameterFallback.Min(p => p.X), 2);
         float fallbackMinor = diameterFallback.Max(p => p.Y) - diameterFallback.Min(p => p.Y);
 
-        Assert.InRange(Math.Abs(fallbackMajor - 70f), 0f, 0.6f);
+        Assert.InRange(Math.Abs(fallbackMajor - 94f), 0f, 0.6f);
         Assert.InRange(Math.Abs(fallbackMinor - 24f), 0f, 0.6f);
     }
 

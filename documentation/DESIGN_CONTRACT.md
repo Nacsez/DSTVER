@@ -11,6 +11,8 @@ validation documents remain evidence, not a newer specification.
 
 The DSTV table binds one-based rows to the displayed part, source SHA-256 and published geometry revision. BO rows identify displayed bore and slot boundaries. AK and IK rows identify the preceding segment ending at that row, including its tessellated arc. A first point is a locator. SC and marking rows use their surviving boundaries or drawn strokes. A block header combines its mapped members. Omitted, ambiguous and textual rows clear geometry emphasis and give a reading status.
 
+Numbered-plane operations resolve against the most recent definition of that number. The UI uses original physical line numbers for selection and diagnostics, including files with interspersed comments. A notch instruction selects the associated relief boundary. A cut that removes a bore also removes its inspection target.
+
 Inspection preserves camera orientation, selection and ordinary overlay settings while navigating. Frame feature is explicit. Hiding the DSTV panel hides emphasis. A new file or changed snapshot invalidates it. Screenshots are clean by default and can explicitly include a highlight. Temporary inspection geometry stays outside STL and STEP.
 
 ## Product posture

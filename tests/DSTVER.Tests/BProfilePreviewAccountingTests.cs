@@ -29,7 +29,7 @@ public sealed class BProfilePreviewAccountingTests
         {
             LineNumber = 30,
             Face = DstvFace.Front,
-            X = 70d,
+            X = 40d, // Inside the retained side of the x=50 end cut.
             Y = 50d,
             Diameter = 10d
         });

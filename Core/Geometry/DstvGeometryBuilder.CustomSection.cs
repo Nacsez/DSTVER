@@ -148,6 +148,14 @@ public static partial class DstvGeometryBuilder
         out Mesh nominal, out Mesh featureEdges, out HashSet<int> applied)
     {
         var stock = BuildCustomSectionStock(part, options, out var rings);
+        var h = part.Header;
+        if (part.OuterBorders.Count + part.InnerBorders.Count + part.Holes.Count == 0 &&
+            h.NbWebStartCut == 0 && h.NbWebEndCut == 0 && h.NbFlangeStartCut == 0 && h.NbFlangeEndCut == 0)
+        {
+            nominal = featureEdges = stock;
+            applied = part.ProfileSections.SelectMany(b => b.Points).Select(p => p.LineNumber).ToHashSet();
+            return stock;
+        }
         var frames = new Dictionary<(DstvFace, (float, float)?), PlanarContourFrame?>();
         PlanarContourFrame? Frame(DstvFace face, (float Min, float Max)? span)
         {

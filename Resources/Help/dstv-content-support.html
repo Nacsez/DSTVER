@@ -76,7 +76,7 @@
             </ul>
 
             <h2>Header Handling</h2>
-            <p>DSTVER expects the first 26 lines to contain the standard DSTV header. These rows feed the Header Info tab with values such as piece identification, profile code, length, flange and web dimensions, and weight per metre.</p>
+            <p>DSTVER reads ST and the next 24 header fields. Comments can occur anywhere. A separate saw length can follow the nominal length after a comma. These rows feed the Header Info tab with values such as piece identification, profile code, length, flange and web dimensions, and weight per metre.</p>
 
             <h2>Recognized Block Types</h2>
             <p>The following table explains the block names you may see in the source and diagnostics. Recognition alone does not promise that every use of a block can become physical geometry.</p>
@@ -109,7 +109,7 @@
                         <tr>
                             <th class="kb-row-heading" scope="row"><span class="kbd">SC</span></th>
                             <td>Cut planes</td>
-                            <td>Reads cut information and keeps it linked to the source row. An unsupported cut can block geometry export.</td>
+                            <td>Keeps the material behind the outward cut normal and closes the resulting surface. Select the row to inspect the cut boundary.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row"><span class="kbd">SI</span></th>
@@ -125,6 +125,11 @@
                             <th class="kb-row-heading" scope="row"><span class="kbd">E0</span> to <span class="kbd">E9</span></th>
                             <td>Reference plane definitions</td>
                             <td>Defines an alternate plane used by later plane-scoped operations.</td>
+                        </tr>
+                        <tr>
+                            <th class="kb-row-heading" scope="row">B0?B9, A0?A9, I0?I9</th>
+                            <td>Bores, outer and inner contours on a numbered plane</td>
+                            <td>Uses the most recent matching plane. A through opening cuts the addressed wall of a hollow part. A source warning identifies an unresolved boundary or bevel.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row"><span class="kbd">S0</span> to <span class="kbd">S9</span></th>

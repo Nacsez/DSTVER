@@ -11,7 +11,7 @@ namespace DSTVER.Core.Geometry
 {
     public static partial class DstvGeometryBuilder
     {
-        public const string AlgorithmVersion = "validated-solid-preview-2026.08.17.1";
+        public const string AlgorithmVersion = "validated-solid-preview-2026.11.20.1";
 
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
@@ -74,6 +74,10 @@ namespace DSTVER.Core.Geometry
                 Radius = radius;
                 IsSlot = isSlot;
                 SlotHalfLength = slotHalfLength;
+                var halfSpacings = new Vector2(slotHalfLength,(float)(hole.SlotWidth??0)/2);
+                SlotReach = 2*halfSpacings.Length()+slotHalfWidth;
+                FootprintCenter = new Vector2(centerA,centerB)+Vector2.Transform(halfSpacings,Matrix3x2.CreateRotation(slotAngleRad));
+                FootprintRadius = isSlot ? halfSpacings.Length()+slotHalfWidth : radius;
                 SlotHalfWidth = slotHalfWidth;
                 SlotAngleRad = slotAngleRad;
                 EntryCoord = entryCoord;
@@ -92,6 +96,9 @@ namespace DSTVER.Core.Geometry
             public bool IsSlot { get; }
             public float SlotHalfLength { get; }
             public float SlotHalfWidth { get; }
+            public float SlotReach {get;}
+            public Vector2 FootprintCenter {get;}
+            public float FootprintRadius {get;}
             public float SlotAngleRad { get; }
             public float EntryCoord { get; }
             public float Depth { get; }
@@ -365,6 +372,13 @@ namespace DSTVER.Core.Geometry
                     profileBoundarySourceMesh = null;
                 }
 
+                bool additionalCut = false;
+                if (validatedSolidPreview && legacyMesh.Triangles.Count > 0)
+                {
+                    var cutSolid = ApplyPieceCuts(part, legacyMesh, options, warnings, previewAppliedOperationLines, false);
+                    additionalCut = !ReferenceEquals(cutSolid, legacyMesh);
+                    if (additionalCut) profileBoundarySourceMesh = featureEdgeSourceMesh = legacyMesh = cutSolid;
+                }
                 bool hasRenderableStock = legacyMesh.Vertices.Count >= 3 &&
                     legacyMesh.Triangles.Count >= 3;
                 profileBoundarySourceMesh ??= hasRenderableStock
@@ -437,6 +451,7 @@ namespace DSTVER.Core.Geometry
                                 options)
                             : [];
                 options.CancellationToken.ThrowIfCancellationRequested();
+                if(additionalCut) legacyContourOverlays=SurvivingHolePaths(legacyContourOverlays,legacyMesh,part.Holes);
                 var legacyDisplayedOverlaySourceLines = new HashSet<int>();
                 List<Polyline3> legacyMarkingOverlays = hasRenderableStock
                     ? BuildMarkingOverlays(
@@ -522,12 +537,6 @@ namespace DSTVER.Core.Geometry
                         });
                     }
                 }
-                ApplyCutPlanes(
-                    part.Cuts,
-                    part.Header,
-                    mesh,
-                    warnings,
-                    previewAppliedOperationLines);
                 // Preserve AK/IK/SC boundaries, but capture them before directional-hole
                 // refinement can turn the display mesh into dense triangle soup.
                 bProfileBoundarySourceMesh = CloneMesh(mesh);
@@ -555,6 +564,18 @@ namespace DSTVER.Core.Geometry
                         previewAppliedOperationLines);
                 }
 
+                var h = part.Header;
+                bool hasPieceCuts = part.Cuts.Count + part.PlaneContours.Count + part.PlaneHoles.Count > 0 ||
+                    h.NbWebStartCut != 0 || h.NbWebEndCut != 0 || h.NbFlangeStartCut != 0 || h.NbFlangeEndCut != 0;
+                bool additionalCut = false;
+                if (hasPieceCuts)
+                {
+                    AppendTriangleFacesToMesh(mesh,bProfileHoleWallTriangles);
+                    var cutPlate=ApplyPieceCuts(part,mesh,options,warnings,previewAppliedOperationLines,true);
+                    additionalCut=!ReferenceEquals(mesh,cutPlate);
+                    if(additionalCut) bProfileBoundarySourceMesh=mesh=cutPlate;
+                }
+
                 List<Polyline3> contourOverlays = BuildContourOverlays(
                     part,
                     part.Header,
@@ -562,6 +583,7 @@ namespace DSTVER.Core.Geometry
                     HoleCoordinateMode.BProfile,
                     options,
                     topologyIntegratedHoles);
+                if(additionalCut) contourOverlays=SurvivingHolePaths(contourOverlays,mesh,part.Holes);
                 var plateDisplayedOverlaySourceLines = new HashSet<int>();
                 List<Polyline3> markingOverlays = BuildMarkingOverlays(
                     part,
@@ -571,7 +593,8 @@ namespace DSTVER.Core.Geometry
                     options,
                     warnings,
                     plateDisplayedOverlaySourceLines);
-                AppendTriangleFacesToMesh(mesh, bProfileHoleWallTriangles);
+                if (!hasPieceCuts) AppendTriangleFacesToMesh(mesh,bProfileHoleWallTriangles);
+
 
                 var result = new GeometryBuildResult
                 {
@@ -1258,12 +1281,15 @@ namespace DSTVER.Core.Geometry
             var diagnostics = part.Diagnostics.ToBuilder();
             var accounting = ImmutableArray.CreateBuilder<OperationAccountingRecord>(
                 part.OperationAccounting.Length);
-            previewAppliedOperationLines ??= new HashSet<int>();
+            var represented = previewAppliedOperationLines?.ToHashSet() ?? [];
+            foreach (var block in part.OuterBorders.Concat(part.InnerBorders).Concat(part.PlaneContours))
+                foreach (var (marker, boundary) in block.ReliefBoundaryLines)
+                    if (represented.Contains(boundary)) represented.Add(marker);
 
             foreach (OperationAccountingRecord operation in part.OperationAccounting)
             {
                 bool representedInPreview = operation.SourceSpans.Any(span =>
-                    previewAppliedOperationLines.Any(line =>
+                    represented.Any(line =>
                         line >= span.StartLine && line <= span.EndLine));
                 if (representedInPreview)
                 {
@@ -1329,6 +1355,7 @@ namespace DSTVER.Core.Geometry
         {
             var clone = new Mesh
             {
+                ContourArcSegments = source.ContourArcSegments,
                 Vertices = new List<Vector3>(source.Vertices),
                 Indices = new List<int>(source.Indices)
             };
@@ -1542,9 +1569,9 @@ namespace DSTVER.Core.Geometry
                     !double.IsFinite(hole.Depth) ||
                     hole.Depth < 0d ||
                     hole.SlotLength is double slotLength &&
-                        (!double.IsFinite(slotLength) || slotLength <= Epsilon) ||
+                        (!double.IsFinite(slotLength) || slotLength < 0 || slotLength <= Epsilon && !(hole.SlotWidth > Epsilon)) ||
                     hole.SlotWidth is double slotWidth &&
-                        !double.IsFinite(slotWidth) ||
+                        (!double.IsFinite(slotWidth) || slotWidth < 0) ||
                     hole.Angle is double angle &&
                         !double.IsFinite(angle))
                 {
@@ -1859,97 +1886,6 @@ namespace DSTVER.Core.Geometry
             }
         }
 
-        private static void ApplyCutPlanes(
-            List<DstvCutPlaneOperation> cuts,
-            Headerizer header,
-            Mesh mesh,
-            List<DstvParseWarning> warnings,
-            ISet<int>? previewAppliedOperationLines = null)
-        {
-            if (cuts.Count == 0)
-            {
-                return;
-            }
-
-            float length = header.NbLength > 0 ? header.NbLength : 1f;
-            float height = header.NbProfileHeight > 0 ? header.NbProfileHeight : 1f;
-            float thickness = (float)ResolvePlateThickness(header);
-
-            foreach (DstvCutPlaneOperation cut in cuts)
-            {
-                Vector3 point = new(
-                    (float)(cut.PointX - length * 0.5f),
-                    (float)(cut.PointY - height * 0.5f),
-                    (float)(cut.PointZ - thickness * 0.5f));
-
-                Vector3 normal = new((float)cut.NormalX, (float)cut.NormalY, (float)cut.NormalZ);
-                if (!IsFiniteVector(point) ||
-                    !IsFiniteVector(normal) ||
-                    normal.LengthSquared() <= Epsilon)
-                {
-                    warnings.Add(new DstvParseWarning
-                    {
-                        LineNumber = cut.LineNumber,
-                        Code = "SC",
-                        Message = "Cut skipped because its point or normal vector is non-finite, or its normal vector is zero."
-                    });
-                    continue;
-                }
-
-                Vector3 unitNormal = Vector3.Normalize(normal);
-                bool hasPositiveDistance = false;
-                bool hasNegativeDistance = false;
-                foreach (Vector3 vertex in mesh.Vertices)
-                {
-                    float distance = Vector3.Dot(vertex - point, unitNormal);
-                    hasPositiveDistance |= distance > Epsilon;
-                    hasNegativeDistance |= distance < -Epsilon;
-                    if (hasPositiveDistance && hasNegativeDistance)
-                    {
-                        break;
-                    }
-                }
-
-                if (!hasPositiveDistance || !hasNegativeDistance)
-                {
-                    warnings.Add(new DstvParseWarning
-                    {
-                        LineNumber = cut.LineNumber,
-                        Code = "SC",
-                        Message = "Cut skipped because its plane does not intersect the current physical mesh."
-                    });
-                    continue;
-                }
-
-                Mesh positive = MeshMath.PlaneCut(mesh, point, normal);
-                Mesh negative = MeshMath.PlaneCut(mesh, point, -normal);
-
-                int positiveTriangles = positive.Triangles.Count;
-                int negativeTriangles = negative.Triangles.Count;
-
-                Mesh selected = positiveTriangles >= negativeTriangles ? positive : negative;
-                if (selected.Triangles.Count == 0)
-                {
-                    warnings.Add(new DstvParseWarning
-                    {
-                        LineNumber = cut.LineNumber,
-                        Code = "SC",
-                        Message = "Cut would remove the full mesh. It was skipped."
-                    });
-                    continue;
-                }
-
-                mesh.Vertices = selected.Vertices;
-                mesh.Indices = selected.Indices;
-                mesh.Triangles.Clear();
-                mesh.Triangles.AddRange(selected.Triangles);
-                if (cut.LineNumber > 0)
-                {
-                    previewAppliedOperationLines?.Add(cut.LineNumber);
-                }
-            }
-        }
-
         private static List<Polyline3> BuildContourOverlays(
             DstvPartModel part,
             Headerizer header,
@@ -2034,7 +1970,7 @@ namespace DSTVER.Core.Geometry
             {
                 HoleCutDescriptor descriptor = descriptors[descriptorIndex];
                 float featureRadius = descriptor.IsSlot
-                    ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                    ? descriptor.SlotReach
                     : descriptor.Radius;
                 float planeTolerance = Math.Clamp(featureRadius * 0.08f, 0.2f, 1.25f);
                 float expectedExitPlane = descriptor.EntrySign > 0
@@ -2567,7 +2503,7 @@ namespace DSTVER.Core.Geometry
             Vector2 footprintB = GetFootprintCoordinates(b, descriptor.CoordinateMode, descriptor.Axis);
 
             float featureRadius = descriptor.IsSlot
-                ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                ? descriptor.SlotReach
                 : Math.Max(Epsilon, planeRadius);
             float searchRadius = featureRadius + footprintPadding;
             float searchRadiusSq = searchRadius * searchRadius;
@@ -2580,7 +2516,7 @@ namespace DSTVER.Core.Geometry
 
             float contourTolerance = Math.Max(0.35f, footprintPadding * 0.75f);
             float featureSpanLimit = descriptor.IsSlot
-                ? descriptor.SlotHalfLength * 2f + descriptor.SlotHalfWidth * 2f
+                ? descriptor.SlotReach * 2f
                 : planeRadius * 2f;
 
             if (Vector2.Distance(footprintA, footprintB) > featureSpanLimit + contourTolerance * 2f)
@@ -2635,8 +2571,8 @@ namespace DSTVER.Core.Geometry
             float bx = b.X - descriptor.CenterA;
             float by = b.Y - descriptor.CenterB;
 
-            bool insideA = IsPointInsideSlotFootprint(ax, ay, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad);
-            bool insideB = IsPointInsideSlotFootprint(bx, by, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad);
+            bool insideA = IsPointInsideSlotFootprint(ax, ay, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad, (float)(descriptor.Hole.SlotWidth ?? 0) / 2);
+            bool insideB = IsPointInsideSlotFootprint(bx, by, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad, (float)(descriptor.Hole.SlotWidth ?? 0) / 2);
             if (insideA != insideB)
             {
                 return true;
@@ -2651,7 +2587,7 @@ namespace DSTVER.Core.Geometry
                 float u = p.X - descriptor.CenterA;
                 float v = p.Y - descriptor.CenterB;
                 TransformToSlotLocal(u, v, descriptor.SlotAngleRad, out float localX, out float localY);
-                float distanceToContour = GetDistanceToSlotContour(localX, localY, descriptor.SlotHalfLength, descriptor.SlotHalfWidth);
+                float distanceToContour = Math.Abs(SlotSignedDistance(localX, localY, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, (float)(descriptor.Hole.SlotWidth ?? 0) / 2));
                 minDistance = Math.Min(minDistance, distanceToContour);
                 if (distanceToContour <= tolerance)
                 {
@@ -2681,8 +2617,8 @@ namespace DSTVER.Core.Geometry
                     descriptor.CenterA,
                     descriptor.CenterB,
                     descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfLength * 2f + descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfWidth * 2f,
+                    (float)descriptor.Hole.SlotLength!.Value,
+                    (float)(descriptor.Hole.SlotWidth ?? 0),
                     descriptor.SlotAngleRad * 180f / MathF.PI,
                     segments)
                 : BuildCircleRing(descriptor.CenterA, descriptor.CenterB, planeRadius, segments);
@@ -2696,7 +2632,7 @@ namespace DSTVER.Core.Geometry
             }
 
             float featureRadius = descriptor.IsSlot
-                ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                ? descriptor.SlotReach
                 : Math.Max(Epsilon, planeRadius);
             float planeTolerance = Math.Clamp(featureRadius * 0.08f, 0.2f, 1.25f);
             float supportRadius = Math.Max(0.85f, featureRadius * 0.22f + footprintPadding * 0.12f);
@@ -2906,7 +2842,7 @@ namespace DSTVER.Core.Geometry
             }
 
             float featureRadius = descriptor.IsSlot
-                ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                ? descriptor.SlotReach
                 : descriptor.Radius;
 
             Vector2 center = new(descriptor.CenterA, descriptor.CenterB);
@@ -3303,18 +3239,11 @@ namespace DSTVER.Core.Geometry
             localY = -u * sin + v * cos;
         }
 
-        private static float GetDistanceToSlotContour(float localX, float localY, float halfLength, float halfWidth)
+        private static float SlotSignedDistance(float x, float y, float halfX, float radius, float halfY)
         {
-            float absX = MathF.Abs(localX);
-            float absY = MathF.Abs(localY);
-            float dx = absX - halfLength;
-            if (dx <= 0f)
-            {
-                return MathF.Abs(absY - halfWidth);
-            }
-
-            float radial = MathF.Sqrt(dx * dx + absY * absY);
-            return MathF.Abs(radial - halfWidth);
+            float dx = Math.Abs(x - halfX) - halfX;
+            float dy = Math.Abs(y - halfY) - halfY;
+            return new Vector2(Math.Max(dx, 0), Math.Max(dy, 0)).Length() + Math.Min(Math.Max(dx, dy), 0) - radius;
         }
 
         private static List<ContourEdgeCandidate> ExtractContourEdgeCandidates(IReadOnlyList<TriangleFace> triangles)
@@ -3599,8 +3528,8 @@ namespace DSTVER.Core.Geometry
                     descriptor.CenterA,
                     descriptor.CenterB,
                     descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfLength * 2f + descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfWidth * 2f,
+                    (float)descriptor.Hole.SlotLength!.Value,
+                    (float)(descriptor.Hole.SlotWidth ?? 0),
                     descriptor.SlotAngleRad * 180f / MathF.PI,
                     ringSegments)
                 : BuildCircleRing(descriptor.CenterA, descriptor.CenterB, planeRadius, ringSegments);
@@ -3618,14 +3547,14 @@ namespace DSTVER.Core.Geometry
             }
 
             float featureRadius = descriptor.IsSlot
-                ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                ? descriptor.SlotReach
                 : Math.Max(Epsilon, planeRadius);
             float planeTolerance = Math.Clamp(featureRadius * 0.09f, 0.22f, 1.5f);
             float contourTolerance = Math.Max(0.45f, footprintPadding * 0.95f);
             float searchRadius = featureRadius + Math.Max(2.2f, footprintPadding * 2.25f);
             float searchRadiusSq = searchRadius * searchRadius;
             float maxSegmentLength = descriptor.IsSlot
-                ? descriptor.SlotHalfLength * 2f + descriptor.SlotHalfWidth * 3.25f + 2.5f
+                ? descriptor.SlotReach * 2f + descriptor.SlotHalfWidth * 1.25f + 2.5f
                 : planeRadius * 2.9f + 2.4f;
             float minSegmentLength = Math.Max(0.08f, featureRadius * 0.015f);
             Vector2 center = new(descriptor.CenterA, descriptor.CenterB);
@@ -3879,7 +3808,7 @@ namespace DSTVER.Core.Geometry
             }
 
             float featureRadius = descriptor.IsSlot
-                ? Math.Max(descriptor.SlotHalfWidth, descriptor.SlotHalfLength + descriptor.SlotHalfWidth)
+                ? descriptor.SlotReach
                 : descriptor.Radius;
             Vector2 center = new(descriptor.CenterA, descriptor.CenterB);
             float searchRadius = Math.Max(featureRadius * 3.0f, featureRadius + footprintPadding * 3.0f + 1.0f);
@@ -4999,8 +4928,8 @@ namespace DSTVER.Core.Geometry
                     point.Y - height * 0.5f,
                     point.Z - (float)ResolvePlateThickness(header) * 0.5f),
                 _ => new Vector3(
-                    point.Y - topBottomSpan * 0.5f,
-                    point.Z - height * 0.5f,
+                    (point.Z - topBottomSpan * 0.5f) * (header.StCodeProfile.ToUpperInvariant() is "L" or "U" or "C" ? -1 : 1),
+                    point.Y - height * 0.5f,
                     point.X - length * 0.5f)
             };
         }
@@ -5596,7 +5525,7 @@ namespace DSTVER.Core.Geometry
                         $"{report.BoundaryEdgeCount} boundary edges, " +
                         $"{report.NonManifoldEdgeCount} non-manifold edges."
                 });
-                AddUnappliedCutPlaneWarning(part, warnings);
+
                 previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
                     part,
                     includeOuterContours: true);
@@ -5678,7 +5607,7 @@ namespace DSTVER.Core.Geometry
                     $"{report.NonManifoldEdgeCount} non-manifold edges."
             });
 
-            AddUnappliedCutPlaneWarning(part, warnings);
+
 
             previewAppliedOperationLines = CollectPreviewAppliedOperationLines(
                 part,
@@ -5964,26 +5893,6 @@ namespace DSTVER.Core.Geometry
             }
 
             return rings;
-        }
-
-        private static void AddUnappliedCutPlaneWarning(
-            DstvPartModel part,
-            List<DstvParseWarning> warnings)
-        {
-            if (part.Cuts.Count == 0)
-            {
-                return;
-            }
-
-            warnings.Add(new DstvParseWarning
-            {
-                LineNumber = part.Cuts[0].LineNumber,
-                Code = "SC-SOLID-PREVIEW",
-                Message =
-                    $"{part.Cuts.Count} SC cut-plane operation(s) were not applied to " +
-                    "the validated polygonal volume. Each operation remains source-linked " +
-                    "in the disclosure and is not drawn as a physical preview edge."
-            });
         }
 
         private static Mesh BuildValidatedLegacyStock(
@@ -6771,8 +6680,8 @@ namespace DSTVER.Core.Geometry
                     descriptor.CenterA,
                     descriptor.CenterB,
                     descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfLength * 2f + descriptor.SlotHalfWidth * 2f,
-                    descriptor.SlotHalfWidth * 2f,
+                    (float)descriptor.Hole.SlotLength!.Value,
+                    (float)(descriptor.Hole.SlotWidth ?? 0),
                     descriptor.SlotAngleRad * 180f / MathF.PI,
                     ringSegments);
             }
@@ -6935,14 +6844,7 @@ namespace DSTVER.Core.Geometry
                     return true;
                 }
 
-                float footprintRadius = descriptor.IsSlot
-                    ? descriptor.SlotHalfLength + descriptor.SlotHalfWidth
-                    : descriptor.Radius;
 
-                if (IsPointNearHoleFootprint(centroid, descriptor.CoordinateMode, descriptor.Axis, descriptor.CenterA, descriptor.CenterB, footprintRadius + targetEdge * 2f))
-                {
-                    return true;
-                }
             }
 
             return false;
@@ -7024,16 +6926,16 @@ namespace DSTVER.Core.Geometry
 
         private static bool IntersectsDescriptorFootprint(TriangleFace triangle, HoleCutDescriptor descriptor, float padding)
         {
-            Vector2 center = new(descriptor.CenterA, descriptor.CenterB);
+            Vector2 center = descriptor.FootprintCenter;
             Vector2 a = GetFootprintCoordinates(triangle.A, descriptor.CoordinateMode, descriptor.Axis);
             Vector2 b = GetFootprintCoordinates(triangle.B, descriptor.CoordinateMode, descriptor.Axis);
             Vector2 c = GetFootprintCoordinates(triangle.C, descriptor.CoordinateMode, descriptor.Axis);
 
-            float radius = descriptor.IsSlot
-                ? descriptor.SlotHalfLength + descriptor.SlotHalfWidth
-                : descriptor.Radius;
-            float testRadius = Math.Max(0.3f, radius + padding);
+            float testRadius = Math.Max(.3f,descriptor.FootprintRadius + padding);
             float testRadiusSq = testRadius * testRadius;
+            var min = Vector2.Min(a,Vector2.Min(b,c));
+            var max = Vector2.Max(a,Vector2.Max(b,c));
+            if (Vector2.DistanceSquared(center,Vector2.Clamp(center,min,max))>testRadiusSq) return false;
 
             if (PointInTriangle2D(center, a, b, c))
             {
@@ -7160,12 +7062,8 @@ namespace DSTVER.Core.Geometry
 
             if (hasSlotData)
             {
-                ResolveSlotHalfExtents(
-                    (float)hole.Diameter,
-                    (float)hole.SlotLength!.Value,
-                    (float)(hole.SlotWidth ?? 0d),
-                    out slotHalfLength,
-                    out slotHalfWidth);
+                slotHalfLength = (float)hole.SlotLength!.Value / 2;
+                slotHalfWidth = radius;
 
                 radius = slotHalfWidth;
                 slotAngleRad = MathF.PI * (float)(hole.Angle ?? 0d) / 180f;
@@ -7731,7 +7629,7 @@ namespace DSTVER.Core.Geometry
                 return u * u + v * v <= radius * radius;
             }
 
-            return IsPointInsideSlotFootprint(u, v, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad);
+            return IsPointInsideSlotFootprint(u, v, descriptor.SlotHalfLength, descriptor.SlotHalfWidth, descriptor.SlotAngleRad, (float)(descriptor.Hole.SlotWidth ?? 0) / 2);
         }
 
         private static float ResolveHoleRadiusAtDepth(HoleCutDescriptor descriptor, float depthFromEntry)
@@ -7752,7 +7650,7 @@ namespace DSTVER.Core.Geometry
             return ResolveHoleRadiusAtDepth(descriptor, depthFromEntry);
         }
 
-        private static bool IsPointInsideSlotFootprint(float u, float v, float slotHalfLength, float slotHalfWidth, float angleRad)
+        private static bool IsPointInsideSlotFootprint(float u, float v, float slotHalfLength, float slotHalfWidth, float angleRad, float halfSpacingY)
         {
             float cos = MathF.Cos(angleRad);
             float sin = MathF.Sin(angleRad);
@@ -7760,13 +7658,7 @@ namespace DSTVER.Core.Geometry
             float localX = u * cos + v * sin;
             float localY = -u * sin + v * cos;
 
-            float dx = MathF.Abs(localX) - slotHalfLength;
-            if (dx <= 0f)
-            {
-                return MathF.Abs(localY) <= slotHalfWidth;
-            }
-
-            return dx * dx + localY * localY <= slotHalfWidth * slotHalfWidth;
+            return SlotSignedDistance(localX, localY, slotHalfLength, slotHalfWidth, halfSpacingY) <= 0;
         }
 
         private static Vector2 GetFootprintCoordinates(Vector3 point, HoleCoordinateMode mode, HoleAxis axis)
@@ -8810,59 +8702,24 @@ namespace DSTVER.Core.Geometry
             return points;
         }
 
-        private static List<Vector2> BuildSlotRing(float cx, float cy, float diameter, float slotLength, float slotWidth, float angleDeg, int segments)
+        // DSTV pp.10 and 23 dimension the first corner centre, two centre spacings and rotation.
+        internal static List<Vector2> BuildSlotRing(float cx, float cy, float diameter, float slotLength,
+            float slotWidth, float angleDeg, int segments)
         {
-            ResolveSlotHalfExtents(diameter, slotLength, slotWidth, out float straightHalf, out float radius);
-
-            int arcSegments = Math.Max(6, segments / 2);
-            var local = new List<Vector2>();
-
-            for (int i = 0; i <= arcSegments; i++)
+            var transform = Matrix3x2.CreateRotation(angleDeg * MathF.PI / 180) * Matrix3x2.CreateTranslation(cx, cy);
+            Vector2[] corners = [new(slotLength, slotWidth), new(0, slotWidth), new(0, 0), new(slotLength, 0)];
+            var ring = new List<Vector2>();
+            int steps = Math.Max(2, (segments + 3) / 4);
+            for (int side = 0; side < 4; side++)
+            for (int i = 0; i <= steps; i++)
             {
-                float t = i / (float)arcSegments;
-                float angle = -MathF.PI * 0.5f + t * MathF.PI;
-                local.Add(new Vector2(straightHalf + MathF.Cos(angle) * radius, MathF.Sin(angle) * radius));
+                float angle = (side + (float)i / steps) * MathF.PI / 2;
+                var point = corners[side] + diameter / 2 * new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                ring.Add(Vector2.Transform(point, transform));
             }
-
-            for (int i = 0; i <= arcSegments; i++)
-            {
-                float t = i / (float)arcSegments;
-                float angle = MathF.PI * 0.5f + t * MathF.PI;
-                local.Add(new Vector2(-straightHalf + MathF.Cos(angle) * radius, MathF.Sin(angle) * radius));
-            }
-
-            float rotation = angleDeg * MathF.PI / 180f;
-            float cos = MathF.Cos(rotation);
-            float sin = MathF.Sin(rotation);
-
-            var world = new List<Vector2>(local.Count);
-            foreach (Vector2 p in local)
-            {
-                float x = p.X * cos - p.Y * sin;
-                float y = p.X * sin + p.Y * cos;
-                world.Add(new Vector2(cx + x, cy + y));
-            }
-
-            if (SignedArea(world) > 0)
-            {
-                world.Reverse();
-            }
-
-            return world;
-        }
-
-        private static void ResolveSlotHalfExtents(float diameter, float slotLength, float slotWidth, out float slotHalfLength, out float slotHalfWidth)
-        {
-            float baseDiameter = Math.Max(Epsilon, diameter);
-
-            float minor = slotWidth > Epsilon ? slotWidth : baseDiameter;
-            minor = Math.Max(baseDiameter, minor);
-
-            float major = slotLength > Epsilon ? slotLength : minor;
-            major = Math.Max(major, minor);
-
-            slotHalfWidth = minor * 0.5f;
-            slotHalfLength = (major - minor) * 0.5f;
+            ring = NormalizeRing(ring);
+            ring.Reverse();
+            return ring;
         }
 
         private static List<Vector2> NormalizeRing(List<Vector2> ring)

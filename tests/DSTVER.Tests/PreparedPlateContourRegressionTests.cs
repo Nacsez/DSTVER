@@ -26,7 +26,7 @@ public sealed class PreparedPlateContourRegressionTests
         var topology = PrintableMeshTopologyValidator.Validate(result.SolidMesh);
         Assert.True(topology.IsPrintable, topology.ToDiagnosticText());
         var rows = result.OperationAccounting.Where(row => row.SemanticKind is "AK" or "IK").ToArray();
-        Assert.Equal(part.OuterBorders.Concat(part.InnerBorders).Sum(block => block.Points.Count), rows.Length);
+        Assert.Equal(part.OuterBorders.Concat(part.InnerBorders).Sum(block => block.Points.Count + block.ReliefBoundaryLines.Count), rows.Length);
         Assert.All(rows, row => Assert.Equal(OperationAccountingStatus.PreviewApplied, row.Status));
 
         var notices = result.BuildWarnings.Where(w => w.Code == "CONTOUR-RESOLUTION-RECOVERY").ToList();
@@ -79,7 +79,7 @@ public sealed class PreparedPlateContourRegressionTests
         var topology = PrintableMeshTopologyValidator.Validate(result.SolidMesh);
         Assert.True(topology.IsPrintable, topology.ToDiagnosticText());
         var contourRows = result.OperationAccounting.Where(row => row.SemanticKind is "AK" or "IK").ToArray();
-        Assert.Equal(part.OuterBorders.Concat(part.InnerBorders).Sum(block => block.Points.Count), contourRows.Length);
+        Assert.Equal(part.OuterBorders.Concat(part.InnerBorders).Sum(block => block.Points.Count + block.ReliefBoundaryLines.Count), contourRows.Length);
         Assert.All(contourRows, row => Assert.Equal(OperationAccountingStatus.PreviewApplied, row.Status));
     }
 }
