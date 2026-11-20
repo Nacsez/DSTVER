@@ -93,7 +93,13 @@ namespace DSTVER.UI.Forms
             projectTreeView.AccessibleDescription =
                 "Loaded parts in the current workspace. Use Up and Down to navigate; " +
                 "use Ctrl or Shift to select an action group; right-click, press the Menu key, " +
-                "or press Shift+F10 for actions.";
+                "or press Shift+F10 for actions. Ctrl+Enter opens issues for the displayed part.";
+            projectTreeView.KeyDown += (_, args) =>
+            {
+                if (args.KeyData != (Keys.Control | Keys.Enter) || projectTreeView.SelectItem?.Tag is not FileNode file || !HasBlockersFor(file)) return;
+                args.SuppressKeyPress = true;
+                ShowBlockersFor(file);
+            };
             projectTreeView.NodeMouseUp += ProjectTreeView_NodeMouseUp;
             projectTreeView.KeyboardContextMenuRequested += (_, _) =>
                 ShowProjectExplorerContextMenuFromKeyboard();

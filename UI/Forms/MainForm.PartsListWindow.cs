@@ -39,6 +39,7 @@ namespace DSTVER.UI.Forms
 
             var window = new PartsListForm(appSettings, appConfigPath);
             window.FilesImported += HandleFilesImport;
+            window.ShowImportedRequested += ShowImportedPart;
             window.FormClosed += PartsListForm_FormClosed;
             partsListForm = window;
             return window;
@@ -52,6 +53,7 @@ namespace DSTVER.UI.Forms
             }
 
             closedWindow.FilesImported -= HandleFilesImport;
+            closedWindow.ShowImportedRequested -= ShowImportedPart;
             closedWindow.FormClosed -= PartsListForm_FormClosed;
             if (ReferenceEquals(partsListForm, closedWindow))
             {
@@ -69,6 +71,7 @@ namespace DSTVER.UI.Forms
             }
 
             window.FilesImported -= HandleFilesImport;
+            window.ShowImportedRequested -= ShowImportedPart;
             window.FormClosed -= PartsListForm_FormClosed;
             if (window.IsDisposed)
             {

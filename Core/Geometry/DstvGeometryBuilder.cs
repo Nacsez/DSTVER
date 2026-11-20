@@ -9,7 +9,7 @@ using System.Collections.Immutable;
 
 namespace DSTVER.Core.Geometry
 {
-    public static class DstvGeometryBuilder
+    public static partial class DstvGeometryBuilder
     {
         public const string AlgorithmVersion = "validated-solid-preview-2026.08.17.1";
 
@@ -1175,6 +1175,7 @@ namespace DSTVER.Core.Geometry
             overlays.Add(new Polyline3
             {
                 Closed = true,
+                SourceLine = descriptor.Hole.LineNumber,
                 Points = ring
                     .Select(point => ComposePointFromFootprintAndAxis(
                         descriptor.CoordinateMode,
@@ -2277,11 +2278,13 @@ namespace DSTVER.Core.Geometry
 
                 if (entryOverlays.Count > 0)
                 {
+                    foreach (Polyline3 path in entryOverlays) path.SourceLine = descriptor.Hole.LineNumber;
                     overlays.AddRange(entryOverlays);
                 }
 
                 if (exitOverlays.Count > 0)
                 {
+                    foreach (Polyline3 path in exitOverlays) path.SourceLine = descriptor.Hole.LineNumber;
                     overlays.AddRange(exitOverlays);
                 }
 
@@ -4424,6 +4427,7 @@ namespace DSTVER.Core.Geometry
                     overlays.Add(new Polyline3
                     {
                         Closed = false,
+                        SourceLine = marking.LineNumber,
                         DisplayLayer = PolylineDisplayLayer.TextMarking,
                         Points = new List<Vector3> { a, b }
                     });
@@ -4544,6 +4548,7 @@ namespace DSTVER.Core.Geometry
                     overlays.Add(new Polyline3
                     {
                         Closed = sourceClosed && !wasClipped,
+                        SourceLine = block.StartLine,
                         DisplayLayer = PolylineDisplayLayer.GeometryMarking,
                         Points = points
                     });

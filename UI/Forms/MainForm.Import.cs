@@ -11,6 +11,25 @@ namespace DSTVER.UI.Forms
 {
     public partial class MainForm : Form
     {
+        private AntdUI.TreeItem? lastSingleImport;
+
+        private void UpdateImportAction()
+        {
+            if (lastSingleImport is not null && (!projectTreeView.ContainsPartItem(lastSingleImport) ||
+                ReferenceEquals(projectTreeView.SelectItem, lastSingleImport))) lastSingleImport = null;
+            statusBar.SetAction(lastSingleImport is null ? null : "Show imported part");
+        }
+
+        private void ShowImportedPart(string? path = null)
+        {
+            var node = path is null ? lastSingleImport : projectTreeView.PartItems.FirstOrDefault(item =>
+                item.Tag is FileNode part && string.Equals(part.FilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (node is null || !projectTreeView.ContainsPartItem(node)) return;
+            projectTreeView.SelectPartItem(node);
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            BringToFront(); Activate();
+        }
+
         private static readonly string[] HeaderFieldLabels =
         [
             "Start File",
@@ -49,7 +68,7 @@ namespace DSTVER.UI.Forms
             foreach (string filePath in files)
             {
                 if (!CanContinueImport(workspaceGeneration)) break;
-                if (filePath.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                if (DstvFileTypes.Supports(filePath))
                 {
                     AntdUI.TreeItem? imported = await ImportFileAsync(
                         filePath,
@@ -67,7 +86,7 @@ namespace DSTVER.UI.Forms
         {
             if (e.Data?.GetDataPresent(DataFormats.FileDrop) != true) { e.Effect = DragDropEffects.None; return; }
             string[] files = (string[])e.Data.GetData(DataFormats.FileDrop)!;
-            bool ok = files.Any(f => f.EndsWith(".nc1", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".txt", StringComparison.OrdinalIgnoreCase));
+            bool ok = files.Any(DstvFileTypes.Supports);
             e.Effect = ok ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
@@ -85,7 +104,9 @@ namespace DSTVER.UI.Forms
 
         private async void openFileButton_Click(object? sender, EventArgs e)
         {
-            if (importFileDialog.ShowDialog() != DialogResult.OK) return;
+            importFileDialog.FileName = string.Empty;
+            importFileDialog.InitialDirectory = ResolveExportDirectory(appSettings.ImportPath);
+            if (importFileDialog.ShowDialog(this) != DialogResult.OK) return;
             long workspaceGeneration = importWorkspaceGeneration.Capture();
             var importedNodes = new List<AntdUI.TreeItem>();
             foreach (string filePath in importFileDialog.FileNames)
@@ -516,9 +537,8 @@ namespace DSTVER.UI.Forms
                 return;
             }
 
-            int omittedOperationCount = candidates.Sum(candidate =>
-                GetBatchExportAccounting(candidate.Payload)
-                    .Count(operation => operation.BlocksCertification));
+            string disclosure = FormatDisplayAccounting(candidates.SelectMany(candidate =>
+                GetBatchExportAccounting(candidate.Payload)));
             string formatDetails = isStep
                 ? "Each part is written as a shading-capable AP203 FACETED_BREP/CLOSED_SHELL. Curves are represented by polygonal facets."
                 : "Each part is written as a deterministic ASCII STL. Millimetres are assumed.";
@@ -530,7 +550,7 @@ namespace DSTVER.UI.Forms
                 $"Selected parts: {selectedFiles.Length:N0}\n" +
                 $"Ready for individual mesh preflight: {candidates.Count:N0}\n" +
                 $"Not ready and skipped: {skipped.Count:N0}\n" +
-                $"Unrepresented source operations across ready parts: {omittedOperationCount:N0}\n\n" +
+                $"{disclosure}\n\n" +
                 "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded. " +
                 "Existing files in the chosen folder are preserved; DSTVER chooses a non-colliding name.\n\n" +
                 "Continue and choose one output folder?",
@@ -701,6 +721,7 @@ namespace DSTVER.UI.Forms
                     $"Failed: {failed.Count:N0}\n" +
                     $"Cancelled: {cancelled.Count:N0}\n" +
                     $"Skipped before preflight: {skipped.Count:N0}\n\n" +
+                    $"Source operations in the {candidates.Count:N0} preflight candidate(s):\n{disclosure}\n" +
                     BuildBatchExportIssueSummary(skipped, blocked, failed, cancelled) +
                     $"\nOutput folder:\n{outputDirectory}";
                 SetStatus(
@@ -871,7 +892,7 @@ namespace DSTVER.UI.Forms
             GeometryWorkPayload payload = candidate.Payload;
             IEnumerable<OperationAccountingRecord> accounting =
                 GetBatchExportAccounting(payload);
-            int omittedOperationCount = accounting.Count(operation => operation.BlocksCertification);
+            string disclosure = FormatDisplayAccounting(accounting);
             string formatDetails = isStep
                 ? "This writes a shading-capable AP203 FACETED_BREP/CLOSED_SHELL from the validated display mesh. Curves are represented by polygonal facets."
                 : "This writes the validated closed display mesh as deterministic ASCII STL. Millimetres are assumed.";
@@ -881,8 +902,8 @@ namespace DSTVER.UI.Forms
                 $"{PreviewExportRequest.DisplayModelReviewStatement}\n\n" +
                 $"{formatDetails}\n\n" +
                 "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
-                $"Operations not represented in this display model: {omittedOperationCount}.\n\n" +
-                "Continue and choose an output file?",
+                $"{disclosure}\n\n" +
+                $"The filename will end in {(isStep ? ".faceted-beta.step" : ".validated-beta.stl")}.\n\nContinue and choose an output file?",
                 "Choose output file");
             if (!acknowledged)
             {
@@ -914,7 +935,7 @@ namespace DSTVER.UI.Forms
                 isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog
             {
-                Title = $"Export {formatName} Display Model",
+                Title = $"{formatName} Display Model",
                 Filter = isStep
                     ? "Faceted STEP beta (*.faceted-beta.step)|*.faceted-beta.step|STEP files (*.step;*.stp)|*.step;*.stp|All files (*.*)|*.*"
                     : "Validated STL beta (*.validated-beta.stl)|*.validated-beta.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
@@ -1030,17 +1051,15 @@ namespace DSTVER.UI.Forms
                 if (report.Succeeded)
                 {
                     SetStatus($"{formatName} display model written: {destinationPath}");
-                    ThemedDialog.Success(
+                    ThemedDialog.ExportReceipt(
                         this,
                         $"{formatName} Complete",
+                        $"Saved {Path.GetFileName(destinationPath)}\n{destinationPath}\n\n{disclosure}",
                         $"{formatName} written successfully.\n\n" +
                         $"{PreviewExportRequest.DisplayModelReviewStatement}\n" +
                         $"{PreviewExportRequest.UnitsStatement}\n" +
                         $"Overlays excluded: yes\n" +
-                        $"Canonically applied operations: {report.AppliedOperations.Length}\n" +
-                        $"Preview-applied or partial operations: {report.PreviewAppliedOperations.Length}\n" +
-                        $"Unapplied or unresolved operations: {report.OmittedOperations.Length}\n" +
-                        $"Total source operations: {report.OperationAccountingCount}\n" +
+                        $"{disclosure}\n" +
                         $"Closed-manifold gate: {(report.TopologyValidation?.PassesClosedManifoldGate == true ? "passed" : "failed")}\n" +
                         $"Boundary edges: {report.TopologyValidation?.BoundaryEdgeCount ?? 0:N0}\n" +
                         $"Non-manifold edges: {report.TopologyValidation?.NonManifoldEdgeCount ?? 0:N0}\n" +
@@ -1097,6 +1116,16 @@ namespace DSTVER.UI.Forms
                     UseWaitCursor = false;
                 }
             }
+        }
+
+        internal static string FormatDisplayAccounting(IEnumerable<OperationAccountingRecord> records)
+        {
+            var counts = records.CountBy(record => record.Status).ToDictionary();
+            int full = counts.GetValueOrDefault(OperationAccountingStatus.Applied);
+            int preview = counts.GetValueOrDefault(OperationAccountingStatus.PreviewApplied);
+            int total = counts.Values.Sum();
+            return $"Applied to solid: {full:N0}\nPreview-applied or partial operations: {preview:N0}\n" +
+                $"Unapplied or unresolved operations: {total - full - preview:N0}\nTotal source operations: {total:N0}";
         }
 
         internal static string ResolveExportDirectory(string? configuredPath)
@@ -1307,7 +1336,9 @@ namespace DSTVER.UI.Forms
             CancelGeometryProcessing();
             selectedFilePath = fileNode.FilePath;
             string[] lines = GetSourceLines(fileNode);
+            BindInspectionSource(fileNode);
             dstvFileReader.SetLines(lines);
+            dstvFileReader.FocusSourceRow(inspectionLine, scroll: false);
             PopulateHeaderInspector(lines);
             ResetHeaderizer();
             InvalidateGeometryCache(fitCameraOnNextBuild: !preserveCamera);
@@ -1431,6 +1462,7 @@ namespace DSTVER.UI.Forms
             currentGeometryResult = null;
             currentDocumentStatus = null;
             documentProcessingStateOverride = null;
+            BindInspectionSource(null);
             dstvFileReader.Clear();
             propertiesGrid.DataSource = null;
             ResetHeaderizer();
@@ -1467,6 +1499,8 @@ namespace DSTVER.UI.Forms
                 if (imported is not null) importedNodes.Add(imported);
             }
 
+            if (CanContinueImport(workspaceGeneration))
+                partsListForm?.ReportImport(importedNodes.Count, importedNodes.Count == 1 ? (importedNodes[0].Tag as FileNode)?.FilePath : null);
             await FinalizeImportedNodesAsync(importedNodes, workspaceGeneration);
         }
 
@@ -1476,6 +1510,8 @@ namespace DSTVER.UI.Forms
         {
             if (!CanContinueImport(workspaceGeneration)) return;
             FinalizeWorkspacePartImportBatch(importedNodes);
+            lastSingleImport = importedNodes.Count == 1 ? importedNodes[0] : null;
+            UpdateImportAction();
 
             IReadOnlyList<AntdUI.TreeItem> processingOrder = ImportProcessingPlanner.CreateProcessingOrder(
                 importedNodes,
@@ -1650,6 +1686,7 @@ namespace DSTVER.UI.Forms
                 statusBar.Message =
                     $"{activePartBatchCompletion} complete: {total:N0} part(s). {failureText}";
             }
+            if (geometryFailureReason is not null) PresentGeometryFailure(geometryFailureReason);
             WriteGeometryDiagnostic(
                 "[DSTV-PART-BATCH-COMPLETED] " +
                 $"Batch={progress.Generation}; Total={total}; Summary={failureText}");

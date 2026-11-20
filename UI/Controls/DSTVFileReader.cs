@@ -14,6 +14,7 @@ namespace DSTVER.UI.Controls
         public DSTVFileReader()
         {
             InitializeComponent();
+            InitializeInspectionControls();
             linesListView.Resize += (_, _) => UpdateColumnWidths();
             FontChanged += (_, _) => UpdateResponsiveMetrics();
             DpiChangedAfterParent += (_, _) => UpdateResponsiveMetrics();
@@ -42,9 +43,11 @@ namespace DSTVER.UI.Controls
 
         public void SetLineNumbersVisible(bool enabled)
         {
+            if (showLineNumbers == enabled) return;
+            int selected = linesListView.SelectedIndex;
             showLineNumbers = enabled;
-            UpdateColumnWidths();
             RefreshRows();
+            FocusSourceRow(selected, scroll: false);
         }
 
         public string? SelectedLineText
@@ -66,6 +69,7 @@ namespace DSTVER.UI.Controls
             compactDensity = compact;
             UiStyler.ApplyTheme(this, palette, compact);
             BackColor = palette.Surface;
+            StyleInspection(palette);
             linesListView.BackColor = palette.Card;
             linesListView.ForeColor = palette.TextPrimary;
             linesListView.ColumnBack = palette.Chrome;
@@ -86,6 +90,7 @@ namespace DSTVER.UI.Controls
 
         private void linesListView_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (bindingRows) return;
             int rowIndex = linesListView.SelectedIndex - 1;
             if (rowIndex < 0 || rowIndex >= visibleLines.Count)
             {
@@ -102,7 +107,9 @@ namespace DSTVER.UI.Controls
             visibleLines = allLines
                 .Select(line => new LineRow(showLineNumbers ? line.Number.ToString() : string.Empty, line.Text, line.Number))
                 .ToList();
-            linesListView.DataSource = visibleLines;
+            bindingRows = true;
+            try { linesListView.DataSource = visibleLines; }
+            finally { bindingRows = false; }
             UpdateColumnWidths();
         }
 

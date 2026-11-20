@@ -12,7 +12,10 @@ namespace DSTVER.UI.Controls
     {
         private readonly TableLayoutPanel layout;
         private readonly TableLayoutPanel progressLayout;
-        private readonly Label messageLabel;
+        private readonly LinkLabel messageLabel;
+        private string statusMessage = "Ready. Press Ctrl+K for command search.";
+        private string? actionCaption;
+        internal event Action? ActionRequested;
         private readonly Label progressLabel;
         private readonly AntdUI.Progress progress;
         private readonly Label lifecycleLabel;
@@ -41,12 +44,15 @@ namespace DSTVER.UI.Controls
                 RowCount = 3
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
 
-            messageLabel = CreateLabel("Ready. Press Ctrl+K for command search.", ContentAlignment.MiddleLeft);
+            messageLabel = new LinkLabel { Text = statusMessage, AutoSize = false, Dock = DockStyle.Fill,
+                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false,
+                LinkArea = new LinkArea(0, 0), TabStop = false };
+            messageLabel.LinkClicked += (_, _) => ActionRequested?.Invoke();
             progressLabel = CreateLabel("Building geometry", ContentAlignment.MiddleRight);
             progressLabel.AutoSize = false;
             progressLabel.Margin = Padding.Empty;
@@ -97,13 +103,24 @@ namespace DSTVER.UI.Controls
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Message
         {
-            get => messageLabel.Text;
-            set
-            {
-                messageLabel.Text = value ?? string.Empty;
-                toolTip.SetToolTip(messageLabel, messageLabel.Text);
-                UpdateResponsiveLayout();
-            }
+            get => statusMessage;
+            set { statusMessage = value ?? string.Empty; UpdateActionText(); }
+        }
+
+        internal void SetAction(string? caption)
+        {
+            if (actionCaption == caption) return;
+            actionCaption = caption;
+            UpdateActionText();
+        }
+
+        private void UpdateActionText()
+        {
+            messageLabel.Text = actionCaption is null ? statusMessage : statusMessage + "   " + actionCaption;
+            messageLabel.LinkArea = actionCaption is null ? new(0, 0) : new(statusMessage.Length + 3, actionCaption.Length);
+            messageLabel.TabStop = actionCaption is not null;
+            toolTip.SetToolTip(messageLabel, messageLabel.Text);
+            UpdateResponsiveLayout();
         }
 
         public void ShowProgress(string stage, double? fraction = null)
@@ -170,6 +187,7 @@ namespace DSTVER.UI.Controls
             progressLabel.BackColor = Color.Transparent;
             lifecycleLabel.BackColor = Color.Transparent;
             messageLabel.ForeColor = palette.TextMuted;
+            messageLabel.LinkColor = messageLabel.ActiveLinkColor = ThemeManager.EnsureAccentContrast(palette.Accent, palette.Chrome, 4.5d);
             progressLabel.ForeColor = palette.TextMuted;
             ApplyLifecycleColor();
             messageLabel.Font = font;
@@ -222,12 +240,15 @@ namespace DSTVER.UI.Controls
                 Padding = new Padding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
 
                 int innerWidth = Math.Max(1, ClientSize.Width - Padding.Horizontal);
+                // WinForms Label reserves glyph overhang and can wrap the words after a symbol.
                 Size desiredLifecycleSize = AddTextSafety(
-                    MeasureSingleLine(lifecycleLabel.Text, lifecycleLabel.Font),
-                    textSafety);
+                    TextRenderer.MeasureText(lifecycleLabel.Text, lifecycleLabel.Font, Size.Empty,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix),
+                    Math.Max(textSafety, lifecycleLabel.Font.Height / 2));
                 int minimumMessageWidth = Math.Min(innerWidth, ScaleLogical(160));
                 bool stackLifecycle =
                     desiredLifecycleSize.Width + columnGap + minimumMessageWidth > innerWidth;
+                layout.ColumnStyles[1].Width = stackLifecycle ? 0f : desiredLifecycleSize.Width + columnGap;
                 int messageWidth = stackLifecycle
                     ? innerWidth
                     : Math.Max(1, innerWidth - desiredLifecycleSize.Width - columnGap);

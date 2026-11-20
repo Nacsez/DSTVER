@@ -8,7 +8,17 @@ namespace DSTVER.UI.Controls
             AntdUI.Modal.open(CreateConfig(owner, title, message, AntdUI.TType.Info));
 
         public static void Success(Form owner, string title, string message) =>
-            AntdUI.Modal.open(CreateConfig(owner, title, message, AntdUI.TType.Success));
+            AntdUI.Modal.open(CreateConfig(owner, title, message, AntdUI.TType.Success, "Close"));
+
+        public static void ExportReceipt(Form owner, string title, string summary, string details)
+        {
+            var config = CreateConfig(owner, title, summary, AntdUI.TType.Success, "Close");
+            config.Btns = [new AntdUI.Modal.Btn("details", "Technical details", AntdUI.TTypeMini.Default)];
+            bool showDetails = false;
+            config.OnBtns = _ => { showDetails = true; return true; };
+            AntdUI.Modal.open(config);
+            if (showDetails) AntdUI.Modal.open(CreateConfig(owner, title, details, AntdUI.TType.Info, "Close"));
+        }
 
         public static void Warning(Form owner, string title, string message) =>
             AntdUI.Modal.open(CreateConfig(owner, title, message, AntdUI.TType.Warn));
@@ -138,7 +148,7 @@ namespace DSTVER.UI.Controls
             config.OkFont = owner.Font;
             config.CancelFont = owner.Font;
             config.OkText = acceptText;
-            if (cancelText is not null) config.CancelText = cancelText;
+            config.CancelText = cancelText;
             config.Width = dialogWidth;
             config.UseIconPadding = true;
             config.ContentPadding = new Size(contentHorizontalPadding, contentVerticalPadding);

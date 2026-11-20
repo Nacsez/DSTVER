@@ -255,7 +255,7 @@ namespace DSTVER.UI.Forms
                     color: {{textPrimary}};
                 }
 
-                .kb-callout {
+                .kb-content .kb-callout, .kb-content .kb-summary {
                     background: {{card}};
                     color: {{textPrimary}};
                 }

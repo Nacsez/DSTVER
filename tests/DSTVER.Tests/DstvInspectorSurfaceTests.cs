@@ -9,7 +9,7 @@ namespace DSTVER.Tests;
 public sealed class DstvInspectorSurfaceTests
 {
     [Fact]
-    public void Reader_UsesOnlyTheResponsiveSourceLineTable()
+    public void Reader_PreservesTheResponsiveSourceTableAndAccessibleInspectionActions()
     {
         using var reader = new DSTVFileReader();
         reader.SetLines(["ST", "  sample.nc1", "BO  v  25.0  30.0"]);
@@ -17,8 +17,10 @@ public sealed class DstvInspectorSurfaceTests
         TableLayoutPanel layout = GetField<TableLayoutPanel>(reader, "layoutRoot");
         AntdUI.Table table = GetField<AntdUI.Table>(reader, "linesListView");
 
-        Assert.Equal(1, layout.RowCount);
-        Assert.Single(layout.Controls);
+        Assert.Equal(2, layout.RowCount);
+        Assert.Equal(2, layout.Controls.Count);
+        Assert.Contains(EnumerateDescendants(reader), control => control.Name == "frameFeature" && !control.Enabled);
+        Assert.Contains(EnumerateDescendants(reader), control => control.Name == "inspectionStatus" && control.AccessibleRole == AccessibleRole.StatusBar);
         Assert.Same(table, layout.Controls[0]);
         Assert.Equal(DockStyle.Fill, table.Dock);
         Assert.Equal("No DSTV lines", table.EmptyText);

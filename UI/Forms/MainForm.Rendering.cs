@@ -137,6 +137,8 @@ namespace DSTVER.UI.Forms
             orientationXUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationXColor");
             orientationYUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationYColor");
             orientationZUniformLocation = GL.GetUniformLocation(shaderProgram, "orientationZColor");
+            inspectionRenderer = new InspectionRenderer(CreateShaderProgram(InspectionRenderer.VertexShader,
+                InspectionRenderer.FragmentShader, InspectionRenderer.GeometryShader));
             meshRenderer = new RenderMesh();
             renderCube = new RenderCube();
             GL.Enable(EnableCap.LineSmooth);
@@ -231,7 +233,9 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        private void glControl_Paint(object sender, PaintEventArgs e)
+        private void glControl_Paint(object sender, PaintEventArgs e) => RenderViewport();
+
+        private void RenderViewport(bool present = true)
         {
             if (!glInitialized) return;
             if (meshRenderer is null || renderCube is null) return;
@@ -322,6 +326,8 @@ namespace DSTVER.UI.Forms
             {
                 DrawMarkingPass(meshRenderer);
             }
+            if (canDrawSelectedGeometry) DrawInspection(ref mvp);
+            GL.UseProgram(shaderProgram);
             GL.Uniform1(useForcedColorUniformLocation, 0);
             GL.Uniform1(baseAlphaUniformLocation, 1f);
             GL.Uniform1(clipDepthBiasUniformLocation, 0f);
@@ -371,7 +377,16 @@ namespace DSTVER.UI.Forms
                 GL.UseProgram(0);
                 GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
             }
-            glControl.SwapBuffers();
+            if (present)
+            {
+                glControl.SwapBuffers();
+                if (inspectionInputTimestamp != 0)
+                {
+                    if (OverlayDebugLogger.IsEnabled)
+                        OverlayDebugLogger.Write($"[DSTV-INSPECTION-PRESENT] Line={inspectionLine}; ElapsedMs={Stopwatch.GetElapsedTime(inspectionInputTimestamp).TotalMilliseconds:F2}");
+                    inspectionInputTimestamp = 0;
+                }
+            }
             if (traceFirstViewportFrame)
             {
                 traceFirstViewportFrame = false;
@@ -576,11 +591,15 @@ namespace DSTVER.UI.Forms
                     return;
                 }
 
-                GL.Finish();
-                GL.ReadBuffer(ReadBufferMode.Front);
-
-                byte[] pixelData = new byte[width * height * 4];
-                GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL4.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+                byte[] pixelData = new byte[checked(width * height * 4)];
+                captureCleanPicture = !dstvFileReader.IncludeInPicture;
+                try
+                {
+                    RenderViewport(present: false);
+                    GL.ReadBuffer(ReadBufferMode.Back);
+                    GL.ReadPixels(0, 0, width, height, OpenTK.Graphics.OpenGL4.PixelFormat.Bgra, PixelType.UnsignedByte, pixelData);
+                }
+                finally { captureCleanPicture = false; glControl.Invalidate(); }
 
                 byte[] flipped = new byte[pixelData.Length];
                 int stride = width * 4;
@@ -1005,21 +1024,23 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        private int CreateShaderProgram(string vertexSource, string fragmentSource)
+        private int CreateShaderProgram(string vertexSource, string fragmentSource, string? geometrySource = null)
         {
-            int vertexShader = CompileShader(ShaderType.VertexShader, vertexSource);
-            int fragmentShader = CompileShader(ShaderType.FragmentShader, fragmentSource);
             int program = GL.CreateProgram();
-            GL.AttachShader(program, vertexShader);
-            GL.AttachShader(program, fragmentShader);
-            GL.LinkProgram(program);
-            GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
-            if (status == 0) throw new Exception($"Error linking program: {GL.GetProgramInfoLog(program)}");
-            GL.DetachShader(program, vertexShader);
-            GL.DetachShader(program, fragmentShader);
-            GL.DeleteShader(vertexShader);
-            GL.DeleteShader(fragmentShader);
-            return program;
+            var shaders = new List<int>(3);
+            try
+            {
+                shaders.Add(CompileShader(ShaderType.VertexShader, vertexSource));
+                shaders.Add(CompileShader(ShaderType.FragmentShader, fragmentSource));
+                if (geometrySource is not null) shaders.Add(CompileShader(ShaderType.GeometryShader, geometrySource));
+                foreach (int shader in shaders) GL.AttachShader(program, shader);
+                GL.LinkProgram(program);
+                GL.GetProgram(program, GetProgramParameterName.LinkStatus, out int status);
+                if (status == 0) throw new InvalidOperationException(GL.GetProgramInfoLog(program));
+                return program;
+            }
+            catch { GL.DeleteProgram(program); throw; }
+            finally { foreach (int shader in shaders) GL.DeleteShader(shader); }
         }
 
         private int CompileShader(ShaderType type, string source)
@@ -1028,7 +1049,12 @@ namespace DSTVER.UI.Forms
             GL.ShaderSource(shader, source);
             GL.CompileShader(shader);
             GL.GetShader(shader, ShaderParameter.CompileStatus, out int status);
-            if (status == 0) throw new Exception($"Error compiling {type}: {GL.GetShaderInfoLog(shader)}");
+            if (status == 0)
+            {
+                string message = GL.GetShaderInfoLog(shader);
+                GL.DeleteShader(shader);
+                throw new InvalidOperationException($"Error compiling {type}: {message}");
+            }
             return shader;
         }
     }

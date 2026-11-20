@@ -21,7 +21,11 @@ namespace DSTVER.Core.Rendering
         float[] GeometryMarkingLineData,
         float[] TextMarkingLineData)
     {
+        internal SourceInspectionIndex? Inspection { get; init; }
+        internal int PhysicalEdgeFloatCount { get; init; }
+
         public long EstimatedByteWeight =>
+            (Inspection?.EstimatedByteWeight ?? 0) +
             ((long)TriangleVertexData.Length +
              ContourLineData.Length +
              GeometryMarkingLineData.Length +
@@ -185,7 +189,7 @@ namespace DSTVER.Core.Rendering
                 indices,
                 lineData,
                 geometryMarkingData,
-                textMarkingData);
+                textMarkingData) { PhysicalEdgeFloatCount = featureEdges.Length };
         }
 
         /// <summary>

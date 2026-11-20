@@ -19,7 +19,7 @@ namespace DSTVER.UI.Controls
         private void InitializeComponent()
         {
             layoutRoot = new TableLayoutPanel();
-            linesListView = new AntdUI.Table();
+            linesListView = new SourceTable(NavigateSource);
             layoutRoot.SuspendLayout();
             SuspendLayout();
             // 

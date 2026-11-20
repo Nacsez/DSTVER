@@ -213,13 +213,13 @@ namespace DSTVER.UI.Forms
                 Margin = new Padding(4, 8, 4, 4)
             };
             previewHeader = new Label { Text = "Component preview", AutoSize = true };
-            previewBody = new Label { Text = "CAD workspace surfaces use a quiet neutral hierarchy.", AutoSize = true };
-            previewInput = CreateInput("Search parts and DSTV lines");
+            previewBody = new Label { Text = "Sample controls on the selected viewport background.", AutoSize = true };
+            previewInput = CreateInput("Sample part name");
             previewInput.Text = "W12×26 - BEAM-104";
             previewInput.Dock = DockStyle.None;
             previewInput.Size = new Size(320, 36);
             previewCheck = new AntdUI.Checkbox { Text = "Show viewport overlays", Checked = true, AutoSize = true };
-            previewButton = new AntdUI.Button { Text = "Primary action", Type = AntdUI.TTypeMini.Primary, Size = new Size(150, 38), Radius = 6 };
+            previewButton = new AntdUI.Button { Text = "Preview accent", Type = AntdUI.TTypeMini.Primary, Size = new Size(150, 38), Radius = 6 };
             previewLayout = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
@@ -234,6 +234,8 @@ namespace DSTVER.UI.Forms
             previewBody.Margin = new Padding(0, 0, 0, 12);
             previewInput.Margin = new Padding(0, 0, 0, 10);
             previewCheck.Margin = new Padding(0, 0, 0, 12);
+            previewButton.Click += (_, _) => previewCheck.Checked = !previewCheck.Checked;
+            previewButton.AccessibleDescription = "Sample accent button. Toggles the preview checkbox.";
             previewLayout.Controls.Add(previewHeader);
             previewLayout.Controls.Add(previewBody);
             previewLayout.Controls.Add(previewInput);
@@ -711,6 +713,7 @@ namespace DSTVER.UI.Forms
             ApplySettingsTheme(theme);
             UiStyler.ApplyCardStyle(previewPanel, palette, compact);
             previewPanel.BackColor = palette.ViewportBackground;
+            previewLayout.BackColor = palette.ViewportBackground;
             Color previewTextColor = ThemeManager.GetReadableTextColor(palette.ViewportBackground);
             int previewPadding = ScaleLogical(theme.Compact ? 10 : 14);
             previewPanel.Padding = new Padding(previewPadding);
@@ -1516,6 +1519,14 @@ namespace DSTVER.UI.Forms
 
             public bool PreFilterMessage(ref Message message)
             {
+                const int wmKeyDown = 0x0100;
+                if (message.Msg == wmKeyDown && message.WParam == (IntPtr)Keys.Escape &&
+                    owner.Visible && owner.accentPicker.SubForm() is { IsDisposed: false } picker)
+                {
+                    picker.IClose();
+                    owner.accentPicker.Focus();
+                    return true;
+                }
                 if (message.Msg != WmMouseWheel || owner.IsDisposed)
                 {
                     return false;

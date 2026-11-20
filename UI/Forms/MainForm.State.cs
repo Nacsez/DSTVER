@@ -119,6 +119,8 @@ namespace DSTVER.UI.Forms
                     new System.Numerics.Vector3(0.5f)),
                 aspectRatio: 1d);
             InitializeComponent();
+            InitializeSourceInspection();
+            statusBar.ActionRequested += () => ShowImportedPart();
             cameraMotionTimer = new System.Windows.Forms.Timer(components!)
             {
                 Interval = 16

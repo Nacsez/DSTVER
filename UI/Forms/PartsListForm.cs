@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using DSTVER.Core.Diagnostics;
+using DSTVER.Core.Parsing;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
@@ -23,6 +24,7 @@ namespace DSTVER.UI.Forms
 
         private AppSettings appSettings;
         private readonly string appConfigPath;
+        private bool fitInitialColumns;
         private readonly RangeSelectableTable partsGridView;
         private readonly Panel filterPanel;
         private readonly Panel filterCanvas;
@@ -76,6 +78,9 @@ namespace DSTVER.UI.Forms
         private ThemePalette palette = ThemeManager.GetPalette(new AppSettings());
         private bool updatingResponsiveLayout;
 
+        private readonly AntdUI.Button showImportedButton;
+        private string? lastImportedPath;
+        internal event Action<string>? ShowImportedRequested;
         public event Action<string>? FileImported;
         public event Action<IReadOnlyList<string>>? FilesImported;
 
@@ -138,7 +143,7 @@ namespace DSTVER.UI.Forms
             {
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 0, 8, 0),
-                PlaceholderText = "Folder containing NC1 parts",
+                PlaceholderText = "Folder containing DSTV parts",
                 AllowClear = true,
                 Radius = 6
             };
@@ -165,7 +170,7 @@ namespace DSTVER.UI.Forms
             refreshButton.Dock = DockStyle.Fill;
             refreshButton.Margin = Padding.Empty;
             refreshButton.Click += async (_, _) => await RefreshPartsFromPathAsync();
-            toolTip.SetToolTip(refreshButton, "Reload NC1 parts from the selected folder");
+            toolTip.SetToolTip(refreshButton, "Reload DSTV parts from the selected folder");
             partsPathBar.Controls.Add(partsPathLabel, 0, 0);
             partsPathBar.Controls.Add(partsPathInput, 1, 0);
             partsPathBar.Controls.Add(browsePartsPathButton, 2, 0);
@@ -181,6 +186,7 @@ namespace DSTVER.UI.Forms
                 AutoScroll = true
             };
             importButton = CreateCommandButton("Import selected", primary: true);
+            importButton.Enabled = false;
             columnsButton = CreateCommandButton("Columns");
             bestFitButton = CreateCommandButton("Use Best Fit");
             clearFiltersButton = CreateCommandButton("Clear filters");
@@ -191,7 +197,11 @@ namespace DSTVER.UI.Forms
             toolTip.SetToolTip(columnsButton, "Choose the columns displayed in the parts table");
             toolTip.SetToolTip(bestFitButton, "Size every column to fit its heading and loaded values");
             toolTip.SetToolTip(clearFiltersButton, "Clear every column filter");
+            showImportedButton = CreateCommandButton("Show imported part");
+            showImportedButton.Visible = false;
+            showImportedButton.Click += (_, _) => { if (lastImportedPath is not null) ShowImportedRequested?.Invoke(lastImportedPath); };
             commandStrip.Controls.Add(importButton);
+            commandStrip.Controls.Add(showImportedButton);
             commandStrip.Controls.Add(CreateCommandSeparator());
             commandStrip.Controls.Add(columnsButton);
             commandStrip.Controls.Add(bestFitButton);
@@ -228,7 +238,7 @@ namespace DSTVER.UI.Forms
             aliasSelect = new AntdUI.Select
             {
                 Name = "AliasSelect",
-                ReadOnly = true,
+                List = true,
                 ListAutoWidth = true,
                 DropDownArrow = true,
                 ClickSwitchDropdown = true,
@@ -364,7 +374,7 @@ namespace DSTVER.UI.Forms
                 EnableHeaderResizing = true,
                 AutoSizeColumnsMode = AntdUI.ColumnsMode.Auto,
                 FixedHeader = true,
-                EmptyText = "No NC1 parts found",
+                EmptyText = "No DSTV parts found",
                 ClipboardCopy = true,
                 EnableFocusNavigation = true,
                 FocusNavigationAutoSelectRow = true
@@ -489,6 +499,7 @@ namespace DSTVER.UI.Forms
             }
 
             var savedOrder = SettingsManager.LoadDialogColumnSettings("PartsListForm:partsGridView");
+            fitInitialColumns = savedOrder.Count == 0;
             foreach (AntdUI.Column column in PartsListViewLogic.OrderBySavedDisplayIndex(
                 columns,
                 column => column.Key,
@@ -725,7 +736,7 @@ namespace DSTVER.UI.Forms
             CancellationToken cancellationToken,
             IProgress<PartsLoadProgress>? progress)
         {
-            string[] paths = Directory.GetFiles(normalizedPath, "*.nc1");
+            string[] paths = Directory.EnumerateFiles(normalizedPath).Where(DstvFileTypes.Supports).ToArray();
             var loadedRows = new List<PartRow>(paths.Length);
             progress?.Report(new PartsLoadProgress(0, paths.Length));
             int reportStride = Math.Max(1, paths.Length / 100);
@@ -756,6 +767,11 @@ namespace DSTVER.UI.Forms
         {
             loadedPartsPath = normalizedPath;
             allRows = loadedRows;
+            if (fitInitialColumns && allRows.Count > 0)
+            {
+                fitInitialColumns = false;
+                FitColumnWidths();
+            }
             ApplyFilters(this, EventArgs.Empty);
             RestoreSortState();
             UpdateFooter();
@@ -818,6 +834,7 @@ namespace DSTVER.UI.Forms
                 partsPathInput.Enabled = !inProgress && activeAlias is null;
                 browsePartsPathButton.Enabled = !inProgress && activeAlias is null;
                 refreshButton.Enabled = !inProgress;
+                UpdateFooter();
                 UpdateAliasControlAvailability();
             }
         }
@@ -831,7 +848,7 @@ namespace DSTVER.UI.Forms
 
             if (update.Total <= 0)
             {
-                partsLoadingLabel.Text = "No NC1 parts found";
+                partsLoadingLabel.Text = "No DSTV parts found";
                 partsLoadingProgress.Loading = false;
                 partsLoadingProgress.Value = 1f;
                 return;
@@ -1260,27 +1277,7 @@ namespace DSTVER.UI.Forms
             UseWaitCursor = true;
             try
             {
-                foreach (AntdUI.Column column in partsGridView.Columns)
-                {
-                    int width = PartsListViewLogic.CalculateBestFitWidth(
-                        column.Title,
-                        allRows.Select(row => row.GetValue(column.Key)),
-                        text => MeasureColumnText(text),
-                        minimumWidth: 96,
-                        maximumWidth: 4096);
-                    SetColumnWidth(column, width);
-                }
-
-                PartsListViewLogic.ResetCachedColumnWidths(
-                    partsGridView,
-                    static message =>
-                    {
-                        System.Diagnostics.Debug.WriteLine(message);
-                        OverlayDebugLogger.Write(message);
-                    });
-                partsGridView.LoadLayout();
-                partsGridView.Refresh();
-                SynchronizeFilterLayout(force: true);
+                FitColumnWidths();
                 SaveColumnSettings();
                 ShowBanner("Columns resized to their best fit.", false);
             }
@@ -1288,6 +1285,31 @@ namespace DSTVER.UI.Forms
             {
                 UseWaitCursor = false;
             }
+        }
+
+        private void FitColumnWidths()
+        {
+            foreach (AntdUI.Column column in partsGridView.Columns)
+            {
+                int width = PartsListViewLogic.CalculateBestFitWidth(
+                    column.Title,
+                    allRows.Select(row => row.GetValue(column.Key)),
+                    text => MeasureColumnText(text),
+                    minimumWidth: 96,
+                    maximumWidth: 4096);
+                SetColumnWidth(column, width);
+            }
+
+            PartsListViewLogic.ResetCachedColumnWidths(
+                partsGridView,
+                static message =>
+                {
+                    System.Diagnostics.Debug.WriteLine(message);
+                    OverlayDebugLogger.Write(message);
+                });
+            partsGridView.LoadLayout();
+            partsGridView.Refresh();
+            SynchronizeFilterLayout(force: true);
         }
 
         private void EnsureHeadersFit()
@@ -1437,6 +1459,7 @@ namespace DSTVER.UI.Forms
             int selectedCount = partsGridView.SelectedsReal().OfType<PartRow>().Count();
             footerSummaryLabel.Text = $"Total parts: {allRows.Count:N0}    Showing: {visibleRows.Count:N0}";
             footerSelectionLabel.Text = $"Selected: {selectedCount:N0}";
+            importButton.Enabled = selectedCount > 0 && !partsLoadInProgress;
         }
 
         private void ImportSelectedFile(object? sender, EventArgs e)
@@ -1454,9 +1477,18 @@ namespace DSTVER.UI.Forms
                 .Select(row => Path.Combine(partsPath, row.FileName))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            lastImportedPath = null;
+            showImportedButton.Visible = false;
+            ShowBanner($"Adding {selectedPaths.Count:N0} file(s) to Workspace Parts…", false);
             if (FilesImported is not null) FilesImported.Invoke(selectedPaths);
             else foreach (string path in selectedPaths) FileImported?.Invoke(path);
-            ShowBanner($"Imported {selectedPaths.Count} file(s).", false);
+        }
+
+        internal void ReportImport(int count, string? path)
+        {
+            lastImportedPath = path;
+            showImportedButton.Visible = path is not null;
+            ShowBanner($"{count:N0} file(s) available in Workspace Parts.", count == 0);
         }
 
         private void PartsGridView_DoubleClick(object? sender, EventArgs e)

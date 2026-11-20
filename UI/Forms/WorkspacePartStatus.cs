@@ -195,7 +195,7 @@ namespace DSTVER.UI.Forms
                 "DSTVER-PROCESSING-FAILED",
                 "Geometry",
                 message,
-                "The nominal preview may remain visible, but the processed model is unavailable.",
+                "Detailed geometry is unavailable. The viewport shows only geometry that could be loaded.",
                 "Confirm the source file is readable, then use Reprocess. " +
                 "If it fails again, capture the diagnostic log for the developer.",
                 null,
@@ -330,7 +330,7 @@ namespace DSTVER.UI.Forms
                     message = $"DSTVER could not add the {featureNoun} to the displayed model.";
                     consequence = group.Key.Kind is "SI" or "KO" or "PU"
                         ? "The displayed model omits the affected marking."
-                        : "The processed solid omits the affected source feature. A reference outline may still be visible when overlays are enabled.";
+                        : "This feature is absent from the displayed solid. Review its source row for details.";
                     remediation =
                         "Review the indicated source row and reprocess the part. If the feature remains missing, share the diagnostic log with the developer.";
                 }

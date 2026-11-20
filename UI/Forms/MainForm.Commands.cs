@@ -199,6 +199,7 @@ namespace DSTVER.UI.Forms
                 Presentation = CommandPresentation.Output,
                 OverflowPriority = 200,
                 Shortcut = Keys.F12,
+                CanExecute = () => loadedPart is not null && displayedMeshRequest == geometryRequestVersion,
                 Execute = () => printScreenButton_Click(this, EventArgs.Empty)
             });
 
@@ -278,6 +279,7 @@ namespace DSTVER.UI.Forms
 
         private void RefreshCommandStates()
         {
+            UpdateImportAction();
             commandStrip.RefreshStates();
         }
 

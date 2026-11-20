@@ -151,40 +151,46 @@ public sealed class ResponsiveSurfaceTests
         int fontSize,
         string density)
     {
-        using var form = new PartsListForm(
-            new AppSettings
+        string dialogIni = Directory.CreateTempSubdirectory("dstver-parts-layout-").FullName;
+        try
+        {
+            using var iniScope = SettingsManager.UseIniDirectoryForTests(dialogIni);
+            using var form = new PartsListForm(
+                new AppSettings
+                {
+                    FontSize = fontSize,
+                    UiDensity = density,
+                    ThemeMode = "Dark"
+                },
+                Path.Combine(dialogIni, "settings.ini"))
             {
-                FontSize = fontSize,
-                UiDensity = density,
-                ThemeMode = "Dark"
-            },
-            Path.Combine(Path.GetTempPath(), $"dstver-parts-layout-{Guid.NewGuid():N}.ini"))
-        {
-            Size = new Size(1000, 700)
-        };
-        form.PerformLayout();
+                Size = new Size(1000, 700)
+            };
+            form.PerformLayout();
 
-        Panel bannerPanel = GetField<Panel>(form, "bannerPanel");
-        Label bannerLabel = GetField<Label>(form, "bannerLabel");
-        Panel footerPanel = GetField<Panel>(form, "footerPanel");
-        Label footerSummary = GetField<Label>(form, "footerSummaryLabel");
-        FlowLayoutPanel commandStrip = GetField<FlowLayoutPanel>(form, "commandStrip");
+            Panel bannerPanel = GetField<Panel>(form, "bannerPanel");
+            Label bannerLabel = GetField<Label>(form, "bannerLabel");
+            Panel footerPanel = GetField<Panel>(form, "footerPanel");
+            Label footerSummary = GetField<Label>(form, "footerSummaryLabel");
+            FlowLayoutPanel commandStrip = GetField<FlowLayoutPanel>(form, "commandStrip");
 
-        Assert.False(bannerLabel.AutoEllipsis);
-        Assert.True(bannerPanel.Height >= bannerLabel.Font.Height + bannerLabel.Padding.Vertical);
-        Assert.True(footerPanel.Height >= footerSummary.Font.Height + footerPanel.Padding.Vertical);
-        Assert.True(commandStrip.AutoScroll);
-        foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
-        {
-            Size measured = TextRenderer.MeasureText(
-                button.Text,
-                button.Font,
-                Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            Assert.False(button.AutoEllipsis);
-            Assert.True(button.Width > measured.Width);
-            Assert.True(button.Height > measured.Height);
+            Assert.False(bannerLabel.AutoEllipsis);
+            Assert.True(bannerPanel.Height >= bannerLabel.Font.Height + bannerLabel.Padding.Vertical);
+            Assert.True(footerPanel.Height >= footerSummary.Font.Height + footerPanel.Padding.Vertical);
+            Assert.True(commandStrip.AutoScroll);
+            foreach (AntdUI.Button button in commandStrip.Controls.OfType<AntdUI.Button>())
+            {
+                Size measured = TextRenderer.MeasureText(
+                    button.Text,
+                    button.Font,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                Assert.False(button.AutoEllipsis);
+                Assert.True(button.Width > measured.Width);
+                Assert.True(button.Height > measured.Height);
+            }
         }
+        finally { Directory.Delete(dialogIni, recursive: true); }
     }
 
     [Fact]

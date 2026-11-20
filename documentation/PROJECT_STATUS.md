@@ -1,9 +1,13 @@
 # Current project status
 
-Last updated: 2026-11-19
+Last updated: 2026-11-20
 
 This page is the short current-state entry point. Dated records under `validation/` preserve the
 evidence for individual runs, while `audits/2026-07-09/` is historical planning input.
+
+## Source inspection and review fixes
+
+The development build links NC1 rows to features in the displayed model. Open Files, drag-and-drop and Parts List accept NC1, DSTV and TXT. The STL and STEP dialogs distinguish preview-applied operations from omitted operations. Workspace failures distinguish nominal stock from an empty viewport. The next product review can evaluate these workflows in the running viewer.
 
 ## Active stabilization direction
 

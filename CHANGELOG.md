@@ -9,6 +9,12 @@ are added under `RELEASE_POLICY.md`.
 
 ## Unreleased
 
+### Viewer and workflow
+
+- Select NC1 rows to inspect displayed bores, slots, contour segments, cuts and markings. Frame or clear a selection from the inspector. Saved pictures can explicitly include the outline.
+- Unified import extensions and saved import paths. Improved folder aliases, library sizing, import feedback, lifecycle labels, diagnostics, theme contrast and keyboard behavior in Settings.
+- Made model-export counts consistent between single and batch workflows. Added disclosure of the final filename suffix and a compact receipt with technical details.
+
 ### Platform and exchange
 
 - Moved Windows Forms and offline packages to .NET 10 LTS. The viewport requests OpenGL 4.6 Core

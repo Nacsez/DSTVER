@@ -178,12 +178,6 @@ namespace DSTVER.UI.Forms
             WorkspacePartStatus status)
         {
             var builder = new StringBuilder();
-            builder.AppendLine($"Source: {fileNode.FilePath}");
-            if (fileNode.SourceSnapshot is SourceSnapshot snapshot)
-            {
-                builder.AppendLine($"Source SHA-256: {snapshot.Sha256}");
-            }
-            builder.AppendLine();
 
             for (int index = 0; index < status.Blockers.Length; index++)
             {
@@ -210,6 +204,10 @@ namespace DSTVER.UI.Forms
                 }
             }
 
+            builder.AppendLine();
+            builder.AppendLine($"Source: {fileNode.FilePath}");
+            if (fileNode.SourceSnapshot is SourceSnapshot snapshot)
+                builder.AppendLine($"Source SHA-256: {snapshot.Sha256}");
             return builder.ToString().TrimEnd();
         }
 

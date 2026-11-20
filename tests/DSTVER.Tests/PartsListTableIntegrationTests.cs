@@ -58,10 +58,11 @@ public sealed class PartsListTableIntegrationTests
     });
 
     [Fact]
-    public void PartsListActionButtonsRemainEnabledAccessibleAndSafeCommandsDispatch()
+    public void PartsListImportRequiresSelectionAndOtherAccessibleCommandsDispatch()
     {
         string testRoot = Path.Combine(Path.GetTempPath(), $"dstver-parts-actions-{Guid.NewGuid():N}");
         Directory.CreateDirectory(testRoot);
+        using var iniScope = SettingsManager.UseIniDirectoryForTests(testRoot);
         string configPath = Path.Combine(testRoot, "settings.ini");
         string missingPartsPath = Path.Combine(testRoot, "missing-parts-folder");
         try
@@ -80,7 +81,7 @@ public sealed class PartsListTableIntegrationTests
 
             foreach (AntdUI.Button button in new[] { import, columns, bestFit, clearFilters, browse, refresh })
             {
-                Assert.True(button.Enabled);
+                Assert.Equal(!ReferenceEquals(button, import), button.Enabled);
                 Assert.Equal(AccessibleRole.PushButton, button.AccessibleRole);
                 Assert.False(string.IsNullOrWhiteSpace(button.AccessibleName));
             }
@@ -103,6 +104,7 @@ public sealed class PartsListTableIntegrationTests
     {
         string testRoot = Path.Combine(Path.GetTempPath(), $"dstver-parts-timers-{Guid.NewGuid():N}");
         Directory.CreateDirectory(testRoot);
+        using var iniScope = SettingsManager.UseIniDirectoryForTests(testRoot);
         try
         {
             string missingPartsPath = Path.Combine(testRoot, "missing-parts-folder");

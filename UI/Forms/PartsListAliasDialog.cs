@@ -142,7 +142,7 @@ namespace DSTVER.UI.Forms
             {
                 Name = "AliasPathInput",
                 Dock = DockStyle.Fill,
-                PlaceholderText = "Full path to a folder of NC1 parts",
+                PlaceholderText = "Full path to a folder of DSTV parts",
                 AllowClear = true,
                 Radius = 6,
                 AccessibleName = "Alias folder",

@@ -16,7 +16,10 @@ namespace DSTVER.UI.Forms
         // Increment this whenever the CPU geometry contract changes. The source digest,
         // render tessellation, operation mode, and canonical engine version complete the
         // key so a session cache hit cannot revive stale topology.
-        private const string GeometryCacheSchemaVersion = "dstver-display-geometry-v4";
+        private long displayedMeshRequest = -1;
+        private long publishedNominalRequest = -1;
+        private string? geometryFailureReason;
+        private const string GeometryCacheSchemaVersion = "dstver-display-geometry-v5";
 
         private KeyedBackgroundWorkTicket<FileNode, GeometryWorkPayload>? QueueGeometryProcessing(
             bool forceRebuild = false)
@@ -567,7 +570,7 @@ namespace DSTVER.UI.Forms
                         PreparedRenderMeshBuffers renderBuffers =
                             PrepareDetailedRenderBuffers(
                                 canonicalGeometry,
-                                part,
+                                parseResult, arcSegments,
                                 cancellationToken);
                         stopwatch.Stop();
                         return new GeometryPresentationBuild(
@@ -597,7 +600,7 @@ namespace DSTVER.UI.Forms
                 CreateGeometryBuildOptions(arcSegments, cancellationToken));
             cancellationToken.ThrowIfCancellationRequested();
             PreparedRenderMeshBuffers preparedBuffers =
-                PrepareDetailedRenderBuffers(geometry, part, cancellationToken);
+                PrepareDetailedRenderBuffers(geometry, parseResult, arcSegments, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             stopwatch.Stop();
             return new GeometryPresentationBuild(
@@ -611,20 +614,21 @@ namespace DSTVER.UI.Forms
 
         private static PreparedRenderMeshBuffers PrepareDetailedRenderBuffers(
             GeometryBuildResult geometry,
-            DstvPartModel part,
+            DstvParseResult parsed, int arcSegments,
             CancellationToken cancellationToken)
         {
             Mesh? featureEdgeSource =
                 geometry.FeatureEdgeSourceMesh ??
                 geometry.ProfileBoundarySourceMesh;
-            return RenderMesh.PrepareMeshBuffers(
+            var buffers = RenderMesh.PrepareMeshBuffers(
                 geometry.SolidMesh,
                 geometry.ContourOverlays,
                 geometry.MarkingOverlays,
-                part.Header.StCodeProfile,
+                parsed.Part.Header.StCodeProfile,
                 deriveFeatureEdges: featureEdgeSource is not null,
                 featureEdgeSourceMesh: featureEdgeSource,
                 cancellationToken: cancellationToken);
+            return buffers with { Inspection = SourceInspectionIndex.Build(parsed, geometry, buffers, arcSegments, cancellationToken) };
         }
 
         private Mesh CreateNominalPreviewMesh(DstvPartModel part, int arcSegments)
@@ -687,9 +691,12 @@ namespace DSTVER.UI.Forms
 
                 var uploadStopwatch = Stopwatch.StartNew();
                 meshRenderer.BuildFromPreparedBuffers(presentation.RenderBuffers);
+                displayedMeshRequest = presentation.RenderBuffers.TriangleIndices.Length > 0 ? geometryRequestVersion : -1;
+                publishedNominalRequest = -1;
                 uploadStopwatch.Stop();
                 currentGeometryResult = geometry;
                 currentCanonicalResult = presentation.CanonicalResult;
+                PublishInspection(finalUpload.FileNode, finalUpload.Revision, presentation.RenderBuffers.Inspection);
 
                 bool fitFinalCamera = finalUpload.FitCamera && cameraFitPending;
                 if (fitFinalCamera)
@@ -721,10 +728,9 @@ namespace DSTVER.UI.Forms
                     : $"{presentation.Duration.TotalMilliseconds:N0} ms background build";
                 if (!IsImportBatchProgressActive)
                 {
-                    // Certification/export diagnostics remain available in the detailed
-                    // log, but a successfully displayed part should not nag the user with
-                    // internal gate counts in the everyday processing footer.
-                    SetStatus($"Geometry ready via {timing}.");
+                    SetStatus(displayedMeshRequest == geometryRequestVersion
+                        ? $"Geometry ready via {timing}."
+                        : "No solid model is displayed. Select the part in the workspace and press Ctrl+Enter for details.");
                 }
                 if (!string.IsNullOrWhiteSpace(presentation.CanonicalFallbackNotice))
                 {
@@ -772,6 +778,10 @@ namespace DSTVER.UI.Forms
 
             pendingGeometryPreview = null;
             meshRenderer.BuildFromPreparedBuffers(preview.RenderBuffers);
+            displayedMeshRequest = preview.RenderBuffers.TriangleIndices.Length > 0 ? geometryRequestVersion : -1;
+            publishedNominalRequest = displayedMeshRequest;
+            RefreshCommandStates();
+            if (geometryFailureReason is not null) PresentGeometryFailure(geometryFailureReason);
             if (preview.Mesh.Vertices.Count > 0)
             {
                 if (preview.FitCamera)
@@ -816,20 +826,23 @@ namespace DSTVER.UI.Forms
             pendingGeometryUpload = null;
             HideGeometryProgressUnlessBatchActive();
             documentProcessingStateOverride = "PROCESSING ERROR";
-            string message = exception?.Message ?? "Unknown geometry processing error.";
-            statusBar.SetLifecycle(
-                "PROCESSING ERROR",
-                DocumentStatusBadge.Invalid,
-                "Detailed geometry processing failed. The nominal preview was retained; review the error message and diagnostics.");
-            hudStatusLabel.Text = "State: PROCESSING ERROR";
-            if (!IsImportBatchProgressActive)
-            {
-                SetStatus($"Detailed geometry failed; nominal preview retained: {message}");
-            }
+            geometryFailureReason = exception?.Message ?? "Unknown geometry processing error.";
+            PresentGeometryFailure(geometryFailureReason);
             WriteGeometryDiagnostic(
                 $"[DSTV-GEOMETRY-BACKGROUND-FAILED] Request={requestVersion}; {exception}");
             RefreshCommandStates();
             glControl.Invalidate();
+        }
+
+        private void PresentGeometryFailure(string reason)
+        {
+            UpdateInspectionPresentation();
+            string message = publishedNominalRequest == geometryRequestVersion
+                ? $"Detailed geometry failed. The nominal stock is displayed. {reason}"
+                : $"Detailed geometry failed. No model is displayed. {reason}";
+            statusBar.SetLifecycle("PROCESSING ERROR", DocumentStatusBadge.Invalid, message);
+            hudStatusLabel.Text = "State: PROCESSING ERROR";
+            if (!IsImportBatchProgressActive) SetStatus(message);
         }
 
         private void ShowGeometryProgress(string stage, string detail)
@@ -861,6 +874,9 @@ namespace DSTVER.UI.Forms
                 geometryRequestVersion++;
             }
 
+            geometryFailureReason = null;
+            displayedInspection = null;
+            UpdateInspectionPresentation();
             // Selection changes invalidate only pending viewport publication. Keyed CPU work
             // continues so navigating never discards useful processing for another loaded part.
             geometryBuildInProgress = false;

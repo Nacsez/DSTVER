@@ -270,6 +270,7 @@ namespace DSTVER.UI.Forms
                     GetShortcut(command).Contains(query, StringComparison.OrdinalIgnoreCase))
                 .Select(command => new CommandDisplay(command))
                 .ToList();
+            hintLabel.Text = filteredCommands.Count == 0 ? "No matching commands. Try a shorter search." : "↑↓  navigate    Enter  run    Esc  close";
             resultsList.DataSource = filteredCommands;
             resultsList.SelectedIndex = filteredCommands.Count > 0 ? 1 : -1;
         }

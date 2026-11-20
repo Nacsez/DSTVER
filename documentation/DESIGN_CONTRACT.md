@@ -1,11 +1,17 @@
 # Product and UI design contract
 
-Last updated: 2026-11-19
+Last updated: 2026-11-20
 
 This document is the current non-regression contract for DSTVER's public-beta experience. It
 turns design intent into reviewable behavior so a future contributor can improve one area
 without accidentally undoing another. Accepted ADRs provide deeper rationale; dated audit and
 validation documents remain evidence, not a newer specification.
+
+## Inspecting a physical source line
+
+The DSTV table binds one-based rows to the displayed part, source SHA-256 and published geometry revision. BO rows identify displayed bore and slot boundaries. AK and IK rows identify the preceding segment ending at that row, including its tessellated arc. A first point is a locator. SC and marking rows use their surviving boundaries or drawn strokes. A block header combines its mapped members. Omitted, ambiguous and textual rows clear geometry emphasis and give a reading status.
+
+Inspection preserves camera orientation, selection and ordinary overlay settings while navigating. Frame feature is explicit. Hiding the DSTV panel hides emphasis. A new file or changed snapshot invalidates it. Screenshots are clean by default and can explicitly include a highlight. Temporary inspection geometry stays outside STL and STEP.
 
 ## Product posture
 

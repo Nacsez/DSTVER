@@ -51,7 +51,7 @@ namespace DSTVER.UI.Forms
                 $"Ovl: {(showOverlayLines ? "On" : "Off")}{nearestFace}";
             hudZoomLabel.Text = $"Distance: {cameraState.Distance:0.##} mm";
             string selectionName = Path.GetFileName(selectedFilePath);
-            hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Selection: none" : $"Selection: {selectionName}";
+            hudSelectionLabel.Text = string.IsNullOrWhiteSpace(selectionName) ? "Open Files (Ctrl+O) or drop a part here" : $"Selection: {selectionName}";
             string state = documentProcessingStateOverride ??
                 currentDocumentStatus?.ProcessingStateText ??
                 "NO DOCUMENT";

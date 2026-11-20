@@ -43,6 +43,7 @@ namespace DSTVER.UI.Forms
                 try
                 {
                     glControl.MakeCurrent();
+                    inspectionRenderer?.Dispose();
                     GL.DeleteProgram(shaderProgram);
                 }
                 catch

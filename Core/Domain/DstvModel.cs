@@ -153,6 +153,8 @@ namespace DSTVER.Core.Domain
 
     public sealed class Polyline3
     {
+        // Assigned during construction, before the completed display geometry is published.
+        internal int SourceLine { get; set; }
         public List<Vector3> Points { get; init; } = new();
         public bool Closed { get; init; }
         public PolylineDisplayLayer DisplayLayer { get; init; } =

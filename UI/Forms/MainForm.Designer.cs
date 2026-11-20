@@ -155,7 +155,7 @@ namespace DSTVER.UI.Forms
             // 
             projectTreeView.Dock = DockStyle.Fill;
             projectTreeView.BlockNode = true;
-            projectTreeView.EmptyText = "Open or drop NC1 files";
+            projectTreeView.EmptyText = "Open Files (Ctrl+O) or drop a part in the viewport";
             projectTreeView.Location = new Point(8, 31);
             projectTreeView.Margin = new Padding(8, 4, 8, 8);
             projectTreeView.Name = "projectTreeView";
@@ -336,7 +336,7 @@ namespace DSTVER.UI.Forms
             // 
             // importFileDialog
             // 
-            importFileDialog.Filter = "Text files (*.txt;*.nc1)|*.txt;*.nc1|All files (*.*)|*.*";
+            importFileDialog.Filter = DSTVER.Core.Parsing.DstvFileTypes.Filter;
             importFileDialog.Multiselect = true;
             // 
             // MainForm

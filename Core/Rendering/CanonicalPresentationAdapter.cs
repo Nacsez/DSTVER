@@ -66,6 +66,8 @@ public static class CanonicalPresentationAdapter
 
         return new Polyline3
         {
+            SourceLine = edge.SourceSpans.Length == 1 && edge.SourceSpans[0].StartLine == edge.SourceSpans[0].EndLine
+                ? edge.SourceSpans[0].StartLine : 0,
             Points =
             [
                 ToDisplayPoint(line.Start, $"semantic edge {edge.SemanticEdgeId}"),
