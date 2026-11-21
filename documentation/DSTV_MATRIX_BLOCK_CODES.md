@@ -67,6 +67,8 @@ Behavior:
 5. Any missing welding-prep values default to `0`.
 6. Extra numeric tokens after the two pairs are stored in `ExtraValues`; non-numeric extras are ignored.
 7. A contour block needs at least 3 valid points or it is discarded with warning.
+8. The signed radius describes the arc from this row to the next. Positive is counterclockwise in the outside view. The coordinate diagram in the DSTV seventh edition (pages 8 and 13) reverses that winding in the X/transverse coordinate plane on faces `o` and `h`. Geometry and source inspection apply the same transformation. The reader retains the original radius.
+9. Selecting a coordinate row highlights its incoming segment on the displayed part. Selecting the first coordinate locates the start. An AK miter that passes through the rounded heel can therefore select both flat and curved portions of the same physical rim.
 
 ### `BO` hole rows
 

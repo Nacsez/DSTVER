@@ -11,7 +11,7 @@ namespace DSTVER.Core.Geometry
 {
     public static partial class DstvGeometryBuilder
     {
-        public const string AlgorithmVersion = "validated-solid-preview-2026.11.20.1";
+        public const string AlgorithmVersion = "validated-solid-preview-2026.11.20.2";
 
         private const float Epsilon = 1e-5f;
         private const float HoleCullTolerance = 0.15f;
@@ -6122,7 +6122,7 @@ namespace DSTVER.Core.Geometry
                     TryBuildArcSegment(
                         start,
                         end,
-                        current.Radius,
+                        current.RadiusInCoordinatePlane,
                         arcSegments,
                         out List<Vector2>? arcPoints) &&
                     arcPoints is not null)
@@ -8037,7 +8037,7 @@ namespace DSTVER.Core.Geometry
 
                 if (Math.Abs(current.Radius) > 1e-6)
                 {
-                    if (TryBuildArcSegment(start, end, current.Radius, arcSegments, out List<Vector2>? arcPoints))
+                    if (TryBuildArcSegment(start, end, current.RadiusInCoordinatePlane, arcSegments, out List<Vector2>? arcPoints))
                     {
                         if (arcPoints is not null)
                         {
@@ -8616,7 +8616,7 @@ namespace DSTVER.Core.Geometry
             {
                 return false;
             }
-            radius = Math.Max(radius, chordLength / 2);
+            radius = Math.Abs(radius * 2 - chordLength) <= rounding ? chordLength / 2 : radius;
 
             Vector2 mid = (start + end) * 0.5f;
             Vector2 dir = Vector2.Normalize(chord);
@@ -8660,6 +8660,7 @@ namespace DSTVER.Core.Geometry
                     center.X + (float)(radius * Math.Cos(angle)),
                     center.Y + (float)(radius * Math.Sin(angle))));
             }
+            points[^1] = end;
             return true;
         }
 

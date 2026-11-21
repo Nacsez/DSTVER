@@ -78,6 +78,10 @@ namespace DSTVER.Core.Domain
         public double X { get; init; }
         public double Y { get; init; }
         public double Radius { get; init; }
+        // In DSTV's standard views (p. 8), X/Q is left-handed on o and h.
+        // The sign in the file is the rotation seen by the outside observer.
+        internal double RadiusInCoordinatePlane => Face is DstvFace.Top or DstvFace.Behind ? -Radius : Radius;
+
         public double Bevel { get; init; }
         public double BevelPrimaryAngleDeg { get; init; }
         public double BevelPrimaryDepth { get; init; }

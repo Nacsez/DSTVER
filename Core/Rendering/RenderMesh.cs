@@ -561,7 +561,10 @@ namespace DSTVER.Core.Rendering
                 bool isBoundaryEnvelopeEdge = boundaryPlaneCount >= 1;
                 float minEdgeLength = isBoundaryEnvelopeEdge ? minBoundaryEdgeLength : minFeatureEdgeLength;
                 float edgeLength = (edge.B - edge.A).Length();
-                if (edgeLength <= minEdgeLength)
+                // On a validated contour shell, a crease can be split into short pieces
+                // by meshing adjacent cuts. Dropping one opens a gap in the visible rim.
+                bool closedContourCrease = mesh.ContourArcSegments.HasValue && edge.FaceCount == 2;
+                if (!closedContourCrease && edgeLength <= minEdgeLength)
                 {
                     skippedShort++;
                     continue;

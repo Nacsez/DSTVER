@@ -14,7 +14,7 @@ public sealed class GeometryTests
     public void ValidatedDisplayGeometry_HasExplicitCacheInvalidationVersion()
     {
         Assert.Equal(
-            "validated-solid-preview-2026.11.20.1",
+            "validated-solid-preview-2026.11.20.2",
             DstvGeometryBuilder.AlgorithmVersion);
     }
 

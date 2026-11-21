@@ -31,7 +31,7 @@ public static partial class DstvGeometryBuilder
 
         string profile = RoundProfileDesignation.Resolve(part.Header);
         bool beam = profile == "I";
-        var projectedWalls = new Dictionary<(DstvFace, PlanarContourFrame?), List<ProjectedInspectionEdge>>();
+        var projectedWalls = new Dictionary<(DstvFace, PlanarContourFrame?, bool), List<ProjectedInspectionEdge>>();
         var frames = new Dictionary<(DstvFace, (float, float)?), PlanarContourFrame?>();
         foreach (var block in part.OuterBorders.Concat(part.InnerBorders))
             foreach (var faceRows in block.Points.GroupBy(point => point.Face))
@@ -70,17 +70,35 @@ public static partial class DstvGeometryBuilder
                         _ => Math.Abs(p.X) <= part.Header.NbWebThickness / 2 + InspectionEdgeTolerance
                     };
                 }
-                if (!projectedWalls.TryGetValue((face, frame), out var projected))
+                bool includeRoot = block.Code == "AK" && profile is ("L" or "U") && part.Header.NbRadius > 0;
+                if (!projectedWalls.TryGetValue((face, frame, includeRoot), out var projected))
                 {
                     projected = [];
                     foreach (var edge in edges)
                     {
                         var (a, b) = edge;
                         if (!BelongsToComponent(a) || !BelongsToComponent(b)) continue;
-                        if (frame is { } wall && !ClipEdgeToWall(ref a, ref b, wall.Vertical, wall.Low, wall.High)) continue;
-                        projected.Add(new(a, b, Project(a), Project(b)));
+                        if (frame is not { } wall || ClipEdgeToWall(ref a, ref b, wall.Vertical, wall.Low, wall.High))
+                            projected.Add(new(a, b, Project(a), Project(b)));
+                        if (includeRoot)
+                        {
+                            // The AK also trims the rounded material between the nominal slabs.
+                            // Restrict the extra projection to the actual heel of this wall.
+                            var h = part.Header;
+                            float web = h.NbFlangeWidth / 2 - h.NbWebThickness;
+                            float flange = h.NbProfileHeight / 2 - h.NbFlangeThickness;
+                            void AddRoot(float lowY, float highY)
+                            {
+                                var (p, q) = edge;
+                                if (ClipEdgeToWall(ref p, ref q, true, web - h.NbRadius, web) &&
+                                    ClipEdgeToWall(ref p, ref q, false, lowY, highY))
+                                    projected.Add(new(p, q, Project(p), Project(q)));
+                            }
+                            if (profile == "L" || face != DstvFace.Top) AddRoot(-flange, -flange + h.NbRadius);
+                            if (profile == "U" && face != DstvFace.Bottom) AddRoot(flange - h.NbRadius, flange);
+                        }
                     }
-                    projectedWalls.Add((face, frame), projected);
+                    projectedWalls.Add((face, frame, includeRoot), projected);
                 }
                 IndexRing(points, projected, label, normal, Project);
             }
@@ -144,7 +162,7 @@ public static partial class DstvGeometryBuilder
                 var start = new Vector2((float)previous.X, (float)previous.Y);
                 List<Vector2> steps = [end];
                 if (Math.Abs(previous.Radius) > 1e-6 &&
-                    TryBuildArcSegment(start, end, previous.Radius, arcSegments, out var arc) && arc is not null)
+                    TryBuildArcSegment(start, end, previous.RadiusInCoordinatePlane, arcSegments, out var arc) && arc is not null)
                     steps = arc;
                 foreach (var step in steps)
                 {

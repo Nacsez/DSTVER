@@ -43,7 +43,7 @@ public static partial class DstvGeometryBuilder
                 List<Vector2> steps = [b];
                 if (Math.Abs(points[i - 1].Radius) > Epsilon)
                 {
-                    if (!TryBuildArcSegment(a, b, points[i - 1].Radius, options.ArcSegments, out var arc) || arc is null)
+                    if (!TryBuildArcSegment(a, b, points[i - 1].RadiusInCoordinatePlane, options.ArcSegments, out var arc) || arc is null)
                     {
                         Warn(points[i - 1].LineNumber, "The developed contour arc cannot connect its endpoints.");
                         return;

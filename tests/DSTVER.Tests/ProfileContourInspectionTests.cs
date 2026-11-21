@@ -136,6 +136,74 @@ public sealed class ProfileContourInspectionTests
         Assert.Contains("inner contour", index.Describe(33));
     }
 
+    [Theory]
+    [InlineData("o", true)]
+    [InlineData("u", false)]
+    [InlineData("h", true)]
+    [InlineData("v", false)]
+    public void SignedSlotEndsFollowTheOutsideViewOnEveryWall(string face, bool reflected)
+    {
+        // The same negative radius with the opposite winding on reflected NC1 faces.
+        int first = reflected ? 24 : 12, second = reflected ? 12 : 24;
+        var index = Inspect(Source("M", "IK", $"{face} 80 {first} 0", $"60 {first} -6",
+            $"60 {second} 0", $"80 {second} -6", $"80 {first} 0", "EN"), out _);
+        var left = Assert.IsType<InspectionTarget>(index.Find(30));
+        var right = Assert.IsType<InspectionTarget>(index.Find(32));
+        Assert.False(left.SharedOutline);
+        Assert.False(right.SharedOutline);
+        Assert.Equal(-46, left.Bounds!.Value.Min.Z, 2);
+        Assert.Equal(-40, left.Bounds.Value.Max.Z, 2);
+        Assert.Equal(-20, right.Bounds!.Value.Min.Z, 2);
+        Assert.Equal(-14, right.Bounds.Value.Max.Z, 2);
+    }
+
+    [Fact]
+    public void RoundedHeelMeetsBothPreparedLegsOnOneHeaderMiter()
+    {
+        var text = Source("L", "AK", "v 34.93 0 0", "304.8 0 0", "304.8 38.1 0",
+            "34.93 38.1 0 0 0 -45 3.18", "34.93 0 0",
+            "AK", "u 0 38.1 0", "38.1 0 0", "304.8 0 0", "304.8 38.1 0", "0 38.1 0", "EN").Text
+            .Replace("200\r\n50\r\n38\r\n4\r\n4\r\n0\r\n0\r\n0\r\n0\r\n0\r\n0\r\n0",
+                "304.8\r\n38.1\r\n38.1\r\n3.18\r\n3.18\r\n3.18\r\n0\r\n0\r\n0\r\n0\r\n45\r\n0", StringComparison.Ordinal);
+        var index = Inspect(SourceSnapshot.FromBytes("miter.nc1", Encoding.UTF8.GetBytes(text)), out var geometry);
+        var diagonal = Assert.IsType<InspectionTarget>(index.Find(35));
+        Assert.Contains(diagonal.Vertices, p => p.X > 12.70f && p.X < 15.86f && p.Y > -15.86f && p.Y < -12.70f);
+        AssertContinuousMiterRim(geometry, diagonal);
+    }
+
+    private static void AssertContinuousMiterRim(GeometryBuildResult geometry, InspectionTarget diagonal)
+    {
+        var mesh = geometry.SolidMesh;
+        static bool OnCap(Vector3 p) => Math.Abs(p.Z - p.X + 133.35f) < .001f;
+        var uses = new Dictionary<(int, int), int>();
+        for (int i = 0; i < mesh.Triangles.Count; i += 3)
+        {
+            var tri = mesh.Triangles.GetRange(i, 3);
+            if (!tri.All(v => OnCap(mesh.Vertices[v]))) continue;
+            for (int j = 0; j < 3; j++)
+            {
+                int a = tri[j], b = tri[(j + 1) % 3];
+                var edge = a < b ? (a, b) : (b, a);
+                uses[edge] = uses.GetValueOrDefault(edge) + 1;
+            }
+        }
+        var rim = uses.Where(e => e.Value == 1).Select(e => (mesh.Vertices[e.Key.Item1], mesh.Vertices[e.Key.Item2])).ToList();
+        Assert.NotEmpty(rim);
+        var buffers = RenderMesh.PrepareMeshBuffers(mesh, geometry.ContourOverlays, geometry.MarkingOverlays,
+            "L", deriveFeatureEdges: true, featureEdgeSourceMesh: geometry.FeatureEdgeSourceMesh);
+        var visible = buffers.ContourLineData.Chunk(12).Select(v =>
+            (new Vector3(v[0], v[1], v[2]), new Vector3(v[6], v[7], v[8]))).ToArray();
+        var selected = diagonal.Vertices.Chunk(2).Select(v => (v[0], v[1])).ToArray();
+        static bool Same(Vector3 a, Vector3 b) => Vector3.DistanceSquared(a, b) < .000001f;
+        foreach (var (a, b) in rim)
+        {
+            Assert.Contains(visible, e => (Same(a, e.Item1) && Same(b, e.Item2)) || (Same(a, e.Item2) && Same(b, e.Item1)));
+            var mid = (a + b) * .5f;
+            if (mid.X > 12.69f && mid.X < 15.87f && mid.Y > -15.87f && mid.Y < -12.69f)
+                Assert.Contains(selected, e => (Same(a, e.Item1) && Same(b, e.Item2)) || (Same(a, e.Item2) && Same(b, e.Item1)));
+        }
+    }
+
     [Fact]
     [Trait("FixtureSource", "Local")]
     public void ChannelSlotArcHighlightsTheCurvedRimOnItsOwnFlange()
@@ -150,6 +218,25 @@ public sealed class ProfileContourInspectionTests
         Assert.All(row.Vertices, p => Assert.InRange(p.Y, 31.7f, 38.11f));
         Assert.True(row.Bounds!.Value.HalfExtents.Z > 3f);
         Assert.Equal(6.35f, row.Bounds!.Value.HalfExtents.X, 2);
+        // Each paired outer/inner flange cut has the same physical racetrack footprint.
+        for (int slot = 0; slot < 6; slot++)
+        {
+            foreach (int block in new[] { 69 + 6 * slot, 105 + 6 * slot })
+            {
+                var loop = Assert.IsType<InspectionTarget>(index.Find(block));
+                var bounds = loop.Bounds!.Value;
+                float center = 19.05f + 50.8f * slot - 152.4f;
+                Assert.Equal(center, bounds.Center.Z, 2);
+                Assert.Equal(12.7f, bounds.HalfExtents.Z, 2);
+                Assert.Equal(6.35f, bounds.HalfExtents.X, 2);
+                foreach (var (line, extremum) in new[] { (block + 3, center - 12.7f), (block + 5, center + 12.7f) })
+                {
+                    var arc = Assert.IsType<InspectionTarget>(index.Find(line));
+                    Assert.False(arc.SharedOutline);
+                    Assert.Contains(arc.Vertices, p => Math.Abs(p.Z - extremum) < .01f);
+                }
+            }
+        }
     }
 
     [Fact]
@@ -168,7 +255,13 @@ public sealed class ProfileContourInspectionTests
         var diagonal = Assert.IsType<InspectionTarget>(index.Find(35));
         Assert.False(diagonal.SharedOutline);
         Assert.True(diagonal.Bounds!.Value.HalfExtents.Z > 16);
-        Assert.True(diagonal.Bounds!.Value.HalfExtents.Y <= 1.61f);
+        // The diagonal continues from the flat leg onto the curved heel.
+        Assert.Contains(diagonal.Vertices, p => p.X > 12.70f && p.X < 15.86f && p.Y > -15.86f && p.Y < -12.70f);
+        Assert.All(diagonal.Vertices, p => Assert.InRange(Math.Abs(p.Z - p.X + 133.35f), 0, .012f));
+        AssertContinuousMiterRim(geometry, diagonal);
+        var cap = geometry.SolidMesh.Vertices.Where(p => Math.Abs(p.Z - p.X + 133.35f) < 6 && p.Z < -110).ToList();
+        Assert.NotEmpty(cap);
+        Assert.All(cap, p => Assert.InRange(Math.Abs(p.Z - p.X + 133.35f), 0, .001f));
 
         // Identically shaped squares from different blocks must stay independent.
         foreach (int line in new[] { 49, 55, 61, 67, 73 })

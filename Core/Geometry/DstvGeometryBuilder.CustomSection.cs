@@ -101,7 +101,7 @@ public static partial class DstvGeometryBuilder
             var a = block.Points[i - 1];
             var b = block.Points[i];
             if (Math.Abs(a.Radius) <= 1e-6 || !TryBuildArcSegment(new((float)a.X, (float)a.Y), new((float)b.X, (float)b.Y),
-                a.Radius, arcSegments, out var arc) || arc is null) continue;
+                a.RadiusInCoordinatePlane, arcSegments, out var arc) || arc is null) continue;
             min = Math.Min(min, arc.Min(p => p.Y));
             max = Math.Max(max, arc.Max(p => p.Y));
         }

@@ -66,6 +66,23 @@ public static partial class DstvGeometryBuilder
                 return false;
             }
         }
+        // The header end angles constrain the stock, including material in an inside fillet.
+        // Taking the intersection with the face loops reconciles equivalent end descriptions.
+        LongitudinalSectionMesher.Plane EndPlane(float web, float flange, bool atStart)
+        {
+            if (Math.Abs(web) >= 89.99f || Math.Abs(flange) >= 89.99f)
+                throw new InvalidDataException("Header skew is outside the supported longitudinal projection.");
+            double y = -Math.Tan(web * Math.PI / 180);
+            double x = -Math.Tan(flange * Math.PI / 180);
+            if (web != 0 && TryFrame(DstvFace.Front, out var webFrame, out _))
+                y *= webFrame.SignQ;
+            if (flange != 0 && TryFrame(DstvFace.Bottom, out var flangeFrame, out _))
+                x *= flangeFrame.SignQ;
+            double extent = (Math.Abs(x) * h.NbFlangeWidth + Math.Abs(y) * h.NbProfileHeight) / 2;
+            return new(x, y, atStart ? -h.NbLength / 2 + extent : h.NbLength / 2 - extent);
+        }
+        var start = EndPlane(h.NbWebStartCut, h.NbFlangeStartCut, true);
+        var end = EndPlane(h.NbWebEndCut, h.NbFlangeEndCut, false);
         var operands = new List<LongitudinalSectionMesher.Operand>();
         var ownership = new List<(LongitudinalSectionMesher.Operand Mask, int[] Rows)>();
         void Warn(int line, string code, string reason) =>
@@ -93,6 +110,42 @@ public static partial class DstvGeometryBuilder
         }
         void Add(List<Vector2> low, List<Vector2> high, PlanarContourFrame frame, DstvFace face, bool opening, int[] rows)
         {
+            // NC1 rounds coordinates to hundredths. Keep coincident AK and header miter
+            // faces on one plane, including both ends of a prepared edge through the web.
+            const double endCoordinateTolerance = .011;
+            double Height(LongitudinalSectionMesher.Plane plane, Vector2 p, float depth)
+            {
+                float q = frame.World(p.Y);
+                return plane.At(frame.Vertical ? new(depth, q) : new(q, depth)) + h.NbLength / 2;
+            }
+            bool OnMiter(LongitudinalSectionMesher.Plane plane, Vector2 p, float depth) =>
+                (plane.A != 0 || plane.B != 0) && Math.Abs(p.X - Height(plane, p, depth)) <= endCoordinateTolerance;
+            Vector2 Snap(Vector2 p, float depth)
+            {
+                if (OnMiter(start, p, depth)) p.X = (float)Height(start, p, depth);
+                else if (OnMiter(end, p, depth)) p.X = (float)Height(end, p, depth);
+                return p;
+            }
+            if (!opening)
+            {
+                low = low.Select(p => Snap(p, frame.Low)).ToList();
+                high = high.Select(p => Snap(p, frame.High)).ToList();
+            }
+            List<Vector2> ContinueIntoRoot(bool fromLow, float depth)
+            {
+                var inside = fromLow ? low : high;
+                if (opening) return inside;
+                return inside.Select((p, i) =>
+                {
+                    // A separate square setback can touch a skew plane on just one
+                    // skin. Continue the miter only when both skins follow that plane.
+                    if (OnMiter(start, low[i], frame.Low) && OnMiter(start, high[i], frame.High))
+                        p.X = (float)Height(start, p, depth);
+                    else if (OnMiter(end, low[i], frame.Low) && OnMiter(end, high[i], frame.High))
+                        p.X = (float)Height(end, p, depth);
+                    return p;
+                }).ToList();
+            }
             AddWall(low, high, frame, face, opening, rows);
             // Continue the inside-face contour through the rounded heel. Wall thickness
             // alone leaves a narrow longitudinal rib when both legs have a square setback.
@@ -106,12 +159,12 @@ public static partial class DstvGeometryBuilder
                 if ((frame.Vertical || face == DstvFace.Top) && Math.Abs(frame.Low - beamWall.Low) < 1e-5)
                 {
                     var extra = frame with { Low = frame.Low - h.NbRadius, High = frame.Low };
-                    AddWall(low, low, extra, face, opening, rows, p => extra.Contains(p) && Root(p));
+                    AddWall(ContinueIntoRoot(true, extra.Low), low, extra, face, opening, rows, p => extra.Contains(p) && Root(p));
                 }
                 if ((frame.Vertical || face == DstvFace.Bottom) && Math.Abs(frame.High - beamWall.High) < 1e-5)
                 {
                     var extra = frame with { Low = frame.High, High = frame.High + h.NbRadius };
-                    AddWall(high, high, extra, face, opening, rows, p => extra.Contains(p) && Root(p));
+                    AddWall(high, ContinueIntoRoot(false, extra.High), extra, face, opening, rows, p => extra.Contains(p) && Root(p));
                 }
                 return;
             }
@@ -134,7 +187,8 @@ public static partial class DstvGeometryBuilder
                     (profile != "U" || p.Y < h.NbProfileHeight / 2 - h.NbFlangeThickness);
             }
             var ring = towardLow ? low : high;
-            AddWall(ring, ring, extension, face, opening, rows, InFillet);
+            var continuation = ContinueIntoRoot(towardLow, towardLow ? extension.Low : extension.High);
+            AddWall(towardLow ? continuation : ring, towardLow ? ring : continuation, extension, face, opening, rows, InFillet);
         }
         foreach (var block in part.OuterBorders.Concat(part.InnerBorders))
         {
@@ -204,23 +258,6 @@ public static partial class DstvGeometryBuilder
             Add(ring, ring, frame, hole.Face, true, [hole.LineNumber]);
         }
 
-        // The header end angles constrain the stock, including material in an inside fillet.
-        // Taking the intersection with the face loops reconciles equivalent end descriptions.
-        LongitudinalSectionMesher.Plane EndPlane(float web, float flange, bool atStart)
-        {
-            if (Math.Abs(web) >= 89.99f || Math.Abs(flange) >= 89.99f)
-                throw new InvalidDataException("Header skew is outside the supported longitudinal projection.");
-            double y = -Math.Tan(web * Math.PI / 180);
-            double x = -Math.Tan(flange * Math.PI / 180);
-            if (web != 0 && TryFrame(DstvFace.Front, out var webFrame, out _))
-                y *= webFrame.SignQ;
-            if (flange != 0 && TryFrame(DstvFace.Bottom, out var flangeFrame, out _))
-                x *= flangeFrame.SignQ;
-            double extent = (Math.Abs(x) * h.NbFlangeWidth + Math.Abs(y) * h.NbProfileHeight) / 2;
-            return new(x, y, atStart ? -h.NbLength / 2 + extent : h.NbLength / 2 - extent);
-        }
-        var start = EndPlane(h.NbWebStartCut, h.NbFlangeStartCut, true);
-        var end = EndPlane(h.NbWebEndCut, h.NbFlangeEndCut, false);
         var mesh = LongitudinalSectionMesher.Build(stock, operands, start, end, options.CancellationToken);
         var report = PrintableMeshTopologyValidator.Validate(mesh, cancellationToken: options.CancellationToken);
         if (!report.IsPrintable && report.ConnectedComponentCount > 1 &&
@@ -263,7 +300,7 @@ public static partial class DstvGeometryBuilder
             edges.Add(point);
             if (Math.Abs(point.Radius) > 1e-6)
             {
-                if (TryBuildArcSegment(from, to, point.Radius, segments, out var arc) && arc is not null)
+                if (TryBuildArcSegment(from, to, point.RadiusInCoordinatePlane, segments, out var arc) && arc is not null)
                 {
                     ring.AddRange(arc.Take(arc.Count - 1));
                     edges.AddRange(Enumerable.Repeat(point, arc.Count - 1));
