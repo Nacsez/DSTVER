@@ -1,9 +1,18 @@
 # Current project status
 
-Last updated: 2026-11-20
+Last updated: 2026-12-19
 
 This page is the short current-state entry point. Dated records under `validation/` preserve the
 evidence for individual runs, while `audits/2026-07-09/` is historical planning input.
+
+## Release preparation
+
+Version 1.0.0 is the proposed first public release. The Windows x64 package uses the
+self-contained .NET 10.0.16 runtime. The offline manual covers source selection and
+framing, working with groups, visual exchange and recovery. STL and STEP confirmations
+surface omissions and partial work. **Details** preserves the full report after export.
+The [release policy](../RELEASE_POLICY.md) applies to the exact files selected for publication.
+Prior installer results below describe their respective builds.
 
 ## Visual cut geometry and intake
 

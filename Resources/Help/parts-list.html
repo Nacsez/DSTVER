@@ -10,7 +10,7 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Parts List</h1>
         <p class="kb-subtitle">Search a folder of NC1 files, compare header values in a table, and add one or more selected parts to the main workspace.</p>
     </div>
@@ -18,7 +18,7 @@
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a class="active" aria-current="page" href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -46,22 +46,21 @@
 
                 <div class="kb-sidebar-note">
                     <strong>Parts folder</strong>
-                    <p>Open the Parts List with <span class="kbd">Ctrl+L</span>. The form reads NC1, DSTV and TXT files from the configured <strong>Parts Path</strong>.</p>
+                    <p>Open the Parts List with <span class="kbd">Ctrl+L</span>. The form reads NC, NC1, DSTV and TXT files from the configured <strong>Parts Path</strong>.</p>
                 </div>
             </div>
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Parts List</div>
 
-            <p class="kb-summary">The Parts List is a folder browser, not a second workspace. It reads file names and header values so you can find parts before importing them. Opening, filtering, or selecting a row does not modify its source file.</p>
+            <p class="kb-summary">Use <strong>Parts List</strong> (<span class="kbd">Ctrl+L</span>) to find files by piece mark, profile or drawing. Filter the columns, select matching rows and choose <strong>Import Selected</strong> to add them to the workspace.</p>
 
             <h2>Work Beside the Main Window</h2>
             <p>The Parts List opens as its own taskbar window, with the DSTVER logo in its title bar and standard minimize and maximize controls. It stays open when you import, so you can immediately view and interact with the imported part in the main window. Choosing <strong>Parts List</strong> again brings the existing window to the front; if it is minimized, DSTVER restores it maximized.</p>
             <p>Settings still has priority. While Settings is open, the Parts List and any prompt it owns are temporarily unavailable until you close Settings.</p>
 
             <h2>Choose the Folder to Scan</h2>
-            <p>The Parts List reads each NC1, DSTV or TXT file in the folder shown in the <strong>Parts folder</strong> bar. Enter a folder or select it with the folder button, then choose <strong>Refresh</strong>. DSTVER saves that location as the Parts Path. Each table row contains the file name, creation date, and commonly used header values such as order, drawing, piece, profile, dimensions, and weight.</p>
+            <p>The Parts List reads each NC, NC1, DSTV or TXT file in the folder shown in the <strong>Parts folder</strong> bar. Enter a folder or select it with the folder button, then choose <strong>Refresh</strong>. DSTVER saves that location as the Parts Path. Each table row contains the file name, creation date, and commonly used header values such as order, drawing, piece, profile, dimensions, and weight.</p>
 
             <div class="kb-callout kb-callout-warning">
                 <strong>If no rows appear</strong>

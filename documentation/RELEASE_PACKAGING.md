@@ -1,10 +1,10 @@
 # Release Packaging and Offline Installation
 
-Last updated: 2026-11-19
+Last updated: 2026-12-19
 
 ## Supported package
 
-The supported beta package is a Windows x64 Inno Setup executable containing a .NET 10 LTS
+The supported package is a Windows x64 Inno Setup executable containing a .NET 10 LTS
 self-contained folder publish. The target computer does not need a separately installed .NET
 runtime and Setup performs no application download.
 
@@ -21,14 +21,14 @@ portable Inno Setup compiler, pinned by installer SHA-256, and pass its path exp
 
 ```powershell
 $compiler = .\tools\release\Get-InnoCompiler.ps1
-.\tools\release\Build-Release.ps1 -Version 0.1.0-beta.7 -InnoCompilerPath $compiler
+.\tools\release\Build-Release.ps1 -Version 1.0.0 -InnoCompilerPath $compiler
 ```
 
 The package orchestrator fails closed when the Git worktree is dirty. For a local integration
 package that is intentionally built from uncommitted work, use:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.7 -AllowDirty
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 1.0.0 -AllowDirty
 ```
 
 The dirty state and source commit are recorded in `release-manifest.json`. Such a package is not
@@ -86,7 +86,7 @@ Interactive Setup defaults to a per-user installation and permits an administrat
 all-users installation. Automation can use:
 
 ```powershell
-.\DSTVER-0.1.0-beta.7-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
+.\DSTVER-1.0.0-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=dstver-install.log
 ```
 
 Use `/ALLUSERS` for a machine-wide installation from an elevated process. Installer and

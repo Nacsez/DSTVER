@@ -7,20 +7,20 @@
         {
             href: "index.html",
             title: "Help Home",
-            summary: "What DSTVER does, a safe first review, a workspace map, and a suggested learning order.",
+            summary: "Open a file, select a part and find its first feature.",
             keywords: "home overview workflow workspace parts left panel toggle pane arrow viewport inspector help what is dstver first part group select"
         },
         {
             href: "getting-started.html",
             title: "Getting Started",
             summary: "Open NC1 files, understand each processing state, navigate Workspace Parts, and manage several loaded parts.",
-            keywords: "open import nc1 txt drag drop duplicate remove delete part from workspace workspace parts project explorer left panel toggle hide reveal up down clear clear all confirmation source stays disk immediate refresh pre-render prerender footer not processed processing processed processing error grey square yellow circle green orange warning triangle blocker view blockers ctrl shift group multi select reload file reprocess processing slow"
+            keywords: "open import nc nc1 dstv txt drag drop duplicate remove delete part from workspace workspace parts project explorer left panel toggle hide reveal up down clear clear all confirmation source stays disk immediate refresh pre-render prerender footer not processed processing processed processing error grey square yellow circle green orange warning triangle blocker view blockers ctrl shift group multi select reload file reprocess processing slow"
         },
         {
             href: "viewer-and-inspector.html",
             title: "Viewer and Inspector",
-            summary: "Move around the model and understand the separate surface, contour-overlay, marking, HUD, orientation, and inspector controls.",
-            keywords: "camera mouse right click context menu remove workspace faces jump jumpy snap top bottom left right front back reset view orbit rotate model turn part pan zoom smooth smoothing drift inertia dpi overlay contour x-ray hidden line rear line visible line pink magenta green blue yellow muted shading hole wall cut bevel countersink depth clip wireframe hud nearest face unclipped render mode source header dstv inspector right panel toggle orientation widget size 1 2 3 4 5 directional arrows x y z six axis face indicator classic cube source line highlighting frame feature clear far side incoming segment bore hole missing false ring uncut internal opening text backwards status footer progress working percent cropped button caption hover pressed disabled"
+            summary: "Highlight a source line, frame a feature, rotate the part and change surface modes.",
+            keywords: "camera mouse right click context menu remove workspace faces jump jumpy snap top bottom left right front back reset view orbit rotate model turn part pan zoom smooth smoothing drift inertia dpi overlay contour x-ray hidden line rear line visible line pink magenta green blue yellow muted shading hole wall cut bevel countersink depth clip wireframe hud nearest face unclipped render mode source header dstv inspector right panel toggle orientation widget size 1 2 3 4 5 directional arrows x y z six axis face indicator classic cube source line highlighting highlight a hole frame feature include highlighted feature in picture clear far side incoming segment bore hole missing false ring uncut internal opening text backwards status footer progress working percent cropped button caption hover pressed disabled"
         },
         {
             href: "parts-list.html",
@@ -30,9 +30,9 @@
         },
         {
             href: "dstv-content-support.html",
-            title: "DSTV Content Support",
-            summary: "Supported DSTV sections, diagnostics, processing outcomes, capability levels, and operation disclosure.",
-            keywords: "dstv nc1 header contour hole marking capability diagnostic support processing error bo ak ik sc physical overlay source intent unapplied rejected disclosure missing false ring uncut"
+            title: "DSTV block guide",
+            summary: "Read face letters and numbered planes, trace AK and IK contours and identify holes, cuts and marking paths.",
+            keywords: "dstv nc1 header contour hole marking capability diagnostic support processing error bo ak ik sc physical overlay source inspection trace radius arc signed miter mitre slot surface face behind flange cut plane e1 b1 i1 a1 pu si ko pr tube hole bore angle bend camber"
         },
         {
             href: "settings-and-workspace.html",
@@ -43,8 +43,8 @@
         {
             href: "exporting.html",
             title: "Exporting",
-            summary: "Choose a screenshot, STL, or faceted STEP; understand geometry checks, format limits, and blocked exports.",
-            keywords: "export cannot export disabled unavailable stl step stp screenshot save image png jpeg jpg bmp default file type dropdown viewport dimensions filename naming mask header order drawing piece profile length date time validated beta faceted beta suffix manifold faceted brep closed shell preflight report batch group folder non colliding skipped blocked"
+            summary: "Save a screenshot, export a single model or a batch, and check the result.",
+            keywords: "export cannot export disabled unavailable stl step stp screenshot save image png jpeg jpg bmp default file type dropdown viewport dimensions filename naming mask header order drawing piece profile length date time validated beta faceted beta suffix manifold faceted brep closed shell preflight report batch group folder non colliding skipped blocked details receipt preview omitted include highlighted feature in picture"
         },
         {
             href: "commands-and-shortcuts.html",

@@ -9,6 +9,16 @@ are added under `RELEASE_POLICY.md`.
 
 ## Unreleased
 
+### Release preparation
+
+- Shorten STL and faceted STEP confirmations and results. Keep omissions and skipped
+  parts visible. Open **Details** to copy a full report or review individual batch results.
+- Restore the full 3D workspace after minimizing and reopening the window.
+- Turn F1 Help into a searchable offline manual for opening, inspecting, organizing
+  and sharing parts. Explain the source block codes and recovery steps in plain language.
+- Align the proposed 1.0.0 Windows x64 installer, portable package and build workflow
+  on SDK 10.0.405 with the self-contained .NET 10.0.16 runtime.
+
 ### Viewer and workflow
 
 - Cut AK outer boundaries and IK openings into the displayed section, including angle legs, channel and tee walls, rectangular and developed round sections, and explicitly dimensioned custom sections. STL and faceted STEP preserve the processed cuts. An NC1 contour coordinate selects its physical point or incoming edge.

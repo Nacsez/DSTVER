@@ -419,6 +419,9 @@ Left, Right, Front, and Back and snaps directly to that canonical view while pre
 current target and zoom. **Reset View** remains the only action that restores the fitted home
 camera.
 
+When the window returns from a minimized state, remeasure the footer at the restored
+width. The viewport and the two side panels must fill the space between ribbon and footer.
+
 ## Installed Help
 
 F1 opens a bundled, searchable knowledge base that works without a browser, server, or network
@@ -439,6 +442,11 @@ semantic headings/tables, local search, and theme integration are part of the pr
 article and local fragment must resolve inside the bundled Help directory. Search vocabulary
 must include the labels a user sees in the application as well as common beginner phrasing.
 
+The bundled articles are the manual shown in the viewer. Keep implementation matrices,
+certification terminology and planning notes in engineering documentation. The source
+block guide explains what the user can inspect and which records stay in the text.
+Search results and article content must agree in the installed application.
+
 ## Export, installation, and legal posture
 
 Export captures one immutable processed mesh and writes only after the relevant gate succeeds.
@@ -451,6 +459,11 @@ A normal single displayed selection uses the Windows Save dialog. A detached or 
 Workspace Parts action group uses one Windows folder dialog and one output per retained eligible
 part. It never changes the displayed part. Existing files are preserved by allocating a
 non-colliding name, and a partial result is reported as a warning rather than blanket success.
+
+STL and STEP confirmations identify the part or count, representation and material
+omissions before the user chooses a destination. Results show the outcome and destination
+when available. Keep individual exceptions, diagnostics and checksums in a selectable,
+scrollable **Details** view. A short summary must still flag failures and skipped parts.
 
 The Settings **Export** tab stores a default screenshot type of PNG, JPEG, or BMP. Screenshot
 export preserves the current captured framebuffer dimensions. File type remains a finite,

@@ -10,15 +10,15 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
-        <h1>DSTVER Help</h1>
-        <p class="kb-subtitle">Learn how to open a DSTV file, inspect its source and 3D representation, understand processing messages, and share an eligible result.</p>
+        <div class="kb-brand">DSTVER User Guide</div>
+        <h1>Inspect your first part</h1>
+        <p class="kb-subtitle">Open a steel part, find a feature in 3D and share the view.</p>
     </div>
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,119 +52,23 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Home</div>
+            <p class="kb-summary"><strong>DSTVER reads steel part files.</strong> A DSTV file describes the steel section and work such as holes, slots and cuts. You can read the original lines beside the 3D model. Your source file stays on disk as you received it.</p>
 
-            <p class="kb-summary"><strong>DSTVER is a viewer for DSTV/NC1 steel-fabrication files.</strong> It lets you compare the source text and header values with a 3D representation of the part. It does not edit the source file, and opening or removing a part does not change the file on disk.</p>
-
-            <h2>Start With One Part</h2>
+            <h2>From file to feature</h2>
             <ol>
-                <li>Select <strong>Open Files</strong>, or press <span class="kbd">Ctrl+O</span>, and choose an NC1, DSTV or TXT file.</li>
-                <li>Select the file in <strong>Workspace Parts</strong>. This is the list on the left side of the main window.</li>
-                <li>Wait for the row's status symbol to become a green square. You can still move around the application while processing runs.</li>
-                <li>Orbit the model with the left mouse button. Use the <strong>Header Info</strong> and <strong>DSTV</strong> tabs to compare the model with its source.</li>
-                <li>Read any diagnostic before relying on a feature or exporting geometry.</li>
+                <li>Choose <strong>Open Files</strong> (<span class="kbd">Ctrl+O</span>). Pick a <code>.nc1</code>, <code>.nc</code>, <code>.dstv</code> or <code>.txt</code> file containing DSTV data.</li>
+                <li>Select the part in <strong>Workspace Parts</strong>. A green square means processing is complete. For an orange triangle, right-click the row and choose <strong>View Blockers</strong>.</li>
+                <li>Drag with the left mouse button to rotate the part. Scroll to zoom. Use <strong>Reset View</strong> to fit the whole part again.</li>
+                <li>Open the <strong>DSTV</strong> tab on the right. Select a coordinate under <code>BO</code> to highlight a hole, or under <code>IK</code> to follow a cutout. Choose <strong>Frame feature</strong> for a closer look.</li>
             </ol>
 
-            <div class="kb-callout">
-                <strong>New to DSTV files?</strong>
-                <p>DSTV, often stored with the <span class="kbd">.nc1</span> extension, is a text format used to describe structural-steel parts and fabrication operations. A file can contain header information, contours, holes, cuts, and markings. See <a href="dstv-content-support.html">DSTV Content Support</a> when you need to identify a block or understand a warning.</p>
-            </div>
-
-            <h2>What You Can Do</h2>
-            <div class="kb-article-list">
-                <div class="kb-article">
-                    <h3>Review Local Files</h3>
-                    <p>Load one or more files, switch between them in Workspace Parts, and inspect the selected part in the 3D viewport.</p>
-                </div>
-                <div class="kb-article">
-                    <h3>Compare Model and Source</h3>
-                    <p>Read labeled header fields and the ordered source-line table beside the 3D representation.</p>
-                </div>
-                <div class="kb-article">
-                    <h3>Share a Review Result</h3>
-                    <p>Save the visible viewport as an image, or export an eligible faceted model&mdash;a surface built from flat triangles&mdash;after reading its limitations and operation report.</p>
-                </div>
-            </div>
-
-            <h2>Workspace Map</h2>
-            <div class="kb-table-wrap">
-                <table class="kb-table">
-                    <caption>The main window from left to right</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Area</th>
-                            <th scope="col">What It Does</th>
-                            <th scope="col">Common Use Case</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Command Bar</th>
-                            <td>Holds the main file, inspection, view, export, and Help actions.</td>
-                            <td>Open files, change the view, export, or open Help.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Workspace Parts</th>
-                            <td>Lists every loaded file. An ordinary click controls the displayed part; Ctrl-click, Shift-click, and Ctrl-drag build a separate action group.</td>
-                            <td>Move between parts, then Remove, Reprocess, or export one or several targets without cycling the viewport.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Viewport and HUD</th>
-                            <td>Displays the 3D representation. Its small HUD reports the view, render mode, overlay state, zoom, and selected file.</td>
-                            <td>Orbit, pan, zoom, and inspect cuts, holes, contours, and markings.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Header Info Tab</th>
-                            <td>Shows the labeled header fields of the active file.</td>
-                            <td>Verify piece marks, profile, length, and fabrication metadata against the source file.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">DSTV Tab</th>
-                            <td>Shows the complete source in a full-height line table, with optional line numbers.</td>
-                            <td>Trace a displayed feature back to a source row during troubleshooting.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">L and R Panel Toggles</th>
-                            <td>Show or hide Workspace Parts and the inspector without unloading the selected part.</td>
-                            <td>Give the viewport more room, then restore either panel at its previous width.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <h2>A Safe Review Order</h2>
-            <div class="kb-article">
-                <h3>Inspect a Part</h3>
-                <ol>
-                    <li>Confirm the file name and processing-state symbol in Workspace Parts. Hover the symbol to read its state.</li>
-                    <li>Check the overall profile and feature locations in the viewport.</li>
-                    <li>Compare important values with Header Info and the original rows in the DSTV tab.</li>
-                    <li>Read warnings and the operation disclosure before exporting or sharing the result.</li>
-                </ol>
-            </div>
-
-            <div class="kb-article">
-                <h3>Parts Library Review</h3>
-                <ol>
-                    <li>Set the parts folder in <a href="settings-and-workspace.html">Settings and Workspace</a>.</li>
-                    <li>Open <a href="parts-list.html">Parts List</a> with <span class="kbd">Ctrl+L</span>.</li>
-                    <li>Filter the grid to locate the member by mark, profile, length, or order data.</li>
-                    <li>Import the selected rows back into the main window for visual review.</li>
-                </ol>
-            </div>
-
-            <div class="kb-callout kb-callout-warning">
-                <strong>Read the result in context</strong>
-                <p><strong>PROCESSED</strong> means DSTVER produced usable display geometry. It does not mean that every source operation is supported or that geometry export is available. Diagnostics and the export report explain those separate questions.</p>
-            </div>
-
-            <h2>Learn in This Order</h2>
+            <h2>What would you like to do?</h2>
             <ul class="kb-link-list">
-                <li><a href="getting-started.html">Getting Started</a> explains importing, processing states, and session behavior.</li>
-                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> explains mouse controls and the difference between surfaces, overlays, and markings.</li>
-                <li><a href="dstv-content-support.html">DSTV Content Support</a> explains file blocks, diagnostics, and supported results.</li>
-                <li><a href="exporting.html">Exporting</a> explains what each output contains and when geometry export is blocked.</li>
-                <li><a href="troubleshooting.html">Troubleshooting</a> starts with symptoms when something does not behave as expected.</li>
+                <li><a href="getting-started.html#manage-session">Group loaded parts by drawing or profile</a> or <a href="parts-list.html">browse a folder in Parts List</a>.</li>
+                <li><a href="viewer-and-inspector.html#inspect-line">Inspect a source line</a> or <a href="dstv-content-support.html">look up a DSTV block code</a>.</li>
+                <li><a href="settings-and-workspace.html">Set the background, text size and folders</a>.</li>
+                <li><a href="exporting.html">Save a picture, STL or STEP model</a>.</li>
+                <li><a href="commands-and-shortcuts.html">Find a shortcut</a> or <a href="troubleshooting.html">resolve a display or export issue</a>.</li>
             </ul>
         </main>
     </div>

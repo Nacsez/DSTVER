@@ -12,10 +12,10 @@ public sealed class ThemedDialogLayoutTests
     [InlineData(18, "Compact", "Clear all")]
     [InlineData(8, "Comfortable", "Clear all")]
     [InlineData(18, "Comfortable", "Clear all")]
-    [InlineData(8, "Compact", "Choose output file")]
-    [InlineData(18, "Compact", "Choose output file")]
-    [InlineData(8, "Comfortable", "Choose output file")]
-    [InlineData(18, "Comfortable", "Choose output file")]
+    [InlineData(8, "Compact", "Choose folder")]
+    [InlineData(18, "Compact", "Choose folder")]
+    [InlineData(8, "Comfortable", "Choose folder")]
+    [InlineData(18, "Comfortable", "Choose folder")]
     public void ConfirmationButtons_AutoSizePastTheirMeasuredEnglishCaptions(
         int fontSize,
         string density,

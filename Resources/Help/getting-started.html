@@ -10,7 +10,7 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Getting Started</h1>
         <p class="kb-subtitle">Open your first file, learn what each processing state means, and move between several loaded parts without interrupting background work.</p>
     </div>
@@ -18,7 +18,7 @@
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,9 +52,8 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Getting Started</div>
 
-            <p class="kb-summary">Opening a file adds it to the current workspace; it does not edit or move the source file. Start with one known part until Workspace Parts, processing states, the viewport, and the inspector tabs are familiar.</p>
+            <p class="kb-summary">Use <strong>Open Files</strong> to load a part directly or <strong>Parts List</strong> to search a folder first. Each part you open appears in <strong>Workspace Parts</strong> for this session.</p>
 
             <div class="kb-page-nav" aria-label="On this page">
                 <strong>On this page</strong>
@@ -214,11 +213,11 @@
 
             <div class="kb-callout kb-callout-warning">
                 <strong>Display and visualization exports</strong>
-                <p>A processed model that passes the closed-manifold exchange gate&mdash;a check that the triangle surface forms one closed body&mdash;may be saved as <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong>. Both are faceted display models built from flat triangles for review. They exclude display overlays and unapplied operations; STL assumes millimetres, and STEP does not contain editable analytic features. Read <a href="exporting.html">Exporting</a> before using either format.</p>
+                <p>Use <strong>Export STL</strong> or <strong>Export STEP</strong> for a processed 3D model. To include markings or the highlighted feature, <a href="exporting.html#screenshots">save a picture</a>.</p>
             </div>
 
             <h2>If the Source File Changes</h2>
-            <p>Target one or more parts and use <strong>Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. DSTVER rereads each file and queues its rebuild without changing the displayed part or camera. Reprocessing unchanged bytes produces the same shape and does not add support for an unresolved operation.</p>
+            <p>Target one or more parts and use <strong>Reprocess</strong> or <span class="kbd">Ctrl+Shift+R</span>. DSTVER rereads each file and queues its rebuild without changing the displayed part or camera. The inspector updates to match the reread file.</p>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">

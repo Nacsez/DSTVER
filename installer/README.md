@@ -10,7 +10,7 @@ repository notices and exact restored runtime-package legal files.
 Use the release orchestrator from the repository root:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 0.1.0-beta.7
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release\Build-Release.ps1 -Version 1.0.0
 ```
 
 Release candidates normally require a clean Git worktree. `-AllowDirty` exists only for local
@@ -28,7 +28,7 @@ to identify, download, or silently replace display drivers.
 
 ## Signing
 
-The beta installer is intentionally unsigned. Windows can display an Unknown publisher or
+The installer is unsigned. Windows can display an Unknown publisher or
 SmartScreen warning. Future signing can be inserted after installer compilation and before
 checksums are generated; the payload and install logic do not need to change.
 

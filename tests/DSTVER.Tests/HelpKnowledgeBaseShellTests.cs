@@ -160,6 +160,7 @@ public sealed class HelpKnowledgeBaseShellTests
             "private void LoadHelpContent()",
             StringComparison.Ordinal);
 
+        Assert.Contains(".kb-table caption,", source, StringComparison.Ordinal);
         Assert.True(applyThemeStart >= 0);
         Assert.True(loadContentStart > applyThemeStart);
         string applyThemeBody = source[applyThemeStart..loadContentStart];
@@ -276,6 +277,10 @@ public sealed class HelpKnowledgeBaseShellTests
     [InlineData("group select")]
     [InlineData("warning triangle")]
     [InlineData("batch export")]
+    [InlineData("highlight a hole")]
+    [InlineData("include highlighted feature in picture")]
+    [InlineData("numbered plane")]
+    [InlineData("frame feature")]
     public void OfflineSearchIndex_AdvertisedAndCommonQueriesMatchAnArticle(string query)
     {
         string searchScript = File.ReadAllText(Path.Combine(HelpDirectory, "kb-search.js"));

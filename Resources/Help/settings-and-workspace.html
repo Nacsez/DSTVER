@@ -10,7 +10,7 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Settings and Workspace</h1>
         <p class="kb-subtitle">Change text and spacing, choose folders and export defaults, adjust mouse behavior, and control what DSTVER remembers between sessions.</p>
     </div>
@@ -18,7 +18,7 @@
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a class="active" aria-current="page" href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,7 +52,6 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Settings and Workspace</div>
 
             <p class="kb-summary">Open Settings with <span class="kbd">Ctrl+,</span>. It opens with a roomy default work area and automatically fits smaller displays. Review the live appearance preview, then choose <strong>Save</strong> to apply and store your changes. Resize or snap the window when you want more room; if a tab is constrained, scroll to reach the remaining controls. Preferences never change a loaded NC1 source file.</p>
 
@@ -109,11 +108,11 @@
                     <tbody>
                         <tr>
                             <th class="kb-row-heading" scope="row">Import Path</th>
-                            <td>Retains a preferred import-folder value for future workflow use. The current <strong>Open Files</strong> dialog does not use this setting as its initial folder.</td>
+                            <td>Sets the starting folder for <strong>Open Files</strong>. Choose an existing folder and select Save.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">Parts Path</th>
-                            <td>Defines the folder scanned by the Parts List form when it loads <span class="kbd">.nc1</span> files.</td>
+                            <td>Defines the folder scanned by the Parts List form when it opens.</td>
                         </tr>
                         <tr>
                             <th class="kb-row-heading" scope="row">STL Export Path</th>
@@ -159,8 +158,8 @@
             </ul>
             <p>The in-app <strong>Naming mask guide</strong> groups all NC1 header tokens by identity, material/profile, dimensions/properties, cuts, and additional header text. Examples include <span class="kbd">{ORDER}</span>, <span class="kbd">{DRAWING}</span>, <span class="kbd">{PIECE}</span>, <span class="kbd">{STEEL}</span>, <span class="kbd">{PROFILE}</span>, <span class="kbd">{LENGTH}</span>, and <span class="kbd">{TEXT_1}</span> through <span class="kbd">{TEXT_4}</span>. Blank fields become <span class="kbd">NA</span>. Include at least one token so different exports do not all propose the same name. A mask can be up to 180 characters. Folder separators, line breaks, malformed braces, and unknown tokens are rejected; characters that Windows does not permit in a filename are replaced safely when the name is expanded.</p>
             <div class="kb-callout kb-callout-warning">
-                <strong>Beta disclosure stays in the name</strong>
-                <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask or a manual edit in the Save dialog cannot remove that public-beta disclosure. If the completed disclosed name already exists, DSTVER asks before replacing it.</p>
+                <strong>Model file endings</strong>
+                <p>DSTVER adds the required <span class="kbd">validated-beta</span> STL or <span class="kbd">faceted-beta</span> STEP suffix and the selected extension after expanding the mask. A mask or a manual edit in the Save dialog cannot remove the format suffix. If the completed disclosed name already exists, DSTVER asks before replacing it.</p>
             </div>
 
             <h2 id="options">Options Tab</h2>
@@ -197,14 +196,14 @@
 
             <div class="kb-article">
                 <h3>Recover From a Cramped Layout</h3>
-                <p>Resize the main window or drag a splitter to give a panel more room. The L and R controls restore hidden side panels and remember their last useful widths. When a monitor configuration changes, DSTVER clamps saved window and panel geometry to the available screen automatically.</p>
+                <p>Resize the main window or drag a splitter to give a panel more room. The pane arrows beside Help restore hidden side panels and remember their last useful widths. When a monitor configuration changes, DSTVER clamps saved window and panel geometry to the available screen automatically.</p>
             </div>
 
             <h2>See Also</h2>
             <ul class="kb-link-list">
                 <li><a href="parts-list.html">Parts List</a> for the direct effect of Parts Path on the library browser.</li>
                 <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for the viewport behaviors controlled by Options.</li>
-                <li><a href="exporting.html">Exporting</a> for screenshot sizing, naming, and beta geometry limitations.</li>
+                <li><a href="exporting.html">Exporting</a> for screenshot sizing, naming, and model file types.</li>
                 <li><a href="troubleshooting.html">Troubleshooting</a> for layout and off-screen window recovery.</li>
             </ul>
         </main>

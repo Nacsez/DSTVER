@@ -52,7 +52,11 @@ public sealed class SourceInspectionTests
         Assert.Equal("Blank line", index.Describe(40));
         Assert.Equal("Comment", index.Describe(2));
         Assert.Equal("Header field", index.Describe(3));
-        string counts = MainForm.FormatDisplayAccounting(geometry.OperationAccounting);
+        var operations = MainForm.SummarizeOperations(geometry.OperationAccounting);
+        string counts = operations.Details;
+        Assert.Contains("8 preview or partial", MainForm.DescribeModelExport(false, operations));
+        Assert.Contains("1 omitted", MainForm.DescribeModelExport(true, operations));
+        Assert.DoesNotContain("Source operations", MainForm.DescribeModelExport(false, new(3, 0, 0)));
         Assert.Contains("partial operations: 8", counts);
         Assert.Contains("unresolved operations: 1", counts);
         Assert.Contains("Total source operations: 9", counts);

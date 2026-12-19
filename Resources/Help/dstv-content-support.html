@@ -4,21 +4,21 @@
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DSTV Content Support</title>
+    <title>DSTV block guide</title>
     <link rel="stylesheet" href="kb.css" />
 </head>
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
-        <h1>DSTV Content Support</h1>
-        <p class="kb-subtitle">Identify the DSTV blocks that DSTVER reads, understand face codes, and learn how source support differs from display and export support.</p>
+        <div class="kb-brand">DSTVER User Guide</div>
+        <h1>Read the DSTV file</h1>
+        <p class="kb-subtitle">Use the two tabs on the right to connect the part description to the features you see.</p>
     </div>
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a class="active" aria-current="page" href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a class="active" aria-current="page" href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,172 +52,34 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / DSTV Content Support</div>
+            <p class="kb-summary">Start in <strong>Header Info</strong> to check the piece mark, profile, length and quantity. Open <strong>DSTV</strong> for the original text. A short code introduces a block of related lines.</p>
 
-            <p class="kb-summary">Use this reference when a feature is missing, a diagnostic mentions a block or face, or an export is unavailable. For an ordinary first review, start with <a href="getting-started.html">Getting Started</a>.</p>
-
-            <h2>How To Read Support Information</h2>
-            <ul>
-                <li><strong>Recognized</strong> means DSTVER identifies the row and keeps its connection to the original source line.</li>
-                <li><strong>Displayed</strong> means the viewer can represent the operation as physical geometry or a marking. The normal contour overlay traces geometry present in the displayed solid; it is not a separate source-intent preview.</li>
-                <li><strong>Export eligible</strong> means the processed physical mesh and its operation accounting pass the selected export checks.</li>
-            </ul>
-            <p>A recognized row is not automatically supported by every profile, face, feature, or output. When DSTVER cannot establish a required meaning or result, it retains the source data and reports a diagnostic instead of silently treating the operation as complete.</p>
-
-            <h3>Terms Used on This Page</h3>
-            <ul>
-                <li><strong>Semantic meaning</strong> is what a source block, code, coordinate, or value means for the part&mdash;not merely whether the text can be read.</li>
-                <li><strong>Canonical geometry</strong> is physical geometry DSTVER can build from supported source meaning with the required checks and source-operation record.</li>
-                <li><strong>Operation accounting</strong> is the per-source-operation record of what was applied, partially represented, shown only for reference, or left unresolved.</li>
-                <li><strong>Faceted</strong> means a curved or flat surface is represented by connected flat triangles rather than editable analytic curves and features.</li>
-                <li><strong>Overlay</strong> means a visual guide drawn over or through the model, such as a contour line. Normal contour overlays trace boundaries in the displayed solid but are line graphics rather than part of the exported mesh.</li>
-                <li><strong>Closed-manifold</strong> means the triangle surface forms one closed, consistently oriented body with no open or branching edges.</li>
-                <li><strong>Preflight</strong> means the checks DSTVER runs before it writes and replaces an export destination.</li>
-            </ul>
-
-            <h2>Header Handling</h2>
-            <p>DSTVER reads ST and the next 24 header fields. Comments can occur anywhere. A separate saw length can follow the nominal length after a comma. These rows feed the Header Info tab with values such as piece identification, profile code, length, flange and web dimensions, and weight per metre.</p>
-
-            <h2>Recognized Block Types</h2>
-            <p>The following table explains the block names you may see in the source and diagnostics. Recognition alone does not promise that every use of a block can become physical geometry.</p>
+            <h2 id="dstver-capability-matrix">Find a feature by block code</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
-                    <caption>Source block names recognized by the current reader</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Block</th>
-                            <th scope="col">Meaning</th>
-                            <th scope="col">How DSTVER Uses It</th>
-                        </tr>
-                    </thead>
+                    <caption>Common codes in the source table</caption>
+                    <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to look for</th></tr></thead>
                     <tbody>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">AK</span></th>
-                            <td>Outer contour</td>
-                            <td>Reads line and arc entries used to describe the part's outside boundary.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">IK</span></th>
-                            <td>Inner contour</td>
-                            <td>Cuts a closed opening into its addressed wall. Select the block to inspect the opening or a coordinate row to locate its boundary.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">BO</span></th>
-                            <td>Hole operations</td>
-                            <td>Reads supported through, blind, slot, countersink, counterbore/step, and compound-hole descriptions. Ambiguous descriptions produce a diagnostic.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">SC</span></th>
-                            <td>Cut planes</td>
-                            <td>Keeps the material behind the outward cut normal and closes the resulting surface. Select the row to inspect the cut boundary.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">SI</span></th>
-                            <td>Text marking</td>
-                            <td>Shows supported text in the marking layer, independently of contour overlays.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">KO</span>, <span class="kbd">PU</span></th>
-                            <td>Contour marking blocks</td>
-                            <td>Shows supported geometry markings and reports incomplete or unsupported rows.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">E0</span> to <span class="kbd">E9</span></th>
-                            <td>Reference plane definitions</td>
-                            <td>Defines an alternate plane used by later plane-scoped operations.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">B0?B9, A0?A9, I0?I9</th>
-                            <td>Bores, outer and inner contours on a numbered plane</td>
-                            <td>Uses the most recent matching plane. A through opening cuts the addressed wall of a hollow part. A source warning identifies an unresolved boundary or bevel.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">S0</span> to <span class="kbd">S9</span></th>
-                            <td>Plane-scoped text marking</td>
-                            <td>Places text on a referenced plane. A missing or unresolved plane produces a diagnostic.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">K0</span> to <span class="kbd">K9</span>, <span class="kbd">P0</span> to <span class="kbd">P9</span></th>
-                            <td>Plane-scoped contour marking</td>
-                            <td>Places a geometry marking on a referenced plane and links any failure to its source row.</td>
-                        </tr>
+                        <tr><th scope="row">ST / EN</th><td>Start and end</td><td>The header follows ST. EN ends the part.</td></tr>
+                        <tr><th scope="row">BO</th><td>Drilling</td><td>Select a data row to locate a bore or slot. Rotate to inspect the other side.</td></tr>
+                        <tr><th scope="row">AK</th><td>Outer contour</td><td>The edge of the stock, including miters and notches. A radius on a point describes the arc to the next point.</td></tr>
+                        <tr><th scope="row">IK</th><td>Inner contour</td><td>An opening in a wall or flange. Select the block to see the outline or a point to follow an edge.</td></tr>
+                        <tr><th scope="row">SC</th><td>Plane cut</td><td>The cut rim where a plane meets the section.</td></tr>
+                        <tr><th scope="row">SI / KO / PU</th><td>Text and marking paths</td><td>Surface marks appear in the viewport. Use a screenshot to share them.</td></tr>
+                        <tr><th scope="row">PR</th><td>Custom section</td><td>The section outline and inner loops of an SO profile.</td></tr>
                     </tbody>
                 </table>
             </div>
-
-            <h2>Face Codes</h2>
-            <div class="kb-table-wrap">
-                <table class="kb-table">
-                    <caption>Single-letter face codes used in source operations</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Code</th>
-                            <th scope="col">Face</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">V</span></th>
-                            <td>Front</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">O</span></th>
-                            <td>Top</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">U</span></th>
-                            <td>Bottom</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row"><span class="kbd">H</span></th>
-                            <td>Behind</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <h2>How To Read a Diagnostic</h2>
-            <ul>
-                <li>The stable code identifies the kind of problem and is useful when reporting an issue.</li>
-                <li>The source span identifies the affected line or lines; feature identity and values provide the local context.</li>
-                <li>The consequence explains what is affected, and remediation describes the next useful check.</li>
-                <li>Unsupported or ambiguous manufacturing rows are retained and can block geometry export; they are not silently discarded.</li>
-                <li>Processing state is persistent: <strong>NOT PROCESSED</strong>, <strong>PROCESSING</strong>, <strong>PROCESSED</strong>, or <strong>PROCESSING ERROR</strong>.</li>
-                <li>These are document-lifecycle states. Workspace Parts can separately show an orange <strong>DISPLAY ISSUE</strong> when the final viewport presentation is unusable or knowingly omits or duplicates a visible feature.</li>
-            </ul>
-
-            <div class="kb-callout kb-callout-warning">
-                <strong>A warning does not always remove the whole display</strong>
-                <p>A file may remain useful for source inspection and visual review while one diagnostic limits a measurement, feature, or export. Export preflight checks the physical mesh separately and keeps the operation disclosure with the result.</p>
-            </div>
-
-            <h2>What the Viewer Does When Support Is Limited</h2>
-            <p>The interactive viewer begins with nominal stock&mdash;the base profile before detailed source features are applied&mdash;and cuts the supported AK boundaries, IK openings and bores into the addressed material walls. RO tubes and RU bars use the developed outside circumference. A lipped C needs its return dimension, and a custom SO section needs its PR cross-section. Every resulting body must pass closed, consistently wound two-manifold validation. The normal contour overlay then traces boundaries that survived into that displayed solid: a hole ring is shown only when the solid contains the opening, and a successfully applied internal cut contributes its own boundary. If a feature build is rejected, its source row remains available in the DSTV tab, operation disclosure, source-linked diagnostics, and logs instead of appearing as an uncut ring or path. I-section cut contours follow the declared root fillets. Rectangular tubes and tees currently use sharp nominal section corners. Round welding preparations show their developed footprint and carry a warning for the omitted bevel. A solid round bar needs enough information to identify the exit for a through-opening. When usable geometry exists, the UI reports <strong>PROCESSED</strong>; a source-linked diagnostic still identifies every omitted, partial, or display-only feature.</p>
-            <p>A processed display mesh may be written through <strong>Validated STL (Beta)</strong> or <strong>Faceted STEP (Beta)</strong> after closed-manifold exchange preflight. Both are faceted models intended for display and visualization; overlays and unapplied operations are excluded, STL assumes millimetres, and STEP is a shading-capable polygonal faceted B-rep rather than an editable analytic feature model.</p>
-
-            <h2>Current Capability Matrix</h2>
-            <p>This table describes the internal canonical model. To check an individual visual export, open its operation report. Hover a table entry for its diagnostic code and explanation.</p>
-            <div id="dstver-capability-matrix">
-                <p>The live capability registry is available when this page is opened inside DSTVER.</p>
-            </div>
-
-            <h2>Examples</h2>
-            <div class="kb-article">
-                <h3>Confirm Whether a Feature Should Be Visible</h3>
-                <p>If a marking is missing, use its source-linked diagnostic and capability cell to determine whether the source is invalid, the semantic is unresolved, or the consumer is preview-only. For a physical contour, compare it with the shaded solid: the normal overlay should neither invent a ring for an uncut wall nor omit the boundary of a successfully applied opening.</p>
-            </div>
-
-            <div class="kb-article">
-                <h3>Explain a Warning During Review</h3>
-                <p>Use this page together with the DSTV tab to show whether the source contains an unsupported block, incomplete contour rows, or an undefined plane-scoped reference.</p>
-            </div>
-
-            <h2>See Also</h2>
-            <ul class="kb-link-list">
-                <li><a href="viewer-and-inspector.html">Viewer and Inspector</a> for tracing visible geometry back to source lines.</li>
-                <li><a href="troubleshooting.html">Troubleshooting</a> for warning-driven investigation steps.</li>
-                <li><a href="getting-started.html">Getting Started</a> for the general import flow around warnings and session behavior.</li>
-            </ul>
+            <h2>Read the face or plane</h2>
+            <p>Face letters identify sides of the part in the file. <code>v</code> is front, <code>h</code> is rear, <code>o</code> is top and <code>u</code> is bottom. The letters stay with the part as you rotate the view. On a tube, a flat pattern can wrap around the curved wall.</p>
+            <p>A numbered plane such as <code>E1</code> defines a local view of the material. A matching <code>B1</code> describes drilling, <code>A1</code> and <code>I1</code> describe contours, and <code>S1</code>, <code>K1</code> and <code>P1</code> describe markings. Use the most recent plane definition with that number.</p>
+            <h2>Check a contour</h2>
+            <ol>
+                <li>Choose an <code>AK</code> or <code>IK</code> heading to highlight the displayed outline.</li>
+                <li>Select the first coordinate to locate the start. Move down one row at a time to trace the incoming edge. For a radius, select the following point to see the arc.</li>
+                <li>Choose <strong>Frame feature</strong>. Rotate the model to bring a dashed, hidden edge into view.</li>
+            </ol>
+            <p>Some rows describe the part without producing an edge. For example, a bend or camber instruction can appear in the source while the viewer shows the unformed section. For a missing feature, check the row message and <a href="troubleshooting.html">review the display issue</a>.</p>
         </main>
     </div>
 </body>

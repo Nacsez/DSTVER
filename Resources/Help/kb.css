@@ -63,8 +63,8 @@ h2 {
     border-top: 1px solid #d9e0e8;
     font-size: 1.45em;
     font-weight: 650;
-    margin: 38px 0 14px;
-    padding-top: 28px;
+    margin: 26px 0 12px;
+    padding-top: 18px;
 }
 
 h3 {
@@ -114,7 +114,7 @@ pre {
     border-bottom: 1px solid #d9e0e8;
     box-sizing: border-box;
     margin-left: 18em;
-    padding: 28px 42px 24px;
+    padding: 22px 36px 19px;
 }
 
 .kb-header > * {
@@ -165,7 +165,7 @@ pre {
     display: block;
     margin-left: 18em;
     max-width: 1000px;
-    padding: 30px 42px 72px;
+    padding: 22px 36px 62px;
 }
 
 .kb-content > p,
@@ -257,7 +257,7 @@ pre {
     color: #1f2933;
     display: block;
     margin-left: -15px;
-    padding: 7px 8px 7px 12px;
+    padding: 6px 8px 6px 12px;
     text-decoration: none;
 }
 

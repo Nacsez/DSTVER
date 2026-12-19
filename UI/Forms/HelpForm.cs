@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DSTVER.Core.Status;
 using DSTVER.Infrastructure.Branding;
 using DSTVER.Infrastructure.Settings;
 using DSTVER.UI.Controls;
@@ -69,28 +68,11 @@ namespace DSTVER.UI.Forms
             }
 
             ApplyDocumentTheme();
-            ApplyCapabilityMatrix();
 
             string documentTitle = helpBrowser.DocumentTitle?.Trim() ?? string.Empty;
-            Text = string.IsNullOrWhiteSpace(documentTitle)
+            Text = string.IsNullOrWhiteSpace(documentTitle) || documentTitle == "DSTVER Help"
                 ? "DSTVER Help"
                 : $"{documentTitle} - DSTVER Help";
-        }
-
-        private void ApplyCapabilityMatrix()
-        {
-            if (helpBrowser.Document is null)
-            {
-                return;
-            }
-
-            HtmlElement? host = helpBrowser.Document.GetElementById("dstver-capability-matrix");
-            if (host is null)
-            {
-                return;
-            }
-
-            host.InnerHtml = CapabilityMatrixHtmlRenderer.Render(CapabilityRegistry.InitialBetaPolicy);
         }
 
         private void ApplyDocumentTheme()
@@ -130,7 +112,7 @@ namespace DSTVER.UI.Forms
 
         private string BuildDocumentThemeCss(ThemePalette palette)
         {
-            string fontSize = $"{Font.SizeInPoints:0.##}pt";
+            string fontSize = FormattableString.Invariant($"{Font.SizeInPoints:0.##}pt");
             string surface = CssColor(palette.Surface);
             string surfaceAlt = CssColor(palette.SurfaceAlt);
             string card = CssColor(palette.Card);
@@ -251,6 +233,7 @@ namespace DSTVER.UI.Forms
                     color: {{textPrimary}};
                 }
 
+                .kb-table caption,
                 .kb-table td:first-child {
                     color: {{textPrimary}};
                 }

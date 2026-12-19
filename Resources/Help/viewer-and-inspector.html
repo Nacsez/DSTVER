@@ -10,7 +10,7 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Viewer and Inspector</h1>
         <p class="kb-subtitle">Move around the 3D part, choose how its surfaces are drawn, show or hide contour guides, and compare visible features with the source file.</p>
     </div>
@@ -18,7 +18,7 @@
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a class="active" aria-current="page" href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,7 +52,6 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Viewer and Inspector</div>
 
             <p class="kb-summary">The <strong>viewport</strong> is the large area that displays the 3D part. Three independent layers can appear there: a shaded surface, optional contour overlays, and geometry or text markings. Changing one layer does not replace the others.</p>
 
@@ -65,6 +64,13 @@
                 </ul>
             </div>
 
+            <h2 id="inspect-line">Highlight a feature from the file</h2>
+            <ol>
+                <li>Open the <strong>DSTV</strong> tab and click a coordinate under <code>BO</code>, <code>AK</code> or <code>IK</code>. The selected hole or edge lights up. A dashed line marks the hidden side.</li>
+                <li>Choose <strong>Frame feature</strong> for a closer look. Use the arrow keys to follow adjacent lines. Select the block heading for the whole outline.</li>
+                <li>Check <strong>Include highlighted feature in picture</strong> before pressing <span class="kbd">F12</span> to share that selection. Press <span class="kbd">Esc</span> in the table to clear it.</li>
+            </ol>
+            <p>For a contour, each coordinate after the first selects the incoming segment. A radius on one row describes the arc that ends at the next row. See the <a href="dstv-content-support.html">DSTV block guide</a>.</p>
             <h2 id="move-view">Move the View</h2>
             <div class="kb-table-wrap">
                 <table class="kb-table">
@@ -175,7 +181,7 @@
 
             <div class="kb-callout">
                 <strong>Overlay Control</strong>
-                <p>The checked <strong>Overlays</strong> command controls only contour and feature highlights; <span class="kbd">Ctrl+H</span> toggles that same independent state. It never changes the selected surface render mode. A physical ring or cut boundary appears only when the corresponding feature is present in the displayed solid; rejected source operations stay in the DSTV tab and diagnostics instead of being drawn as geometry. In particular, the blue surface in Translucent Blue is separate from the green or blue hidden-contour palette and remains blue. Geometry and text markings remain available with overlays either on or off. Both the render mode and overlay choice persist across restarts.</p>
+                <p>The checked <strong>Overlays</strong> command toggles the edges of the solid. It never changes the selected surface render mode. Geometry and text markings remain available in all four modes. The inspector can still highlight a selected row when the ordinary edges are hidden.</p>
             </div>
 
             <div class="kb-callout">
@@ -199,8 +205,7 @@
             <h3>DSTV Tab Details</h3>
             <ul>
                 <li>Line numbers can be turned on or off from the Options tab in Settings.</li>
-                <li>Select a row to highlight its displayed feature. The inspector shows its physical line number, face and feature description. An AK or IK point selects the incoming segment. The first point selects its starting position. A block heading groups its displayed features.</li>
-                <li>Navigate with the arrow keys, Home, End or Page Up/Down. Enter and Space inspect the focused row. Escape or <strong>Clear highlight</strong> clears it. <strong>Frame feature</strong> centers the selection at the current angle. Hidden edges use dashes.</li>
+                <li>Home, End and Page Up/Down move through the file. Enter or Space inspects the focused row. Use <strong>Clear highlight</strong> to remove the selection.</li>
                 <li>Comments, header values and lines without displayed geometry show a description. <strong>View issue</strong> opens available diagnostics. Changing parts clears inspection. Returning from Header Info restores it on the same part.</li>
                 <li>The table scrolls independently and resizes with the inspector, application font, spacing choice, and display scale.</li>
             </ul>
@@ -228,7 +233,7 @@
             <ul class="kb-link-list">
                 <li><a href="exporting.html">Exporting</a> for output format behavior and limitations.</li>
                 <li><a href="commands-and-shortcuts.html">Commands and Shortcuts</a> for direct render-mode commands and command search.</li>
-                <li><a href="dstv-content-support.html">DSTV Content Support</a> for the exact block types and face codes the viewer can interpret.</li>
+                <li><a href="dstv-content-support.html">DSTV block guide</a> for the exact block types and face codes the viewer can interpret.</li>
             </ul>
         </main>
     </div>

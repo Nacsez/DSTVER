@@ -12,6 +12,20 @@ namespace DSTVER.UI.Forms
         private int lastExpandedLeftPaneWidth = 240;
         private int lastExpandedRightPaneWidth = 344;
         private bool changingWorkspacePanelState;
+        private bool workspaceWasMinimized;
+
+        protected override void OnResize(EventArgs e)
+        {
+            bool minimized = WindowState == FormWindowState.Minimized;
+            bool restoring = workspaceWasMinimized && !minimized;
+            workspaceWasMinimized = minimized;
+            base.OnResize(e);
+
+            // The first table layout after a zero-sized client can reserve most of
+            // the window for the status row. Remeasure once at the restored width.
+            if (restoring && !IsDisposed)
+                mainLayout.PerformLayout();
+        }
 
         /// <summary>
         /// Adds the always-visible workspace utilities. ModernCommandBar renders

@@ -5,7 +5,21 @@ operators, and technicians open a part program, understand its source and diagno
 processed 3D model, organize parts, and create STL and faceted STEP files for visual review.
 Reasonable visual fidelity to the source is the accuracy target for both display and exchange.
 
-The public beta reports straightforward `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
+## Open your first part
+
+1. On Windows x64, choose the offline Setup executable or extract the entire portable ZIP
+   from [Releases](https://github.com/Nacsez/DSTVER/releases). Both include the .NET desktop
+   runtime. Use a graphics driver that supports OpenGL 3.3 Core or newer.
+2. Choose **Open Files** or drop your NC1 or DSTV files into the viewer. Pick a part in
+   **Workspace Parts**. Once it shows **PROCESSED**, use the **DSTV** tab to select a hole
+   or contour line. **Frame feature** brings the highlighted geometry into view.
+3. Use **Screenshot** for a picture, or **Export STL** or **Export STEP** for a faceted
+   model in millimetres. Review any omissions before saving. **Details** on the result
+   shows the full report. Press **F1** anywhere in the main window for the offline manual.
+
+## Processing and display
+
+The viewer reports `NOT PROCESSED`, `PROCESSING`, `PROCESSED`, and
 `PROCESSING ERROR` document-lifecycle states while recording detailed source-operation and
 geometry evidence separately. Workspace Parts may replace its lifecycle glyph with a distinct
 `DISPLAY ISSUE` warning when the final viewport presentation is unusable or knowingly omits or
@@ -22,12 +36,12 @@ for display and visualization.
 - Every manufacturing data row has exactly one operation-accounting record.
 - Canonical topology is immutable, double precision, source-owned, and validated with a
   recorded 0.05 mm internal topology tolerance. Product accuracy is assessed on representative visual features.
-- UI export routes are centralized. The public-beta `Validated STL` and `Faceted STEP`
+- UI export routes are centralized. The `Validated STL` and `Faceted STEP`
   routes capture one immutable mesh and write only after coordinate-welded
   preflight proves one closed, consistently oriented, two-manifold component with positive
   volume. Open, duplicate-face/non-manifold, disconnected, or inconsistently wound meshes
   are blocked before destination replacement.
-- Both beta outputs identify themselves as display/visualization models rather than analytic
+- Both outputs identify themselves as display/visualization models rather than analytic
   or parametric manufacturing models. Display overlays and unapplied operations are excluded.
   STL coordinates use the millimetre convention; STEP carries an explicit millimetre
   representation context.
@@ -39,7 +53,7 @@ for display and visualization.
   inspector, operation disclosure, source-linked diagnostics, and logs.
 - Export reports reconcile every source row into canonically applied,
   preview-applied/partial, or unapplied/unresolved operation categories; preview-applied
-  records make beta representation limits visible instead of silently implying exact feature
+  records make visual representation limits visible instead of silently implying exact feature
   history.
 - Faceted STEP is a product-rooted, shading-capable AP203 faceted B-rep. It contains planar
   triangle faces, one closed shell, and a solid representation, but no analytic
@@ -47,7 +61,7 @@ for display and visualization.
   behavior remains a target-CAD manual release check.
 - The legacy
   Preview STL and Experimental Wire STEP serializers remain covered as compatibility paths,
-  while the topology-gated beta routes are the normal exchange path.
+  while the topology-gated routes are the normal exchange path.
 - Deterministic ASCII/binary STL serialization, internal read-back, cancellation,
   progress, atomic replacement, and output hashing are exercised by the internal canonical STL tests.
   The public exchange routes are verified with independent CAD and mesh readers.
@@ -223,5 +237,5 @@ dotnet run --project DSTVER.csproj --no-restore
 ```
 
 This targets `DSTVER.csproj`; it does not invoke the solution test project or the bounded smoke
-runner. Testers using an installed beta should start DSTVER from the installer-created Start
+runner. Testers using an installed copy should start DSTVER from the installer-created Start
 Menu shortcut. F1 opens the bundled offline Help knowledge base.

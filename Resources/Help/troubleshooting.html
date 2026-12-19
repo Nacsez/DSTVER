@@ -10,15 +10,15 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Troubleshooting</h1>
-        <p class="kb-subtitle">Start with the visible symptom, check the selected part and its state, then use the source-linked diagnostic to decide what to do next.</p>
+        <p class="kb-subtitle">Start with the symptom you see in the workspace.</p>
     </div>
 
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,129 +52,28 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Troubleshooting</div>
-
-            <p class="kb-summary">Do not repeatedly reprocess an unchanged file without reading the message. The processing state tells you whether work is pending, active, complete, or failed; a diagnostic explains the affected source operation and consequence.</p>
-
-            <div class="kb-callout">
-                <strong>Start here</strong>
-                <ol>
-                    <li>Select the intended file in Workspace Parts.</li>
-                    <li>Read the row state and the footer message.</li>
-                    <li>If geometry is visible, compare the suspect feature with its source row in the DSTV tab.</li>
-                    <li>If a diagnostic appears, record its stable code before changing the file or settings.</li>
-                </ol>
-            </div>
-
-            <h2>Common Symptoms</h2>
-            <div class="kb-table-wrap">
-                <table class="kb-table">
-                    <caption>Symptoms, likely causes, and the first useful check</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Symptom</th>
-                            <th scope="col">Likely Cause</th>
-                            <th scope="col">What To Check</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">The help window reports that content is unavailable.</th>
-                            <td>The bundled help files are missing from the application output.</td>
-                            <td>Confirm the deployment includes the <span class="kbd">Resources\Help</span> folder beside the application.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">The Parts List opens but shows no rows.</th>
-                            <td>The configured parts folder does not exist or contains no <span class="kbd">.nc1</span> files.</td>
-                            <td>Verify <strong>Parts Path</strong> in Settings and confirm the folder contains files.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">You import a file but do not see a duplicate row.</th>
-                            <td>The file is already loaded in the session.</td>
-                            <td>Look in Workspace Parts; DSTVER selects the existing row instead of adding a second copy.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Validated STL (Beta) or Faceted STEP (Beta) is disabled.</th>
-                            <td>For a normal displayed-single export, that part has no retained exportable mesh. For an action group, none of the targets has an eligible retained payload. Stable diagnostics can separately identify unsupported operations, invalid source data, or a later mesh preflight failure.</td>
-                            <td>Select one usable processed part, or build an action group containing at least one eligible part. Group export chooses one folder, independently preflights each eligible candidate, and reports every skipped or blocked row without changing the displayed part.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">A row has a grey outline or yellow processing circle.</th>
-                            <td>Only the final imported row is processed automatically unless Pre-render all imported parts is enabled. PROCESSING means a selected or queued imported row is still building.</td>
-                            <td>Select the row to see its prompt nominal preview, or enable Pre-render all imported parts for future batches. The footer shows batch progress and navigation remains available. Use Reprocess if the source changed on disk.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">A row has a green processed square.</th>
-                            <td>Processing completed with usable display geometry. This status does not replace the source-operation, measurement, or export diagnostics.</td>
-                            <td>Continue visual inspection and review source-linked feature disclosures before sharing or exporting the model.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">A row has an orange warning triangle.</th>
-                            <td>The viewer has no usable display geometry, or DSTVER knows that a source feature is absent from or duplicated in the final presentation. Routine reader, processing, and export information is shown separately and does not by itself make a row orange.</td>
-                            <td>Target only that row, right-click it, and choose <strong>View Blockers</strong>. Review the affected source context and next useful step before retrying or correcting the source.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">The model orientation feels wrong while zooming.</th>
-                            <td>Scroll direction is not set to your preference.</td>
-                            <td>Toggle <strong>Reverse scroll wheel for zoom</strong> in the Options tab.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">A window reopens off the expected screen layout.</th>
-                            <td>Saved monitor geometry no longer matches the current display configuration.</td>
-                            <td>Resize the window or affected pane. Use the left- or right-pointing pane arrow beside Help to restore a hidden side panel; DSTVER clamps restored geometry to an available screen.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Rendered geometry appears incomplete or unexpected.</th>
-                            <td>The file may contain unsupported or partially supported DSTV content.</td>
-                            <td>Review source lines in the DSTV tab and compare the block types with <a href="dstv-content-support.html">DSTV Content Support</a>.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">The viewport is blank, black, or visually corrupted.</th>
-                            <td>The selected part may not have usable geometry, the camera may be away from the part, or the Windows OpenGL graphics driver may need attention.</td>
-                            <td>Confirm the selected row state, press <span class="kbd">Ctrl+R</span>, and try a known-good file. If all files are affected, use Windows Update or the computer manufacturer's support process to update the graphics driver, then restart DSTVER.</td>
-                        </tr>
-                        <tr>
-                            <th class="kb-row-heading" scope="row">Contour lines disappear after the surface mode changes.</th>
-                            <td>Overlays may be off. Surface mode and contour overlays are independent settings.</td>
-                            <td>Press <span class="kbd">Ctrl+H</span> or select <strong>Overlays</strong>. Geometry and text markings should remain visible in every surface mode.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <h2>Investigate a Geometry or Source Warning</h2>
-            <ol>
-                <li>Confirm the correct part is selected in Workspace Parts.</li>
-                <li>Check the footer for an import, processing, or geometry message.</li>
-                <li>Open the DSTV tab and inspect the relevant source rows.</li>
-                <li>Compare the source feature and intended output with the live capability matrix.</li>
-                <li>Reset the view if the issue is only camera-related. Reprocess only when the source file changed or the current result failed.</li>
-            </ol>
-
-            <h2>Information to Include in an Issue Report</h2>
-            <ul>
-                <li>DSTVER version and Windows version.</li>
-                <li>The action you performed and the result you expected.</li>
-                <li>The selected row's processing state and complete footer message.</li>
-                <li>Any stable diagnostic code and affected source line number.</li>
-                <li>A screenshot that includes Workspace Parts, the viewport, and inspector context when the problem is visual.</li>
-            </ul>
-            <p>Do not attach customer or production NC1 files unless you are authorized to share them. A reduced, non-sensitive reproduction is preferable.</p>
-
-            <h2>Settings and Layout Recovery</h2>
-            <p>DSTVER stores its settings and dialog state in INI files under your local application data area. That location is used so preferences survive application restarts and do not depend on the executable folder being writable.</p>
-
-            <div class="kb-callout">
-                <strong>Camera and workspace recovery are separate</strong>
-                <p>Use <span class="kbd">Ctrl+R</span> to reset only the camera. Resize the window or drag a splitter for workspace layout changes; use L or R beside Help if a side panel is hidden.</p>
-            </div>
-
-            <h2>See Also</h2>
-            <ul class="kb-link-list">
-                <li><a href="getting-started.html">Getting Started</a> for session behavior after import.</li>
-                <li><a href="settings-and-workspace.html">Settings and Workspace</a> for layout behavior and path configuration.</li>
-                <li><a href="dstv-content-support.html">DSTV Content Support</a> for interpreting warnings and missing features.</li>
-            </ul>
+            <p class="kb-summary">Check the selected filename and its symbol in <strong>Workspace Parts</strong>. To read a message, hover over the row. For a display issue, right-click that part and choose <strong>View Blockers</strong>.</p>
+            <h2>Opening and processing</h2>
+            <h3>The Parts List is empty</h3>
+            <p>Check the <strong>Parts folder</strong> or active alias, clear any column filters and choose <strong>Refresh</strong>. Choose the folder that contains the files. The reader looks for .nc, .nc1, .dstv and .txt files.</p>
+            <h3>The part has a grey square or a yellow circle</h3>
+            <p>Click a grey row to start processing. A yellow circle means the part is being built. Follow the progress at the bottom of the window. With many files, enable <strong>Pre-render all imported parts</strong> in Settings &gt; Options to process the group in the background.</p>
+            <h3>A row has a green processed square</h3>
+            <p>Processing completed with usable display geometry. If the file changed on disk, select <strong>Reprocess</strong> (<span class="kbd">Ctrl+Shift+R</span>) to load the new contents.</p>
+            <h3>A row has an orange warning triangle</h3>
+            <p>Open <strong>View Blockers</strong> and check the indicated line in the <strong>DSTV</strong> tab. A display issue can affect a single feature or the entire part. Check the profile dimensions, face codes and contours with the file author.</p>
+            <h2>Checking the view</h2>
+            <h3>The part is off screen or the viewport is blank</h3>
+            <p>Choose <strong>Reset View</strong> (<span class="kbd">Ctrl+R</span>). If the viewport stays blank for every part, check that Windows is using a graphics driver with OpenGL 3.3 Core or newer. Check Windows Update for optional display drivers, then restart DSTVER.</p>
+            <h3>A line has no highlight or looks dashed</h3>
+            <p>Read the message below the source table. A comment or header has no physical edge. For a contour, try the next coordinate or select the block heading. Dashed edges are behind a surface. Rotate the part and use <strong>Frame feature</strong>. For text that looks backwards, turn the marked face toward you.</p>
+            <h3>A pane or command is missing</h3>
+            <p>Use the pane arrows beside Help to restore the side panels. At smaller widths, check <strong>More</strong> or press <span class="kbd">Ctrl+K</span> and type the command name.</p>
+            <h2>Saving files</h2>
+            <h3>Export is disabled or only some files were saved</h3>
+            <p>Wait for a selected part to finish processing. Open <strong>Details</strong> after a batch to see the result for each file. A model must form a single closed solid. Check that you can write to the destination folder and that another application has released the file. See <a href="exporting.html#blocked-export">export checks</a>.</p>
+            <h3>The saved picture is missing my selection</h3>
+            <p>Keep the <strong>DSTV</strong> tab open, select the row and check <strong>Include highlighted feature in picture</strong> before pressing <span class="kbd">F12</span>.</p>
         </main>
     </div>
 </body>

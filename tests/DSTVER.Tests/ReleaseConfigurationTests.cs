@@ -42,13 +42,13 @@ public sealed class ReleaseConfigurationTests
     }
 
     [Fact]
-    public void BetaVersionDefaultsRemainConsistentAcrossReleaseEntryPoints()
+    public void VersionDefaultsRemainConsistentAcrossReleaseEntryPoints()
     {
         XDocument project = XDocument.Load(Path.Combine(TestPaths.RepoRoot, "DSTVER.csproj"));
-        string version =
-            $"{project.Descendants("VersionPrefix").Single().Value}-" +
-            project.Descendants("VersionSuffix").Single().Value;
-        Assert.Equal("0.1.0-beta.7", version);
+        string version = project.Descendants("VersionPrefix").Single().Value;
+        Assert.Equal("1.0.0", version);
+        Assert.Empty(project.Descendants("VersionSuffix"));
+        Assert.Equal(version + ".0", project.Descendants("FileVersion").Single().Value);
 
         string[] versionedFiles =
         [
@@ -69,6 +69,7 @@ public sealed class ReleaseConfigurationTests
             Assert.DoesNotContain("0.1.0-beta.4", content, StringComparison.Ordinal);
             Assert.DoesNotContain("0.1.0-beta.5", content, StringComparison.Ordinal);
             Assert.DoesNotContain("0.1.0-beta.6", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.1.0-beta.7", content, StringComparison.Ordinal);
         }
     }
 }

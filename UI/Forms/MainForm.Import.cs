@@ -524,37 +524,21 @@ namespace DSTVER.UI.Forms
 
             if (candidates.Count == 0)
             {
-                string details = skipped.Count == 0
-                    ? "No parts are selected."
-                    : string.Join("\n", skipped.Take(12));
-                SetStatus($"{formatName} blocked: no selected part has retained exportable geometry.");
-                ThemedDialog.Warning(
-                    this,
-                    $"{formatName} Unavailable",
-                    "None of the selected parts has retained exportable geometry.\n\n" +
-                    details +
-                    "\n\nNo file was written.");
+                SetStatus($"{formatName} unavailable. Select a processed part.");
+                ThemedDialog.ExportReceipt(this, $"{formatName} unavailable",
+                    "Select a processed part in Workspace Parts and try again.",
+                    string.Join("\n", skipped), AntdUI.TType.Warn);
                 return;
             }
 
-            string disclosure = FormatDisplayAccounting(candidates.SelectMany(candidate =>
+            var accountingSummary = SummarizeOperations(candidates.SelectMany(candidate =>
                 GetBatchExportAccounting(candidate.Payload)));
-            string formatDetails = isStep
-                ? "Each part is written as a shading-capable AP203 FACETED_BREP/CLOSED_SHELL. Curves are represented by polygonal facets."
-                : "Each part is written as a deterministic ASCII STL. Millimetres are assumed.";
+            string selection = $"{candidates.Count:N0} of {selectedFiles.Length:N0} parts ready";
+            if (skipped.Count > 0) selection += $"  ·  {skipped.Count:N0} skipped";
             bool acknowledged = ThemedDialog.Confirm(
-                this,
-                $"Confirm Batch {formatName}",
-                $"{PreviewExportRequest.DisplayModelReviewStatement}\n\n" +
-                $"{formatDetails}\n\n" +
-                $"Selected parts: {selectedFiles.Length:N0}\n" +
-                $"Ready for individual mesh preflight: {candidates.Count:N0}\n" +
-                $"Not ready and skipped: {skipped.Count:N0}\n" +
-                $"{disclosure}\n\n" +
-                "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded. " +
-                "Existing files in the chosen folder are preserved; DSTVER chooses a non-colliding name.\n\n" +
-                "Continue and choose one output folder?",
-                "Choose output folder");
+                this, $"{formatName} to folder",
+                $"{selection}\n{DescribeModelExport(isStep, accountingSummary)}\nExisting files are kept.",
+                "Choose folder", compact: true);
             if (!acknowledged)
             {
                 SetStatus($"Batch {formatName} cancelled before choosing a folder.");
@@ -565,7 +549,7 @@ namespace DSTVER.UI.Forms
                 isStep ? appSettings.StepPath : appSettings.StlPath);
             using var folderDialog = new FolderBrowserDialog
             {
-                Description = $"Choose a folder for {candidates.Count:N0} {formatName} files",
+                Description = isStep ? "Choose a folder for STEP files" : "Choose a folder for STL files",
                 InitialDirectory = initialDirectory,
                 ShowNewFolderButton = true,
                 UseDescriptionForTitle = true
@@ -677,10 +661,9 @@ namespace DSTVER.UI.Forms
                         return;
                     }
 
-                    string result = $"{candidate.SourceFileName}: {report.Outcome}";
                     if (report.Succeeded)
                     {
-                        completed.Add(result);
+                        completed.Add($"Saved — {Path.GetFileName(destinationPath)}");
                     }
                     else if (report.Outcome == PreviewExportOutcome.Blocked)
                     {
@@ -711,39 +694,35 @@ namespace DSTVER.UI.Forms
                         (index + 1) / (double)Math.Max(1, candidates.Count));
                     if (report.Outcome == PreviewExportOutcome.Cancelled)
                     {
+                        foreach (var remaining in candidates.Skip(index + 1))
+                            cancelled.Add($"{remaining.SourceFileName}: cancelled before export");
                         break;
                     }
                 }
 
-                string summary =
-                    $"Completed: {completed.Count:N0}\n" +
-                    $"Blocked by mesh preflight: {blocked.Count:N0}\n" +
-                    $"Failed: {failed.Count:N0}\n" +
-                    $"Cancelled: {cancelled.Count:N0}\n" +
-                    $"Skipped before preflight: {skipped.Count:N0}\n\n" +
-                    $"Source operations in the {candidates.Count:N0} preflight candidate(s):\n{disclosure}\n" +
-                    BuildBatchExportIssueSummary(skipped, blocked, failed, cancelled) +
-                    $"\nOutput folder:\n{outputDirectory}";
+                string summary = $"Saved {completed.Count:N0} of {selectedFiles.Length:N0} files";
+                if (completed.Count > 0) summary += $"\n{outputDirectory}";
+                var issues = skipped.Select(issue => $"Skipped — {issue}")
+                    .Concat(blocked.Select(issue => $"Blocked — {issue}"))
+                    .Concat(failed.Select(issue => $"Failed — {issue}"))
+                    .Concat(cancelled.Select(issue => $"Cancelled — {issue}"));
+                string details = $"Ready parts before export\n{accountingSummary.Details}\n\n" +
+                    string.Join("\n", issues.Concat(completed));
                 SetStatus(
                     $"Batch {formatName}: {completed.Count:N0} completed, " +
-                    $"{blocked.Count + failed.Count + cancelled.Count + skipped.Count:N0} not written.");
-                bool allSelectedPartsWritten =
-                    completed.Count == selectedFiles.Length &&
-                    blocked.Count == 0 &&
-                    failed.Count == 0 &&
-                    cancelled.Count == 0 &&
-                    skipped.Count == 0;
-                if (allSelectedPartsWritten)
+                    $"{selectedFiles.Length - completed.Count:N0} not written.");
+                bool complete = completed.Count == selectedFiles.Length;
+                if (!complete)
                 {
-                    ThemedDialog.Success(this, $"Batch {formatName} Complete", summary);
+                    var counts = new List<string>();
+                    if (skipped.Count > 0) counts.Add($"{skipped.Count:N0} skipped");
+                    if (blocked.Count > 0) counts.Add($"{blocked.Count:N0} blocked");
+                    if (failed.Count > 0) counts.Add($"{failed.Count:N0} failed");
+                    if (cancelled.Count > 0) counts.Add($"{cancelled.Count:N0} cancelled");
+                    summary += "\n" + string.Join("  ·  ", counts);
                 }
-                else
-                {
-                    string title = completed.Count > 0
-                        ? $"Batch {formatName} Complete With Issues"
-                        : $"Batch {formatName} Did Not Write Files";
-                    ThemedDialog.Warning(this, title, summary);
-                }
+                ThemedDialog.ExportReceipt(this, complete ? $"{formatName} complete" : $"{formatName} incomplete",
+                    summary, details, complete ? AntdUI.TType.Success : AntdUI.TType.Warn);
             }
             catch (OperationCanceledException ex)
             {
@@ -754,9 +733,7 @@ namespace DSTVER.UI.Forms
                     ThemedDialog.Info(
                         this,
                         $"Batch {formatName} Cancelled",
-                        $"Batch {formatName} was cancelled.\n\n" +
-                        $"Completed before cancellation: {completed.Count:N0}\n" +
-                        "Each completed destination remains valid; no partial destination was committed.");
+                        $"Saved {completed.Count:N0} of {selectedFiles.Length:N0} files before cancellation.\n{outputDirectory}");
                 }
             }
             catch (Exception ex)
@@ -768,8 +745,7 @@ namespace DSTVER.UI.Forms
                     ThemedDialog.Error(
                         this,
                         $"Batch {formatName} Failed",
-                        $"Batch {formatName} failed.\n\n{ex.Message}\n\n" +
-                        "Each destination is written atomically; existing files were preserved.");
+                        $"Saved {completed.Count:N0} of {selectedFiles.Length:N0} files.\n{ex.Message}");
                 }
             }
             finally
@@ -834,24 +810,6 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        private static string BuildBatchExportIssueSummary(
-            IEnumerable<string> skipped,
-            IEnumerable<string> blocked,
-            IEnumerable<string> failed,
-            IEnumerable<string> cancelled)
-        {
-            string[] issues = skipped
-                .Select(issue => $"Skipped - {issue}")
-                .Concat(blocked.Select(issue => $"Blocked - {issue}"))
-                .Concat(failed.Select(issue => $"Failed - {issue}"))
-                .Concat(cancelled.Select(issue => $"Cancelled - {issue}"))
-                .Take(12)
-                .ToArray();
-            return issues.Length == 0
-                ? "All ready parts passed preflight and were written atomically.\n"
-                : string.Join("\n", issues) + "\n";
-        }
-
         private sealed record BatchPreviewExportCandidate(
             FileNode FileNode,
             SourceSnapshot SourceSnapshot,
@@ -885,26 +843,18 @@ namespace DSTVER.UI.Forms
                 ThemedDialog.Warning(
                     this,
                     $"{formatName} Unavailable",
-                    $"{formatName} is unavailable.\n\n{reason}\n\nNo file was written.");
+                    reason);
                 return;
             }
 
             GeometryWorkPayload payload = candidate.Payload;
             IEnumerable<OperationAccountingRecord> accounting =
                 GetBatchExportAccounting(payload);
-            string disclosure = FormatDisplayAccounting(accounting);
-            string formatDetails = isStep
-                ? "This writes a shading-capable AP203 FACETED_BREP/CLOSED_SHELL from the validated display mesh. Curves are represented by polygonal facets."
-                : "This writes the validated closed display mesh as deterministic ASCII STL. Millimetres are assumed.";
+            var accountingSummary = SummarizeOperations(accounting);
             bool acknowledged = ThemedDialog.Confirm(
-                this,
-                $"Confirm {formatName}",
-                $"{PreviewExportRequest.DisplayModelReviewStatement}\n\n" +
-                $"{formatDetails}\n\n" +
-                "Display line overlays, markings, and unresolved/unapplied DSTV operations are excluded.\n" +
-                $"{disclosure}\n\n" +
-                $"The filename will end in {(isStep ? ".faceted-beta.step" : ".validated-beta.stl")}.\n\nContinue and choose an output file?",
-                "Choose output file");
+                this, formatName,
+                $"{candidate.SourceFileName}\n{DescribeModelExport(isStep, accountingSummary)}",
+                "Choose file", compact: true);
             if (!acknowledged)
             {
                 SetStatus($"{formatName} cancelled before choosing a destination.");
@@ -935,10 +885,10 @@ namespace DSTVER.UI.Forms
                 isStep ? appSettings.StepPath : appSettings.StlPath);
             using var saveDialog = new SaveFileDialog
             {
-                Title = $"{formatName} Display Model",
+                Title = formatName,
                 Filter = isStep
-                    ? "Faceted STEP beta (*.faceted-beta.step)|*.faceted-beta.step|STEP files (*.step;*.stp)|*.step;*.stp|All files (*.*)|*.*"
-                    : "Validated STL beta (*.validated-beta.stl)|*.validated-beta.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
+                    ? "Faceted STEP (*.faceted-beta.step)|*.faceted-beta.step|STEP files (*.step;*.stp)|*.step;*.stp|All files (*.*)|*.*"
+                    : "STL (*.validated-beta.stl)|*.validated-beta.stl|STL files (*.stl)|*.stl|All files (*.*)|*.*",
                 DefaultExt = isStep ? "step" : "stl",
                 AddExtension = true,
                 OverwritePrompt = true,
@@ -967,10 +917,7 @@ namespace DSTVER.UI.Forms
                 bool replaceConfirmed = ThemedDialog.Confirm(
                     this,
                     $"{formatName} Destination Exists",
-                    "DSTVER added the required beta disclosure suffix to the selected name.\n\n" +
-                    "The resulting file already exists:\n" +
-                    $"{destinationPath}\n\n" +
-                    "Replace that existing file?",
+                    $"Replace the existing file?\n{destinationPath}",
                     "Replace file");
                 if (!replaceConfirmed)
                 {
@@ -1035,7 +982,7 @@ namespace DSTVER.UI.Forms
                     ? "No additional diagnostics."
                     : string.Join(
                         "\n",
-                        report.Issues.Take(8).Select(issue => $"[{issue.Code}] {issue.Message}"));
+                        report.Issues.Select(issue => $"[{issue.Code}] {issue.Message}"));
 
                 Debug.WriteLine(
                     $"[DSTV-PREVIEW-EXPORT-{report.Outcome.ToString().ToUpperInvariant()}] " +
@@ -1053,13 +1000,12 @@ namespace DSTVER.UI.Forms
                     SetStatus($"{formatName} display model written: {destinationPath}");
                     ThemedDialog.ExportReceipt(
                         this,
-                        $"{formatName} Complete",
-                        $"Saved {Path.GetFileName(destinationPath)}\n{destinationPath}\n\n{disclosure}",
-                        $"{formatName} written successfully.\n\n" +
+                        isStep ? "STEP saved" : "STL saved",
+                        $"{Path.GetFileName(destinationPath)}\n{Path.GetDirectoryName(destinationPath)}",
                         $"{PreviewExportRequest.DisplayModelReviewStatement}\n" +
                         $"{PreviewExportRequest.UnitsStatement}\n" +
                         $"Overlays excluded: yes\n" +
-                        $"{disclosure}\n" +
+                        $"{accountingSummary.Details}\n" +
                         $"Closed-manifold gate: {(report.TopologyValidation?.PassesClosedManifoldGate == true ? "passed" : "failed")}\n" +
                         $"Boundary edges: {report.TopologyValidation?.BoundaryEdgeCount ?? 0:N0}\n" +
                         $"Non-manifold edges: {report.TopologyValidation?.NonManifoldEdgeCount ?? 0:N0}\n" +
@@ -1077,11 +1023,14 @@ namespace DSTVER.UI.Forms
                         ? "blocked by mesh preflight"
                         : "failed";
                 SetStatus($"{formatName} {outcome}; no destination was replaced.");
-                string outcomeMessage = $"{formatName} {outcome}.\n\n{issueSummary}\n\nNo destination was created or replaced.";
                 if (report.Outcome == PreviewExportOutcome.Cancelled)
-                    ThemedDialog.Info(this, $"{formatName} {report.Outcome}", outcomeMessage);
+                    ThemedDialog.Info(this, $"{formatName} cancelled", "The destination was left unchanged.");
                 else
-                    ThemedDialog.Error(this, $"{formatName} {report.Outcome}", outcomeMessage);
+                    ThemedDialog.ExportReceipt(this, $"{formatName} {outcome}",
+                        report.Outcome == PreviewExportOutcome.Blocked && report.TopologyValidation is not null
+                            ? "The model must form one closed solid. Review the part and its source."
+                            : report.Issues.FirstOrDefault()?.Message ?? "Check the destination and try again.",
+                        issueSummary, AntdUI.TType.Error);
             }
             catch (OperationCanceledException ex)
             {
@@ -1092,7 +1041,7 @@ namespace DSTVER.UI.Forms
                     ThemedDialog.Info(
                         this,
                         $"{formatName} Cancelled",
-                        $"{formatName} was cancelled. No destination was created or replaced.");
+                        "The destination was left unchanged.");
                 }
             }
             catch (Exception ex)
@@ -1104,8 +1053,7 @@ namespace DSTVER.UI.Forms
                     ThemedDialog.Error(
                         this,
                         $"{formatName} Failed",
-                        $"{formatName} failed.\n\n{ex.Message}\n\n" +
-                        "The export did not complete. If an older destination existed, the atomic writer preserves it.");
+                        ex.Message);
                 }
             }
             finally
@@ -1118,14 +1066,36 @@ namespace DSTVER.UI.Forms
             }
         }
 
-        internal static string FormatDisplayAccounting(IEnumerable<OperationAccountingRecord> records)
+        internal readonly record struct ExportOperations(int Applied, int Preview, int Omitted)
+        {
+            public string Details =>
+                $"Applied to solid: {Applied:N0}\nPreview-applied or partial operations: {Preview:N0}\n" +
+                $"Unapplied or unresolved operations: {Omitted:N0}\nTotal source operations: {Applied + Preview + Omitted:N0}";
+        }
+
+        internal static ExportOperations SummarizeOperations(IEnumerable<OperationAccountingRecord> records)
         {
             var counts = records.CountBy(record => record.Status).ToDictionary();
             int full = counts.GetValueOrDefault(OperationAccountingStatus.Applied);
             int preview = counts.GetValueOrDefault(OperationAccountingStatus.PreviewApplied);
-            int total = counts.Values.Sum();
-            return $"Applied to solid: {full:N0}\nPreview-applied or partial operations: {preview:N0}\n" +
-                $"Unapplied or unresolved operations: {total - full - preview:N0}\nTotal source operations: {total:N0}";
+            return new(full, preview, counts.Values.Sum() - full - preview);
+        }
+
+        internal static string DescribeModelExport(bool isStep, ExportOperations operations)
+        {
+            string format = isStep
+                ? "Faceted model in millimetres  ·  .faceted-beta.step"
+                : "Display mesh in millimetres  ·  .validated-beta.stl";
+            var lines = new List<string> { format, "Overlays and markings are excluded." };
+            if (operations.Omitted > 0 || operations.Preview > 0)
+            {
+                var counts = new List<string>();
+                if (operations.Applied > 0) counts.Add($"{operations.Applied:N0} applied");
+                if (operations.Preview > 0) counts.Add($"{operations.Preview:N0} preview or partial");
+                counts.Add($"{operations.Omitted:N0} omitted");
+                lines.Add("Source operations: " + string.Join("  ·  ", counts));
+            }
+            return string.Join("\n", lines);
         }
 
         internal static string ResolveExportDirectory(string? configuredPath)

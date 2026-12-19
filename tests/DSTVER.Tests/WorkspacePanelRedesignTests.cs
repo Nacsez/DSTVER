@@ -238,6 +238,29 @@ public sealed class WorkspacePanelRedesignTests
         Assert.Same(initialIcon, left.Icon);
     }
 
+    [Theory]
+    [InlineData(FormWindowState.Normal)]
+    [InlineData(FormWindowState.Maximized)]
+    public void MainForm_RemeasuresWorkspaceAfterMinimize(FormWindowState restoredState) =>
+        RunOnStaThread(() =>
+        {
+            using var form = new MainForm { ClientSize = new Size(1440, 900) };
+            var layout = GetField<TableLayoutPanel>(form, "mainLayout");
+            var workspace = GetField<AntdUI.Splitter>(form, "splitWorkspace");
+            var footer = GetField<Control>(form, "statusBar");
+            form.PerformLayout();
+            form.WindowState = FormWindowState.Minimized;
+            Invoke(form, "OnResize", EventArgs.Empty);
+            form.WindowState = restoredState;
+            int passes = 0;
+            layout.Layout += (_, _) => passes++;
+            Invoke(form, "OnResize", EventArgs.Empty);
+
+            Assert.True(passes > 0);
+            Assert.Equal(layout.ClientSize.Height, footer.Bottom + footer.Margin.Bottom);
+            Assert.True(workspace.Height > layout.ClientSize.Height / 2);
+        });
+
     [Fact]
     public void MainForm_PanelTogglesRestoreWidthsAndCaptureHiddenState() =>
         RunOnStaThread(() =>

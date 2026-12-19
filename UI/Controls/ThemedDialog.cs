@@ -10,14 +10,36 @@ namespace DSTVER.UI.Controls
         public static void Success(Form owner, string title, string message) =>
             AntdUI.Modal.open(CreateConfig(owner, title, message, AntdUI.TType.Success, "Close"));
 
-        public static void ExportReceipt(Form owner, string title, string summary, string details)
+        public static void ExportReceipt(Form owner, string title, string summary, string details,
+            AntdUI.TType type = AntdUI.TType.Success)
         {
-            var config = CreateConfig(owner, title, summary, AntdUI.TType.Success, "Close");
-            config.Btns = [new AntdUI.Modal.Btn("details", "Technical details", AntdUI.TTypeMini.Default)];
+            var config = CreateConfig(owner, title, summary, type, "Close", compact: true);
+            if (!string.IsNullOrWhiteSpace(details))
+                config.Btns = [new AntdUI.Modal.Btn("details", "Details", AntdUI.TTypeMini.Default)];
             bool showDetails = false;
             config.OnBtns = _ => { showDetails = true; return true; };
             AntdUI.Modal.open(config);
-            if (showDetails) AntdUI.Modal.open(CreateConfig(owner, title, details, AntdUI.TType.Info, "Close"));
+            if (!showDetails) return;
+
+            // Keep long paths, hashes and every batch issue selectable and scrollable.
+            var detailConfig = CreateConfig(owner, "Details", details, AntdUI.TType.Info, "Close");
+            using var text = new TextBox
+            {
+                AccessibleName = title + " details",
+                Width = detailConfig.Width - 2 * detailConfig.Padding.Width - 2 * detailConfig.ContentPadding.Width,
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                Text = details.ReplaceLineEndings(),
+                Font = owner.Font,
+                BackColor = owner.BackColor,
+                ForeColor = owner.ForeColor,
+                BorderStyle = BorderStyle.None,
+                Height = Math.Min(owner.Height / 2, owner.Font.Height * 19)
+            };
+            detailConfig.Content = text;
+            detailConfig.MinimumSize = new Size(detailConfig.Width, text.Height + owner.Font.Height * 8);
+            AntdUI.Modal.open(detailConfig);
         }
 
         public static void Warning(Form owner, string title, string message) =>
@@ -31,7 +53,8 @@ namespace DSTVER.UI.Controls
             string title,
             string message,
             string acceptText = "Continue",
-            string cancelText = "Cancel")
+            string cancelText = "Cancel",
+            bool compact = false)
         {
             AntdUI.Modal.Config config = CreateConfig(
                 owner,
@@ -39,7 +62,8 @@ namespace DSTVER.UI.Controls
                 message,
                 AntdUI.TType.Info,
                 acceptText,
-                cancelText);
+                cancelText,
+                compact);
             config.OkType = AntdUI.TTypeMini.Primary;
             return AntdUI.Modal.open(config) == DialogResult.OK;
         }
@@ -50,7 +74,8 @@ namespace DSTVER.UI.Controls
             string message,
             AntdUI.TType type,
             string acceptText = "OK",
-            string? cancelText = null)
+            string? cancelText = null,
+            bool compact = false)
         {
             ArgumentNullException.ThrowIfNull(owner);
             title ??= string.Empty;
@@ -141,7 +166,7 @@ namespace DSTVER.UI.Controls
                 titleHeight + wrappedMessage.Height + buttonBarHeight +
                 (outerVerticalPadding * 2) +
                 (contentVerticalPadding * 2) +
-                Scale(56));
+                Scale(compact ? 10 : 56));
 
             AntdUI.Modal.Config config = AntdUI.Modal.config(owner, title, message, type);
             config.Font = owner.Font;

@@ -40,22 +40,16 @@ public sealed class HelpExportContentTests
         }
 
         string exporting = File.ReadAllText(Path.Combine(HelpDirectory, "exporting.html"));
-        Assert.Contains("Public-beta exchange model", exporting, StringComparison.Ordinal);
-        Assert.Contains("PROCESSED is a completed result", exporting, StringComparison.Ordinal);
-        Assert.Contains("Reprocessing unchanged source should produce the same shape", exporting, StringComparison.Ordinal);
-        Assert.Contains("Validated STL (Beta)", exporting, StringComparison.Ordinal);
-        Assert.Contains("millimetres assumed", exporting, StringComparison.Ordinal);
-        Assert.Contains("display line overlays and unapplied operations are excluded", exporting, StringComparison.Ordinal);
-        Assert.Contains("Faceted STEP (Beta)", exporting, StringComparison.Ordinal);
-        Assert.Contains("FACETED_BREP", exporting, StringComparison.Ordinal);
-        Assert.Contains("CLOSED_SHELL", exporting, StringComparison.Ordinal);
-        Assert.Contains("one connected component", exporting, StringComparison.Ordinal);
-        Assert.Contains("faceted display models for review and visualization", exporting, StringComparison.Ordinal);
-        Assert.Contains("closed-manifold exchange gate", exporting, StringComparison.Ordinal);
-        Assert.Contains("20% in a slicer should preserve", exporting, StringComparison.Ordinal);
-        Assert.Contains("Faceted versus analytic STEP", exporting, StringComparison.Ordinal);
-        Assert.Contains("PNG, JPEG, or BMP", exporting, StringComparison.Ordinal);
-        Assert.Contains("true dropdown", exporting, StringComparison.Ordinal);
+        foreach (string term in new[]
+                 {
+                     "Export STL", "Export STEP", "Ctrl+Shift+S", "Ctrl+Shift+E",
+                     "millimetres", "flat triangular faces", "connected, closed solid",
+                     "Markings, outlines, selection highlights and omitted operations", "Details",
+                     "Choose file", "Choose folder", "Include highlighted feature in picture",
+                     "PNG, JPEG, or BMP", "manual edit", "asks before replacing it"
+                 })
+            Assert.Contains(term, exporting, StringComparison.Ordinal);
+        Assert.DoesNotContain("Public-beta", exporting, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("current viewport dimensions", exporting, StringComparison.Ordinal);
         Assert.Contains("{FILENAME}", exporting, StringComparison.Ordinal);
         Assert.Contains("{DATE}", exporting, StringComparison.Ordinal);
@@ -73,9 +67,9 @@ public sealed class HelpExportContentTests
         Assert.Contains("Display and visualization exports", gettingStarted, StringComparison.Ordinal);
 
         string commands = File.ReadAllText(Path.Combine(HelpDirectory, "commands-and-shortcuts.html"));
-        Assert.Contains("Validated STL (Beta)", commands, StringComparison.Ordinal);
-        Assert.Contains("Faceted STEP (Beta)", commands, StringComparison.Ordinal);
-        Assert.Contains("shading-capable polygonal B-rep", commands, StringComparison.Ordinal);
+        Assert.Contains("Export STL", commands, StringComparison.Ordinal);
+        Assert.Contains("Export STEP", commands, StringComparison.Ordinal);
+        Assert.Contains("faceted solid", commands, StringComparison.Ordinal);
         Assert.DoesNotContain("triangle-wire only", commands, StringComparison.Ordinal);
         Assert.Contains("while preserving the camera", commands, StringComparison.Ordinal);
         Assert.Contains("controls contour and feature highlights only", commands, StringComparison.Ordinal);
@@ -93,9 +87,7 @@ public sealed class HelpExportContentTests
         Assert.Contains("A mask or a manual edit in the Save dialog cannot remove", settings, StringComparison.Ordinal);
         Assert.Contains("asks before replacing it", settings, StringComparison.Ordinal);
 
-        Assert.Contains("including after a manual Save-dialog edit", exporting, StringComparison.Ordinal);
-        Assert.Contains("after expanding the mask or applying a manual Save-dialog edit", exporting, StringComparison.Ordinal);
-        Assert.Contains("asks before replacing it", exporting, StringComparison.Ordinal);
+        Assert.Contains("starting folder for <strong>Open Files</strong>", settings, StringComparison.Ordinal);
 
         string troubleshooting = File.ReadAllText(Path.Combine(HelpDirectory, "troubleshooting.html"));
         Assert.Contains("A row has a green processed square", troubleshooting, StringComparison.Ordinal);
@@ -105,7 +97,11 @@ public sealed class HelpExportContentTests
 
         string support = File.ReadAllText(Path.Combine(HelpDirectory, "dstv-content-support.html"));
         Assert.Contains("id=\"dstver-capability-matrix\"", support, StringComparison.Ordinal);
-        Assert.Contains("the UI reports <strong>PROCESSED</strong>", support, StringComparison.Ordinal);
+        foreach (string code in new[] { "BO", "AK", "IK", "SC", "PR", "E1", "B1", "A1", "I1" })
+            Assert.Contains($">{code}<", support, StringComparison.Ordinal);
+        Assert.Contains("incoming edge", support, StringComparison.Ordinal);
+        Assert.DoesNotContain("InitialBetaPolicy", File.ReadAllText(Path.Combine(
+            TestPaths.RepoRoot, "UI", "Forms", "HelpForm.cs")), StringComparison.Ordinal);
 
         string viewer = File.ReadAllText(Path.Combine(HelpDirectory, "viewer-and-inspector.html"));
         Assert.Contains("checked <strong>Overlays</strong> command", viewer, StringComparison.Ordinal);

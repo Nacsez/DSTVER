@@ -10,7 +10,7 @@
 <body>
     <a class="kb-skip-link" href="#main-content">Skip to article</a>
     <div class="kb-header">
-        <div class="kb-brand">DSTVER Knowledge Base</div>
+        <div class="kb-brand">DSTVER User Guide</div>
         <h1>Commands and Shortcuts</h1>
         <p class="kb-subtitle">Find a command by task, learn its keyboard shortcut, and understand why some commands are unavailable until a part is ready.</p>
     </div>
@@ -18,7 +18,7 @@
     <div class="kb-wrap">
         <div class="kb-sidebar">
             <div class="kb-nav" role="navigation" aria-label="Knowledge base articles">
-                <div class="kb-nav-title">Knowledge base</div>
+                <div class="kb-nav-title">Contents</div>
                 <form class="kb-search" action="search.html" method="get">
                     <label class="kb-search-label" for="kb-search-query">Search articles</label>
                     <input class="kb-search-input" id="kb-search-query" name="q" type="search" autocomplete="off" />
@@ -32,7 +32,7 @@
                     <li class="kb-tree-group"><span class="kb-tree-label">Inspect</span><ul>
                         <li><a href="viewer-and-inspector.html">Viewer and Inspector</a></li>
                         <li><a href="parts-list.html">Parts List</a></li>
-                        <li><a href="dstv-content-support.html">DSTV Content Support</a></li>
+                        <li><a href="dstv-content-support.html">DSTV block guide</a></li>
                     </ul></li>
                     <li class="kb-tree-group"><span class="kb-tree-label">Configure and share</span><ul>
                         <li><a href="settings-and-workspace.html">Settings and Workspace</a></li>
@@ -52,12 +52,11 @@
         </div>
 
         <main id="main-content" class="kb-content" tabindex="-1">
-            <div class="kb-breadcrumbs">Knowledge Base / Commands and Shortcuts</div>
 
             <p class="kb-summary">You do not need to memorize shortcuts. Use the command bar for visible actions or press <span class="kbd">Ctrl+K</span> and type the task, such as <span class="kbd">overlay</span>, <span class="kbd">export</span>, or <span class="kbd">reset view</span>.</p>
 
             <h2>Command Search</h2>
-            <p>Command Search matches a command's label, group, and internal id. Use the arrow keys to move through results, <span class="kbd">Enter</span> to run the selected command, and <span class="kbd">Esc</span> to close the window. This is useful when compact layout hides a label or when you do not know a button's location.</p>
+            <p>Type part of a command name or group to filter the list. Use the arrow keys to move through results, <span class="kbd">Enter</span> to run the selected command, and <span class="kbd">Esc</span> to close the window. This is useful when compact layout hides a label or when you do not know a button's location.</p>
 
             <h2>Main Command Reference</h2>
             <div class="kb-table-wrap">
@@ -166,13 +165,13 @@
                             <td>Export</td>
                             <th class="kb-row-heading" scope="row">Export STL</th>
                             <td><span class="kbd">Ctrl+Shift+S</span></td>
-                            <td>For one displayed part, opens Save As. For a detached or multi-part Workspace Parts action group, chooses one folder and writes every retained eligible deterministic, topology-checked ASCII display model without changing the viewport. Millimetres are assumed; overlays and unapplied operations are excluded.</td>
+                            <td>Saves the processed mesh in millimetres. For a group, choose one output folder.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
                             <th class="kb-row-heading" scope="row">Export STEP</th>
                             <td><span class="kbd">Ctrl+Shift+E</span></td>
-                            <td>For one displayed part, opens Save As. For a detached or multi-part Workspace Parts action group, chooses one folder and writes each retained eligible product-rooted AP203 FACETED_BREP/CLOSED_SHELL without changing the viewport.</td>
+                            <td>Saves a faceted solid for viewing in CAD. Choose one output folder for a group.</td>
                         </tr>
                         <tr>
                             <td>Export</td>
@@ -210,9 +209,7 @@
 
             <h2>Why a Command May Be Unavailable</h2>
             <ul>
-                <li>Each Validated STL (Beta) or Faceted STEP (Beta) candidate requires a processed mesh that passes the closed-manifold exchange gate: the triangle surface must form one closed, consistently oriented body. A group can proceed when at least one target has retained eligible geometry; ineligible targets are skipped and reported. Both outputs are faceted models built from flat triangles for display and visualization.</li>
-                <li>Validated STL assumes millimetres. Both formats exclude display line overlays and unapplied operations; Faceted STEP is a shading-capable polygonal B-rep rather than an editable analytic feature model.</li>
-                <li>The export report retains source, geometry, output, topology, and per-operation disclosure evidence for information sharing and troubleshooting.</li>
+                <li>For group exports, at least one target has retained eligible geometry before the command becomes available. Select <strong>Details</strong> after a batch to see which files were saved or skipped.</li>
                 <li>Reprocess is distinct from Reset View: it rereads disk bytes and rebuilds while preserving the camera; Reset View is the one command that restores the home orientation and fitted zoom.</li>
                 <li>Clear All confirms before mutation, immediately empties Workspace Parts after confirmation, and never deletes an NC1 source file.</li>
                 <li>The checked Overlays button controls contour and feature highlights only. It is independent from all four surface modes; geometry and text markings remain visible either way.</li>

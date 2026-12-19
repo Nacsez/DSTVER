@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Semantic version without a leading v (for example, 0.1.0-beta.7)
+        description: Semantic version without a leading v (for example, 1.0.0)
         required: true
-        default: 0.1.0-beta.7
+        default: 1.0.0
   push:
     tags:
       - "v*"
