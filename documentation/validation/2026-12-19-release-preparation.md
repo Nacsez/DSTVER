@@ -27,6 +27,15 @@ with the light theme. No customer parts are needed for the illustrations.
   assigned to the footer. The restored 1664 × 991 client now consistently allocates
   89, 864 and 38 pixels to the ribbon, workspace row and footer.
 
+## Independent checks
+
+FreeCAD 1.0.2 opened nine files from the single and repeated batch checks. Each
+STEP was one valid closed solid. Each STL was a single closed component. The channel
+had 18,924 faces and the expected 480 × 160 × 80 mm bounds in both formats.
+The first offline setup passed install, startup and uninstall on the test PC.
+The wizard preview exposed broken line wrapping in its driver guidance. Repeat
+the packaging and wizard checks with the revised text before sharing the installer.
+
 ## Revalidation
 
 Use SDK 10.0.405 and the repository's locked dependencies. The focused suite passed
@@ -35,6 +44,15 @@ a clean checkout using the [offline packaging procedure](../RELEASE_PACKAGING.md
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\validation\Invoke-BuildSmoke.ps1 -Configuration Release -VerifyOpenGl
+```
+
+On this host, the local sample top/bottom beam hole case took over two minutes
+in previous runs. If the runner’s inactivity watchdog interrupts it, preserve
+that evidence. Exercise the unchanged runner with `-TestFilter "FixtureSource!=Local"`
+and run the complete build separately with a bounded five-minute inactivity limit.
+
+```powershell
+dotnet test tests/DSTVER.Tests -c Release --no-build --no-restore --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini --logger trx
 ```
 
 Retain the TRX files, build summaries, installer logs, independent mesh and CAD
