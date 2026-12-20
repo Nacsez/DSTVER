@@ -1,6 +1,8 @@
-# DSTV Documentation
+# DSTVER documentation
 
-Last updated: 2026-08-11
+[Project overview](../README.md) · [Feature gallery](FEATURES.md) · [Technical guide](TECHNICAL_GUIDE.md)
+
+Last updated: 2026-12-19
 
 This folder contains DSTVER's current contracts, architecture, operating procedures, and dated
 evidence. Start with current guidance; use dated records to understand what a particular build

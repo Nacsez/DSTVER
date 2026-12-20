@@ -32,6 +32,8 @@ project.fragment.lock.json
 artifacts/
 
 # Local manufacturing evidence pending provenance review
+testdata/**/*.nc1
+testdata/**/*.dstv
 testdata/dstv-samples/
 testdata/stl-exports/
 documentation/references/*

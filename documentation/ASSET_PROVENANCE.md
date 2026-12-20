@@ -1,6 +1,18 @@
 # DSTVER Asset Provenance and Regression Gate
 
-Last reviewed: 2026-08-11
+Last reviewed: 2026-12-19
+
+## Public documentation images
+
+The [overview](../README.md) and [feature gallery](FEATURES.md) use four illustrations and
+16 spotlight cards from the DSTVER 1.0.0 press pack. The PNGs in `documentation/media/`
+show synthetic demonstration parts. The exchange comparison shows the exported files opened
+and coloured in FreeCAD. It illustrates file exchange without requiring a plug-in.
+
+Keep these reviewed images separate from the runtime artwork. Use repository-relative paths
+so a checkout can display them without access to draft release assets. Before replacing them,
+check the source rows, paths, titles and metadata for private information, then verify the
+rendered pages on GitHub. Customer files, raw test captures and logs stay outside the repository.
 
 ## Project-owned visual assets
 
