@@ -4,8 +4,8 @@ Last reviewed: 2026-12-19
 
 ## Public documentation images
 
-The [overview](../README.md) and [feature gallery](FEATURES.md) use four illustrations and
-16 spotlight cards from the DSTVER 1.0.0 press pack. The PNGs in `documentation/media/`
+The [overview](../README.md), [feature gallery](FEATURES.md) and release notes use six
+illustrations and 16 spotlight cards from the DSTVER 1.0.0 press pack. The PNGs in `documentation/media/`
 show synthetic demonstration parts. The exchange comparison shows the exported files opened
 and coloured in FreeCAD. It illustrates file exchange without requiring a plug-in.
 

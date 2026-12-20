@@ -53,9 +53,19 @@ directory so evidence from an earlier run is not overwritten.
 ## Continuous delivery
 
 `.github/workflows/release-candidate.yml` runs on manual dispatch and tags named `v*`. It installs
-the pinned SDK and Inno Setup compiler, executes the same repository-local orchestrator, creates
-a GitHub artifact attestation, and retains the installer plus validation evidence as an Actions
-artifact for 30 days.
+the pinned SDK and Inno Setup compiler, executes the same repository-local orchestrator, and
+retains the installer plus validation evidence as an Actions artifact for 30 days.
+
+Public builds require GitHub installer attestation. Private personal repositories cannot issue
+attestations, so the workflow skips just that step there. Private organization builds require
+an eligible GitHub plan. An attestation covers the exact installer produced by that run. It
+does not attest a separate local build or replace Windows code signing.
+
+Before making a repository public, check both author and committer identities, tagger metadata,
+historical build products, workflow logs and release assets. Use your GitHub handle and GitHub
+noreply address for clone-local Git configuration when appropriate. Preserve contributor credits
+and licensing in the distribution. Keep recovery bundles and historical commit maps private.
+After a history rewrite, start new work from a fresh clone to avoid restoring retired history.
 
 The workflow deliberately does not create a GitHub Release or by itself promote its output to a
 publication release candidate. Publication remains a separate, explicit maintainer decision

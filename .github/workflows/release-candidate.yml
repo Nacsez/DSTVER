@@ -71,7 +71,8 @@ jobs:
           "RELEASE_DIRECTORY=$($directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Attest installer provenance
-        if: success()
+        # Personal private repositories cannot issue GitHub artifact attestations.
+        if: success() && (github.event.repository.private == false || github.event.repository.owner.type == 'Organization')
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: "${{ env.RELEASE_DIRECTORY }}\\*-setup.exe"
